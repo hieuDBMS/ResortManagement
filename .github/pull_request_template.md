@@ -2,9 +2,11 @@
 
 <!-- What does this PR change, and why? -->
 
-## Related issue
+## Related issue and requirements
 
 Closes #
+
+Requirement IDs: <!-- e.g. FR-B04 -->
 
 ## Type of change
 
@@ -21,5 +23,7 @@ Closes #
 ## Checklist
 
 - [ ] Tests added or updated
-- [ ] Docs updated (README, CLAUDE.md, ADRs) where needed
+- [ ] `docs/requirements.md` updated for new or changed requirements
+- [ ] `CHANGELOG.md` updated for user-visible changes
+- [ ] Other docs updated (README, CLAUDE.md, architecture, ADRs) where needed
 - [ ] No secrets or credentials committed

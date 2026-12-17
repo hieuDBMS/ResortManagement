@@ -8,6 +8,9 @@ billing, built with **Next.js**, **Supabase**, **Tailwind CSS** and **shadcn/ui*
 
 ## Features (planned)
 
+Full list with IDs and status: [docs/requirements.md](docs/requirements.md).
+Release notes: [CHANGELOG.md](CHANGELOG.md).
+
 - Room and room-type management with rates and live status
 - Availability search and booking for guests
 - Check-in and check-out for reception staff

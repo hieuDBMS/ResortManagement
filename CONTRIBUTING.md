@@ -14,6 +14,14 @@ Thanks for helping build ResortManagement. This guide explains how we work.
 5. Make sure CI passes and get at least one review before merging.
 6. Squash-merge, then delete the branch.
 
+## Requirements and changelog
+
+Every new, changed or removed requirement must be recorded in
+[docs/requirements.md](docs/requirements.md) (with its change history), and
+every user-visible change gets an entry in [CHANGELOG.md](CHANGELOG.md), in the
+same PR as the code. Reference requirement IDs (for example `FR-B04`) in
+issues, commits and PRs.
+
 ## Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/):

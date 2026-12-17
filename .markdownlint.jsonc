@@ -5,4 +5,6 @@
   "MD033": false,
   // Templates start with front matter, not a heading
   "MD041": false,
+  // Do not require aligned table pipes (keeps requirement tables easy to edit)
+  "MD060": false,
 }

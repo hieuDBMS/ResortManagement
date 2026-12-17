@@ -9,7 +9,27 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 ResortManagement is a resort management system for rooms, guests, bookings,
 resort services and billing. Users are guests, receptionists, housekeeping
 staff and managers. See [docs/architecture.md](docs/architecture.md) for the
-domain modules and business rules, and [docs/adr](docs/adr) for decisions.
+domain modules and business rules, [docs/requirements.md](docs/requirements.md)
+for what the system must do, and [docs/adr](docs/adr) for decisions.
+
+## Requirements and documentation (always)
+
+Whenever the user gives a new requirement, changes an existing one, or drops
+one, record it in the docs **in the same change**, before or together with
+the code. Do this even if the user does not ask for it.
+
+1. Update [docs/requirements.md](docs/requirements.md): add a row with a new
+   ID, or edit / mark `Changed` / mark `Removed` the existing row (never reuse
+   IDs), and add a line to its "Change history" table with the date and who asked.
+2. Add an entry under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for any
+   user-visible change (Added / Changed / Fixed / Removed).
+3. If the change affects design, the domain rules or the data model, update
+   [docs/architecture.md](docs/architecture.md) and the "Domain rules" section
+   below. For a significant technical decision, add an ADR in `docs/adr`.
+4. When the requirement is implemented, set its status to `Done`.
+5. Reference requirement IDs in commits and PRs, e.g. `feat(booking): add check-in (FR-B04)`.
+6. If a request conflicts with an existing requirement, point out the conflict
+   and ask before changing either.
 
 ## Tech stack
 
