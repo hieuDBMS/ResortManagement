@@ -6,9 +6,9 @@ Thanks for helping build ResortManagement. This guide explains how we work.
 
 1. Create an issue (or pick an existing one) describing the change.
 2. Create a branch from `main` using a prefix:
-   - `feat/<short-description>` for new features
-   - `fix/<short-description>` for bug fixes
-   - `docs/`, `chore/`, `refactor/`, `test/` for everything else
+    - `feat/<short-description>` for new features
+    - `fix/<short-description>` for bug fixes
+    - `docs/`, `chore/`, `refactor/`, `test/` for everything else
 3. Make small, focused commits.
 4. Open a pull request into `main` and fill in the PR template.
 5. Make sure CI passes and get at least one review before merging.
