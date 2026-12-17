@@ -13,6 +13,8 @@ and billing, and lets guests view and manage their reservations.
 - **Receptionist**: checks guests in and out, manages bookings and room status.
 - **Housekeeping**: updates room cleaning and maintenance status.
 - **Manager / Admin**: manages rooms, rates, services, staff accounts and reports.
+- **Accountant** (proposed, FR-A04): records income and expenses, reconciles, closes months.
+- **Storekeeper** (proposed, FR-A04): receives, issues, transfers and counts stock.
 
 ## Domain modules
 
@@ -24,6 +26,12 @@ and billing, and lets guests view and manage their reservations.
 | Services | Extra services (dining, spa, activities) and their bookings  |
 | Billing  | Invoices and payments for stays and services                 |
 | Auth     | Staff and guest accounts, roles and permissions              |
+| Inventory | Items, warehouses, suppliers, stock documents and the stock ledger |
+| Expenses | Expense categories, expenses, approvals, budgets, payables   |
+| Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
+| Reports  | Dashboards and exports by period, payment method and category |
+
+The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 
 ## Key business rules
 
@@ -31,6 +39,11 @@ and billing, and lets guests view and manage their reservations.
 - Check-in is only possible on or after the booking start date, for a confirmed booking.
 - A room must be marked clean before it can be assigned to a new guest.
 - The invoice for a stay includes the room charges plus all services used.
+- Stock on hand can never go negative; stock changes only through posted stock documents.
+- Expenses above the approval threshold must be approved before they are paid.
+- Posted money and stock documents are never deleted, only voided with a reason.
+- Documents in a locked month cannot be changed.
+- Transfers between money accounts are neither income nor expense.
 
 ## High-level design
 
@@ -45,4 +58,10 @@ and billing, and lets guests view and manage their reservations.
 - **Deployment**: the Next.js app on Vercel (or any Node host) and a hosted
   Supabase project. Schema changes ship as migrations from `supabase/migrations`.
 
-_Data model: to be added with the first migration._
+## Data model
+
+A first sketch for Inventory, Expenses and Finance is in
+[plan.md, section 5](plan.md#5-data-model-sketch-supabase--postgresql).
+Money is stored as integer VND (`bigint`). Balances are computed from
+append-only ledgers (`stock_movements`, `cash_transactions`). The final model
+is defined by the migrations in `supabase/migrations`.
