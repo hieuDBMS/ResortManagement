@@ -2,8 +2,10 @@
 
 > Status: draft, awaiting approval (2026-12-17). Requested by: hieuminh.
 > The requirements in this plan are recorded in
-> [requirements.md](requirements.md) (IDs `FR-I`, `FR-E`, `FR-F`, `FR-D`,
-> `FR-X`, `FR-A04`, `NFR-06..08`).
+> [requirements.md](requirements.md) (IDs `FR-I`, `FR-E`, `FR-F`, `FR-D`;
+> `FR-A04` was removed). The `FR-X` suggestions in section 6 are not yet
+> requirements. The table design that supersedes section 5 is in
+> [database-plan.md](database-plan.md).
 
 ## 1. Goals
 
@@ -34,15 +36,15 @@ the property with proper controls (section 6).
 
 ## 3. Users and roles
 
-Two roles are added to the current set (proposed `FR-A04`, extends `FR-A01`):
+The four roles of `FR-A01` stay. Accountant and Storekeeper roles were
+proposed (`FR-A04`) and dropped on 2026-12-17: the manager does that work.
+Access per table is in [database-plan.md, section 4](database-plan.md#4-roles-and-access-row-level-security).
 
-| Role                       | Inventory                            | Expenses / Funds                              | Dashboard         |
-|----------------------------|--------------------------------------|-----------------------------------------------|-------------------|
-| Manager                    | View all, approve adjustments/counts | View, approve expenses, set budgets           | Everything        |
-| Accountant                 | View, check costs                    | Record income/expenses, reconcile, close month | All finance       |
-| Storekeeper                | Receive, issue, transfer, count      | None                                          | Stock             |
-| Receptionist               | None                                 | Take payments, close cashier shift, request expenses | Own shift  |
-| Housekeeping               | Request supplies                     | None                                          | None              |
+| Role         | Inventory                                       | Expenses / Funds                                                   | Dashboard  |
+|--------------|-------------------------------------------------|--------------------------------------------------------------------|------------|
+| Manager      | Everything: receive, issue, transfer, count, approve | Record income/expenses, approve, pay, transfers, reconcile, close month | Everything |
+| Receptionist | None                                            | Take payments, close cashier shift, request expenses               | Own shift  |
+| Housekeeping | Request supplies                                | Request expenses                                                   | None       |
 
 ## 4. Modules
 
@@ -267,6 +269,6 @@ built in parallel or after phase 2; phase 4 depends on them.
 2. Above what amount must a manager approve an expense?
 3. Which banks / e-wallets are used, and is automatic statement
    reconciliation needed?
-4. Should Accountant and Storekeeper roles be added (changes FR-A01)?
+4. ~~Should Accountant and Storekeeper roles be added?~~ Answered 2026-12-17: no, keep four roles (FR-A04 removed).
 5. Is entering daily revenue by hand acceptable at first, or should the
    Bookings / Billing module come first?

@@ -57,6 +57,50 @@ npm run dev
 
 Open <http://localhost:3000>.
 
+## Staff accounts (Tài khoản nhân viên)
+
+Only staff (manager, receptionist, housekeeping) can sign in at `/login`.
+There is never a confirmation email: accounts are created already confirmed.
+Staff can also sign up on the **Đăng ký** tab of `/login`, choosing their
+role; they can sign in once a manager approves them under **Chờ duyệt** on
+`/staff`.
+
+1. **Apply the migrations** to your Supabase project (creates `profiles`
+   and the roles). Hosted: `npx supabase login`,
+   `npx supabase link --project-ref <ref>`, then `npm run db:push`. Or paste
+   `supabase/migrations/*.sql` into the dashboard's SQL Editor.
+   Local: `npm run db:reset`.
+2. **Add the secret key** to `.env.local` as `SUPABASE_SECRET_KEY`
+   (Project Settings → API Keys → Secret keys). It stays on the server.
+3. **Create the first manager**:
+
+   ```bash
+   npm run user:create -- --email quanly@resort.vn --password "MatKhau123" --role manager --name "Nguyễn Văn A"
+   ```
+
+   Or create a user in the dashboard (**Authentication → Users → Add user**,
+   tick "Auto Confirm User") and run in the SQL Editor:
+   `update public.profiles set role = 'manager' where email = 'quanly@resort.vn';`
+4. **Add other staff**: sign in as a manager, open **Nhân viên** (`/staff`)
+   and click **Thêm nhân viên**. `npm run user:create` with
+   `--role receptionist` or `--role housekeeping` also works.
+
+To stop Supabase sending confirmation emails for any other sign-up, turn off
+**Authentication → Sign In / Providers → Email → Confirm email** in the
+dashboard (already off for local Supabase in `supabase/config.jsonc`).
+
+To check the whole flow against your Supabase project (after steps 1 and 2),
+run `npm run test:e2e`. It creates throw-away `e2e-*@example.com` accounts,
+checks sign-up without email confirmation, approval and row level security,
+and deletes the accounts again.
+
+## Deploying
+
+The app runs on Vercel with a hosted Supabase project. Follow
+[docs/deployment.md](docs/deployment.md): the checks to run before each deploy,
+Supabase and Vercel settings, environment variables, the first manager,
+rollback and troubleshooting.
+
 ## Scripts
 
 | Command                         | What it does                                  |
@@ -71,18 +115,24 @@ Open <http://localhost:3000>.
 | `npm run db:migration -- <name>`| Create a new SQL migration                    |
 | `npm run db:reset`              | Rebuild the local DB from migrations and seed |
 | `npm run db:types`              | Regenerate TypeScript types from the DB       |
+| `npm run db:push`               | Apply migrations to the linked hosted project |
+| `npm run db:types:remote`       | Regenerate TypeScript types from the hosted DB |
+| `npm run user:create -- ...`    | Create a confirmed staff account with a role  |
+| `npm run test:e2e`              | Check sign-up, approval and RLS on Supabase   |
+| `npm run test:e2e:finance`      | Check finance rules on Supabase, then clean up |
 
 ## Project structure
 
 ```text
 .
 ├── .github/          # CI, issue and PR templates, CODEOWNERS, Dependabot
-├── docs/             # architecture.md and ADRs
+├── docs/             # requirements, architecture, plans and ADRs
 ├── public/           # static assets
+├── scripts/          # admin scripts (create-user.mjs)
 ├── src/
-│   ├── app/          # Next.js routes
-│   ├── components/   # UI components (shadcn/ui in components/ui)
-│   ├── lib/          # Supabase clients, env, utilities
+│   ├── app/          # Next.js routes ((manager)/ console, login/)
+│   ├── components/   # UI components (ui/ shadcn, manager/, charts/)
+│   ├── lib/          # Supabase clients, formatting, navigation, sample data
 │   ├── types/        # generated database types
 │   └── proxy.ts      # session refresh and route protection
 ├── supabase/         # Supabase CLI config and migrations

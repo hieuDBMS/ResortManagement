@@ -1,0 +1,61 @@
+import type { ComponentProps, ReactNode } from "react";
+
+import { Label } from "@/components/ui/label";
+import { ROLE_LABELS } from "@/lib/domain";
+import { STAFF_ROLES } from "@/lib/staff";
+import { cn } from "@/lib/utils";
+
+/** Label, control and error message for one form field. */
+export function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** ARIA props that tie a control to its Field error. */
+export function errorProps(id: string, error?: string) {
+  return {
+    "aria-invalid": Boolean(error),
+    "aria-describedby": error ? `${id}-error` : undefined,
+  };
+}
+
+/** Drop-down of the fixed staff roles: Quản lý, Lễ tân, Buồng phòng. */
+export function RoleSelect({
+  className,
+  ...props
+}: Omit<ComponentProps<"select">, "children">) {
+  return (
+    <select
+      className={cn(
+        "h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30",
+        className,
+      )}
+      {...props}
+    >
+      {STAFF_ROLES.map((role) => (
+        <option key={role} value={role}>
+          {ROLE_LABELS[role]}
+        </option>
+      ))}
+    </select>
+  );
+}

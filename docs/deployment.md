@@ -1,0 +1,230 @@
+# Deploying to Vercel
+
+How to put ResortManagement in production: the Next.js app on
+[Vercel](https://vercel.com) and the database, auth and storage on a hosted
+[Supabase](https://supabase.com) project (NFR-06).
+
+Work through the sections in order the first time. For later releases, only
+[Before every deploy](#1-before-every-deploy) and
+[Releasing an update](#6-releasing-an-update) apply.
+
+## Overview
+
+```text
+Browser ──> Vercel (Next.js 16, src/proxy.ts, Server Actions)
+               │  NEXT_PUBLIC_SUPABASE_URL / _PUBLISHABLE_KEY  (browser + server)
+               │  SUPABASE_SECRET_KEY                          (server only)
+               ▼
+            Supabase (Postgres + RLS, Auth)
+```
+
+| Variable                               | Where it is used        | Secret? |
+|----------------------------------------|-------------------------|---------|
+| `NEXT_PUBLIC_SUPABASE_URL`             | browser and server      | no      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser and server      | no      |
+| `SUPABASE_SECRET_KEY`                  | server only: staff sign-up, "Thêm nhân viên", reject sign-up | **yes** |
+
+Never give the secret key a `NEXT_PUBLIC_` prefix: Next.js would put it in
+the JavaScript sent to every browser.
+
+## 1. Before every deploy
+
+### 1.1 Automated checks
+
+Run these on the branch you will deploy. CI runs the same ones on every PR.
+
+```bash
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+### 1.2 Check against the production Supabase project
+
+Point `.env.local` at the Supabase project you are deploying to, then:
+
+```bash
+npm run test:e2e
+```
+
+It creates throw-away `e2e-*@example.com` accounts and checks, against the
+real database, that:
+
+- sign-up needs no confirmation email but grants no access,
+- a pending account cannot give itself a role or read other profiles,
+- a receptionist cannot approve, and a manager can,
+- a manager cannot change their own role,
+- rejecting deletes the account.
+
+All 15 checks must print `PASS`. The script deletes its accounts even when a
+check fails.
+
+Then check the finance rules on the same project:
+
+```bash
+npm run test:e2e:finance
+```
+
+With a throw-away manager, receptionist and housekeeper it creates, edits,
+collects and cancels invoices, incomes and expenses dated January 2001 (a
+month no real document uses), and checks totals, payment status,
+overpayment, approvals, cancelling, report totals, fund balances, the audit
+log and who may read or write what. At the end, also after a failure, it
+deletes every test document, its audit rows, the `0101` number counters and
+the accounts, and checks that nothing is left. Every check must print
+`PASS`.
+
+To use "Chụp hóa đơn" (FR-F08) in production, set `ANTHROPIC_API_KEY` in the
+Vercel project's environment variables (server only).
+
+### 1.3 Manual smoke test (local, against the same project)
+
+Run `npm run dev` and go through this list in a browser. Use made-up
+addresses such as `ten.thu@example.com`, and delete the accounts on
+`/staff` or in the Supabase dashboard afterwards.
+
+| #  | Step | Expected |
+|----|------|----------|
+| 1  | Open `/dashboard` while signed out | Redirected to `/login?next=/dashboard` |
+| 2  | Sign in with a wrong password | "Email hoặc mật khẩu không đúng.", email kept |
+| 3  | **Đăng ký** tab, passwords that differ | "Hai mật khẩu không khớp.", fields kept |
+| 4  | **Đăng ký** with valid data | "Đăng ký thành công…" |
+| 5  | Same email again | "Email này đã được đăng ký." |
+| 6  | Sign in with the new account | "Tài khoản đang chờ quản lý duyệt…" |
+| 7  | Sign in as manager → **Nhân viên** | The request is under **Chờ duyệt** with the requested role |
+| 8  | **Duyệt** | Row moves to the staff list; the new account can sign in |
+| 9  | Another sign-up → **Từ chối** → Cancel, then OK | Cancel keeps it; OK deletes it, and it can no longer sign in |
+| 10 | **Thêm nhân viên** | "Đã tạo tài khoản…"; that account signs in at once |
+| 11 | Sign in as receptionist → `/staff` | No **Thêm nhân viên**, no **Chờ duyệt** |
+| 12 | **Đăng xuất**, then browser Back and reload | Stays on `/login` |
+| 13 | Phone width (375 px): `/login`, `/dashboard`, `/staff` | No sideways scrolling; menu and **Đăng xuất** reachable |
+
+## 2. Supabase production project (once)
+
+1. Create a project at [supabase.com](https://supabase.com). Pick a region
+   close to the users, for example **Southeast Asia (Singapore)**.
+2. Copy from **Project Settings → API Keys**: the project URL, the
+   **publishable** key and a **secret** key.
+3. Apply the migrations:
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <project-ref>
+   npm run db:push
+   ```
+
+   Or paste `supabase/migrations/*.sql` into the **SQL Editor** in file-name
+   order.
+4. **Authentication → Sign In / Providers → Email**:
+   - turn **Confirm email** off;
+   - turn **Allow new users to sign up** off (recommended). The app creates
+     every account through the server-side Admin API (`signUp`,
+     `createStaffAccount`, `npm run user:create`), and that keeps working when
+     this is off. Turning it off stops anyone from creating accounts by
+     calling the public Supabase Auth API with the publishable key.
+
+     After changing it, run `npm run test:e2e` and smoke-test step 4 again.
+5. **Authentication → URL Configuration**: set **Site URL** to the production
+   domain, for example `https://resort.example.vn`. The app sends no auth
+   emails, so this only matters if emails are turned on later.
+
+Use a **separate** Supabase project for testing and Preview deployments, so
+that tests and previews never touch real guests and bookings.
+
+## 3. Vercel project (once)
+
+### 3.1 With the dashboard
+
+1. **Add New → Project** and import the GitHub repository.
+2. Framework preset: **Next.js** (auto-detected). Keep the default build
+   command (`npm run build`), install command and output directory.
+3. **Settings → Build and Deployment → Node.js Version: 22.x**, the same as
+   `.nvmrc`. `package.json` only says `>=22`, so set it here explicitly.
+4. **Settings → Environment Variables**:
+
+   | Name | Value | Environments |
+   |------|-------|--------------|
+   | `NEXT_PUBLIC_SUPABASE_URL` | production project URL | Production |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | production publishable key | Production |
+   | `SUPABASE_SECRET_KEY` | production secret key, marked **Sensitive** | Production |
+   | the same three names | values of the **test** project | Preview (and Development) |
+
+5. **Deploy**.
+
+`NEXT_PUBLIC_*` values are built into the JavaScript bundle. After changing
+one, **redeploy** so that the change takes effect.
+
+### 3.2 With the CLI (optional)
+
+```bash
+npx vercel link
+npx vercel env add NEXT_PUBLIC_SUPABASE_URL production
+npx vercel env add NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY production
+npx vercel env add SUPABASE_SECRET_KEY production --sensitive
+npx vercel --prod
+```
+
+### 3.3 Domain
+
+To use your own domain, add it under **Settings → Domains**, then update the
+Supabase **Site URL** (section 2, step 5).
+
+## 4. First manager (once)
+
+No one can sign in until there is a manager. Point `.env.local` at the
+**production** Supabase project and run:
+
+```bash
+npm run user:create -- --email quanly@resort.vn --password "<at least 8 characters>" --role manager --name "Nguyễn Văn A"
+```
+
+Then point `.env.local` back at the test project. Other staff can then sign
+up on `/login`, or the manager adds them on **Nhân viên → Thêm nhân viên**.
+
+## 5. After the deploy
+
+On the production URL, sign in as the manager and repeat steps 1, 2, 7, 11
+and 12 of the [smoke test](#13-manual-smoke-test-local-against-the-same-project).
+Check **Vercel → Logs** for errors such as `SUPABASE_SECRET_KEY` missing.
+
+## 6. Releasing an update
+
+1. Merge to `main` through a PR with green CI. Vercel deploys `main` to
+   Production, and every PR gets a Preview URL that uses the test project.
+2. If the release has new files in `supabase/migrations`, run
+   `npm run db:push` against production **before** merging. Write
+   migrations so that the code already live still works after they run
+   (add columns first; remove old ones in a later release).
+3. Run the [after-deploy checks](#5-after-the-deploy).
+
+**Rolling back:** in **Vercel → Deployments**, open the last good
+deployment and choose **Instant Rollback**. This does not undo database
+migrations. To undo a migration, write a new one that reverses it.
+
+## 7. Troubleshooting
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| "Missing Supabase environment variables" in the build or logs | `NEXT_PUBLIC_SUPABASE_URL` or the publishable key is missing for that environment; add it and redeploy |
+| Đăng ký or **Thêm nhân viên** says the secret key is missing | Add `SUPABASE_SECRET_KEY` for that environment and redeploy |
+| Sign-in says the tables are missing | Migrations were not applied to this project; run `npm run db:push` |
+| Sign-in works but you are sent back to `/login` | The account is pending, locked or `guest`; check `public.profiles` |
+| Old Supabase values still used | `NEXT_PUBLIC_*` was changed without a redeploy |
+
+## 8. Known issues (test run of 2026-12-17)
+
+Found by browser and API testing against a real Supabase project. Nothing
+here blocks a deploy, but check this list before you release:
+
+- After **Duyệt** or **Từ chối**, no confirmation message stays on screen: the
+  message is part of the row, and the row disappears when the list refreshes.
+  The change itself is saved.
+- Sign-in always goes to `/dashboard`; it ignores `?next=`.
+- Phone numbers are not checked for format (`abc!@#` is accepted).
+- After **Đăng xuất**, a copy of the old session cookie still opens the
+  console until its access token expires (60 minutes). Supabase revokes the
+  session, but `getClaims()` checks the token locally. If this matters, check
+  the session with `getUser()` on console pages, or shorten the JWT expiry
+  in Supabase (**Project Settings → JWT**).

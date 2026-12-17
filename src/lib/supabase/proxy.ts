@@ -3,8 +3,26 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseEnv } from "@/lib/env";
 
-/** Routes that need a signed-in user. */
-const PROTECTED_PREFIXES = ["/dashboard"];
+/** Routes that need a signed-in user (the manager console). */
+export const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/rooms",
+  "/bookings",
+  "/guests",
+  "/services",
+  "/invoices",
+  "/finance",
+  "/inventory",
+  "/staff",
+  "/settings",
+];
+
+/** True when `pathname` is one of the prefixes or a page below it. */
+export function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
 
 /**
  * Refreshes the Supabase auth session on every request and keeps the auth
@@ -40,15 +58,21 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  const isProtected = PROTECTED_PREFIXES.some((prefix) =>
-    request.nextUrl.pathname.startsWith(prefix),
-  );
-
-  if (!user && isProtected) {
+  if (!user && isProtectedPath(request.nextUrl.pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", request.nextUrl.pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  if (user && request.nextUrl.pathname === "/login") {
+    const dashboardUrl = request.nextUrl.clone();
+    dashboardUrl.pathname = "/dashboard";
+    dashboardUrl.search = "";
+    const redirect = NextResponse.redirect(dashboardUrl);
+    // Keep any refreshed session cookies on the redirect.
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
   }
 
   return response;

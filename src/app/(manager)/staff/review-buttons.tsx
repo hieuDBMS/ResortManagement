@@ -1,0 +1,77 @@
+"use client";
+
+import { useActionState } from "react";
+
+import {
+  approveSignUp,
+  rejectSignUp,
+  type ReviewState,
+} from "@/app/(manager)/staff/actions";
+import { Button } from "@/components/ui/button";
+
+/** Approve / reject buttons for one pending sign-up (FR-A08). */
+export function ReviewButtons({ id, email }: { id: string; email: string }) {
+  const [approved, approve, approving] = useActionState<ReviewState, FormData>(
+    approveSignUp,
+    {},
+  );
+  const [rejected, reject, rejecting] = useActionState<ReviewState, FormData>(
+    rejectSignUp,
+    {},
+  );
+  const result = rejected.message ? rejected : approved;
+  const busy = approving || rejecting;
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex justify-end gap-2">
+        <form action={approve}>
+          <input type="hidden" name="id" value={id} />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy}
+            aria-label={`Duyệt ${email}`}
+          >
+            {approving ? "Đang duyệt..." : "Duyệt"}
+          </Button>
+        </form>
+        <form
+          action={reject}
+          onSubmit={(event) => {
+            if (
+              !window.confirm(
+                `Từ chối và xóa tài khoản ${email}? Không thể hoàn tác.`,
+              )
+            ) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <input type="hidden" name="id" value={id} />
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            aria-label={`Từ chối và xóa ${email}`}
+          >
+            {rejecting ? "Đang xóa..." : "Từ chối"}
+          </Button>
+        </form>
+      </div>
+      {result.message ? (
+        <p
+          role={result.ok ? "status" : "alert"}
+          className={
+            result.ok
+              ? "text-xs text-muted-foreground"
+              : "text-xs text-destructive"
+          }
+        >
+          {result.message}
+        </p>
+      ) : null}
+    </div>
+  );
+}

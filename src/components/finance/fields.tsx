@@ -1,0 +1,105 @@
+"use client";
+
+import { useState, type ComponentProps } from "react";
+
+import { Input } from "@/components/ui/input";
+import { groupDigits } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+export { errorProps, Field } from "@/components/staff-fields";
+
+const SELECT_CLASS =
+  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
+
+/** A native drop-down styled like the other inputs (works without JavaScript). */
+export function NativeSelect({
+  options,
+  placeholder,
+  className,
+  ...props
+}: Omit<ComponentProps<"select">, "children"> & {
+  options: Array<{ value: string; label: string }>;
+  placeholder?: string;
+}) {
+  return (
+    <select className={cn(SELECT_CLASS, className)} {...props}>
+      {placeholder ? <option value="">{placeholder}</option> : null}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * VND amount with thousands separators while typing ("1.250.000"). The form
+ * submits the digits only, under `name`.
+ */
+export function MoneyInput({
+  name,
+  defaultValue,
+  value,
+  onValueChange,
+  className,
+  ...props
+}: Omit<
+  ComponentProps<"input">,
+  "value" | "defaultValue" | "onChange" | "type"
+> & {
+  name: string;
+  defaultValue?: number | null;
+  /** Controlled value in VND; leave out for an uncontrolled field. */
+  value?: number | null;
+  onValueChange?: (value: number | null) => void;
+}) {
+  const [own, setOwn] = useState(defaultValue ? String(defaultValue) : "");
+  const digits =
+    value !== undefined ? (value === null ? "" : String(value)) : own;
+
+  return (
+    <div className="relative">
+      <Input
+        {...props}
+        inputMode="numeric"
+        autoComplete="off"
+        className={cn("pr-8 text-right tabular-nums", className)}
+        value={groupDigits(digits)}
+        onChange={(event) => {
+          const next = event.target.value
+            .replace(/\D/g, "")
+            .replace(/^0+(?=\d)/, "");
+          setOwn(next);
+          onValueChange?.(next ? Number(next) : null);
+        }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
+      >
+        ₫
+      </span>
+      <input type="hidden" name={name} value={digits} />
+    </div>
+  );
+}
+
+/** The result line under a form: success as a status, failure as an alert. */
+export function FormMessage({
+  ok,
+  message,
+}: {
+  ok?: boolean;
+  message?: string;
+}) {
+  if (!message) return null;
+  return (
+    <p
+      role={ok ? "status" : "alert"}
+      className={ok ? "text-sm text-foreground" : "text-sm text-destructive"}
+    >
+      {message}
+    </p>
+  );
+}

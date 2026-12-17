@@ -1,27 +1,28 @@
-import { BedDouble, CalendarCheck, Receipt, Users } from "lucide-react";
+import { BedDouble, Boxes, CalendarCheck, Wallet } from "lucide-react";
+import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 
 const modules = [
   {
-    title: "Rooms",
-    description: "Room types, rates and live status.",
+    title: "Phòng",
+    description: "Loại phòng, giá và trạng thái từng phòng.",
     icon: BedDouble,
   },
   {
-    title: "Bookings",
-    description: "Availability, reservations, check-in and check-out.",
+    title: "Đặt phòng",
+    description: "Phòng trống, đặt phòng, nhận và trả phòng.",
     icon: CalendarCheck,
   },
   {
-    title: "Guests",
-    description: "Guest profiles and stay history.",
-    icon: Users,
+    title: "Thu chi & quỹ",
+    description: "Khoản thu, khoản chi, duyệt chi và số dư từng quỹ.",
+    icon: Wallet,
   },
   {
-    title: "Billing",
-    description: "Invoices for stays and resort services.",
-    icon: Receipt,
+    title: "Kho vật tư",
+    description: "Nhập, xuất, chuyển kho và cảnh báo tồn kho.",
+    icon: Boxes,
   },
 ];
 
@@ -33,17 +34,18 @@ export default function Home() {
           ResortManagement
         </p>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Run your resort from one place.
+          Quản lý resort ở một nơi.
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
-          Rooms, bookings, guests, services and billing, built with Next.js and
-          Supabase.
+          Phòng, đặt phòng, khách, dịch vụ, thu chi và kho vật tư.
         </p>
         <div className="flex gap-3">
-          <Button>Get started</Button>
+          <Button asChild>
+            <Link href="/dashboard">Vào trang quản lý</Link>
+          </Button>
           <Button variant="outline" asChild>
             <a href="https://github.com/hieuDBMS/ResortManagement">
-              View on GitHub
+              Xem trên GitHub
             </a>
           </Button>
         </div>

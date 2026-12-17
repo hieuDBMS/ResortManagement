@@ -57,7 +57,14 @@ npm run db:stop        # stop local Supabase
 npm run db:migration -- <name>       # create a new SQL migration
 npm run db:reset       # rebuild the local DB from migrations and seed
 npm run db:types       # regenerate src/types/database.ts from the local DB
+npm run db:push        # apply migrations to the linked hosted project
+npm run db:types:remote  # regenerate src/types/database.ts from the hosted project
+npm run test:e2e       # sign-up / approval / RLS check against the Supabase in .env.local
+npm run test:e2e:finance  # invoices, incomes, expenses, reports, RLS on that Supabase; deletes its data
+npm run user:create -- --email a@b.vn --password "..." --role manager --name "..."
 ```
+
+Server Actions are unit-tested with the fake client in `src/test/fake-supabase.ts`.
 
 Before saying a task is done, run `npm run format:check`, `npm run lint`,
 `npm run typecheck` and `npm test`. CI runs the same checks plus `npm run build`.
@@ -67,19 +74,38 @@ Before saying a task is done, run `npm run format:check`, `npm run lint`,
 ```text
 src/
   app/                 # routes (App Router): pages, layouts, route handlers
-  components/ui/       # shadcn/ui components (owned code, edit freely)
+    (manager)/         # manager console: layout with sidebar + one folder per screen
+    login/             # sign-in page and auth Server Actions (signIn, signOut)
+  components/
+    ui/                # shadcn/ui components (owned code, edit freely)
+    manager/           # console building blocks: sidebar, PageHeader, DataTable, StatTile, StatusBadge
+    charts/            # ColumnChart, BarList (client; hover tooltip + table view)
+    finance/           # finance forms, tables, dialogs (client) and period picker
   lib/
+    domain.ts          # domain types and Vietnamese status labels
+    format.ts          # VND, date and percent formatting
+    navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
+    finance/           # finance reads (queries), form checks, report math, error messages,
+                       # receipt scanning (scan.ts checks, scan-reader.ts calls Claude)
+    sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
       client.ts        # Supabase client for Client Components
       server.ts        # Supabase client for Server Components / Actions / Route Handlers
+      admin.ts         # secret-key client (server only): create auth users after a role check
       proxy.ts         # session refresh + route protection, used by src/proxy.ts
+    staff.ts           # staff roles and the new-account form check
     utils.ts           # cn() class-name helper
   proxy.ts             # Next.js proxy (formerly "middleware")
   types/database.ts    # generated Supabase types (npm run db:types)
+scripts/               # admin scripts (create-user.mjs)
 supabase/              # Supabase CLI config, migrations, seed
-docs/                  # architecture and ADRs
+docs/                  # requirements, architecture, deployment, plans (plan.md, database-plan.md), ADRs
 ```
+
+The UI is in Vietnamese. Show money with `formatVND` / `formatCompactVND` and
+dates with `formatDate` from `@/lib/format`. A status is always a dot plus a
+text label (`StatusBadge`), never colour alone.
 
 ## Working with Supabase
 
@@ -88,13 +114,21 @@ docs/                  # architecture and ADRs
 - To check who is signed in on the server, use `supabase.auth.getClaims()`
   (verifies the JWT) or `getUser()`. Never trust `getSession()` on the server.
 - Every schema change is a migration in `supabase/migrations` (never edit the
-  database by hand). After a migration, run `npm run db:types`.
+  database by hand). After a migration, run `npm run db:types` (or
+  `npm run db:types:remote` after `npm run db:push`). The CLI needs
+  `SUPABASE_ACCESS_TOKEN` (exported from `.env.local`) for the hosted project.
 - Every table must have row level security enabled with explicit policies.
 - Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
   may be used in browser code. A secret / service-role key must only ever be
   used in server code and must never be prefixed with `NEXT_PUBLIC_`.
 - Add routes that need a signed-in user to `PROTECTED_PREFIXES` in
   `src/lib/supabase/proxy.ts`.
+- Roles live in `public.profiles` (`is_manager()`, `is_staff()` in SQL). Only
+  active staff may sign in to the console. Create staff accounts with the
+  Admin API and `email_confirm: true` (never a confirmation email), and only
+  after checking `is_manager()`. Self sign-ups stay `guest` with
+  `requested_role` set until a manager approves them (FR-A08); never grant
+  a role at sign-up.
 
 ## Next.js notes
 
@@ -117,6 +151,13 @@ docs/                  # architecture and ADRs
 - Check-in only for confirmed bookings, on or after the start date.
 - A room must be clean before it is assigned to a new guest.
 - A stay's invoice includes room charges plus all services used.
+- An invoice payment is an income with `invoice_id`; never set
+  `invoices.paid`, `total` or `status` yourself (triggers recompute them
+  from lines and incomes; `status` is a generated column).
+- A scanned receipt (FR-F08) only fills a form; the manager saves it.
+- Money records are never deleted: "Xóa" sets `void_reason` (cancel).
+- Every finance total, chart and balance comes from `finance_entries`
+  through `src/lib/finance/report.ts` (ADR 0003).
 
 ## How to work in this repo
 

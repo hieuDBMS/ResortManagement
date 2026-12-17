@@ -12,13 +12,19 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "node --env-file=.env.local scripts/e2e-signup.mjs",
+    "test:e2e:finance": "node --env-file=.env.local scripts/e2e-finance.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:migration": "supabase migration new",
-    "db:types": "supabase gen types typescript --local > src/types/database.ts"
+    "db:types": "supabase gen types typescript --local > src/types/database.ts",
+    "db:push": "supabase db push --remote",
+    "db:types:remote": "supabase gen types typescript --remote=umiovadbcaortydomoqu > src/types/database.ts && prettier --write src/types/database.ts",
+    "user:create": "node --env-file=.env.local scripts/create-user.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
@@ -26,8 +32,10 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.93.0",
     "next": "16.5.2",
+    "radix-ui": "^1.9.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {

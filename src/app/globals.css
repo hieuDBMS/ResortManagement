@@ -23,6 +23,15 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-status-good: var(--status-good);
+  --color-status-info: var(--status-info);
+  --color-status-warning: var(--status-warning);
+  --color-status-serious: var(--status-serious);
+  --color-status-critical: var(--status-critical);
+  --color-status-neutral: var(--status-neutral);
+  --color-success: var(--success);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -49,6 +58,17 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  /* Data viz: categorical slots 1-2 and status colours (validated palette). */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --status-good: #0aac23;
+  --status-info: #257de0;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-neutral: #9c9c9c;
+  /* Text for a change that is good news (e.g. income up). */
+  --success: #006c10;
 }
 
 .dark {
@@ -70,6 +90,15 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --status-good: #0aac23;
+  --status-info: #338ced;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-neutral: #666666;
+  --success: #53c556;
 }
 
 @layer base {

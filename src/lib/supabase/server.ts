@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { getSupabaseEnv } from "@/lib/env";
@@ -11,6 +12,9 @@ import type { Database } from "@/types/database";
 export async function createClient() {
   const { url, publishableKey } = getSupabaseEnv();
   const cookieStore = await cookies();
+  // Auth helpers such as getClaims() read the clock to check token expiry;
+  // keep that out of every prerender (Cache Components, Next.js 16.3+).
+  await io();
 
   return createServerClient<Database>(url, publishableKey, {
     cookies: {
