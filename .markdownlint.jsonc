@@ -4,5 +4,5 @@
   // Allow inline HTML (used in templates)
   "MD033": false,
   // Templates start with front matter, not a heading
-  "MD041": false
+  "MD041": false,
 }

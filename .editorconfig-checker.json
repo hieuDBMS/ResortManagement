@@ -1,0 +1,9 @@
+{
+  "Exclude": [
+    "node_modules",
+    "\\.next",
+    "package-lock\\.json",
+    "LICENSE",
+    "\\.ico$"
+  ]
+}

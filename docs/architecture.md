@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: draft. Will be completed once the tech stack is chosen (see ADRs).
+> Status: draft. Stack decided in [ADR 0002](adr/0002-tech-stack.md).
 
 ## Context
 
@@ -34,4 +34,15 @@ and billing, and lets guests view and manage their reservations.
 
 ## High-level design
 
-_To be added: components, data model and deployment once the stack is decided._
+- **Next.js app** (`src/app`): Server Components render pages and read data
+  from Supabase on the server; Server Actions handle mutations; Client
+  Components are used only for interactive UI.
+- **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
+  request and redirects signed-out users away from protected routes.
+- **Supabase**: PostgreSQL holds all data, with row level security on every
+  table. Supabase Auth manages users; roles (guest, receptionist,
+  housekeeping, manager) will be stored in a `profiles` table.
+- **Deployment**: the Next.js app on Vercel (or any Node host) and a hosted
+  Supabase project. Schema changes ship as migrations from `supabase/migrations`.
+
+_Data model: to be added with the first migration._
