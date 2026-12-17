@@ -1,0 +1,8 @@
+{
+  // Allow long lines in docs
+  "MD013": false,
+  // Allow inline HTML (used in templates)
+  "MD033": false,
+  // Templates start with front matter, not a heading
+  "MD041": false
+}

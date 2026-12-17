@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check EditorConfig rules
+        uses: editorconfig-checker/action-editorconfig-checker@v2
+
+      - name: Run EditorConfig checker
+        run: editorconfig-checker
+
+      - name: Lint Markdown
+        uses: DavidAnson/markdownlint-cli2-action@v19
+        with:
+          globs: "**/*.md"
+
+  # Build and test jobs will be added here once the tech stack is chosen.

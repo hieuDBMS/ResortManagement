@@ -4,41 +4,55 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 ## Project overview
 
-ResortManagement is a resort management system for handling rooms, bookings,
-guests and resort services (for example dining, spa and activities).
+ResortManagement is a resort management system for rooms, guests, bookings,
+resort services and billing. Users are guests, receptionists, housekeeping
+staff and managers. See [docs/architecture.md](docs/architecture.md) for the
+domain modules and business rules.
 
-The repository is at an early stage: it contains only a README and a
-.gitignore. The tech stack, folder layout and commands below are still to be
-decided. Update this file as soon as they are.
+## Current state
+
+The repository has its engineering setup (docs, templates, CI checks) but no
+application code yet. The tech stack has not been chosen. When it is, record
+it in a new ADR under `docs/adr/` and fill in the sections marked
+"To be filled in" below.
 
 ## Tech stack
 
-_To be decided._ Record the language, framework, database and package manager
-here once chosen.
+_To be filled in._
 
 ## Commands
 
-_To be filled in once the stack is set up._
+_To be filled in._ Keep this list accurate; it is how you verify your work.
 
 ```bash
 # install dependencies
 # run the app locally
-# run tests
-# lint / format
+# run all tests
+# run a single test
+# lint and format
 ```
 
-## Core domain
+## Repository layout
 
-- **Rooms**: room types, rates, capacity, status (available, occupied, cleaning, maintenance).
-- **Guests**: guest profiles and contact details.
-- **Bookings**: reservations linking guests to rooms for a date range; check-in and check-out.
-- **Services**: extra resort services a guest can book or be charged for.
-- **Billing**: invoices and payments for stays and services.
+- `.github/` — CI workflow, issue and PR templates, CODEOWNERS, Dependabot.
+- `docs/architecture.md` — users, modules, business rules, design.
+- `docs/adr/` — Architecture Decision Records (copy `template.md`).
+- `CONTRIBUTING.md` — branch naming, Conventional Commits, PR process.
 
-## Conventions
+## Domain rules to respect
 
-- Keep the default branch `main` deployable; do work on feature branches and merge through pull requests.
-- Write clear commit messages in the imperative mood ("Add booking API", not "Added booking API").
-- Add or update tests alongside every behaviour change.
-- Never commit secrets. Keep configuration in environment variables and `.env` files, which are git-ignored.
-- Keep this file up to date when the stack, commands or structure change.
+- No overlapping bookings for the same room.
+- Check-in only for confirmed bookings, on or after the start date.
+- A room must be clean before it is assigned to a new guest.
+- A stay's invoice includes room charges plus all services used.
+
+## How to work in this repo
+
+- Work on a branch (`feat/...`, `fix/...`, `chore/...`), never commit directly to `main` for feature work.
+- Use Conventional Commits: `feat(booking): add check-in endpoint`.
+- Add or update tests with every behaviour change, and run tests and lint before saying a task is done.
+- Follow `.editorconfig` (UTF-8, LF, 2-space indent; 4 spaces for C#, Java, Python).
+- Markdown must pass markdownlint (config in `.markdownlint.jsonc`).
+- Never commit secrets; use environment variables and the git-ignored `.env`.
+- Record significant technical decisions as an ADR.
+- Update this file and the README when commands, stack or structure change.
