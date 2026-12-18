@@ -1,7 +1,8 @@
 "use client";
 
-import { ChevronDown, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, Plus } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useDeferredValue, useState } from "react";
 
 import { deleteExpenses } from "@/app/(manager)/finance/actions";
 import {
@@ -9,27 +10,22 @@ import {
   SelectionBar,
   useRowSelection,
 } from "@/components/finance/delete-records";
-import {
-  ExpenseForm,
-  type ExpenseDefaults,
-} from "@/components/finance/expense-form";
+import type { ExpenseDefaults } from "@/components/finance/expense-form";
 import { ExpenseItemsTable } from "@/components/finance/expense-items";
-import { ScanReceipt } from "@/components/finance/scan-receipt";
-import { useScanQueue } from "@/components/finance/use-scan-queue";
 import {
   Notice,
-  RecordSheet,
+  RecordSheetLoading,
   RowActions,
   type RowAction,
 } from "@/components/finance/record-sheet";
 import { DataTable } from "@/components/manager/data-table";
+import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
-import { expenseFieldsFromScan } from "@/lib/finance/scan";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -46,6 +42,12 @@ const FILTERS: Array<"all" | ExpenseStatus> = [
 
 /** Other statuses only exist on older records. */
 const IN_USE: Array<"all" | ExpenseStatus> = ["all", "draft", "paid"];
+
+const loadExpenseEditor = () =>
+  import("@/components/finance/expense-editor").then((m) => m.ExpenseEditor);
+const ExpenseEditor = dynamic(loadExpenseEditor, {
+  loading: () => <RecordSheetLoading wide />,
+});
 
 const matches = (row: ExpenseRow, query: string) =>
   `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`
@@ -65,11 +67,12 @@ export function ExpensesView({
   defaultDate: string;
 }) {
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
-  const queue = useScanQueue("expense");
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<"all" | ExpenseStatus>("all");
   const [query, setQuery] = useState("");
+  // Typing stays smooth: the list catches up once the browser is free.
+  const search = useDeferredValue(query);
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
   const count = (status: "all" | ExpenseStatus) =>
@@ -79,9 +82,10 @@ export function ExpensesView({
   const shown = rows.filter(
     (row) =>
       (filter === "all" ? row.status !== "void" : row.status === filter) &&
-      (!query || matches(row, query)),
+      (!search || matches(row, search)),
   );
-  const selection = useRowSelection(shown);
+  const { visible, more } = useRowLimit(shown);
+  const selection = useRowSelection(visible);
   const paidTotal = shown
     .filter((row) => row.status === "paid")
     .reduce((sum, row) => sum + row.amount, 0);
@@ -108,42 +112,20 @@ export function ExpensesView({
     return actions;
   }
 
-  function closeSheet() {
-    queue.reset();
-    setEditing(null);
-  }
-
-  /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
-  function advance(
-    id: number | undefined,
-    status: "saved" | "skipped",
-    message?: string,
-  ) {
-    const { done, saved } = queue.finish(id, status);
-    if (!done) return;
-    setNotice(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
-    closeSheet();
-  }
-
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            aria-label="Tìm khoản chi"
-            placeholder="Tìm theo số phiếu, nội dung, tên món, nhà cung cấp, hạng mục"
-            className="pl-8"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
+        <SearchInput
+          label="Tìm khoản chi"
+          placeholder="Tìm theo số phiếu, nội dung, tên món, nhà cung cấp, hạng mục"
+          value={query}
+          onValueChange={setQuery}
+        />
         {canEdit ? (
           <Button
+            // Starts loading the form before the click.
+            onMouseEnter={() => void loadExpenseEditor()}
+            onFocus={() => void loadExpenseEditor()}
             onClick={() =>
               setEditing({
                 expense_date: defaultDate,
@@ -182,7 +164,7 @@ export function ExpensesView({
       />
 
       <DataTable<ExpenseRow>
-        rows={shown}
+        rows={visible}
         rowKey={(row) => row.id}
         detail={(row) =>
           openIds.has(row.id) && row.items.length > 0 ? (
@@ -305,43 +287,19 @@ export function ExpensesView({
         ]}
       />
 
-      <RecordSheet
-        open={editing !== null}
-        onOpenChange={(open) => {
-          if (open) return;
-          if (
-            queue.left > 0 &&
-            !window.confirm(
-              `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
-            )
-          ) {
-            return;
-          }
-          closeSheet();
-        }}
-        wide
-        title={editing?.id ? "Sửa khoản chi" : "Tạo khoản chi"}
-      >
-        {editing && !editing.id ? (
-          <ScanReceipt
-            queue={queue}
-            onSkip={() => advance(queue.shown?.id, "skipped")}
-          />
-        ) : null}
-        {editing && !queue.waiting ? (
-          <ExpenseForm
-            // Starts again from the scanned values of each receipt.
-            key={queue.shown?.id ?? "new"}
-            catalogs={catalogs}
-            defaults={
-              queue.shown?.result
-                ? { ...editing, ...expenseFieldsFromScan(queue.shown.result) }
-                : editing
-            }
-            onDone={(state) => advance(queue.shown?.id, "saved", state.message)}
-          />
-        ) : null}
-      </RecordSheet>
+      {more}
+
+      {editing ? (
+        <ExpenseEditor
+          catalogs={catalogs}
+          defaults={editing}
+          onClose={() => setEditing(null)}
+          onDone={(message) => {
+            setEditing(null);
+            setNotice(message);
+          }}
+        />
+      ) : null}
 
       {deleting ? (
         <DeleteDialog

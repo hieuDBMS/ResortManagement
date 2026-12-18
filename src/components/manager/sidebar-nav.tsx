@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
+import { NavLink, NavPending } from "@/components/manager/nav-link";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
           {group.items.map(({ title, href, icon: Icon }) => {
             const isActive = href === current;
             return (
-              <Link
+              <NavLink
                 key={href}
                 href={href}
                 onClick={onNavigate}
@@ -57,8 +57,9 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
                 )}
               >
                 <Icon className="size-4" aria-hidden />
-                {title}
-              </Link>
+                <span className="flex-1">{title}</span>
+                <NavPending />
+              </NavLink>
             );
           })}
         </div>

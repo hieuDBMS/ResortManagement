@@ -1,27 +1,29 @@
+"use client";
+
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 
+import { NavLink, NavPending } from "@/components/manager/nav-link";
+import { Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
-import type { Period } from "@/lib/finance/period";
+import { parsePeriod, todayInResort } from "@/lib/finance/period";
 
-/** Previous / next month links for a finance screen (`?month=YYYY-MM`). */
-export function PeriodNav({
-  period,
-  basePath,
-  currentKey,
-}: {
-  period: Period;
-  basePath: string;
-  /** The month of today; "Tháng này" is shown when another month is open. */
-  currentKey: string;
-}) {
+/**
+ * Previous / next month links for a finance screen. It reads the URL in the
+ * browser, so it is there at once when the user changes screen or month. The
+ * first load still needs a <Suspense> around it, as useSearchParams() does.
+ */
+export function PeriodNav({ basePath }: { basePath: string }) {
+  const month = useSearchParams().get("month") ?? undefined;
+  const today = todayInResort();
+  const period = parsePeriod(month, today);
   const href = (key: string) => `${basePath}?month=${key}`;
   return (
     <nav aria-label="Chọn tháng" className="flex items-center gap-1">
       <Button asChild variant="outline" size="icon">
-        <Link href={href(period.prev)} aria-label="Tháng trước">
+        <NavLink href={href(period.prev)} aria-label="Tháng trước">
           <ChevronLeft aria-hidden />
-        </Link>
+        </NavLink>
       </Button>
       <span
         className="min-w-32 text-center text-sm font-medium"
@@ -30,15 +32,22 @@ export function PeriodNav({
         {period.label}
       </span>
       <Button asChild variant="outline" size="icon">
-        <Link href={href(period.next)} aria-label="Tháng sau">
+        <NavLink href={href(period.next)} aria-label="Tháng sau">
           <ChevronRight aria-hidden />
-        </Link>
+        </NavLink>
       </Button>
-      {period.key !== currentKey ? (
+      {period.key !== today.slice(0, 7) ? (
         <Button asChild variant="ghost" size="sm">
-          <Link href={basePath}>Tháng này</Link>
+          <NavLink href={basePath}>
+            Tháng này
+            <NavPending />
+          </NavLink>
         </Button>
       ) : null}
     </nav>
   );
+}
+
+export function PeriodNavSkeleton() {
+  return <Skeleton className="h-9 w-52" />;
 }

@@ -142,6 +142,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-05 | No secrets are committed; configuration comes from environment variables.    | Done     | 2026-12-17 |
 | NFR-06 | The app can be deployed to Vercel with a hosted Supabase project by following a documented guide with pre-deploy checks ([deployment.md](deployment.md)). | Done | 2026-12-17 |
 | NFR-07 | "Xóa" deletes an income or expense for good (ADR 0005). Every insert, change and delete is written to an audit log, not shown on screen, with who, when and the old values. Numbers of deleted records are not reused. | Done | 2026-12-17 |
+| NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. A screen that fails offers to try again (ADR 0007). | Done | 2026-12-18 |
 
 ## Change history
 
@@ -149,6 +150,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-18 | NFR-08 | Added: the console rendered too slowly; make it fast, with proper loading states and code that is easy to extend and maintain. | hieuminh |
 | 2026-12-18 | FR-F18 | Added: cash is the default payment method. Incomes already worked this way. | hieuminh |
 | 2026-12-18 | FR-E07 | Added, from a page of the purchase book: 6 brooms for 190K lost money to rounding. The owner chose a unit price with decimals over keeping the price written on the paper (32K). | hieuminh |
 | 2026-12-18 | FR-E04, FR-E05, FR-E06, FR-D04, FR-M02 | Removed FR-E04: expenses need no approval, whatever the amount. The approval screen, the threshold and the pending / approved / rejected steps are gone; "Nháp" is now "Chưa chi". | hieuminh |

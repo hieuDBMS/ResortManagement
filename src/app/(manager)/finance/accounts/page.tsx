@@ -1,9 +1,15 @@
 import { Banknote, Landmark, Smartphone, Wallet } from "lucide-react";
 import type { Metadata } from "next";
+import { prefetch } from "next/cache";
 import { Suspense } from "react";
 
-import { LoadError, TableSkeleton } from "@/components/finance/load-error";
+import { LoadError } from "@/components/finance/load-error";
 import { PageHeader } from "@/components/manager/page-header";
+import {
+  CardSkeleton,
+  Loading,
+  StatTilesSkeleton,
+} from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import {
   Card,
@@ -13,12 +19,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { MONEY_ACCOUNT_KIND, type MoneyAccountKind } from "@/lib/domain";
+import { getBalances, getEntries, getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
-import {
-  financeContext,
-  loadBalances,
-  loadEntries,
-} from "@/lib/finance/queries";
 import { byAccount } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 
@@ -38,19 +40,32 @@ export default function AccountsPage() {
         title="Tài khoản quỹ"
         description="Số dư = số dư đầu + các khoản thu − các khoản chi đã chi. Luôn tính từ sổ thu chi, không sửa tay. Phiếu chuyển quỹ chưa được tính (sẽ có cùng màn hình Chuyển quỹ)."
       />
-      <Suspense fallback={<TableSkeleton />}>
+      <Suspense fallback={<AccountsSkeleton />}>
         <AccountsContent />
       </Suspense>
     </>
   );
 }
 
+function AccountsSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <StatTilesSkeleton count={4} className="sm:grid-cols-2 xl:grid-cols-4" />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <CardSkeleton bodyClassName="h-24" />
+        <CardSkeleton bodyClassName="h-24" />
+        <CardSkeleton bodyClassName="h-24" />
+      </div>
+    </Loading>
+  );
+}
+
 async function AccountsContent() {
-  const { supabase, today } = await financeContext();
-  const month = monthPeriod(today.slice(0, 7));
+  await prefetch(); // Query only when the user heads here, not for every link.
+  const month = monthPeriod((await getToday()).slice(0, 7));
   const [balances, entries] = await Promise.all([
-    loadBalances(supabase),
-    loadEntries(supabase, month.from, month.to),
+    getBalances(),
+    getEntries(month.from, month.to),
   ]);
   const error = balances.error ?? entries.error;
   if (error) return <LoadError message={error} />;

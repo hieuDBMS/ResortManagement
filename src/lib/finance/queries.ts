@@ -1,7 +1,7 @@
 import "server-only";
 
 import { FINANCE_SETUP_MESSAGE } from "@/lib/finance/errors";
-import { todayInResort, type Period } from "@/lib/finance/period";
+import type { Period } from "@/lib/finance/period";
 import type {
   AccountBalance,
   AccountOption,
@@ -13,11 +13,12 @@ import type {
   PaymentMethodOption,
 } from "@/lib/finance/types";
 import { isMissingSchema } from "@/lib/staff";
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
 
 /**
- * Reads for the finance screens. Every read runs with the signed-in user's
- * session, so row level security decides what comes back.
+ * Database reads for finance. Every read runs with the signed-in user's
+ * session, so row level security decides what comes back. Screens do not call
+ * these directly: they use the cached versions in `data.ts`.
  */
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -33,14 +34,6 @@ function failed(error: NonNullable<DbError>): { data: null; error: string } {
       ? FINANCE_SETUP_MESSAGE
       : `Không đọc được dữ liệu: ${error.message}`,
   };
-}
-
-/** The client, whether the user may write, and today's business date. */
-export async function financeContext() {
-  const supabase = await createClient();
-  const { data: role } = await supabase.rpc("current_user_role");
-  // Read the clock only after the request data above (Cache Components).
-  return { supabase, isManager: role === "manager", today: todayInResort() };
 }
 
 type Named = { name: string } | null;

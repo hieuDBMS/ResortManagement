@@ -3,6 +3,7 @@
 import { MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Loading, Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -52,6 +53,20 @@ export function RecordSheet({
         {open ? children : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** The sheet while its form is still being downloaded. */
+export function RecordSheetLoading({ wide }: { wide?: boolean }) {
+  return (
+    <RecordSheet open onOpenChange={() => {}} title="Đang mở..." wide={wide}>
+      <Loading className="space-y-4 px-4">
+        <Skeleton className="h-28" />
+        <Skeleton className="h-9" />
+        <Skeleton className="h-9" />
+        <Skeleton className="h-9" />
+      </Loading>
+    </RecordSheet>
   );
 }
 

@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
+import { prefetch } from "next/cache";
 import { Suspense } from "react";
 
 import { CreateStaffSheet } from "@/app/(manager)/staff/create-staff-form";
 import { ReviewButtons } from "@/app/(manager)/staff/review-buttons";
 import { DataTable } from "@/components/manager/data-table";
 import { PageHeader } from "@/components/manager/page-header";
+import {
+  CardSkeleton,
+  Loading,
+  TableSkeleton,
+} from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
 import {
   Card,
@@ -13,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
 import { STAFF_ROLES, type StaffRole } from "@/lib/staff";
@@ -53,9 +60,7 @@ export default function StaffPage() {
         <PendingSignUps />
       </Suspense>
 
-      <Suspense
-        fallback={<div className="h-64 animate-pulse rounded-lg bg-muted" />}
-      >
+      <Suspense fallback={<StaffSkeleton />}>
         <StaffList />
       </Suspense>
     </>
@@ -63,9 +68,21 @@ export default function StaffPage() {
 }
 
 async function AddStaffButton() {
-  const supabase = await createClient();
-  const { data: isManager } = await supabase.rpc("is_manager");
-  return isManager === true ? <CreateStaffSheet /> : null;
+  const user = await getCurrentUser();
+  return user.isManager ? <CreateStaffSheet /> : null;
+}
+
+function StaffSkeleton() {
+  return (
+    <Loading className="space-y-6">
+      <div className="grid gap-4 md:grid-cols-3">
+        <CardSkeleton bodyClassName="h-10" />
+        <CardSkeleton bodyClassName="h-10" />
+        <CardSkeleton bodyClassName="h-10" />
+      </div>
+      <TableSkeleton rows={5} />
+    </Loading>
+  );
 }
 
 type PendingRow = {
@@ -79,9 +96,12 @@ type PendingRow = {
 
 /** Self sign-ups waiting for a manager (FR-A08). Only managers see rows (RLS). */
 async function PendingSignUps() {
-  const supabase = await createClient();
-  const { data: isManager } = await supabase.rpc("is_manager");
-  if (isManager !== true) return null;
+  await prefetch();
+  const [user, supabase] = await Promise.all([
+    getCurrentUser(),
+    createClient(),
+  ]);
+  if (!user.isManager) return null;
 
   const { data } = await supabase
     .from("profiles")

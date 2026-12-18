@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { MANAGER_NAV, activeHref } from "./navigation";
 import { isProtectedPath } from "./supabase/proxy";
+
+vi.mock("server-only", () => ({}));
 
 const hrefs = MANAGER_NAV.flatMap((group) =>
   group.items.map((item) => item.href),

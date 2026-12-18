@@ -3,25 +3,27 @@ import { Suspense } from "react";
 
 import { BarList } from "@/components/charts/bar-list";
 import { IncomesView } from "@/components/finance/incomes-view";
-import { LoadError, TableSkeleton } from "@/components/finance/load-error";
-import { PeriodNav } from "@/components/finance/period-nav";
+import { LoadError } from "@/components/finance/load-error";
+import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
+import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { PageHeader } from "@/components/manager/page-header";
+import {
+  CardSkeleton,
+  Loading,
+  StatTilesSkeleton,
+  TableSkeleton,
+} from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { defaultDateFor, parsePeriod } from "@/lib/finance/period";
-import {
-  financeContext,
-  listIncomes,
-  loadCatalogs,
-} from "@/lib/finance/queries";
+import { getCurrentUser } from "@/lib/auth";
+import { getCatalogs, getIncomes } from "@/lib/finance/data";
+import { defaultDateFor } from "@/lib/finance/period";
 import { sumBy } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Khoản thu · ResortManagement" };
 
-type Props = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
+type Props = { searchParams: MonthSearchParams };
 
 export default function IncomesPage({ searchParams }: Props) {
   return (
@@ -30,19 +32,37 @@ export default function IncomesPage({ searchParams }: Props) {
         title="Khoản thu"
         description="Mọi khoản tiền vào: tiền phòng, nhà hàng, spa, tour, sự kiện. Khoản đã xóa không khôi phục được."
       />
-      <Suspense fallback={<TableSkeleton />}>
-        <IncomesContent searchParams={searchParams} />
-      </Suspense>
+      <div className="space-y-4">
+        <Suspense fallback={<PeriodNavSkeleton />}>
+          <PeriodNav basePath="/finance/incomes" />
+        </Suspense>
+        <Suspense fallback={<IncomesSkeleton />}>
+          <IncomesContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </>
   );
 }
 
+function IncomesSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <StatTilesSkeleton count={1} className="sm:grid-cols-3" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+      <TableSkeleton />
+    </Loading>
+  );
+}
+
 async function IncomesContent({ searchParams }: Props) {
-  const { supabase, isManager, today } = await financeContext();
-  const period = parsePeriod((await searchParams).month, today);
-  const [incomes, catalogs] = await Promise.all([
-    listIncomes(supabase, period),
-    loadCatalogs(supabase),
+  const { period, today } = await readPeriod(searchParams);
+  const [incomes, catalogs, user] = await Promise.all([
+    getIncomes(period.key),
+    getCatalogs(),
+    getCurrentUser(),
   ]);
   if (incomes.error !== null || catalogs.error !== null) {
     return <LoadError message={(incomes.error ?? catalogs.error)!} />;
@@ -55,12 +75,6 @@ async function IncomesContent({ searchParams }: Props) {
 
   return (
     <div className="space-y-4">
-      <PeriodNav
-        period={period}
-        basePath="/finance/incomes"
-        currentKey={today.slice(0, 7)}
-      />
-
       <div className="grid gap-4 sm:grid-cols-3">
         <StatTile
           label={`Tổng thu ${period.label.toLowerCase()}`}
@@ -97,7 +111,7 @@ async function IncomesContent({ searchParams }: Props) {
       <IncomesView
         rows={incomes.data}
         catalogs={catalogs.data}
-        canEdit={isManager}
+        canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
       />
     </div>

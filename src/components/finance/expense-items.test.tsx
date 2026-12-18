@@ -258,7 +258,7 @@ describe("payment method of a new expense (FR-F18)", () => {
   const method = () => screen.getByLabelText(/^Phương thức/);
   const fund = () => screen.getByLabelText("Chi từ quỹ");
 
-  it("starts as cash, and the fund follows a change", () => {
+  it("starts as cash, and the fund follows a change", async () => {
     render(
       <ExpensesView
         rows={[]}
@@ -268,6 +268,7 @@ describe("payment method of a new expense (FR-F18)", () => {
       />,
     );
     click("Tạo khoản chi");
+    await screen.findByLabelText("Tên món 1");
     expect(method()).toHaveValue("tm");
     expect(fund()).toHaveValue("a");
     fireEvent.change(method(), { target: { value: "ck" } });
@@ -314,7 +315,7 @@ describe("reading the prices", () => {
     expect(screen.queryByText("PC-2612-0002")).toBeNull();
   });
 
-  it("has no approval step, also for a large unpaid expense (FR-E04 removed)", () => {
+  it("has no approval step, also for a large unpaid expense (FR-E04 removed)", async () => {
     render(
       <ExpensesView
         rows={[{ ...row, amount: 8_000_000, items: [] }]}
@@ -329,6 +330,7 @@ describe("reading the prices", () => {
       "Đã chi (0)",
     ]);
     click("Tạo khoản chi");
+    await screen.findByLabelText("Tên món 1");
     type("Tên món 1", "Máy phát điện");
     type("Đơn giá món 1", "8000000");
     const status = screen.getByLabelText("Trạng thái");

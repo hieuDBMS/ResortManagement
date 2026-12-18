@@ -115,6 +115,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Faster console: connections to Supabase stay open, screens load their data
+  in one step, and a screen seen in the last minute opens at once. Changes made
+  by other people can take up to a minute to appear (NFR-08).
+- Long lists of incomes and expenses show 50 rows, then "Hiện thêm" or "Hiện
+  tất cả". "Chọn tất cả" ticks only the rows shown (NFR-08).
+- Loading placeholders match the screen, and a screen that fails shows "Thử
+  lại" (NFR-08).
 - The dashboard's finance tiles and charts, the approvals list and the money
   account balances read the database instead of sample data (FR-D01–D03).
 - Money fields refuse a comma ("1,5"): in Vietnamese it is a decimal mark,

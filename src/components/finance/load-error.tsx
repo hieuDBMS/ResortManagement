@@ -18,7 +18,3 @@ export function LoadError({ message }: { message: string }) {
     </Card>
   );
 }
-
-export function TableSkeleton() {
-  return <div className="h-64 animate-pulse rounded-lg bg-muted" />;
-}

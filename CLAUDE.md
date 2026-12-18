@@ -78,18 +78,23 @@ src/
     login/             # sign-in page and auth Server Actions (signIn, signOut)
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
-    manager/           # console building blocks: sidebar, PageHeader, DataTable, StatTile, StatusBadge
+    manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
+                       # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel
+    dashboard/         # one file per card of the overview
     charts/            # ColumnChart, BarList (client; hover tooltip + table view)
     finance/           # finance forms, tables, dialogs (client) and period picker
   lib/
+    auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
+    cache.ts           # cache tag and lifetimes (ADR 0007)
     domain.ts          # domain types and Vietnamese status labels
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
-    finance/           # finance reads (queries), form checks, report math, error messages,
+    finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-reader.ts calls Gemini)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
+      fetch.ts         # fetch with open connections, for every server-side client
       client.ts        # Supabase client for Client Components
       server.ts        # Supabase client for Server Components / Actions / Route Handlers
       admin.ts         # secret-key client (server only): create auth users after a role check
@@ -137,6 +142,12 @@ text label (`StatusBadge`), never colour alone.
   before using an API you are unsure about.
 - Prefer Server Components; add `"use client"` only where interactivity needs it.
 - Use Server Actions for mutations.
+- Screens read through `src/lib/finance/data.ts` (`"use cache: private"`), never
+  `queries.ts` directly. Start independent reads with `Promise.all`. A finance
+  write must call `updateTag(FINANCE_TAG)`. Never use plain `"use cache"` for
+  user data.
+- Wrap each part that loads in `<Suspense>` with a skeleton from
+  `manager/skeletons`; link to console screens with `NavLink`.
 
 ## UI
 

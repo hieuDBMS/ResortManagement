@@ -3,26 +3,28 @@ import { Suspense } from "react";
 
 import { BarList } from "@/components/charts/bar-list";
 import { ExpensesView } from "@/components/finance/expenses-view";
-import { LoadError, TableSkeleton } from "@/components/finance/load-error";
-import { PeriodNav } from "@/components/finance/period-nav";
+import { LoadError } from "@/components/finance/load-error";
+import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
+import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { PageHeader } from "@/components/manager/page-header";
+import {
+  CardSkeleton,
+  Loading,
+  StatTilesSkeleton,
+  TableSkeleton,
+} from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { defaultDateFor, parsePeriod } from "@/lib/finance/period";
-import {
-  financeContext,
-  listExpenses,
-  loadCatalogs,
-} from "@/lib/finance/queries";
+import { getCurrentUser } from "@/lib/auth";
+import { getCatalogs, getExpenses } from "@/lib/finance/data";
+import { defaultDateFor } from "@/lib/finance/period";
 import { sumBy } from "@/lib/finance/report";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Khoản chi · ResortManagement" };
 
-type Props = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
+type Props = { searchParams: MonthSearchParams };
 
 export default function ExpensesPage({ searchParams }: Props) {
   return (
@@ -31,9 +33,14 @@ export default function ExpensesPage({ searchParams }: Props) {
         title="Khoản chi"
         description="Chỉ khoản “Đã chi” mới trừ vào quỹ và tính vào tổng chi. Khoản đã xóa không khôi phục được."
       />
-      <Suspense fallback={<TableSkeleton />}>
-        <ExpensesContent searchParams={searchParams} />
-      </Suspense>
+      <div className="space-y-4">
+        <Suspense fallback={<PeriodNavSkeleton />}>
+          <PeriodNav basePath="/finance/expenses" />
+        </Suspense>
+        <Suspense fallback={<ExpensesSkeleton />}>
+          <ExpensesContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </>
   );
 }
@@ -41,12 +48,25 @@ export default function ExpensesPage({ searchParams }: Props) {
 const sum = (rows: ExpenseRow[]) =>
   rows.reduce((total, row) => total + row.amount, 0);
 
+function ExpensesSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <StatTilesSkeleton count={2} className="sm:grid-cols-2" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <CardSkeleton />
+        <CardSkeleton />
+      </div>
+      <TableSkeleton />
+    </Loading>
+  );
+}
+
 async function ExpensesContent({ searchParams }: Props) {
-  const { supabase, isManager, today } = await financeContext();
-  const period = parsePeriod((await searchParams).month, today);
-  const [expenses, catalogs] = await Promise.all([
-    listExpenses(supabase, { period }),
-    loadCatalogs(supabase),
+  const { period, today } = await readPeriod(searchParams);
+  const [expenses, catalogs, user] = await Promise.all([
+    getExpenses(period.key),
+    getCatalogs(),
+    getCurrentUser(),
   ]);
   if (expenses.error !== null || catalogs.error !== null) {
     return <LoadError message={(expenses.error ?? catalogs.error)!} />;
@@ -59,12 +79,6 @@ async function ExpensesContent({ searchParams }: Props) {
 
   return (
     <div className="space-y-4">
-      <PeriodNav
-        period={period}
-        basePath="/finance/expenses"
-        currentKey={today.slice(0, 7)}
-      />
-
       <div className="grid gap-4 sm:grid-cols-2">
         <StatTile
           label={`Đã chi ${period.label.toLowerCase()}`}
@@ -106,7 +120,7 @@ async function ExpensesContent({ searchParams }: Props) {
       <ExpensesView
         rows={expenses.data}
         catalogs={catalogs.data}
-        canEdit={isManager}
+        canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
       />
     </div>

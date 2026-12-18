@@ -80,13 +80,17 @@ const income = (amount: number, description: string) =>
     account_id: "a",
   });
 
-function openIncome() {
+/** The form is loaded on demand, so wait for it. */
+const opened = () => screen.findByLabelText("Chọn tệp hóa đơn");
+async function openIncome() {
   render(<IncomesView {...view} />);
   fireEvent.click(screen.getByRole("button", { name: "Ghi khoản thu" }));
+  await opened();
 }
-function openExpense() {
+async function openExpense() {
   render(<ExpensesView {...view} />);
   fireEvent.click(screen.getByRole("button", { name: "Tạo khoản chi" }));
+  await opened();
 }
 const save = () =>
   fireEvent.click(screen.getByRole("button", { name: "Ghi khoản thu" }));
@@ -109,7 +113,7 @@ describe("ScanReceipt with one file (FR-F08)", () => {
     scanFinanceDocument.mockResolvedValue(
       ok({ amount: 500_000, warnings: ["Ảnh hơi mờ ở phần tổng tiền."] }),
     );
-    openExpense();
+    await openExpense();
     pick([pdf()]);
 
     await waitFor(() =>
@@ -129,7 +133,7 @@ describe("ScanReceipt with one file (FR-F08)", () => {
     scanFinanceDocument.mockResolvedValue({
       message: "Không đọc được hóa đơn.",
     });
-    openIncome();
+    await openIncome();
     fireEvent.change(screen.getByLabelText("Diễn giải"), {
       target: { value: "Đang gõ" },
     });
@@ -143,13 +147,13 @@ describe("ScanReceipt with one file (FR-F08)", () => {
 
   it("says the network failed when the action cannot be reached", async () => {
     offline = true;
-    openIncome();
+    await openIncome();
     pick([pdf()]);
     expect(await screen.findByRole("alert")).toHaveTextContent(/mạng/);
   });
 
-  it("opens the camera from the camera button", () => {
-    openExpense();
+  it("opens the camera from the camera button", async () => {
+    await openExpense();
     const camera = screen.getByLabelText("Chụp ảnh hóa đơn");
     expect(camera).toHaveAttribute("capture", "environment");
     const click = vi.spyOn(camera, "click");
@@ -164,7 +168,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
       .mockResolvedValueOnce(income(100_000, "Một"))
       // No description: the first receipt's must not be carried over.
       .mockResolvedValueOnce(ok({ amount: 200_000, category_id: "fb" }));
-    openIncome();
+    await openIncome();
     pick([pdf("1.pdf"), pdf("2.pdf")]);
 
     expect(await screen.findByLabelText("Diễn giải")).toHaveValue("Một");
@@ -192,7 +196,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
       .mockResolvedValueOnce({ message: "Quá tải." })
       .mockResolvedValueOnce(income(200_000, "Hai"))
       .mockResolvedValueOnce(income(100_000, "Một"));
-    openIncome();
+    await openIncome();
     pick([pdf("1.pdf"), pdf("2.pdf")]);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Quá tải.");
@@ -216,7 +220,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
       .mockResolvedValueOnce(income(100_000, "Một"))
       .mockResolvedValueOnce(income(200_000, "Hai"));
     saveIncome.mockResolvedValue({ message: "Không lưu được." });
-    openIncome();
+    await openIncome();
     pick([pdf("1.pdf"), pdf("2.pdf")]);
     await screen.findByLabelText("Diễn giải");
     save();
@@ -227,7 +231,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
   it("takes at most 20 files and asks before dropping unsaved ones", async () => {
     scanFinanceDocument.mockResolvedValue(income(100_000, "Một"));
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    openIncome();
+    await openIncome();
     pick(Array.from({ length: 21 }, (_, i) => pdf(`${i}.pdf`)));
     expect(screen.getByText(/tối đa 20 ảnh;/)).toBeInTheDocument();
     await waitFor(() => expect(scanFinanceDocument).toHaveBeenCalledTimes(20));
@@ -247,7 +251,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
 
   it("sends photos three at a time and a PDF alone (FR-F13)", async () => {
     scanFinanceDocument.mockResolvedValue(income(100_000, "Một"));
-    openIncome();
+    await openIncome();
     pick([
       ...["a", "b", "c", "d"].map(photo),
       pdf("e.pdf"),
@@ -264,7 +268,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
       message: "Hết lượt.",
       stop: true,
     });
-    openIncome();
+    await openIncome();
     pick(["a", "b", "c", "d"].map(photo));
     expect(await screen.findByRole("alert")).toHaveTextContent("Hết lượt.");
     expect(screen.getAllByText("Không đọc được")).toHaveLength(4);
@@ -281,7 +285,7 @@ describe("ScanReceipt with several files (FR-F10)", () => {
   it("uses no request for a file picked twice or read before (FR-F13)", async () => {
     scanFinanceDocument.mockResolvedValue(income(100_000, "Một"));
     const same = photo("a");
-    openIncome();
+    await openIncome();
     pick([same, same, photo("b")]);
     expect(await screen.findByText(/Hóa đơn 1\/2/)).toBeInTheDocument();
     expect(requests).toEqual([["a", "b"]]);
@@ -319,7 +323,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
       .mockResolvedValueOnce(bill("170007", 1_750_000))
       .mockResolvedValueOnce(bill("170008", 2_300_000))
       .mockResolvedValueOnce(bill("170011", 539_000));
-    openIncome();
+    await openIncome();
     pick([photo("3 bill")]);
 
     expect(
@@ -360,7 +364,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
     scanFinanceDocument
       .mockResolvedValueOnce(expense(120_000, "Mua rau"))
       .mockResolvedValueOnce(expense(450_000, "Mua cá"));
-    openExpense();
+    await openExpense();
     pick([photo("chi")]);
 
     for (const text of ["Mua rau", "Mua cá"]) {
@@ -383,7 +387,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
       .mockResolvedValueOnce(bill("1", 100_000))
       .mockResolvedValueOnce(bill("2", 200_000))
       .mockResolvedValueOnce(bill("3", 300_000));
-    openIncome();
+    await openIncome();
     pick([photo("một")]);
     await waitFor(() => expect(description()).toHaveValue("HĐ 1"));
     pick([photo("hai")]);
@@ -400,7 +404,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
       .mockResolvedValueOnce(bill("3", 300_000))
       .mockReturnValueOnce(new Promise((resolve) => (release = resolve)))
       .mockResolvedValueOnce(bill("5", 500_000));
-    openIncome();
+    await openIncome();
     pick(["a", "b", "c", "d"].map(photo));
     await waitFor(() => expect(description()).toHaveValue("HĐ 1"));
     fireEvent.change(description(), { target: { value: "Đang sửa" } });
@@ -415,7 +419,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
     scanFinanceDocument
       .mockResolvedValueOnce({ message: "Mờ quá." })
       .mockResolvedValueOnce(bill("2", 200_000));
-    openIncome();
+    await openIncome();
     pick([photo("p")]);
     expect(await screen.findByRole("alert")).toHaveTextContent("Mờ quá.");
     expect(screen.getByText(/chụp riêng hóa đơn đó/)).toBeInTheDocument();
@@ -433,7 +437,7 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
       .mockResolvedValueOnce(bill("2", 200_000));
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const same = photo("p");
-    openIncome();
+    await openIncome();
     pick([same]);
     await screen.findByText(/Hóa đơn 1\/2/);
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });

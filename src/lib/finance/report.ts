@@ -9,6 +9,12 @@ import type { FinanceEntry } from "@/lib/finance/types";
  * rows, so two screens can never disagree.
  */
 
+/** The two series of every income / expense chart, in the order of `values`. */
+export const FINANCE_SERIES = [
+  { name: "Thu", color: "var(--chart-1)" },
+  { name: "Chi", color: "var(--chart-2)" },
+];
+
 export type Totals = { income: number; expense: number; net: number };
 
 export function totals(entries: FinanceEntry[]): Totals {

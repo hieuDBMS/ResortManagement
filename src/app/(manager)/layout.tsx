@@ -16,7 +16,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 lg:px-8">
           <MobileNav />
           <span
             className="rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground"

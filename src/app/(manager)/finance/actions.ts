@@ -1,7 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { updateTag } from "next/cache";
 
+import { managerClient } from "@/lib/auth";
+import { FINANCE_TAG } from "@/lib/cache";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
   parseExpense,
@@ -10,7 +12,7 @@ import {
   parseIncomeParts,
   type FieldErrors,
 } from "@/lib/finance/forms";
-import { createClient } from "@/lib/supabase/server";
+import type { createClient } from "@/lib/supabase/server";
 
 /**
  * Writes for incomes and expenses (FR-F03, FR-F06,
@@ -30,15 +32,9 @@ export type FormState = {
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-async function managerClient(): Promise<Client | null> {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("is_manager");
-  return data === true ? supabase : null;
-}
-
 /** Every finance figure (lists, report, dashboard, balances) reads the same rows. */
 function refreshFinanceScreens() {
-  revalidatePath("/", "layout");
+  updateTag(FINANCE_TAG);
 }
 
 const NOT_FOUND: FormState = {

@@ -1,5 +1,6 @@
 "use server";
 
+import { managerClient } from "@/lib/auth";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { todayInResort } from "@/lib/finance/period";
 import { loadCatalogs } from "@/lib/finance/queries";
@@ -15,7 +16,6 @@ import {
   type ScanResult,
 } from "@/lib/finance/scan";
 import { readReceipts, type ReceiptFile } from "@/lib/finance/scan-reader";
-import { createClient } from "@/lib/supabase/server";
 
 export type ScanState =
   | { ok: true; data: ScanResult; message?: undefined }
@@ -55,9 +55,8 @@ function checkFile(file: unknown): string | undefined {
 export async function scanFinanceDocuments(
   formData: FormData,
 ): Promise<ScanBatchState> {
-  const supabase = await createClient();
-  const { data: isManager } = await supabase.rpc("is_manager");
-  if (isManager !== true) return { message: NO_PERMISSION, stop: true };
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION, stop: true };
 
   const kind = String(formData.get("kind") ?? "") as ScanKind;
   if (!SCAN_KINDS.includes(kind)) {

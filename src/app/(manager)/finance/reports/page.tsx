@@ -3,9 +3,15 @@ import { Suspense } from "react";
 
 import { BarList } from "@/components/charts/bar-list";
 import { ColumnChart } from "@/components/charts/column-chart";
-import { LoadError, TableSkeleton } from "@/components/finance/load-error";
-import { PeriodNav } from "@/components/finance/period-nav";
+import { LoadError } from "@/components/finance/load-error";
+import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
+import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { PageHeader } from "@/components/manager/page-header";
+import {
+  CardSkeleton,
+  Loading,
+  StatTilesSkeleton,
+} from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import {
   Card,
@@ -15,23 +21,14 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { loadFinanceOverview } from "@/lib/finance/overview";
-import { parsePeriod } from "@/lib/finance/period";
-import { financeContext } from "@/lib/finance/queries";
-import { sumBy } from "@/lib/finance/report";
+import { FINANCE_SERIES, sumBy } from "@/lib/finance/report";
 import { formatVND, percentChange } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Báo cáo thu chi · ResortManagement",
 };
 
-type Props = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
-
-const SERIES = [
-  { name: "Thu", color: "var(--chart-1)" },
-  { name: "Chi", color: "var(--chart-2)" },
-];
+type Props = { searchParams: MonthSearchParams };
 
 export default function ReportsPage({ searchParams }: Props) {
   return (
@@ -40,17 +37,31 @@ export default function ReportsPage({ searchParams }: Props) {
         title="Báo cáo thu chi"
         description="Tính từ các khoản thu chưa hủy và các khoản chi đã chi, cùng nguồn với danh sách Khoản thu, Khoản chi và số dư quỹ."
       />
-      <Suspense fallback={<TableSkeleton />}>
-        <ReportContent searchParams={searchParams} />
-      </Suspense>
+      <div className="space-y-4">
+        <Suspense fallback={<PeriodNavSkeleton />}>
+          <PeriodNav basePath="/finance/reports" />
+        </Suspense>
+        <Suspense fallback={<ReportSkeleton />}>
+          <ReportContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </>
   );
 }
 
+function ReportSkeleton() {
+  return (
+    <Loading className="space-y-4">
+      <StatTilesSkeleton count={3} className="sm:grid-cols-3" />
+      <CardSkeleton bodyClassName="h-64" />
+      <CardSkeleton bodyClassName="h-64" />
+    </Loading>
+  );
+}
+
 async function ReportContent({ searchParams }: Props) {
-  const { supabase, today } = await financeContext();
-  const period = parsePeriod((await searchParams).month, today);
-  const overview = await loadFinanceOverview(supabase, period, today);
+  const { period, today } = await readPeriod(searchParams);
+  const overview = await loadFinanceOverview(period, today);
   if (overview.error) return <LoadError message={overview.error} />;
   const o = overview.data!;
   const change = (a: number, b: number) => ({
@@ -60,12 +71,6 @@ async function ReportContent({ searchParams }: Props) {
 
   return (
     <div className="space-y-4">
-      <PeriodNav
-        period={period}
-        basePath="/finance/reports"
-        currentKey={today.slice(0, 7)}
-      />
-
       <div className="grid gap-4 sm:grid-cols-3">
         <StatTile
           label="Tổng thu"
@@ -100,7 +105,7 @@ async function ReportContent({ searchParams }: Props) {
           <ColumnChart
             title="Thu và chi theo ngày"
             data={o.daily}
-            series={SERIES}
+            series={FINANCE_SERIES}
             showDifference
           />
         </CardContent>
@@ -117,7 +122,7 @@ async function ReportContent({ searchParams }: Props) {
           <ColumnChart
             title="Thu và chi theo tháng"
             data={o.monthly}
-            series={SERIES}
+            series={FINANCE_SERIES}
             showDifference
           />
         </CardContent>

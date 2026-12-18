@@ -1,39 +1,22 @@
 import { LogOut } from "lucide-react";
-import { redirect } from "next/navigation";
 
 import { signOut } from "@/app/login/actions";
+import { Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
-import { ROLE_LABELS, type UserRole } from "@/lib/domain";
-import { accountStatus } from "@/lib/staff";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth";
+import { ROLE_LABELS } from "@/lib/domain";
 
 /** Signed-in user and sign-out button. Reads the session, so render it inside <Suspense>. */
 export async function UserMenu() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const claims = data?.claims;
-
-  if (!claims) redirect("/login");
-
-  const email = typeof claims.email === "string" ? claims.email : "Người dùng";
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, role, is_active, requested_role")
-    .eq("id", claims.sub)
-    .maybeSingle();
-
-  // The console is for active staff only (FR-A07, FR-A08): a pending, locked
-  // or guest session is signed out here, even if it got a cookie elsewhere.
-  if (!profile || accountStatus(profile) !== "active") {
-    redirect("/auth/denied");
-  }
-  const role = profile.role as UserRole;
+  const user = await getCurrentUser();
 
   return (
     <div className="flex items-center gap-3">
       <div className="hidden text-right sm:block">
-        <p className="text-sm font-medium">{profile.full_name || email}</p>
-        <p className="text-xs text-muted-foreground">{ROLE_LABELS[role]}</p>
+        <p className="text-sm font-medium">{user.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {ROLE_LABELS[user.role]}
+        </p>
       </div>
       <form action={signOut}>
         <Button type="submit" variant="outline" size="sm">
@@ -46,5 +29,5 @@ export async function UserMenu() {
 }
 
 export function UserMenuSkeleton() {
-  return <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />;
+  return <Skeleton className="h-8 w-40" />;
 }

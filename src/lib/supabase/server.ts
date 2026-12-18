@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 import { getSupabaseEnv } from "@/lib/env";
+import { supabaseFetch } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -17,6 +18,7 @@ export async function createClient() {
   await io();
 
   return createServerClient<Database>(url, publishableKey, {
+    global: { fetch: supabaseFetch },
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -17,9 +17,10 @@ import {
 let server: FakeClient;
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => server }));
-const revalidatePath = vi.fn();
+vi.mock("server-only", () => ({}));
+const updateTag = vi.fn();
 vi.mock("next/cache", () => ({
-  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
 }));
 
 const ID = "6c1f8a52-0d9e-4c7b-9a51-3a8f7e2b1c40";
@@ -42,7 +43,7 @@ const income = {
 
 beforeEach(() => {
   server = fakeClient({ isManager: true });
-  revalidatePath.mockClear();
+  updateTag.mockClear();
 });
 
 describe("only managers write finance records", () => {
@@ -95,7 +96,7 @@ describe("saveIncome (FR-F03)", () => {
     const state = await saveIncome(form(income));
 
     expect(state).toEqual({ message: "Chứng từ đã hủy, không sửa được." });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });
 
@@ -150,7 +151,7 @@ describe("deleting one or more records (FR-F12)", () => {
     const state = await deleteIncomes(ids);
     expect(state.ok).toBeUndefined();
     expect(state.message).toMatch(/Mới xóa được 100 khoản thu.*mất kết nối/);
-    expect(revalidatePath).toHaveBeenCalled();
+    expect(updateTag).toHaveBeenCalledWith("finance");
   });
 });
 

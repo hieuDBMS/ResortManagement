@@ -63,6 +63,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `src/app/(manager)/finance/actions.ts`; business rules are enforced again
   by constraints and triggers in the `finance_core` migration.
   Finance screens pick a month with `?month=YYYY-MM`.
+- **Reading data** (NFR-08, ADR 0007): screens call `getCurrentUser()`
+  (`src/lib/auth.ts`) and `src/lib/finance/data.ts`, which wrap the queries in
+  `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.
+  Each part of a screen has its own `<Suspense>` with a skeleton, and starts its
+  reads together. Server-side clients share open connections (`supabase/fetch.ts`).
+- **Lists and forms**: `RecordEditor` is the shared side sheet with scanning;
+  `IncomeEditor` and `ExpenseEditor` add their form and are loaded on demand.
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to
   2000 px JPEG and sends it, or a PDF, to the `scanFinanceDocuments` Server
   Action (manager only, 4 MB, `serverActions.bodySizeLimit` 5 MB).

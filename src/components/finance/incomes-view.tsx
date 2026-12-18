@@ -1,7 +1,8 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { Plus } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useDeferredValue, useState } from "react";
 
 import { deleteIncomes } from "@/app/(manager)/finance/actions";
 import {
@@ -10,27 +11,28 @@ import {
   useRowSelection,
 } from "@/components/finance/delete-records";
 import { NativeSelect } from "@/components/finance/fields";
-import {
-  IncomeForm,
-  type IncomeDefaults,
-} from "@/components/finance/income-form";
-import { ScanReceipt } from "@/components/finance/scan-receipt";
-import { useScanQueue } from "@/components/finance/use-scan-queue";
+import type { IncomeDefaults } from "@/components/finance/income-form";
 import {
   Notice,
-  RecordSheet,
+  RecordSheetLoading,
   RowActions,
 } from "@/components/finance/record-sheet";
 import { DataTable } from "@/components/manager/data-table";
+import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { INCOME_STATUS } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
-import { incomeFieldsFromScan } from "@/lib/finance/scan";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const loadIncomeEditor = () =>
+  import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
+const IncomeEditor = dynamic(loadIncomeEditor, {
+  loading: () => <RecordSheetLoading />,
+});
 
 const matches = (row: IncomeRow, query: string) =>
   `${row.number} ${row.description}`
@@ -51,10 +53,11 @@ export function IncomesView({
   defaultDate: string;
 }) {
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
-  const queue = useScanQueue("income");
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [query, setQuery] = useState("");
+  // Typing stays smooth: the list catches up once the browser is free.
+  const search = useDeferredValue(query);
   const [categoryId, setCategoryId] = useState("");
   const [showVoid, setShowVoid] = useState(false);
 
@@ -62,48 +65,24 @@ export function IncomesView({
     (row) =>
       (showVoid || !row.void_reason) &&
       (!categoryId || row.category_id === categoryId) &&
-      (!query || matches(row, query)),
+      (!search || matches(row, search)),
   );
-  const selection = useRowSelection(shown);
+  const { visible, more } = useRowLimit(shown);
+  const selection = useRowSelection(visible);
   const total = shown
     .filter((row) => !row.void_reason)
     .reduce((sum, row) => sum + row.amount, 0);
   const voidCount = rows.filter((row) => row.void_reason).length;
 
-  function closeSheet() {
-    queue.reset();
-    setEditing(null);
-  }
-
-  /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
-  function advance(
-    id: number | undefined,
-    status: "saved" | "skipped",
-    message?: string,
-  ) {
-    const { done, saved } = queue.finish(id, status);
-    if (!done) return;
-    setNotice(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
-    closeSheet();
-  }
-
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            aria-label="Tìm khoản thu"
-            placeholder="Tìm theo số phiếu, diễn giải, số hóa đơn"
-            className="pl-8"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
+        <SearchInput
+          label="Tìm khoản thu"
+          placeholder="Tìm theo số phiếu, diễn giải, số hóa đơn"
+          value={query}
+          onValueChange={setQuery}
+        />
         <NativeSelect
           aria-label="Lọc theo nguồn thu"
           className="sm:w-48"
@@ -127,6 +106,9 @@ export function IncomesView({
         ) : null}
         {canEdit ? (
           <Button
+            // Starts loading the form before the click.
+            onMouseEnter={() => void loadIncomeEditor()}
+            onFocus={() => void loadIncomeEditor()}
             onClick={() =>
               setEditing({
                 income_date: defaultDate,
@@ -147,7 +129,7 @@ export function IncomesView({
       />
 
       <DataTable<IncomeRow>
-        rows={shown}
+        rows={visible}
         rowKey={(row) => row.id}
         empty="Không có khoản thu nào trong tháng này."
         footer={
@@ -239,43 +221,19 @@ export function IncomesView({
         ]}
       />
 
-      <RecordSheet
-        open={editing !== null}
-        onOpenChange={(open) => {
-          if (open) return;
-          if (
-            queue.left > 0 &&
-            !window.confirm(
-              `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
-            )
-          ) {
-            return;
-          }
-          closeSheet();
-        }}
-        title={editing?.id ? "Sửa khoản thu" : "Ghi khoản thu"}
-        description="Tiền phòng, nhà hàng, spa, tour, sự kiện..."
-      >
-        {editing && !editing.id ? (
-          <ScanReceipt
-            queue={queue}
-            onSkip={() => advance(queue.shown?.id, "skipped")}
-          />
-        ) : null}
-        {editing && !queue.waiting ? (
-          <IncomeForm
-            // Starts again from the scanned values of each receipt.
-            key={queue.shown?.id ?? "new"}
-            catalogs={catalogs}
-            defaults={
-              queue.shown?.result
-                ? { ...editing, ...incomeFieldsFromScan(queue.shown.result) }
-                : editing
-            }
-            onDone={(state) => advance(queue.shown?.id, "saved", state.message)}
-          />
-        ) : null}
-      </RecordSheet>
+      {more}
+
+      {editing ? (
+        <IncomeEditor
+          catalogs={catalogs}
+          defaults={editing}
+          onClose={() => setEditing(null)}
+          onDone={(message) => {
+            setEditing(null);
+            setNotice(message);
+          }}
+        />
+      ) : null}
 
       {deleting ? (
         <DeleteDialog

@@ -1,7 +1,7 @@
 import "server-only";
 
+import { getEntries } from "@/lib/finance/data";
 import { monthsEndingAt, monthPeriod, type Period } from "@/lib/finance/period";
-import { loadEntries, type financeContext } from "@/lib/finance/queries";
 import {
   dailySeries,
   inRange,
@@ -10,19 +10,13 @@ import {
   totals,
 } from "@/lib/finance/report";
 
-type Client = Awaited<ReturnType<typeof financeContext>>["supabase"];
-
 /**
  * Everything the report and the dashboard show about one month, from one
  * read of finance_entries (6 months back), so both screens agree.
  */
-export async function loadFinanceOverview(
-  supabase: Client,
-  period: Period,
-  today: string,
-) {
+export async function loadFinanceOverview(period: Period, today: string) {
   const months = monthsEndingAt(period, 6);
-  const loaded = await loadEntries(supabase, months[0].from, period.to);
+  const loaded = await getEntries(months[0].from, period.to);
   if (loaded.error !== null)
     return { data: null, error: loaded.error } as const;
 

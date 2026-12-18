@@ -87,6 +87,28 @@ describe("deleting several records (FR-F12)", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("ticks only the rows that are drawn in a long list (NFR-08)", () => {
+    render(
+      <IncomesView
+        rows={Array.from({ length: 120 }, (_, i) => row(String(i), "Lẩu"))}
+        catalogs={catalogs}
+        canEdit
+        defaultDate="2026-12-18"
+      />,
+    );
+    expect(screen.getAllByLabelText(/^Chọn PT-/)).toHaveLength(50);
+    expect(screen.getByText("120 khoản thu")).toBeInTheDocument();
+    expect(screen.getByText(/^Tổng 12\.000\.000/)).toBeInTheDocument();
+    tick("Chọn tất cả");
+    expect(screen.getByText(/Đã chọn 50 khoản/)).toBeInTheDocument();
+
+    press("Hiện thêm 50");
+    expect(screen.getAllByLabelText(/^Chọn PT-/)).toHaveLength(100);
+    expect(screen.getByText(/Đã chọn 50 khoản/)).toBeInTheDocument();
+    press("Hiện tất cả");
+    expect(screen.getAllByLabelText(/^Chọn PT-/)).toHaveLength(120);
+  });
+
   it("offers no ticking to people who cannot edit", () => {
     show(false);
     expect(screen.queryByLabelText("Chọn tất cả")).not.toBeInTheDocument();
