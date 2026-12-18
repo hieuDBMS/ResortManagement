@@ -17,5 +17,9 @@ trim_trailing_whitespace = false
 # Markdown list continuation lines use 3 spaces after "1. "
 indent_size = unset
 
+[*.sql]
+# Migrations line up columns and continued clauses; applied ones never change
+indent_size = unset
+
 [Makefile]
 indent_style = tab

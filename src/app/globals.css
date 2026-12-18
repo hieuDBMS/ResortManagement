@@ -138,7 +138,7 @@
 }
 
 /* Reports are printed (or saved as PDF) from the browser: wide tables, and no
-   card cut in two. The console's frame is hidden with print:hidden. */
+ * card cut in two. The console's frame is hidden with print:hidden. */
 @media print {
   @page {
     size: A4 landscape;
