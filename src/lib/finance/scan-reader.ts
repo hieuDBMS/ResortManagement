@@ -1,6 +1,13 @@
 import "server-only";
 
 import {
+  askGemini,
+  DEFAULT_SCAN_MODEL,
+  FAST_MODEL,
+  geminiKey,
+  type GeminiInput,
+} from "@/lib/finance/gemini";
+import {
   receiptsPrompt,
   receiptsSchema,
   scanPrompt,
@@ -14,15 +21,15 @@ import type { FinanceCatalogs } from "@/lib/finance/types";
  * (FR-F08, FR-F13, ADR 0004). Server only: the API key never reaches the browser.
  */
 
-const API_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
-
-/** Used unless GEMINI_MODEL names another model. */
-export const DEFAULT_SCAN_MODEL = "gemini-3.5-flash-lite";
-
 const TIMEOUT_MS = 45_000;
 
-/** Waits before trying again when Gemini is overloaded for a moment. */
-const RETRY_DELAYS_MS = [1_500, 4_000];
+/** With no answer after this long, the other model is asked as well. */
+const STALL_MS = 3_500;
+/** More time for each further photo in the request. */
+const STALL_PER_FILE_MS = 2_500;
+
+/** Wait before the last try, when both models are overloaded. */
+const RETRY_DELAY_MS = 2_000;
 
 export type ReceiptFile = { mediaType: ScanMediaType; base64: string };
 
@@ -44,24 +51,6 @@ const SCAN_MINUTE_LIMIT =
 const SCAN_DAY_LIMIT =
   "Đã hết lượt đọc hóa đơn hôm nay của Gemini; lượt mới có vào khoảng 14–15 giờ. Hãy nhập tay.";
 const SCAN_FAILED = "Không đọc được hóa đơn lúc này. Thử lại hoặc nhập tay.";
-
-/** The parts of an Interactions API response used here. */
-type Interaction = {
-  status?: string;
-  steps?: Array<{
-    type?: string;
-    content?: Array<{ type?: string; text?: string }>;
-  }>;
-};
-
-/** The model's answer, without its thinking steps. */
-function outputText(interaction: Interaction): string {
-  return (interaction.steps ?? [])
-    .filter((step) => step.type === "model_output")
-    .flatMap((step) => step.content ?? [])
-    .map((part) => (part.type === "text" ? (part.text ?? "") : ""))
-    .join("");
-}
 
 const failed = (error: string, stop = false): ReadResult => ({ error, stop });
 
@@ -101,19 +90,20 @@ export async function readReceipts({
   catalogs: FinanceCatalogs;
   today: string;
 }): Promise<ReadResult> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = geminiKey();
   if (!apiKey) return failed(SCAN_NOT_CONFIGURED, true);
 
   const group = files.length > 1;
   // Photos keep the default (full) resolution: at "medium" the model
   // misread handwritten amounts more often (ADR 0004). It already thinks as little as possible.
-  const body = JSON.stringify({
-    model: process.env.GEMINI_MODEL?.trim() || DEFAULT_SCAN_MODEL,
-    store: false, // do not keep the receipt as a stored interaction
-    system_instruction: `${scanPrompt(kind, today)}\n${receiptsPrompt(files.length)}`,
+  const request = {
+    apiKey,
+    instruction: `${scanPrompt(kind, today)}\n${receiptsPrompt(files.length)}`,
     input: [
-      ...files.flatMap(({ mediaType, base64 }, index) => [
-        ...(group ? [{ type: "text", text: `Tệp ${index + 1}:` }] : []),
+      ...files.flatMap(({ mediaType, base64 }, index): GeminiInput[] => [
+        ...(group
+          ? [{ type: "text" as const, text: `Tệp ${index + 1}:` }]
+          : []),
         {
           type: mediaType === "application/pdf" ? "document" : "image",
           mime_type: mediaType,
@@ -121,68 +111,127 @@ export async function readReceipts({
         },
       ]),
       {
-        type: "text",
+        type: "text" as const,
         text: "Đọc từng chứng từ và trả về JSON theo schema.",
       },
     ],
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: receiptsSchema(kind, catalogs),
-    },
-  });
+    schema: receiptsSchema(kind, catalogs),
+  };
 
+  const main =
+    process.env.GEMINI_MODEL?.trim() ||
+    (kind === "expense" ? FAST_MODEL : DEFAULT_SCAN_MODEL);
+  const other = main === FAST_MODEL ? DEFAULT_SCAN_MODEL : FAST_MODEL;
+  return firstAnswer(
+    (model, signal) => readOnce({ ...request, model, signal }, files.length),
+    [main, other, main],
+    STALL_MS + STALL_PER_FILE_MS * (files.length - 1),
+  );
+}
+
+type Attempt = {
+  result: ReadResult;
+  /** Why the other model may still read it: each has its own limits. */
+  refused?: "overloaded" | "quota";
+};
+
+/** One request to one model. */
+async function readOnce(
+  request: Parameters<typeof askGemini>[0],
+  count: number,
+): Promise<Attempt> {
   try {
-    for (let attempt = 0; ; attempt++) {
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+    const answer = await askGemini({
+      ...request,
+      signal: AbortSignal.any([
+        request.signal,
+        AbortSignal.timeout(TIMEOUT_MS),
+      ]),
+    });
+    if (answer.text !== undefined) {
+      const data = parseAnswers(answer.text, count);
+      return { result: data ? { data } : failed(SCAN_FAILED) };
+    }
 
-      if (response.ok) {
-        const interaction = (await response.json()) as Interaction;
-        // Anything else was cut off, blocked or failed.
-        const data =
-          interaction.status === "completed"
-            ? parseAnswers(outputText(interaction), files.length)
-            : null;
-        return data ? { data } : failed(SCAN_FAILED);
-      }
-
-      const detail = await response.text();
-      console.error("readReceipts:", response.status, detail.slice(0, 500));
-      if (response.status >= 500) {
-        if (attempt >= RETRY_DELAYS_MS.length) return failed(SCAN_BUSY, true);
-        await new Promise((resolve) =>
-          setTimeout(resolve, RETRY_DELAYS_MS[attempt]),
-        );
-        continue;
-      }
-      // Never repeated automatically: that would only use up more quota.
-      if (response.status === 429) {
-        return failed(
+    const { status, detail } = answer;
+    console.error("readReceipts:", request.model, status, detail.slice(0, 500));
+    if (status >= 500) {
+      return { result: failed(SCAN_BUSY, true), refused: "overloaded" };
+    }
+    // Never sent to the same model again: that would only use up more quota.
+    if (status === 429) {
+      return {
+        result: failed(
           /per.?day/i.test(detail) ? SCAN_DAY_LIMIT : SCAN_MINUTE_LIMIT,
           true,
-        );
-      }
-      // Google answers 400 (not 401) to a key it does not know.
-      const badKey =
-        response.status === 401 ||
-        response.status === 403 ||
-        detail.includes("API_KEY_INVALID");
-      return badKey ? failed(SCAN_NOT_CONFIGURED, true) : failed(SCAN_FAILED);
+        ),
+        refused: "quota",
+      };
     }
+    // Google answers 400 (not 401) to a key it does not know.
+    const badKey =
+      status === 401 || status === 403 || detail.includes("API_KEY_INVALID");
+    return {
+      result: badKey ? failed(SCAN_NOT_CONFIGURED, true) : failed(SCAN_FAILED),
+    };
   } catch (error) {
+    if (request.signal.aborted) return { result: failed(SCAN_FAILED) };
     // Timeout or network failure.
     const name = (error as Partial<Error> | null)?.name ?? "unknown";
-    console.error("readReceipts:", name);
-    return name === "TimeoutError"
-      ? failed(SCAN_BUSY, true)
-      : failed(SCAN_FAILED);
+    console.error("readReceipts:", request.model, name);
+    return {
+      result:
+        name === "TimeoutError" ? failed(SCAN_BUSY, true) : failed(SCAN_FAILED),
+    };
   }
+}
+
+/**
+ * Asks the main model; when it refuses, or is silent for `stallMs`, asks the
+ * other one too and takes whichever reads the receipts first. When both fail
+ * and the main one was overloaded, it gets one last try. Reading saves
+ * nothing, so asking twice is safe.
+ */
+function firstAnswer(
+  ask: (model: string, signal: AbortSignal) => Promise<Attempt>,
+  models: [main: string, other: string, main: string],
+  stallMs: number,
+): Promise<ReadResult> {
+  return new Promise((resolve) => {
+    const others = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let next = 0;
+    let pending = 0;
+    let done = false;
+    let main: Attempt | undefined;
+
+    const finish = (result: ReadResult) => {
+      done = true;
+      clearTimeout(timer);
+      others.abort();
+      resolve(result);
+    };
+    const start = async () => {
+      clearTimeout(timer);
+      const turn = next++;
+      pending += 1;
+      if (turn === 0) timer = setTimeout(start, stallMs);
+      const attempt = await ask(models[turn], others.signal);
+      pending -= 1;
+      if (done) return;
+      if (attempt.result.data) return finish(attempt.result);
+      // Only the main model's word counts when the receipt was not read.
+      if (turn !== 1) {
+        main = attempt;
+        if (!attempt.refused) return finish(attempt.result);
+      }
+      if (pending > 0 || !main) return;
+      clearTimeout(timer);
+      if (next === 1) void start();
+      else if (next === 2 && main.refused === "overloaded") {
+        timer = setTimeout(start, RETRY_DELAY_MS);
+      } else finish(main.result);
+    };
+    void start();
+  });
 }

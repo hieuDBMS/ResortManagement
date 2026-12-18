@@ -16,6 +16,7 @@ import {
   type ScanResult,
 } from "@/lib/finance/scan";
 import { readReceipts, type ReceiptFile } from "@/lib/finance/scan-reader";
+import { uprightFiles } from "@/lib/finance/scan-upright";
 
 export type ScanState =
   | { ok: true; data: ScanResult; message?: undefined }
@@ -76,12 +77,14 @@ export async function scanFinanceDocuments(
     const catalogs = await loadCatalogs(supabase);
     if (catalogs.data === null) return { message: catalogs.error, stop: true };
     const shared = { kind, catalogs: catalogs.data, today: todayInResort() };
-    const files = await Promise.all(
+    const photos = await Promise.all(
       good.map(async (file): Promise<ReceiptFile> => ({
         mediaType: file.type as ScanMediaType,
         base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
       })),
     );
+    // The purchase book is wide, so its pages are often photographed sideways.
+    const files = kind === "expense" ? await uprightFiles(photos) : photos;
     const toStates = (receipts: unknown[]): ScanState[] => {
       const states = receipts.map((raw): ScanState => {
         const scan = normalizeScan(raw, kind, shared.catalogs, shared.today);

@@ -50,7 +50,8 @@ export type RawScan = {
   readable: boolean;
   document_date: string;
   seller_name: string;
-  buyer_name: string;
+  /** Asked for incomes only. */
+  buyer_name?: string;
   document_number: string;
   /** Room on the bill, e.g. "VIP 2"; asked for incomes only (FR-F15). */
   room?: string;
@@ -64,18 +65,25 @@ export type RawScan = {
   category: string;
   department: string;
   payment_method: string;
-  lines: Array<{
-    kind: string;
-    description: string;
-    quantity: number;
-    unit_price: number;
-    /** "kg", "con"; asked for expenses only (FR-E06). */
-    unit?: string;
-    /** Line total as written; asked for expenses only (FR-E07). */
-    amount?: number;
-    /** Income source of this line; asked for incomes only (FR-F09). */
-    category?: string;
-  }>;
+  /**
+   * For expenses, each line is one short string (see parseExpenseLine): long
+   * lists of items are written much faster that way (FR-F19).
+   */
+  lines: Array<
+    | string
+    | {
+        kind: string;
+        description: string;
+        quantity: number;
+        unit_price: number;
+        /** "kg", "con" (FR-E06). */
+        unit?: string;
+        /** Line total as written (FR-E07). */
+        amount?: number;
+        /** Income source of this line; asked for incomes only (FR-F09). */
+        category?: string;
+      }
+  >;
   warnings: string[];
 };
 
@@ -106,9 +114,8 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
       "readable",
       "document_date",
       "seller_name",
-      "buyer_name",
+      ...(kind === "income" ? ["buyer_name", "room"] : []),
       "document_number",
-      ...(kind === "income" ? ["room"] : []),
       "handwriting",
       "printed_total",
       "total_amount",
@@ -123,9 +130,10 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
       readable: { type: "boolean" },
       document_date: { type: "string" },
       seller_name: { type: "string" },
-      buyer_name: { type: "string" },
+      ...(kind === "income"
+        ? { buyer_name: { type: "string" }, room: { type: "string" } }
+        : {}),
       document_number: { type: "string" },
-      ...(kind === "income" ? { room: { type: "string" } } : {}),
       handwriting: { type: "array", items: { type: "string" } },
       printed_total: { type: "integer" },
       total_amount: { type: "integer" },
@@ -135,26 +143,27 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
       payment_method: choice(names(catalogs.paymentMethods)),
       lines: {
         type: "array",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: [
-            "kind",
-            "description",
-            "quantity",
-            "unit_price",
-            ...(kind === "income" ? ["category"] : ["unit", "amount"]),
-          ],
-          properties: {
-            kind: { type: "string", enum: RECEIPT_LINE_KINDS },
-            description: { type: "string" },
-            quantity: { type: "number" },
-            unit_price: { type: "integer" },
-            ...(kind === "income"
-              ? { category: choice(names(catalogs.incomeCategories)) }
-              : { unit: { type: "string" }, amount: { type: "integer" } }),
-          },
-        },
+        items:
+          kind === "expense"
+            ? { type: "string" }
+            : {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "kind",
+                  "description",
+                  "quantity",
+                  "unit_price",
+                  "category",
+                ],
+                properties: {
+                  kind: { type: "string", enum: RECEIPT_LINE_KINDS },
+                  description: { type: "string" },
+                  quantity: { type: "number" },
+                  unit_price: { type: "integer" },
+                  category: choice(names(catalogs.incomeCategories)),
+                },
+              },
       },
       warnings: { type: "array", items: { type: "string" } },
     },
@@ -210,7 +219,11 @@ export function scanPrompt(kind: ScanKind, today: string): string {
     'Chỉ ghi những gì thấy trên chứng từ; không đoán số liệu. Trường nào không có thì để chuỗi rỗng "" hoặc 0.',
     "- readable: false nếu đây không phải hóa đơn / biên lai hoặc không đọc được số tiền.",
     '- document_date: chép ngày đúng như ghi trên chứng từ, ví dụ "05/12/2026"; không đổi định dạng, không đảo ngày tháng.',
-    '- buyer_name: tên khách hoặc đơn vị mua; khách vãng lai thì ghi "Khách lẻ". Không lấy tên bàn, tên nhóm bàn hay tên thu ngân (TN).',
+    ...(kind === "income"
+      ? [
+          '- buyer_name: tên khách hoặc đơn vị mua; khách vãng lai thì ghi "Khách lẻ". Không lấy tên bàn, tên nhóm bàn hay tên thu ngân (TN).',
+        ]
+      : []),
     "- document_number: ưu tiên Số HĐ; không có thì lấy mã hóa đơn.",
     "- handwriting: chép lại từng ghi chú viết tay bằng bút trên giấy, đúng như viết. Không có thì để danh sách rỗng. Không chép chữ in.",
     "- printed_total: tổng tiền cuối cùng ĐƯỢC IN (sau thuế, chiết khấu in sẵn), chưa tính ghi chú viết tay.",
@@ -218,21 +231,23 @@ export function scanPrompt(kind: ScanKind, today: string): string {
     "- Dấu chấm và dấu phẩy đều có thể là dấu phân cách hàng nghìn: 1.250.000 là 1250000, 599,000 là 599000. Viết tắt: 539K là 539000, 1tr2 là 1200000.",
     '- summary: mô tả ngắn bằng tiếng Việt (tối đa 120 ký tự), ví dụ "Mua hải sản cho nhà hàng".',
     '- category, department, payment_method: chọn đúng một giá trị trong danh sách cho phép nếu chứng từ cho thấy rõ; nếu không chắc thì để "".',
-    '- payment_method: ghi chú viết tay được ưu tiên hơn phần in. "CK" đứng riêng là chuyển khoản, "TM" là tiền mặt; "CK" đi kèm số phần trăm là chiết khấu, không phải cách trả tiền.',
-    `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). description: chép đúng tên món / dịch vụ, không kèm số lượng hay giá. kind: room (tiền phòng), service (dịch vụ, hàng hóa), discount (giảm giá, unit_price là số dương), other. unit_price là đơn giá đã gồm thuế nếu chứng từ chỉ ghi giá gồm thuế. Chiết khấu / giảm giá được in (kể cả ở phần tổng) phải ghi thành một dòng discount. Chỉ ghi các dòng được in; không thêm dòng cho giảm giá viết tay.`,
+    '- payment_method: ghi chú viết tay được ưu tiên hơn phần in. "CK" đứng riêng là chuyển khoản, "TM" là tiền mặt; "CK" đi kèm số phần trăm là chiết khấu, không phải cách trả tiền. Không nhìn thấy chữ nào nói về cách trả tiền thì để "", và không ghi "CK" hay "TM" vào handwriting.',
     ...(kind === "income"
       ? [
+          `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). description: chép đúng tên món / dịch vụ, không kèm số lượng hay giá. kind: room (tiền phòng), service (dịch vụ, hàng hóa), discount (giảm giá, unit_price là số dương), other. unit_price là đơn giá đã gồm thuế nếu chứng từ chỉ ghi giá gồm thuế. Chiết khấu / giảm giá được in (kể cả ở phần tổng) phải ghi thành một dòng discount. Chỉ ghi các dòng được in; không thêm dòng cho giảm giá viết tay.`,
           '- room: tên hoặc số phòng khách ở, thường in ở dòng "Bàn" trước dấu gạch ngang: "Bàn: VIP 2 - PHÒNG VIP" là "VIP 2", "Bàn: PHÒNG 2 - PHÒNG THƯỜNG" là "Phòng 2". Bàn ăn, "GROUP", "KHÁCH LẺ" không phải phòng: để "".',
           '- lines.category: nguồn thu của TỪNG dòng, vì một hóa đơn có thể gồm cả tiền phòng và đồ ăn. Lưu trú, thuê phòng, thêm giờ, trả phòng muộn, thêm người là tiền phòng. Món ăn, trái cây, và đồ uống gọi kèm món ăn là nhà hàng. Xét theo tên món, không theo tên bàn (bàn "Phòng VIP" không có nghĩa là tiền phòng). Dòng giảm giá để "".',
         ]
       : [
-          '- lines.unit: đơn vị tính của số lượng, ví dụ "kg", "con", "trái", "chai"; "1kg" là quantity 1, unit "kg". Không có thì để "". lines.amount: thành tiền của dòng, chép đúng số ghi trên giấy. quantity, unit_price và amount chép độc lập, KHÔNG tự tính lại hay sửa cho khớp nhau: "6 cây, 32/1 cây, 190K" là quantity 6, unit_price 32000, amount 190000. Giấy không ghi đơn giá thì unit_price = 0. Thuế, phí vận chuyển cộng thêm ngoài giá các món là một dòng other.',
+          `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). Mỗi dòng là MỘT chuỗi "tên|số lượng|đơn vị|đơn giá|thành tiền", tiền là số nguyên bằng đồng viết liền, ví dụ "Giá hẹ|2|kg|14000|28000". Phần không ghi trên giấy thì để trống, ví dụ "Cà rốt||||9000". Tên chép đúng như ghi, không kèm số lượng hay giá.`,
+          '- Số lượng, đơn giá và thành tiền chép độc lập, KHÔNG tự tính lại hay sửa cho khớp nhau: "6 cây, 32/1 cây, 190K" là "6|cây|32000|190000". Các dòng cộng lại không khớp dòng "Tổng" thì vẫn chép đúng như ghi. Thuế, phí vận chuyển cộng thêm ngoài giá các món là một dòng riêng. Chiết khấu / giảm giá được in (kể cả ở phần tổng) là một dòng có thành tiền âm; không thêm dòng cho giảm giá viết tay.',
           // A purchase book filled in by hand, often several days a page (FR-F16).
           '- Sổ / bảng kê mua hàng kẻ bảng, điền bằng tay (cột ngày mua, tên mặt hàng, số lượng, đơn giá, tổng giá): MỖI NGÀY trong cột ngày là một chứng từ riêng, kể cả khi nằm chung một trang. Dòng để trống ngày thuộc ngày ghi gần nhất phía trên. Phải ghi đủ mọi ngày, kể cả ngày nằm sau dòng "Tổng" của ngày khác.',
-          '- Với sổ này: lines là các dòng hàng viết tay của ngày đó, không ghi dòng "Tổng"; đơn giá viết tắt theo nghìn (14/1kg là 14000); không có số lượng thì quantity = 1. total_amount là dòng "Tổng" của ngày đó, chép đúng như viết; ngày không có dòng "Tổng" thì cộng tổng giá các dòng của ngày. printed_total = 0. handwriting chỉ chép cột Ghi chú và chữ viết ngoài bảng (ví dụ "CK"); không chép ngày, tên hàng, số lượng, giá.',
-          "- Tên hàng viết tay thường là thực phẩm đi chợ (rau, củ, thịt, cá, gia vị, ví dụ: giá hẹ, hành tím, đậu phộng, trái thơm): đọc kỹ từng chữ và dấu để ra tên món có nghĩa; không đọc thành từ không phải hàng hóa.",
+          '- Với sổ này: lines là các dòng hàng viết tay của ngày đó, không ghi dòng "Tổng"; đơn giá viết tắt theo nghìn (14/1kg là 14000); total_amount là dòng "Tổng" của ngày đó, chép đúng như viết; ngày không có dòng "Tổng" thì cộng tổng giá các dòng của ngày. printed_total = 0. handwriting chỉ chép cột Ghi chú và chữ viết ngoài bảng (ví dụ "CK"); không chép ngày, tên hàng, số lượng, giá.',
+          "- Tên hàng viết tay thường là thực phẩm đi chợ (rau, củ, thịt, cá, gia vị, ví dụ: giá hẹ, hành tím, đậu phộng, trái thơm), nhưng cũng có đồ dùng và khoản chi khác (xăng, rác, in ấn, phí gửi hàng): đọc kỹ từng chữ và dấu để ra tên có nghĩa, không đổi thành món ăn khi chữ viết không phải vậy.",
         ]),
-    "- warnings: ghi chú ngắn bằng tiếng Việt cho chỗ mờ, bị che, hoặc tổng các dòng không khớp tổng tiền.",
+    "- warnings: ghi chú ngắn bằng tiếng Việt cho chỗ mờ hoặc bị che. Không cần so tổng các dòng với tổng tiền.",
+    "Viết JSON gọn trên một dòng, không xuống dòng hay thụt lề.",
     `Hôm nay là ${today}.`,
   ].join("\n");
 }
@@ -328,13 +343,48 @@ function readDate(value: unknown, today: string): string | undefined {
   return date;
 }
 
+/** "14000", "14.000", "14K" and "0,5" as numbers; anything else is 0. */
+function lineNumber(text: string): number {
+  const match = /^(-?[\d.,]+)\s*(k?)\s*đ?$/i.exec(text);
+  if (!match) return 0;
+  const value = Number(
+    match[1].replace(/[.,](?=\d{3}(?!\d))/g, "").replace(",", "."),
+  );
+  return Number.isFinite(value) ? value * (match[2] ? 1000 : 1) : 0;
+}
+
+/**
+ * "Giá hẹ|2|kg|14000|28000": name, quantity, unit, unit price, line total.
+ * Parts that are not on the paper are empty; a negative total is a discount.
+ */
+function parseExpenseLine(text: string): Record<string, unknown> {
+  const [description, quantity = "", unit = "", price = "", total = ""] = text
+    .split("|")
+    .map((part) => part.trim());
+  const unit_price = lineNumber(price);
+  const amount = lineNumber(total);
+  return {
+    kind: amount < 0 || unit_price < 0 ? "discount" : "service",
+    description,
+    quantity: /^\d+[.,]\d+$/.test(quantity)
+      ? Number(quantity.replace(",", ".")) // "1,125" kg, never thousands
+      : lineNumber(quantity),
+    unit,
+    unit_price,
+    amount,
+  };
+}
+
 type ReadLine = ReceiptLine & { category?: string; unit?: string };
 
 function readLines(raw: unknown): ReadLine[] {
   if (!Array.isArray(raw)) return [];
   const lines: ReadLine[] = [];
   for (const item of raw.slice(0, MAX_LINES)) {
-    const row = (item ?? {}) as Record<string, unknown>;
+    const row =
+      typeof item === "string"
+        ? parseExpenseLine(item)
+        : ((item ?? {}) as Record<string, unknown>);
     const kind = RECEIPT_LINE_KINDS.includes(row.kind as ReceiptLineKind)
       ? (row.kind as ReceiptLineKind)
       : "other";
@@ -452,11 +502,12 @@ function restaurantDescription(lines: ReadLine[]): string {
 /**
  * What should be left of the printed total after a handwritten discount such
  * as "giảm 10%" or "bớt 70K", or undefined when no note says so clearly.
+ * "CK 500K" is a transfer of 500K, not a discount.
  */
 function afterDiscount(notes: string[], printed: number): number | undefined {
   for (const note of notes) {
     const match =
-      /(?:giam|bot|chiet khau|ck)\s*(\d+(?:[.,]\d+)?)\s*(%|k|nghin|ngan)/.exec(
+      /(?:giam|bot|chiet khau|ck(?=[\s\d.,]*%))\s*(\d+(?:[.,]\d+)?)\s*(%|k|nghin|ngan)/.exec(
         fold(note),
       );
     if (!match) continue;

@@ -58,3 +58,29 @@ code at 2000 px: a real photo of three income receipts and a synthetic one of
 four expense receipts, upright, turned and up to three photos per request.
 All receipts were found with the right number, date and amount. The note
 "16 tây đã cọc 875" was often misspelt but always kept "đã cọc".
+
+## Update 2026-12-18: upright photos and a second model (FR-F19)
+
+Measured with a real sideways page of the purchase book (9 items) and one
+synthetic bill, on a day when `gemini-3.5-flash-lite` was often overloaded.
+The sample is small.
+
+| Setting | Result |
+|---------|--------|
+| Sideways photo, as before | wrong in all 4 readings that answered: "Hốt rác" read as "Hột vịt", amounts on the wrong rows, once an invented "CK" |
+| Same photo turned upright | every amount right, with both models |
+| Three directions in the reading request | amounts right, names worse and slower |
+| Four small copies on one sheet, "which is upright?" | right when asked per photo; often wrong with two photos in one request |
+| Lines as short strings | about 280 output tokens instead of 750 |
+| `gemini-3.5-flash-lite` | 2.7 to 13 s, about one request in four refused with 503 |
+| `gemini-3.1-flash-lite` | usually 1.5 to 3.6 s, once 9.9 s; no 503 |
+
+- For expenses, each photo is turned upright first, then read by
+  `gemini-3.1-flash-lite`. Final code, nine runs: all amounts
+  right; 2.8 to 5.1 s for one photo, 6.3 s for two, and once 11 s when both
+  models were slow. The name "Tiền gửi cá test mẫu" often lost "cá".
+- Each model has its own quota and stands in for the other when that one
+  refuses or is slow. This costs one small request more per photo.
+- Incomes keep `gemini-3.5-flash-lite` and are not turned: they were not
+  measured here.
+- `sharp` is now a direct dependency (Next.js already installed it).

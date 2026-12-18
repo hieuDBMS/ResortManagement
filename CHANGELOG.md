@@ -125,6 +125,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Expense receipts are read faster and more accurately, also from sideways
+  photos: the photo is turned upright first, and a second Gemini model takes
+  over when the first is slow or overloaded (FR-F19).
 - The dashboard, "Báo cáo thu chi", "Khoản thu", "Khoản chi" and the previous
   month or period load before they are clicked. Incomes and expenses need two
   requests instead of seven, and a stalled request is sent again instead of
@@ -157,6 +160,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A handwritten "CK 500K" on a receipt is a bank transfer and no longer
+  checked as a discount (FR-F19).
 - Finance totals left out the newest records when a period had more than 1000
   of them: Supabase returns at most 1000 rows per request. All are read now
   (FR-D05).

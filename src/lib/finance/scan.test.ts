@@ -265,17 +265,39 @@ describe("items of a scanned expense (FR-E06)", () => {
     ).not.toHaveProperty("items");
   });
 
-  it("asks for a unit for expenses only", () => {
+  it("asks for one short string per line of an expense (FR-F19)", () => {
     const line = (kind: "expense" | "income") =>
       scanSchema(kind, catalogs).properties.lines.items;
-    expect(line("expense").required).toContain("unit");
-    expect(line("expense").required).not.toContain("category");
-    expect(line("expense").required).toContain("amount");
-    expect(line("income").required).not.toContain("unit");
-    expect(line("income").required).not.toContain("amount");
-    for (const kind of ["expense", "income"] as const) {
-      expect(line(kind).required).toEqual(Object.keys(line(kind).properties));
-    }
+    expect(line("expense")).toEqual({ type: "string" });
+    expect(line("income").required).toContain("category");
+    expect(line("income").required).toEqual(
+      Object.keys(line("income").properties!),
+    );
+  });
+
+  it("reads the short lines, also with parts missing (FR-F19)", () => {
+    const { items, warnings } = scan({
+      printed_total: 0,
+      total_amount: 239_000,
+      lines: [
+        "Bánh canh|1|kg|24000|24000",
+        "Bánh mì||||20000",
+        "Cá|0,5|kg|100.000|50K",
+        "Cây|6|cây|32000|190000",
+        "Giảm giá||||-45000",
+        "|1|kg|5000|5000",
+        "Rau",
+      ],
+    });
+    expect(items).toMatchObject([
+      { name: "Bánh canh", quantity: 1, unit: "kg", unit_price: 24_000 },
+      { name: "Bánh mì", quantity: 1, unit: "", unit_price: 20_000 },
+      { name: "Cá", quantity: 0.5, unit: "kg", unit_price: 100_000 },
+      { name: "Cây", quantity: 6, unit: "cây" },
+      { name: "Giảm giá", quantity: 1, unit_price: -45_000 },
+      { name: "Rau", quantity: 1, unit_price: 0 },
+    ]);
+    expect(warnings).toEqual([]);
   });
 });
 
@@ -511,6 +533,8 @@ describe("normalizeScan: handwritten corrections (FR-F08)", () => {
     );
     expect(warningsFor(["giảm 10%"], 2_850_000)).not.toMatch(/không khớp giảm/);
     expect(warningsFor(["CK"], 3_000_000)).not.toMatch(/không khớp giảm/);
+    // A transfer of 500K, not a discount of 500K.
+    expect(warningsFor(["CK 500K"], 500_000)).not.toMatch(/không khớp giảm/);
   });
 
   it("warns about a handwritten deposit, which is not a discount (FR-F14)", () => {
@@ -636,7 +660,7 @@ describe("normalizeScan: one receipt, several income sources (FR-F09)", () => {
 
   it("leaves an unknown source for the person to pick", () => {
     const value = mixed();
-    value.lines[2].category = "";
+    Object.assign(value.lines[2], { category: "" });
     expect(scan(value).parts?.map((part) => part.category_id)).toEqual([
       "ic-room",
       "ic-fb",

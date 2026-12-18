@@ -84,8 +84,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to
   2000 px JPEG and sends it, or a PDF, to the `scanFinanceDocuments` Server
   Action (manager only, 4 MB, `serverActions.bodySizeLimit` 5 MB).
-  `scan-reader.ts` (server only) asks Gemini (`gemini-3.5-flash-lite`, or
-  `GEMINI_MODEL`; Interactions API with `store: false`, ADR 0004; structured
+  `scan-reader.ts` (server only) asks Gemini (`gemini-3.1-flash-lite` for
+  expenses, `gemini-3.5-flash-lite` for incomes, or `GEMINI_MODEL`; Interactions API with `store: false`, ADR 0004; structured
   JSON output whose enums are the active catalogue names) to read it;
   `scan.ts` checks every value (real date, amount range, names mapped to
   catalogue ids, lines against the total) and returns form defaults. The
@@ -94,9 +94,15 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   a handwritten discount as a line and warns with the notes and both totals.
   The app does not store the image. Needs `GEMINI_API_KEY` on the server.
 - **Saving Gemini quota** (FR-F13, ADR 0004): `scan-reader.ts` returns `stop`
-  for a limit, overload or bad key, and the queue then sends nothing more. Only
-  5xx answers are retried (twice). A group answer that does not match the files
+  for a limit, overload or bad key, and the queue then sends nothing more. A group answer that does not match the files
   is read again one by one. The browser remembers results per file until reload.
+- **Fast, accurate reading** (FR-F19, ADR 0004): for expenses,
+  `scan-upright.ts` shows the model four small copies of each photo, asks which
+  one is upright and turns the photo with `sharp`; if that fails the photo is
+  read as it is. Expense lines come back as short strings
+  ("Giá hẹ|2|kg|14000|28000") that `scan.ts` parses. When a model refuses or
+  is silent for a few seconds, the other one is asked too and the first
+  reading wins. `gemini.ts` makes the calls.
 - **Restaurant bills** (FR-F11): `scan.ts` words the description of a scanned
   restaurant income itself (fixed text plus the dishes from the lines), so it
   does not depend on the model's summary.

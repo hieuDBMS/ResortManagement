@@ -93,7 +93,8 @@ src/
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
-                       # receipt scanning (scan.ts checks, scan-reader.ts calls Gemini),
+                       # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
+                       # scan-reader.ts reads, gemini.ts calls the API),
                        # report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
@@ -177,6 +178,7 @@ text label (`StatusBadge`), never colour alone.
   stands on its own, and the invoice tables were dropped.
 - A scanned receipt (FR-F08) only fills a form; the manager saves it.
   Handwriting on the receipt wins over print (amount, payment method).
+- "CK" on a receipt is a bank transfer, "TM" is cash; only "CK" with a percentage is a discount.
 - Several files picked together (FR-F10), or several receipts in one photo
   (FR-F14), are separate receipts, each checked and saved on its own; never save a batch without the manager's check.
 - A page of the handwritten purchase book (FR-F16) is one expense per day.

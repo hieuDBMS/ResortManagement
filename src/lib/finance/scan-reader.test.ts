@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  DEFAULT_SCAN_MODEL,
-  readReceipts,
-  SCAN_NOT_CONFIGURED,
-} from "@/lib/finance/scan-reader";
+import { DEFAULT_SCAN_MODEL, FAST_MODEL } from "@/lib/finance/gemini";
+import { readReceipts, SCAN_NOT_CONFIGURED } from "@/lib/finance/scan-reader";
 
 vi.mock("server-only", () => ({}));
 
@@ -63,7 +60,7 @@ describe("readReceipts", () => {
     expect(url).not.toContain("test-key");
     expect(init.headers["x-goog-api-key"]).toBe("test-key");
     const body = sentBody();
-    expect(body.model).toBe(DEFAULT_SCAN_MODEL);
+    expect(body.model).toBe(FAST_MODEL);
     expect(body.store).toBe(false);
     expect(body.input[0]).toEqual({
       type: "image",
@@ -83,6 +80,12 @@ describe("readReceipts", () => {
     fetchMock.mockResolvedValue(reply('{"receipts":[]}'));
     await readReceipts(args());
     expect(sentBody().model).toBe("gemini-4-hydrogen");
+  });
+
+  it("keeps the default model for incomes (FR-F19)", async () => {
+    fetchMock.mockResolvedValue(reply('{"receipts":[]}'));
+    await readReceipts({ ...args(), kind: "income" });
+    expect(sentBody().model).toBe(DEFAULT_SCAN_MODEL);
   });
 
   it("sends a PDF as a document", async () => {
@@ -173,17 +176,22 @@ describe("readReceipts", () => {
     });
   });
 
-  it("never repeats a request refused for quota, and says which limit", async () => {
+  it("asks each model only once when refused for quota, and says which limit", async () => {
     for (const [body, message] of [
       ['{"quotaId":"GenerateRequestsPerDayPerProject"}', /hôm nay/],
       ['{"quotaId":"GenerateRequestsPerMinutePerProject"}', /một phút/],
     ] as const) {
       fetchMock.mockReset();
-      fetchMock.mockResolvedValue(new Response(body, { status: 429 }));
+      fetchMock.mockImplementation(
+        async () => new Response(body, { status: 429 }),
+      );
       const result = await readReceipts(args());
       expect(result).toMatchObject({ stop: true });
       expect(result.error).toMatch(message);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const models = fetchMock.mock.calls.map(
+        ([, init]) => JSON.parse(init.body).model,
+      );
+      expect(models).toEqual([FAST_MODEL, DEFAULT_SCAN_MODEL]);
     }
   });
 
@@ -205,6 +213,46 @@ describe("readReceipts", () => {
       expect(await refused).toMatchObject({ stop: true });
       expect((await refused).error).toMatch(/quá tải/);
       expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks the other model at once when the main one is overloaded (FR-F19)", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+    fetchMock.mockResolvedValueOnce(reply('{"receipts":[{"file":1}]}'));
+    expect(await readReceipts(args())).toEqual({ data: [[{ file: 1 }]] });
+    const models = fetchMock.mock.calls.map(
+      ([, init]) => JSON.parse(init.body).model,
+    );
+    expect(models).toEqual([FAST_MODEL, DEFAULT_SCAN_MODEL]);
+  });
+
+  it("takes the first answer when the main model is silent (FR-F19)", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const helperReads of [true, false]) {
+        fetchMock.mockReset();
+        let answerMain: (response: Response) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+          new Promise<Response>((resolve) => (answerMain = resolve)),
+        );
+        fetchMock.mockResolvedValueOnce(
+          helperReads
+            ? reply('{"receipts":[{"file":1}]}')
+            : new Response("", { status: 429 }),
+        );
+        const read = readReceipts(args());
+        await vi.advanceTimersByTimeAsync(3_400);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(200);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        // A helper without quota does not end the wait for the main model.
+        if (!helperReads) answerMain(reply('{"receipts":[{"file":1}]}'));
+        expect(await read).toEqual({ data: [[{ file: 1 }]] });
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+      }
     } finally {
       vi.useRealTimers();
     }
