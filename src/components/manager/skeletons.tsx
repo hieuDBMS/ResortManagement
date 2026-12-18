@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Placeholders shaped like the content they stand for, so that a screen does
- * not jump when its data arrives. Use them as <Suspense> fallbacks.
+ * not jump when its data arrives. The grey blocks wait a moment before they
+ * appear, so a fast screen does not flash. Use them as <Suspense> fallbacks.
  */
 
 export function Skeleton({ className }: { className?: string }) {
@@ -13,7 +14,7 @@ export function Skeleton({ className }: { className?: string }) {
     <div
       aria-hidden
       className={cn(
-        "animate-pulse rounded-md bg-muted motion-reduce:animate-none",
+        "animate-skeleton rounded-md bg-muted motion-reduce:animate-none",
         className,
       )}
     />

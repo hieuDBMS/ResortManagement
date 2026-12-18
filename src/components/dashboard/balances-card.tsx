@@ -1,6 +1,7 @@
 import { prefetch } from "next/cache";
 
 import { CardLink } from "@/components/dashboard/card-link";
+import { RetryButton } from "@/components/manager/retry-button";
 import {
   Card,
   CardAction,
@@ -27,7 +28,10 @@ export async function BalancesCard() {
       </CardHeader>
       <CardContent>
         {balances.error ? (
-          <p className="text-sm text-muted-foreground">{balances.error}</p>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">{balances.error}</p>
+            <RetryButton />
+          </div>
         ) : (
           <table className="w-full text-sm">
             <thead className="text-xs text-muted-foreground">

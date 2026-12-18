@@ -36,6 +36,22 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* Placeholders: hidden for the first moment, then fade in and pulse. */
+  --animate-skeleton:
+    skeleton-in 200ms ease-out 120ms backwards,
+    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 320ms infinite;
+
+  @keyframes skeleton-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
 }
 
 :root {

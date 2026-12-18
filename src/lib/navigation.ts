@@ -17,14 +17,27 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type NavItem = { title: string; href: string; icon: LucideIcon };
+export type NavItem = {
+  title: string;
+  href: string;
+  icon: LucideIcon;
+  /** Load the screen's data ahead. Each one costs queries on every page load. */
+  eager?: boolean;
+};
 export type NavGroup = { title: string; items: NavItem[] };
 
 /** Sidebar of the manager console. Every href must be covered by PROTECTED_PREFIXES. */
 export const MANAGER_NAV: NavGroup[] = [
   {
     title: "Tổng quan",
-    items: [{ title: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }],
+    items: [
+      {
+        title: "Tổng quan",
+        href: "/dashboard",
+        icon: LayoutDashboard,
+        eager: true,
+      },
+    ],
   },
   {
     title: "Phòng & đặt phòng",
@@ -37,9 +50,24 @@ export const MANAGER_NAV: NavGroup[] = [
   {
     title: "Thu chi & quỹ",
     items: [
-      { title: "Báo cáo thu chi", href: "/finance/reports", icon: BarChart3 },
-      { title: "Khoản thu", href: "/finance/incomes", icon: ArrowDownLeft },
-      { title: "Khoản chi", href: "/finance/expenses", icon: ArrowUpRight },
+      {
+        title: "Báo cáo thu chi",
+        href: "/finance/reports",
+        icon: BarChart3,
+        eager: true,
+      },
+      {
+        title: "Khoản thu",
+        href: "/finance/incomes",
+        icon: ArrowDownLeft,
+        eager: true,
+      },
+      {
+        title: "Khoản chi",
+        href: "/finance/expenses",
+        icon: ArrowUpRight,
+        eager: true,
+      },
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
       { title: "Chuyển quỹ", href: "/finance/transfers", icon: ArrowLeftRight },
     ],

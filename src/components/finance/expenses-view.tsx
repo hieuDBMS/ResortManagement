@@ -21,6 +21,7 @@ import {
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { usePreload } from "@/components/manager/use-preload";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -66,6 +67,7 @@ export function ExpensesView({
   canEdit: boolean;
   defaultDate: string;
 }) {
+  usePreload(loadExpenseEditor, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
@@ -124,8 +126,8 @@ export function ExpensesView({
         {canEdit ? (
           <Button
             // Starts loading the form before the click.
-            onMouseEnter={() => void loadExpenseEditor()}
-            onFocus={() => void loadExpenseEditor()}
+            onMouseEnter={() => void loadExpenseEditor().catch(() => {})}
+            onFocus={() => void loadExpenseEditor().catch(() => {})}
             onClick={() =>
               setEditing({
                 expense_date: defaultDate,

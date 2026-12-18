@@ -16,6 +16,12 @@ export function ErrorPanel({
   useEffect(() => {
     console.error(error);
   }, [error]);
+  // Nothing typed is left to lose here, so try again as soon as it may work.
+  useEffect(() => {
+    const onOnline = () => retry();
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [retry]);
   const digest =
     error instanceof Error && "digest" in error ? String(error.digest) : "";
 

@@ -2,7 +2,14 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
-import { FINANCE_TAG, NOT_KEPT, SCREEN_LIFE } from "@/lib/cache";
+import { getCurrentUser } from "@/lib/auth";
+import {
+  CATALOG_LIFE,
+  CATALOG_TAG,
+  FINANCE_TAG,
+  NOT_KEPT,
+  SCREEN_LIFE,
+} from "@/lib/cache";
 import { monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
@@ -12,6 +19,7 @@ import {
   loadEntries,
   type Loaded,
 } from "@/lib/finance/queries";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -33,7 +41,30 @@ export async function getToday(): Promise<string> {
   return todayInResort();
 }
 
+/**
+ * Categories, departments, payment methods and accounts (names only, no
+ * balances), from the server's copy shared by all staff (ADR 0008).
+ */
 export async function getCatalogs() {
+  // The shared copy is read with the secret key: check the caller first.
+  // Redirects anyone who is not active staff, as the RLS policies would.
+  await getCurrentUser();
+  return process.env.SUPABASE_SECRET_KEY
+    ? readSharedCatalogs()
+    : readOwnCatalogs();
+}
+
+/** Never call this without checking the caller: it bypasses RLS. */
+async function readSharedCatalogs() {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+  const result = await loadCatalogs(createAdminClient()!);
+  cacheLife(result.error === null ? CATALOG_LIFE : NOT_KEPT);
+  return result;
+}
+
+/** Without a secret key: read with the user's own session, as before. */
+async function readOwnCatalogs() {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await loadCatalogs(await createClient());

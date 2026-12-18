@@ -1,6 +1,7 @@
 import { prefetch } from "next/cache";
 
 import { CardLink } from "@/components/dashboard/card-link";
+import { RetryButton } from "@/components/manager/retry-button";
 import {
   Card,
   CardAction,
@@ -31,6 +32,7 @@ export async function UnpaidExpensesCard() {
         </CardAction>
       </CardHeader>
       <CardContent>
+        {unpaid.error ? <RetryButton /> : null}
         <ul className="space-y-3 text-sm">
           {rows.slice(0, 5).map((e) => (
             <li key={e.id} className="flex items-start justify-between gap-3">

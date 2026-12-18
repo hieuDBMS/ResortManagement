@@ -145,7 +145,8 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-05 | No secrets are committed; configuration comes from environment variables.    | Done     | 2026-12-17 |
 | NFR-06 | The app can be deployed to Vercel with a hosted Supabase project by following a documented guide with pre-deploy checks ([deployment.md](deployment.md)). | Done | 2026-12-17 |
 | NFR-07 | "Xóa" deletes an income or expense for good (ADR 0005). Every insert, change and delete is written to an audit log, not shown on screen, with who, when and the old values. Numbers of deleted records are not reused. | Done | 2026-12-17 |
-| NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. A screen that fails offers to try again (ADR 0007). | Done | 2026-12-18 |
+| NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. The dashboard, report, incomes and expenses are loaded before they are clicked, and one stalled request does not hold up a screen. A screen that fails offers to try again (ADR 0007, ADR 0008). | Done | 2026-12-18 |
+| NFR-09 | An open screen stays current and survives a bad network: it loads its figures again when the user returns after a minute or the network comes back, keeping the old ones on screen meanwhile. The header shows a lost network. A save that fails because of the network keeps what was typed and is never sent twice by itself. A part that could not read its data has a "Thử lại" button (ADR 0009). | Done | 2026-12-18 |
 
 ## Change history
 
@@ -153,6 +154,8 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-18 | NFR-09 | Added: improve how data loads, for the best user experience. | hieuminh |
+| 2026-12-18 | NFR-08 | Changed: the whole web app, from sign-in to loading data, and above all incomes, expenses and the finance report, was still very slow. Main screens now load ahead, catalogues are shared, and stalled reads are sent again (ADR 0008). | hieuminh |
 | 2026-12-18 | FR-D05, FR-D06, FR-D07, FR-D08 | Redesign of the finance report, asked to be attractive, fast, smooth and easy to use. Changed FR-D05: any period, not only a month. Added FR-D06 to FR-D08. No extra permission for viewing or exporting. Left out of the plan: forecast, donut charts and a second axis (see report-redesign-plan.md). | hieuminh |
 | 2026-12-18 | NFR-08 | Added: the console rendered too slowly; make it fast, with proper loading states and code that is easy to extend and maintain. | hieuminh |
 | 2026-12-18 | FR-F18 | Added: cash is the default payment method. Incomes already worked this way. | hieuminh |

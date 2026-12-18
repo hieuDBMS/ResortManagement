@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Screens stay current: coming back to the tab after a minute, or getting the
+  network back, loads the figures again without hiding the old ones. The header
+  shows "Mất mạng". A save cut off by the network keeps what was typed,
+  figures that could not be read have a "Thử lại" button, and the month arrows
+  show that they are loading (NFR-09).
 - Redesigned "Báo cáo thu chi": see a month, quarter, year or any dates,
   compared with the previous period or last year. New are the running total
   against the other period, what stands out, the largest incomes and expenses,
@@ -120,6 +125,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The dashboard, "Báo cáo thu chi", "Khoản thu", "Khoản chi" and the previous
+  month or period load before they are clicked. Incomes and expenses need two
+  requests instead of seven, and a stalled request is sent again instead of
+  holding up the screen (NFR-08).
+- Vercel runs the app in Singapore, next to the database (NFR-06, NFR-08).
 - Faster console: connections to Supabase stay open, screens load their data
   in one step, and a screen seen in the last minute opens at once. Changes made
   by other people can take up to a minute to appear (NFR-08).

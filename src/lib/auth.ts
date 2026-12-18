@@ -53,6 +53,7 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 /** For Server Actions: the caller's client, or null if not a manager. Never cached. */
 export async function managerClient() {
   const supabase = await createClient();
-  const { data } = await supabase.rpc("is_manager");
+  // GET, not the default POST, so that a stalled check is sent again (ADR 0008).
+  const { data } = await supabase.rpc("is_manager", undefined, { get: true });
   return data === true ? supabase : null;
 }

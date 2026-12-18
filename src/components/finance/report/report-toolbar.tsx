@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition, type FormEvent } from "react";
 
-import { NavLink, NavPending } from "@/components/manager/nav-link";
+import { NavIcon, NavLink, NavPending } from "@/components/manager/nav-link";
 import { Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -107,11 +107,12 @@ export function ReportToolbar({
           {range.prev ? (
             <Button asChild variant="outline" size="icon">
               <NavLink
+                eager
                 href={href(range.prev)}
                 scroll={false}
                 aria-label="Kỳ trước"
               >
-                <ChevronLeft aria-hidden />
+                <NavIcon icon={ChevronLeft} />
               </NavLink>
             </Button>
           ) : null}
@@ -131,7 +132,7 @@ export function ReportToolbar({
                 scroll={false}
                 aria-label="Kỳ sau"
               >
-                <ChevronRight aria-hidden />
+                <NavIcon icon={ChevronRight} />
               </NavLink>
             </Button>
           ) : null}

@@ -151,7 +151,10 @@ that tests and previews never touch real guests and bookings.
    | `SUPABASE_SECRET_KEY` | production secret key, marked **Sensitive** | Production |
    | the same three names | values of the **test** project | Preview (and Development) |
 
-5. **Deploy**.
+5. The functions run in Singapore (`sin1`, set in `vercel.json`), next to the
+   database. If the Supabase project is in another region, change it there:
+   functions far from the database make every screen slow.
+6. **Deploy**.
 
 `NEXT_PUBLIC_*` values are built into the JavaScript bundle. After changing
 one, **redeploy** so that the change takes effect.

@@ -28,8 +28,11 @@ export async function createStaffAccount(
   formData: FormData,
 ): Promise<CreateStaffState> {
   const supabase = await createClient();
-  const { data: isManager, error: roleError } =
-    await supabase.rpc("is_manager");
+  const { data: isManager, error: roleError } = await supabase.rpc(
+    "is_manager",
+    undefined,
+    { get: true },
+  );
   if (roleError || isManager !== true) {
     return {
       message: isMissingSchema(roleError)
@@ -111,7 +114,9 @@ const NOT_PENDING: ReviewState = {
 async function findPendingSignUp(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const supabase = await createClient();
-  const { data: isManager } = await supabase.rpc("is_manager");
+  const { data: isManager } = await supabase.rpc("is_manager", undefined, {
+    get: true,
+  });
   if (isManager !== true || !id) return null;
 
   const { data: profile } = await supabase

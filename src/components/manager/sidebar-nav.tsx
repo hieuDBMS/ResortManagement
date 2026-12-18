@@ -41,12 +41,13 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
               {group.title}
             </p>
           ) : null}
-          {group.items.map(({ title, href, icon: Icon }) => {
+          {group.items.map(({ title, href, icon: Icon, eager }) => {
             const isActive = href === current;
             return (
               <NavLink
                 key={href}
                 href={href}
+                eager={eager && !isActive}
                 onClick={onNavigate}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(

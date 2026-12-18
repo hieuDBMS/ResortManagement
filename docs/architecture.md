@@ -74,6 +74,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.
   Each part of a screen has its own `<Suspense>` with a skeleton, and starts its
   reads together. Server-side clients share open connections (`supabase/fetch.ts`).
+  The finance catalogues are one server copy for all staff, stalled reads are
+  sent twice, and the main links load ahead (ADR 0008).
+- **Open screens** (NFR-09, ADR 0009): `LiveStatus` in the console header refreshes
+  the screen when the user or the network comes back, and shows a lost network.
+  Saves are never sent again automatically, as that could record money twice.
 - **Lists and forms**: `RecordEditor` is the shared side sheet with scanning;
   `IncomeEditor` and `ExpenseEditor` add their form and are loaded on demand.
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to

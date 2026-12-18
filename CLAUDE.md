@@ -79,14 +79,16 @@ src/
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
-                       # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel
+                       # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
+                       # LiveStatus (refresh on return, offline), RetryButton, usePreload
     dashboard/         # one file per card of the overview
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
   lib/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
-    cache.ts           # cache tag and lifetimes (ADR 0007)
+    cache.ts           # cache tags and lifetimes (ADR 0007, 0008)
+    connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
     domain.ts          # domain types and Vietnamese status labels
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
@@ -97,6 +99,7 @@ src/
     env.ts             # reads and validates public Supabase env vars
     supabase/
       fetch.ts         # fetch with open connections, for every server-side client
+      hedge.ts         # sends a stalled GET a second time (ADR 0008)
       client.ts        # Supabase client for Client Components
       server.ts        # Supabase client for Server Components / Actions / Route Handlers
       admin.ts         # secret-key client (server only): create auth users after a role check
@@ -147,9 +150,16 @@ text label (`StatusBadge`), never colour alone.
 - Screens read through `src/lib/finance/data.ts` (`"use cache: private"`), never
   `queries.ts` directly. Start independent reads with `Promise.all`. A finance
   write must call `updateTag(FINANCE_TAG)`. Never use plain `"use cache"` for
-  user data.
+  user data. Only the finance catalogues use it, after `getCurrentUser()`; a
+  write to them must call `updateTag(CATALOG_TAG)` (ADR 0008).
 - Wrap each part that loads in `<Suspense>` with a skeleton from
-  `manager/skeletons`; link to console screens with `NavLink`.
+  `manager/skeletons`; link to console screens with `NavLink`. Use its `eager` only for
+  screens opened all day: it runs their queries on every page load.
+- Call a read-only SQL function with `{ get: true }` so a stalled call is retried.
+- Never resend a Server Action automatically, and do not enable
+  `experimental.useOffline`: money could be saved twice (ADR 0009). Catch a failed
+  call (`useSubmit`) so the form stays. Check `serverReachable()` before a
+  `router.refresh()`. Use `usePreload` for forms loaded with `next/dynamic`.
 
 ## UI
 

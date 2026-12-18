@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
-import { NavLink, NavPending } from "@/components/manager/nav-link";
+import { NavIcon, NavLink, NavPending } from "@/components/manager/nav-link";
 import { Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import { parsePeriod, todayInResort } from "@/lib/finance/period";
@@ -21,8 +21,8 @@ export function PeriodNav({ basePath }: { basePath: string }) {
   return (
     <nav aria-label="Chọn tháng" className="flex items-center gap-1">
       <Button asChild variant="outline" size="icon">
-        <NavLink href={href(period.prev)} aria-label="Tháng trước">
-          <ChevronLeft aria-hidden />
+        <NavLink eager href={href(period.prev)} aria-label="Tháng trước">
+          <NavIcon icon={ChevronLeft} />
         </NavLink>
       </Button>
       <span
@@ -33,7 +33,7 @@ export function PeriodNav({ basePath }: { basePath: string }) {
       </span>
       <Button asChild variant="outline" size="icon">
         <NavLink href={href(period.next)} aria-label="Tháng sau">
-          <ChevronRight aria-hidden />
+          <NavIcon icon={ChevronRight} />
         </NavLink>
       </Button>
       {period.key !== today.slice(0, 7) ? (

@@ -2,6 +2,8 @@ import "server-only";
 
 import { Agent, fetch as undiciFetch } from "undici";
 
+import { hedged } from "@/lib/supabase/hedge";
+
 /**
  * Keeps idle connections to Supabase open for a minute. Node closes them
  * after 4 seconds by default, so nearly every click paid for new TCP and TLS
@@ -12,9 +14,11 @@ const agent = new Agent({
   keepAliveMaxTimeout: 120_000,
 });
 
-/** `fetch` for Supabase clients that run on the server. */
-export const supabaseFetch = ((input: string | URL, init?: RequestInit) =>
+const send = ((input: string | URL, init?: RequestInit) =>
   undiciFetch(input, {
     ...(init as Parameters<typeof undiciFetch>[1]),
     dispatcher: agent,
   })) as unknown as typeof fetch;
+
+/** `fetch` for Supabase clients that run on the server. */
+export const supabaseFetch = hedged(send);

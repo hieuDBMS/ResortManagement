@@ -1,5 +1,7 @@
+import { RetryButton } from "@/components/manager/retry-button";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -15,6 +17,9 @@ export function LoadError({ message }: { message: string }) {
         </CardTitle>
         <CardDescription>{message}</CardDescription>
       </CardHeader>
+      <CardContent>
+        <RetryButton />
+      </CardContent>
     </Card>
   );
 }

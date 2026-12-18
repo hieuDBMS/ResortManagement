@@ -20,6 +20,7 @@ import {
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { usePreload } from "@/components/manager/use-preload";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
@@ -52,6 +53,7 @@ export function IncomesView({
   /** Date for a new income: today, or the last day of a past month. */
   defaultDate: string;
 }) {
+  usePreload(loadIncomeEditor, canEdit);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
@@ -107,8 +109,8 @@ export function IncomesView({
         {canEdit ? (
           <Button
             // Starts loading the form before the click.
-            onMouseEnter={() => void loadIncomeEditor()}
-            onFocus={() => void loadIncomeEditor()}
+            onMouseEnter={() => void loadIncomeEditor().catch(() => {})}
+            onFocus={() => void loadIncomeEditor().catch(() => {})}
             onClick={() =>
               setEditing({
                 income_date: defaultDate,
