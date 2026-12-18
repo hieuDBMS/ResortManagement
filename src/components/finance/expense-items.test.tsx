@@ -19,8 +19,8 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
   saveExpense: (...args: unknown[]) => saveExpense(...args),
   deleteExpenses: vi.fn(),
 }));
-vi.mock("@/app/(manager)/finance/scan-action", () => ({
-  scanFinanceDocuments: vi.fn(),
+vi.mock("@/lib/finance/scan-client", () => ({
+  sendScan: vi.fn(),
 }));
 
 const catalogs: FinanceCatalogs = {

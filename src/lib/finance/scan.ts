@@ -244,7 +244,7 @@ export function scanPrompt(kind: ScanKind, today: string): string {
           // A purchase book filled in by hand, often several days a page (FR-F16).
           '- Sổ / bảng kê mua hàng kẻ bảng, điền bằng tay (cột ngày mua, tên mặt hàng, số lượng, đơn giá, tổng giá): MỖI NGÀY trong cột ngày là một chứng từ riêng, kể cả khi nằm chung một trang. Dòng để trống ngày thuộc ngày ghi gần nhất phía trên. Phải ghi đủ mọi ngày, kể cả ngày nằm sau dòng "Tổng" của ngày khác.',
           '- Với sổ này: lines là các dòng hàng viết tay của ngày đó, không ghi dòng "Tổng"; đơn giá viết tắt theo nghìn (14/1kg là 14000); total_amount là dòng "Tổng" của ngày đó, chép đúng như viết; ngày không có dòng "Tổng" thì cộng tổng giá các dòng của ngày. printed_total = 0. handwriting chỉ chép cột Ghi chú và chữ viết ngoài bảng (ví dụ "CK"); không chép ngày, tên hàng, số lượng, giá.',
-          "- Tên hàng viết tay thường là thực phẩm đi chợ (rau, củ, thịt, cá, gia vị, ví dụ: giá hẹ, hành tím, đậu phộng, trái thơm), nhưng cũng có đồ dùng và khoản chi khác (xăng, rác, in ấn, phí gửi hàng): đọc kỹ từng chữ và dấu để ra tên có nghĩa, không đổi thành món ăn khi chữ viết không phải vậy.",
+          "- Tên hàng viết tay thường là thực phẩm đi chợ (rau, củ, thịt, cá, gia vị, ví dụ: giá hẹ, hành tím, đậu phộng, trái thơm, bơ thực vật, sữa chua), nhưng cũng có đồ dùng và khoản chi khác (xăng, rác, in ấn, phí gửi hàng): đọc kỹ từng chữ và dấu để ra tên có nghĩa, không đổi thành món ăn khi chữ viết không phải vậy.",
         ]),
     "- warnings: ghi chú ngắn bằng tiếng Việt cho chỗ mờ hoặc bị che. Không cần so tổng các dòng với tổng tiền.",
     "Viết JSON gọn trên một dòng, không xuống dòng hay thụt lề.",
@@ -278,6 +278,23 @@ export type ScanResult = {
   parts?: ScanPart[];
   warnings: string[];
 };
+
+export type ScanState =
+  | { ok: true; data: ScanResult; message?: undefined }
+  | { ok?: false; data?: undefined; message: string };
+
+/**
+ * For each file sent, one state per receipt found in it (at least one), or a
+ * message when nothing could be read.
+ */
+export type ScanBatchState =
+  | { results: ScanState[][]; message?: undefined }
+  | {
+      results?: undefined;
+      message: string;
+      /** The next request would fail too: do not send more files. */
+      stop: boolean;
+    };
 
 const clean = (value: unknown, max = 200) =>
   typeof value === "string"
@@ -551,7 +568,10 @@ export function normalizeScan(
   const handwriting = Array.isArray(scan.handwriting)
     ? scan.handwriting
         .map((note) => clean(note, 60))
-        .filter(Boolean)
+        // The label of the total in the purchase book is not a note.
+        .filter(
+          (note) => note && !/^(?:tong|cong|tong cong)\s*:?$/.test(fold(note)),
+        )
         .slice(0, 5)
     : [];
   const printed = readAmount(scan.printed_total);

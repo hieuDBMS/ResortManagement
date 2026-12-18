@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { scanFinanceDocuments } from "@/app/(manager)/finance/scan-action";
 import {
   SCAN_GROUP,
   SCAN_MAX_BYTES,
   type ScanKind,
   type ScanResult,
 } from "@/lib/finance/scan";
+import { sendScan } from "@/lib/finance/scan-client";
 
 /** Most files in one batch; they are read a few at a time. */
 export const MAX_BATCH = 20;
@@ -356,34 +356,25 @@ async function read(
   formData.set("kind", kind);
   for (const i of send) formData.append("file", group[i].file);
   let stop: Change | undefined;
-  try {
-    const state = await scanFinanceDocuments(formData);
-    if (!state.results && state.stop) {
-      stop = { status: "failed", error: state.message, blocked: true };
-    }
-    send.forEach((i, n) => {
-      if (!state.results) {
-        changes[i] = [stop ?? { status: "failed", error: state.message }];
-        return;
-      }
-      const receipts = state.results[n];
-      changes[i] = receipts.map((one): Change =>
-        one.ok
-          ? { status: "ready", result: one.data }
-          : { status: "failed", error: one.message },
-      );
-      const read = receipts.flatMap((one) => (one.ok ? [one.data] : []));
-      // Kept only when complete, so that the rest can still be read again.
-      if (read.length === receipts.length) alreadyRead.set(keys[i], read);
-    });
-  } catch {
-    stop = {
-      status: "failed",
-      error: "Không gửi được ảnh. Kiểm tra mạng rồi thử lại.",
-      blocked: true,
-    };
-    for (const i of send) changes[i] = [stop];
+  const state = await sendScan(formData);
+  if (!state.results && state.stop) {
+    stop = { status: "failed", error: state.message, blocked: true };
   }
+  send.forEach((i, n) => {
+    if (!state.results) {
+      changes[i] = [stop ?? { status: "failed", error: state.message }];
+      return;
+    }
+    const receipts = state.results[n];
+    changes[i] = receipts.map((one): Change =>
+      one.ok
+        ? { status: "ready", result: one.data }
+        : { status: "failed", error: one.message },
+    );
+    const read = receipts.flatMap((one) => (one.ok ? [one.data] : []));
+    // Kept only when complete, so that the rest can still be read again.
+    if (read.length === receipts.length) alreadyRead.set(keys[i], read);
+  });
   for (const key of alreadyRead.keys()) {
     if (alreadyRead.size <= MAX_REMEMBERED) break;
     alreadyRead.delete(key);

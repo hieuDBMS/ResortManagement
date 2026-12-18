@@ -8,7 +8,7 @@ const deleteIncomes = vi.fn();
 vi.mock("@/app/(manager)/finance/actions", () => ({
   deleteIncomes: (...args: unknown[]) => deleteIncomes(...args),
 }));
-vi.mock("@/app/(manager)/finance/scan-action", () => ({}));
+vi.mock("@/lib/finance/scan-client", () => ({}));
 
 const catalogs: FinanceCatalogs = {
   incomeCategories: [{ id: "fb", name: "Nhà hàng" }],

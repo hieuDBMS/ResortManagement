@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { scanFinanceDocuments } from "@/app/(manager)/finance/scan-action";
+import { scanFinanceDocuments } from "@/lib/finance/scan-documents";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { fakeClient, fakeQuery, type FakeClient } from "@/test/fake-supabase";
 

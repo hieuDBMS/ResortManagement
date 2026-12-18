@@ -15,9 +15,14 @@ let offline = false;
 let perPhoto: Record<string, number> = {};
 /** File names of each request. */
 let requests: string[][] = [];
-vi.mock("@/app/(manager)/finance/scan-action", () => ({
-  scanFinanceDocuments: async (formData: FormData) => {
-    if (offline) throw new Error("offline");
+vi.mock("@/lib/finance/scan-client", () => ({
+  sendScan: async (formData: FormData) => {
+    if (offline) {
+      return {
+        message: "Không gửi được ảnh. Kiểm tra mạng rồi thử lại.",
+        stop: true,
+      };
+    }
     const files = formData.getAll("file") as File[];
     requests.push(files.map((file) => file.name));
     // One answer per file; an answer with "stop" is for the whole request.

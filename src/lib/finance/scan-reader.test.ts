@@ -258,6 +258,19 @@ describe("readReceipts", () => {
     }
   });
 
+  it("gives up after a while when no model ever answers (FR-F20)", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      const read = readReceipts(args());
+      await vi.advanceTimersByTimeAsync(42_000);
+      expect(await read).toMatchObject({ stop: true });
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not repeat a request that timed out", async () => {
     fetchMock.mockRejectedValueOnce(
       new DOMException("timed out", "TimeoutError"),

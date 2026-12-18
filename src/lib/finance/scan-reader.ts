@@ -21,7 +21,11 @@ import type { FinanceCatalogs } from "@/lib/finance/types";
  * (FR-F08, FR-F13, ADR 0004). Server only: the API key never reaches the browser.
  */
 
-const TIMEOUT_MS = 45_000;
+/** For one request to one model. */
+const TIMEOUT_MS = 35_000;
+
+/** For all tries together; the browser gives up a little later (FR-F20). */
+const DEADLINE_MS = 42_000;
 
 /** With no answer after this long, the other model is asked as well. */
 const STALL_MS = 3_500;
@@ -208,6 +212,7 @@ function firstAnswer(
     const finish = (result: ReadResult) => {
       done = true;
       clearTimeout(timer);
+      clearTimeout(deadline);
       others.abort();
       resolve(result);
     };
@@ -232,6 +237,10 @@ function firstAnswer(
         timer = setTimeout(start, RETRY_DELAY_MS);
       } else finish(main.result);
     };
+    const deadline = setTimeout(
+      () => finish(failed(SCAN_BUSY, true)),
+      DEADLINE_MS,
+    );
     void start();
   });
 }

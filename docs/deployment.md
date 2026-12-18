@@ -149,6 +149,7 @@ that tests and previews never touch real guests and bookings.
    | `NEXT_PUBLIC_SUPABASE_URL` | production project URL | Production |
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | production publishable key | Production |
    | `SUPABASE_SECRET_KEY` | production secret key, marked **Sensitive** | Production |
+   | `GEMINI_API_KEY` | Gemini key for reading receipts, marked **Sensitive** | Production |
    | the same three names | values of the **test** project | Preview (and Development) |
 
 5. The functions run in Singapore (`sin1`, set in `vercel.json`), next to the

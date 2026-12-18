@@ -1,4 +1,4 @@
-"use server";
+import "server-only";
 
 import { managerClient } from "@/lib/auth";
 import { NO_PERMISSION } from "@/lib/finance/errors";
@@ -11,29 +11,13 @@ import {
   SCAN_KINDS,
   SCAN_MAX_BYTES,
   SCAN_MEDIA_TYPES,
+  type ScanBatchState,
   type ScanKind,
   type ScanMediaType,
-  type ScanResult,
+  type ScanState,
 } from "@/lib/finance/scan";
 import { readReceipts, type ReceiptFile } from "@/lib/finance/scan-reader";
 import { uprightFiles } from "@/lib/finance/scan-upright";
-
-export type ScanState =
-  | { ok: true; data: ScanResult; message?: undefined }
-  | { ok?: false; data?: undefined; message: string };
-
-/**
- * For each file sent, one state per receipt found in it (at least one), or a
- * message when nothing could be read.
- */
-export type ScanBatchState =
-  | { results: ScanState[][]; message?: undefined }
-  | {
-      results?: undefined;
-      message: string;
-      /** The next request would fail too: do not send more files. */
-      stop: boolean;
-    };
 
 function checkFile(file: unknown): string | undefined {
   if (!(file instanceof File) || file.size === 0) {
@@ -84,7 +68,9 @@ export async function scanFinanceDocuments(
       })),
     );
     // The purchase book is wide, so its pages are often photographed sideways.
+    const started = Date.now();
     const files = kind === "expense" ? await uprightFiles(photos) : photos;
+    const turned = Date.now();
     const toStates = (receipts: unknown[]): ScanState[] => {
       const states = receipts.map((raw): ScanState => {
         const scan = normalizeScan(raw, kind, shared.catalogs, shared.today);
@@ -100,6 +86,10 @@ export async function scanFinanceDocuments(
     };
 
     const read = await readReceipts({ ...shared, files });
+    // Shows in the hosting logs where the time goes; nothing of the receipt.
+    console.info(
+      `scan: ${kind}, ${files.length} file(s), turn ${turned - started} ms, read ${Date.now() - turned} ms`,
+    );
     if (read.data) {
       answers.push(...read.data.map(toStates));
     } else if (read.stop) {

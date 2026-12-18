@@ -22,6 +22,9 @@ const GAP = 20;
 /** Longer than this and the photo is read as it is. */
 const TIMEOUT_MS = 8_000;
 
+/** For everything done to one photo here. */
+const LIMIT_MS = 10_000;
+
 /** With no answer after this long, the second model is asked as well. */
 const STALL_MS = 2_000;
 
@@ -108,6 +111,24 @@ async function findTurn(photo: Buffer, apiKey: string): Promise<number> {
   }
 }
 
+/** The photo turned upright, or the same file when it already is. */
+async function uprightPhoto(
+  file: ReceiptFile,
+  apiKey: string,
+): Promise<ReceiptFile> {
+  // Without an angle, rotate() applies the camera's orientation tag.
+  const photo = await sharp(Buffer.from(file.base64, "base64"))
+    .rotate()
+    .toBuffer();
+  const turn = await findTurn(photo, apiKey);
+  if (turn === 0) return file;
+  const turned = await sharp(photo)
+    .rotate(turn)
+    .jpeg({ quality: 88 })
+    .toBuffer();
+  return { mediaType: "image/jpeg", base64: turned.toString("base64") };
+}
+
 /**
  * The same files with sideways photos turned upright. PDFs stay as they are,
  * and so does a photo whose direction cannot be found: reading goes on.
@@ -120,22 +141,19 @@ export async function uprightFiles(
   return Promise.all(
     files.map(async (file): Promise<ReceiptFile> => {
       if (file.mediaType === "application/pdf") return file;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        // Without an angle, rotate() applies the camera's orientation tag.
-        const photo = await sharp(Buffer.from(file.base64, "base64"))
-          .rotate()
-          .toBuffer();
-        const turn = await findTurn(photo, apiKey);
-        if (turn === 0) return file;
-        const turned = await sharp(photo)
-          .rotate(turn)
-          .jpeg({ quality: 88 })
-          .toBuffer();
-        return { mediaType: "image/jpeg", base64: turned.toString("base64") };
+        // Covers the image work too, which has no time limit of its own.
+        const late = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("too slow")), LIMIT_MS);
+        });
+        return await Promise.race([uprightPhoto(file, apiKey), late]);
       } catch (error) {
         const reason = (error as Partial<Error> | null)?.message;
         console.error("uprightFiles:", reason);
         return file;
+      } finally {
+        clearTimeout(timer);
       }
     }),
   );

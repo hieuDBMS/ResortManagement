@@ -537,6 +537,18 @@ describe("normalizeScan: handwritten corrections (FR-F08)", () => {
     expect(warningsFor(["CK 500K"], 500_000)).not.toMatch(/không khớp giảm/);
   });
 
+  it("does not take the label of the total for a note (FR-F16)", () => {
+    const { data } = normalizeScan(
+      raw({ handwriting: ["Tổng", "Cộng:", "CK"] }),
+      "expense",
+      catalogs,
+      TODAY,
+    );
+    const text = data!.warnings.join(" ");
+    expect(text).toContain('"CK"');
+    expect(text).not.toMatch(/Tổng"|Cộng/);
+  });
+
   it("warns about a handwritten deposit, which is not a discount (FR-F14)", () => {
     const bill = (handwriting: string[]) =>
       normalizeScan(
