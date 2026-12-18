@@ -1,4 +1,5 @@
 import { isMissingSchema } from "@/lib/staff";
+import { isUnanswered } from "@/lib/supabase/unanswered";
 
 type DbError = {
   code?: string | null;
@@ -18,6 +19,10 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
 export const NO_PERMISSION =
   "Bạn không có quyền thực hiện thao tác này. Chỉ quản lý được thêm, sửa, xóa chứng từ thu chi.";
 
+/** The write may have gone through; doing it again is safe (ADR 0010). */
+const NO_ANSWER =
+  "Máy chủ dữ liệu không trả lời. Hãy thử lại; khoản đã lưu sẽ không bị ghi trùng.";
+
 export const FINANCE_SETUP_MESSAGE =
   "Database chưa có bảng thu chi: hãy chạy migration finance_core (npm run db:push). Xem docs/deployment.md.";
 
@@ -31,6 +36,7 @@ export const FINANCE_UPDATE_MESSAGE =
  */
 export function financeErrorMessage(error: DbError): string {
   if (!error) return "Không lưu được. Vui lòng thử lại.";
+  if (isUnanswered(error)) return NO_ANSWER;
   if (isMissingSchema(error)) return FINANCE_SETUP_MESSAGE;
   // A column of a newer migration: unknown to Postgres or to the API.
   if (error.code === "42703" || error.code === "PGRST204") {

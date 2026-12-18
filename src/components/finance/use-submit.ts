@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
 
 const OFFLINE =
   "Đang mất mạng nên chưa lưu. Nội dung vẫn còn đây, hãy lưu lại khi có mạng.";
-/** The request may have reached the server: never send it again by itself. */
+/** It may have been saved; the form's request id makes a second save safe (ADR 0010). */
 const NO_ANSWER =
-  "Mất kết nối khi đang lưu, chưa rõ đã lưu được chưa. Mở danh sách ở thẻ khác để kiểm tra trước khi lưu lại, tránh ghi trùng.";
+  "Mất kết nối khi đang lưu. Nội dung vẫn còn đây: hãy bấm lưu lại khi có mạng, khoản này sẽ không bị ghi trùng.";
 
 /**
  * Submits a form to a finance Server Action and keeps its result. Fields
@@ -22,6 +22,14 @@ export function useSubmit(
 ) {
   const [state, setState] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
+
+  // Closing the page now would leave the person unsure whether it was saved.
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [pending]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

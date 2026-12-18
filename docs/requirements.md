@@ -87,6 +87,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-F17 | The items bought are read from the photo of an expense and kept with their prices (FR-E06); the list of expenses shows their names under the description. Changed: they were a note in the description. | Should | Changed | 2026-12-18 |
 | FR-F18 | A new income or expense starts with cash ("Tiền mặt") as payment method and the cash fund as account. A receipt that names another method, or the manager, changes both. | Should | Done | 2026-12-18 |
 | FR-F19 | Reading an expense receipt is fast and accurate, also from a photo taken sideways or upside down: the photo is turned upright before it is read, and an overloaded or slow Gemini model is replaced by a second one. One page of the purchase book usually takes 3 to 5 seconds. Notes such as "CK" (bank transfer) and "TM" (cash) are used only when they are on the paper; "CK 500K" is a transfer, not a discount. | Must | Done | 2026-12-18 |
+| FR-F20 | Reading receipts always ends: within a minute the form shows the values or says what went wrong, so that the manager can try again or type. A stuck reading does not hold up saving or the rest of the screen. | Must | Done | 2026-12-18 |
 
 ### Expenses
 
@@ -148,6 +149,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-07 | "Xóa" deletes an income or expense for good (ADR 0005). Every insert, change and delete is written to an audit log, not shown on screen, with who, when and the old values. Numbers of deleted records are not reused. | Done | 2026-12-17 |
 | NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. The dashboard, report, incomes and expenses are loaded before they are clicked, and one stalled request does not hold up a screen. A screen that fails offers to try again (ADR 0007, ADR 0008). | Done | 2026-12-18 |
 | NFR-09 | An open screen stays current and survives a bad network: it loads its figures again when the user returns after a minute or the network comes back, keeping the old ones on screen meanwhile. The header shows a lost network. A save that fails because of the network keeps what was typed and is never sent twice by itself. A part that could not read its data has a "Thử lại" button (ADR 0009). | Done | 2026-12-18 |
+| NFR-10 | A slow network or server never leaves the user guessing, on phone, tablet or computer: a long wait is explained, loading data ends within about 10 seconds with the data or a "Thử lại" button, a new income or expense saved again after a lost answer is recorded once, what was typed survives a reload or a closed tab, and a page opened without a network shows the app's own page and comes back by itself (ADR 0010). | Done | 2026-12-18 |
 
 ## Change history
 
@@ -155,6 +157,8 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-18 | NFR-10 | Added: a slow network or slow data from the server must not hurt the experience on laptop, PC, tablet, iPad or phone, in every case. | hieuminh |
+| 2026-12-18 | FR-F20 | Added: on the website a photo was still being read after five minutes, without an answer. | hieuminh |
 | 2026-12-18 | FR-F19, FR-F13 | Added FR-F19, from a sideways photo of the purchase book: reading expenses was slow and not accurate enough. Confirmed that "CK" is a bank transfer and "TM" is cash. Changed FR-F13: speed and accuracy now come before the number of requests, for expenses. | hieuminh |
 | 2026-12-18 | NFR-09 | Added: improve how data loads, for the best user experience. | hieuminh |
 | 2026-12-18 | NFR-08 | Changed: the whole web app, from sign-in to loading data, and above all incomes, expenses and the finance report, was still very slow. Main screens now load ahead, catalogues are shared, and stalled reads are sent again (ADR 0008). | hieuminh |

@@ -10,6 +10,7 @@ import {
   FormMessage,
   MoneyInput,
   NativeSelect,
+  SlowNote,
 } from "@/components/finance/fields";
 import {
   IncomeParts,
@@ -21,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ScanPart } from "@/lib/finance/scan";
 import { parseVND } from "@/lib/format";
+import { newRequestId } from "@/lib/request-id";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 
 export type IncomeDefaults = Partial<
@@ -37,6 +39,8 @@ export type IncomeDefaults = Partial<
 > & {
   /** One receipt with several income sources (FR-F09). */
   parts?: ScanPart[];
+  /** Set by a draft, which may have been sent once already (ADR 0010). */
+  request_id?: string;
 };
 
 /**
@@ -53,6 +57,7 @@ export function IncomeForm({
   onDone: (state: FormState) => void;
 }) {
   const { state, pending, onSubmit, errors } = useSubmit(saveIncome, onDone);
+  const [requestId] = useState(() => defaults.request_id || newRequestId());
   const [methodId, setMethodId] = useState(defaults.payment_method_id ?? "");
   const [accountId, setAccountId] = useState(defaults.account_id ?? "");
   // The fields of an unsplit income, kept while it is split and back.
@@ -97,6 +102,7 @@ export function IncomeForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
+      <input type="hidden" name="request_id" value={requestId} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="income_date" label="Ngày thu" error={errors.income_date}>
@@ -216,6 +222,7 @@ export function IncomeForm({
       )}
 
       <FormMessage ok={state.ok} message={state.message} />
+      <SlowNote pending={pending} />
       <Button type="submit" className="w-full" disabled={pending}>
         {pending
           ? "Đang lưu..."

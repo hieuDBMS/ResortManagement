@@ -30,18 +30,25 @@ export type DraftItem = {
   discount: boolean;
 };
 
-export const toDraftItems = (items: ExpenseItem[]): DraftItem[] =>
-  items.map((item, key) => ({
+/** An item as the form sends it: null where nothing valid was typed yet. */
+export type SentItem = Omit<ExpenseItem, "quantity" | "unit_price"> & {
+  quantity: number | null;
+  unit_price: number | null;
+};
+
+export const toDraftItems = (items: SentItem[]): DraftItem[] =>
+  items.map(({ name, quantity, unit, unit_price }, key) => ({
     key,
-    name: item.name,
-    quantity: String(item.quantity).replace(".", ","),
-    unit: item.unit,
-    unit_price: Math.abs(item.unit_price),
+    name,
+    quantity: String(quantity ?? "").replace(".", ","),
+    unit,
+    unit_price: unit_price === null ? null : Math.abs(unit_price),
     // A price with decimals came from a line total.
-    amount: Number.isInteger(item.unit_price)
-      ? null
-      : Math.abs(itemAmount(item)),
-    discount: item.unit_price < 0,
+    amount:
+      unit_price === null || quantity === null || Number.isInteger(unit_price)
+        ? null
+        : Math.abs(itemAmount({ quantity, unit_price })),
+    discount: unit_price !== null && unit_price < 0,
   }));
 
 export const blankItem = (key = 0): DraftItem => ({
@@ -75,7 +82,7 @@ function readDraft(draft: DraftItem) {
 }
 
 /** What is sent on save; empty rows are left out, half-filled ones refused. */
-export const toSentItems = (drafts: DraftItem[]) =>
+export const toSentItems = (drafts: DraftItem[]): SentItem[] =>
   drafts.filter((item) => !isBlank(item)).map(readDraft);
 
 /** Line total, positive also for a discount; null while nothing is known. */

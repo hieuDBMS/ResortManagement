@@ -2,6 +2,7 @@
 
 import { useState, type ComponentProps } from "react";
 
+import { useSlow } from "@/components/manager/use-slow";
 import { Input } from "@/components/ui/input";
 import { groupDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -136,6 +137,17 @@ export function PriceInput({
         ₫
       </span>
     </div>
+  );
+}
+
+/** Says that a save still runs when it takes long, so nobody closes the page. */
+export function SlowNote({ pending }: { pending: boolean }) {
+  const slow = useSlow(pending, 6000);
+  if (!slow) return null;
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Mạng chậm, vẫn đang gửi. Xin đừng đóng trang.
+    </p>
   );
 }
 

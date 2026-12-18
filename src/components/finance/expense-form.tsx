@@ -8,6 +8,7 @@ import {
   ExpenseItemsEditor,
   toDraftItems,
   type DraftItem,
+  type SentItem,
 } from "@/components/finance/expense-items";
 import { saveExpense, type FormState } from "@/app/(manager)/finance/actions";
 import {
@@ -16,6 +17,7 @@ import {
   FormMessage,
   MoneyInput,
   NativeSelect,
+  SlowNote,
 } from "@/components/finance/fields";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,7 @@ import {
   type EditableExpenseStatus,
 } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
+import { newRequestId } from "@/lib/request-id";
 
 export type ExpenseDefaults = Partial<
   Pick<
@@ -37,11 +40,16 @@ export type ExpenseDefaults = Partial<
     | "supplier_name"
     | "description"
     | "amount"
-    | "items"
     | "account_id"
     | "payment_method_id"
   >
-> & { status?: ExpenseRow["status"] };
+> & {
+  status?: ExpenseRow["status"];
+  /** Items of a draft may be half-typed. */
+  items?: SentItem[];
+  /** Set by a draft, which may have been sent once already (ADR 0010). */
+  request_id?: string;
+};
 
 /**
  * Create or edit an expense (FR-E02, FR-E05): a list of items with prices that
@@ -57,6 +65,7 @@ export function ExpenseForm({
   onDone: (state: FormState) => void;
 }) {
   const { state, pending, onSubmit, errors } = useSubmit(saveExpense, onDone);
+  const [requestId] = useState(() => defaults.request_id || newRequestId());
   const [total, setTotal] = useState<number | null>(defaults.amount ?? null);
   const [items, setItems] = useState<DraftItem[]>(() =>
     defaults.items?.length ? toDraftItems(defaults.items) : [blankItem()],
@@ -84,6 +93,7 @@ export function ExpenseForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
+      <input type="hidden" name="request_id" value={requestId} />
 
       <div className="grid gap-4 sm:grid-cols-[11rem_1fr]">
         <Field id="expense_date" label="Ngày chi" error={errors.expense_date}>
@@ -243,6 +253,7 @@ export function ExpenseForm({
       </div>
 
       <FormMessage ok={state.ok} message={state.message} />
+      <SlowNote pending={pending} />
       <Button type="submit" className="w-full" disabled={pending || unsettled}>
         {pending
           ? "Đang lưu..."

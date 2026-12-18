@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 
 import { NavLink, NavPending } from "@/components/manager/nav-link";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
@@ -11,7 +11,13 @@ const ALL_HREFS = MANAGER_NAV.flatMap((group) =>
   group.items.map((item) => item.href),
 );
 
-type Props = { onNavigate?: () => void };
+type Props = {
+  /**
+   * The new screen is there. Not called on the click: on a slow network the
+   * phone menu would close over the old screen, hiding the link's spinner.
+   */
+  onNavigate?: () => void;
+};
 
 /**
  * The console menu. The current path is only known at request time (dynamic
@@ -27,7 +33,14 @@ export function SidebarNav(props: Props) {
 }
 
 function ActiveSidebarNav(props: Props) {
+  const { onNavigate } = props;
   const pathname = usePathname();
+  const shown = useRef(pathname);
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    onNavigate?.();
+  }, [pathname, onNavigate]);
   return <NavLinks {...props} current={activeHref(pathname, ALL_HREFS)} />;
 }
 
@@ -48,7 +61,7 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
                 key={href}
                 href={href}
                 eager={eager && !isActive}
-                onClick={onNavigate}
+                onClick={isActive ? onNavigate : undefined}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",

@@ -72,7 +72,7 @@ describe("saveIncome (FR-F03)", () => {
       message: "Đã ghi khoản thu.",
     });
     expect(server.from).toHaveBeenCalledWith("incomes");
-    expect(argOf(insert, "insert")).toMatchObject({ amount: 1_000_000 });
+    expect(argOf(insert, "insert")).toMatchObject([{ amount: 1_000_000 }]);
   });
 
   it("updates only a record that is not cancelled", async () => {
@@ -173,12 +173,14 @@ describe("expenses (FR-E02, FR-E04, FR-E05)", () => {
     );
 
     expect(state.message).toBe("Đã tạo khoản chi.");
-    expect(argOf(insert, "insert")).toMatchObject({
-      status: "paid",
-      amount: 3_920_000,
-      supplier_name: null,
-      account_id: ID2,
-    });
+    expect(argOf(insert, "insert")).toMatchObject([
+      {
+        status: "paid",
+        amount: 3_920_000,
+        supplier_name: null,
+        account_id: ID2,
+      },
+    ]);
   });
 
   it("saves the items with the expense, and clears them for a total only (FR-E06)", async () => {
@@ -199,7 +201,7 @@ describe("expenses (FR-E02, FR-E04, FR-E05)", () => {
     await saveExpense(form({ ...values, items: JSON.stringify(items) }));
     await saveExpense(form({ ...values, id: ID, amount: "40.000" }));
 
-    expect(argOf(insert, "insert")).toMatchObject({ amount: 40_000, items });
+    expect(argOf(insert, "insert")).toMatchObject([{ amount: 40_000, items }]);
     expect(argOf(update, "update")).toMatchObject({
       amount: 40_000,
       items: [],
@@ -235,5 +237,73 @@ describe("saveIncome with several sources (FR-F09)", () => {
     );
     expect(state.errors?.parts).toMatch(/Khoản 2/);
     expect(server.from).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving again after a lost answer (NFR-10)", () => {
+  const duplicate = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "incomes_pkey"',
+  };
+  const again = { ...income, request_id: ID };
+  const saved = {
+    id: ID,
+    number: "PT-1",
+    income_date: income.income_date,
+    category_id: ID,
+    amount: 1_000_000,
+    payment_method_id: ID,
+    account_id: ID2,
+    description: income.description,
+  };
+
+  it("uses the form's id for the new record", async () => {
+    const insert = fakeQuery({ data: [{ id: ID }] });
+    server = fakeClient({ isManager: true, queries: [insert] });
+    await saveIncome(form(again));
+    expect(argOf(insert, "insert")).toMatchObject([{ id: ID }]);
+  });
+
+  it("counts a record that is already there as saved", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ error: duplicate }), fakeQuery({ data: [saved] })],
+    });
+    expect(await saveIncome(form(again))).toEqual({
+      ok: true,
+      id: ID,
+      message: "Đã ghi khoản thu.",
+    });
+    expect(updateTag).toHaveBeenCalled();
+  });
+
+  it("says so when the form was changed after the first save", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ error: duplicate }), fakeQuery({ data: [saved] })],
+    });
+    const state = await saveIncome(form({ ...again, amount: "2.000.000" }));
+    expect(state.ok).toBeUndefined();
+    expect(state.message).toMatch(/đã được lưu ở lần bấm trước/);
+  });
+
+  it("gives every part of a split receipt its own fixed id", async () => {
+    const insert = fakeQuery({ data: [{ id: ID }] });
+    server = fakeClient({ isManager: true, queries: [insert] });
+    const part = { category_id: ID, amount: 1000, description: "Phòng" };
+    await saveIncome(form({ ...again, parts: JSON.stringify([part, part]) }));
+    expect(argOf(insert, "insert")).toMatchObject([
+      { id: ID },
+      { id: ID.replace(/40$/, "41") },
+    ]);
+  });
+
+  it("does not call a database that is silent a missing permission", async () => {
+    server = fakeClient();
+    server.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "", message: "TypeError: fetch failed" },
+    } as never);
+    await expect(saveIncome(form(income))).rejects.toThrow("fetch failed");
   });
 });

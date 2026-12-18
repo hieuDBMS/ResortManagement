@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
-import { FormMessage } from "@/components/finance/fields";
+import { FormMessage, SlowNote } from "@/components/finance/fields";
 import type { Column } from "@/components/manager/data-table";
 import { Button } from "@/components/ui/button";
 import {
@@ -116,6 +116,10 @@ export function DeleteDialog({
   const one = rows.length === 1 ? rows[0] : undefined;
 
   function confirm() {
+    if (!navigator.onLine) {
+      setError("Đang mất mạng nên chưa xóa. Hãy thử lại khi có mạng.");
+      return;
+    }
     setError(undefined);
     startTransition(async () => {
       try {
@@ -144,6 +148,7 @@ export function DeleteDialog({
           </DialogDescription>
         </DialogHeader>
         <FormMessage message={error} />
+        <SlowNote pending={pending} />
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={onClose}>
             Quay lại

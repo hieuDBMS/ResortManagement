@@ -48,10 +48,17 @@ export async function serverReachable(): Promise<boolean> {
   }
 }
 
-/** True when the user asked the browser to use less data. */
+/**
+ * True when screens should not be loaded ahead: the user asked the browser to
+ * use less data, or the connection is so slow that loading ahead would hold up
+ * the screen being opened. Safari and Firefox do not tell; they count as fast.
+ */
 export function savesData(): boolean {
   const { connection } = navigator as Navigator & {
-    connection?: { saveData?: boolean };
+    connection?: { saveData?: boolean; effectiveType?: string };
   };
-  return connection?.saveData === true;
+  return (
+    connection?.saveData === true ||
+    ["slow-2g", "2g", "3g"].includes(connection?.effectiveType ?? "")
+  );
 }

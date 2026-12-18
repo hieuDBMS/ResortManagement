@@ -1,0 +1,107 @@
+import type { ScanKind, ScanPart } from "@/lib/finance/scan";
+import { parseVND } from "@/lib/format";
+
+/**
+ * What was typed in a new income or expense and not saved yet (NFR-10). Phones
+ * close a background tab to free memory, for example while the camera is open,
+ * and a bad connection makes people reload. Kept in sessionStorage: only this
+ * tab can read it, and it is gone when the tab is closed for good.
+ */
+export type Draft = { savedAt: number; fields: Record<string, string> };
+
+const KEY = "finance-draft:";
+const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/** Storage can be full, or switched off in a private window: work without. */
+function tryStorage<T>(run: (storage: Storage) => T): T | null {
+  try {
+    return run(window.sessionStorage);
+  } catch {
+    return null;
+  }
+}
+
+export function readDraft(kind: ScanKind): Draft | null {
+  return tryStorage((storage) => {
+    const draft = JSON.parse(
+      storage.getItem(KEY + kind) ?? "null",
+    ) as Draft | null;
+    return draft?.fields && Date.now() - draft.savedAt < MAX_AGE_MS
+      ? draft
+      : null;
+  });
+}
+
+export function writeDraft(kind: ScanKind, form: HTMLFormElement) {
+  const fields: Record<string, string> = {};
+  new FormData(form).forEach((value, name) => {
+    if (typeof value === "string") fields[name] = value;
+  });
+  const draft: Draft = { savedAt: Date.now(), fields };
+  tryStorage((storage) => storage.setItem(KEY + kind, JSON.stringify(draft)));
+}
+
+export function clearDraft(kind: ScanKind) {
+  tryStorage((storage) => storage.removeItem(KEY + kind));
+}
+
+/** For the sign-in page: the next person must not see the last one's draft. */
+export function clearAllDrafts() {
+  clearDraft("income");
+  clearDraft("expense");
+}
+
+type Row = Record<string, unknown>;
+
+function readList(json: string | undefined): Row[] | undefined {
+  if (json === undefined) return undefined;
+  try {
+    const list: unknown = JSON.parse(json);
+    return Array.isArray(list) ? (list as Row[]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const numberOrNull = (value: unknown) =>
+  typeof value === "number" ? value : null;
+
+/** Values every form has; the request id keeps a second save safe (ADR 0010). */
+const shared = ({ fields }: Draft) => ({
+  request_id: fields.request_id,
+  amount: parseVND(fields.amount ?? "") || undefined,
+  description: fields.description,
+  category_id: fields.category_id,
+  payment_method_id: fields.payment_method_id,
+  account_id: fields.account_id,
+});
+
+export function incomeFieldsFromDraft(draft: Draft) {
+  return {
+    ...shared(draft),
+    income_date: draft.fields.income_date,
+    parts: readList(draft.fields.parts)?.map((part): ScanPart => ({
+      category_id: String(part.category_id ?? ""),
+      amount: numberOrNull(part.amount) ?? 0,
+      description: String(part.description ?? ""),
+    })),
+  };
+}
+
+export function expenseFieldsFromDraft(draft: Draft) {
+  const { fields } = draft;
+  return {
+    ...shared(draft),
+    expense_date: fields.expense_date,
+    department_id: fields.department_id,
+    supplier_name: fields.supplier_name,
+    status: fields.status === "draft" ? ("draft" as const) : ("paid" as const),
+    // Half-typed items come back half-typed, not as a price of 0.
+    items: readList(fields.items)?.map((item) => ({
+      name: String(item.name ?? ""),
+      quantity: numberOrNull(item.quantity),
+      unit: String(item.unit ?? ""),
+      unit_price: numberOrNull(item.unit_price),
+    })),
+  };
+}

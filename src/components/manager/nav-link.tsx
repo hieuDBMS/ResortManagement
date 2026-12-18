@@ -15,7 +15,8 @@ const EAGER_DELAY_MS = 800;
  * loading its data, so most screens are ready when the click lands. Loading
  * the data of every link in the sidebar up front would cost far more queries;
  * `eager` does it for the few screens people open all day, once this screen
- * has had a moment to load its own data, unless the browser is saving data.
+ * has had a moment to load its own data, unless the connection is slow or
+ * the browser is saving data.
  */
 export function NavLink({
   eager = false,

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { signUp, type SignUpState } from "@/app/login/actions";
+import { useOfflineGuard } from "@/components/offline-guard";
 import { errorProps, Field, RoleSelect } from "@/components/staff-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,8 @@ export function SignUpForm() {
     {},
   );
 
+  const { guard, offlineMessage } = useOfflineGuard();
+
   if (state.ok) {
     return (
       <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
@@ -25,9 +28,10 @@ export function SignUpForm() {
 
   const values = state.values ?? {};
   const errors = state.errors ?? {};
+  const message = offlineMessage ?? state.message;
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={guard} className="space-y-4">
       <Field id="su-full_name" label="Họ tên" error={errors.full_name}>
         <Input
           id="su-full_name"
@@ -97,9 +101,9 @@ export function SignUpForm() {
         />
       </Field>
 
-      {state.message ? (
+      {message ? (
         <p role="alert" className="text-sm text-destructive">
-          {state.message}
+          {message}
         </p>
       ) : null}
 

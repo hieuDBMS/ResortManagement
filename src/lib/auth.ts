@@ -1,11 +1,13 @@
 import "server-only";
 
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { SCREEN_LIFE } from "@/lib/cache";
 import type { UserRole } from "@/lib/domain";
 import { accountStatus } from "@/lib/staff";
+import { isUnanswered } from "@/lib/supabase/unanswered";
 import { createClient } from "@/lib/supabase/server";
 
 export type CurrentUser = {
@@ -26,7 +28,11 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   cacheLife(SCREEN_LIFE);
 
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const { data, error: authError } = await supabase.auth.getClaims();
+  // No answer is not the same as signed out: show "Thử lại", not the sign-in.
+  if (isAuthRetryableFetchError(authError)) {
+    throw new Error(`Cannot check the session: ${authError.message}`);
+  }
   const claims = data?.claims;
   if (!claims) redirect("/login");
 
@@ -50,10 +56,19 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   };
 }
 
-/** For Server Actions: the caller's client, or null if not a manager. Never cached. */
+/**
+ * For Server Actions: the caller's client, or null if not a manager. Never
+ * cached. Throws when the database does not answer, so that a bad network is
+ * not reported as a missing permission.
+ */
 export async function managerClient() {
   const supabase = await createClient();
   // GET, not the default POST, so that a stalled check is sent again (ADR 0008).
-  const { data } = await supabase.rpc("is_manager", undefined, { get: true });
+  const { data, error } = await supabase.rpc("is_manager", undefined, {
+    get: true,
+  });
+  if (isUnanswered(error)) {
+    throw new Error(`Cannot check the role: ${error?.message}`);
+  }
   return data === true ? supabase : null;
 }

@@ -10,7 +10,9 @@ const rows = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: String(i), amount: "1000" }));
 
 /** Client that answers one page per request, as PostgREST does. */
-function client(pages: Array<{ rows: number; error?: { message: string } }>) {
+function client(
+  pages: Array<{ rows: number; error?: { code?: string; message: string } }>,
+) {
   const count = pages.reduce((sum, page) => sum + page.rows, 0);
   const queries = pages.map((page) =>
     fakeQuery({
@@ -59,7 +61,7 @@ describe("reading more rows than one request returns", () => {
   it("fails as a whole when one page fails", async () => {
     const fake = client([
       { rows: 1000 },
-      { rows: 10, error: { message: "timeout" } },
+      { rows: 10, error: { code: "57014", message: "timeout" } },
     ]);
     const result = await load(fake);
     expect(result.data).toBeNull();

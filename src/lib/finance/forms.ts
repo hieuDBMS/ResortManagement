@@ -27,6 +27,24 @@ const optionalId = (formData: FormData, name: string) => {
   return UUID.test(value) ? value : null;
 };
 
+/**
+ * The id that the form chose for a new record (ADR 0010). Saving the same
+ * form again sends the same id, so the database refuses a second copy.
+ */
+export const requestIdOf = (formData: FormData) =>
+  optionalId(formData, "request_id");
+
+/** One id per record of the same form, always the same for the same request. */
+export function recordIds(requestId: string, count: number): string[] {
+  const start = parseInt(requestId.slice(-8), 16);
+  return Array.from(
+    { length: count },
+    (_, i) =>
+      requestId.slice(0, -8) +
+      ((start + i) % 2 ** 32).toString(16).padStart(8, "0"),
+  );
+}
+
 function readAmount(value: string): number | null {
   const amount = parseVND(value);
   return amount !== null && amount > 0 && amount <= MAX_AMOUNT ? amount : null;

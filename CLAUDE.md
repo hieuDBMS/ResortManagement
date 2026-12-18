@@ -89,13 +89,15 @@ src/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
     cache.ts           # cache tags and lifetimes (ADR 0007, 0008)
     connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
+    request-id.ts      # id a form chooses for a new record (ADR 0010)
     domain.ts          # domain types and Vietnamese status labels
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
-                       # scan-reader.ts reads, gemini.ts calls the API),
-                       # report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts)
+                       # scan-reader.ts reads, gemini.ts calls the API,
+                       # scan-client.ts sends, scan-documents.ts answers),
+                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -109,6 +111,7 @@ src/
     utils.ts           # cn() class-name helper
   proxy.ts             # Next.js proxy (formerly "middleware")
   types/database.ts    # generated Supabase types (npm run db:types)
+public/                # sw.js and offline.html: the page shown without a network
 scripts/               # admin scripts (create-user.mjs)
 supabase/              # Supabase CLI config, migrations, seed
 docs/                  # requirements, architecture, deployment, plans (plan.md, database-plan.md), ADRs
@@ -147,7 +150,8 @@ text label (`StatusBadge`), never colour alone.
   `cacheComponents` is enabled. Read the docs in `node_modules/next/dist/docs/`
   before using an API you are unsure about.
 - Prefer Server Components; add `"use client"` only where interactivity needs it.
-- Use Server Actions for mutations.
+- Use Server Actions for mutations. Slow reads such as receipt scanning go through a
+  route handler with a time limit (`sendScan`, FR-F20): Server Actions run one by one.
 - Screens read through `src/lib/finance/data.ts` (`"use cache: private"`), never
   `queries.ts` directly. Start independent reads with `Promise.all`. A finance
   write must call `updateTag(FINANCE_TAG)`. Never use plain `"use cache"` for
@@ -157,8 +161,11 @@ text label (`StatusBadge`), never colour alone.
   `manager/skeletons`; link to console screens with `NavLink`. Use its `eager` only for
   screens opened all day: it runs their queries on every page load.
 - Call a read-only SQL function with `{ get: true }` so a stalled call is retried.
+- Wrap placeholders in `Loading` (explains a long wait). Insert money records through
+  `insertOnce` with the form's `request_id`; tell "no answer" from "refused" with
+  `isUnanswered`. Use `useOfflineGuard` on a form with `action={...}` (ADR 0010).
 - Never resend a Server Action automatically, and do not enable
-  `experimental.useOffline`: money could be saved twice (ADR 0009). Catch a failed
+  `experimental.useOffline`: the manager must see what happens to money (ADR 0009, 0010). Catch a failed
   call (`useSubmit`) so the form stays. Check `serverReachable()` before a
   `router.refresh()`. Use `usePreload` for forms loaded with `next/dynamic`.
 

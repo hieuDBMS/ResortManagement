@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseEnv } from "@/lib/env";
@@ -54,10 +55,13 @@ export async function updateSession(request: NextRequest) {
 
   // Do not run code between createServerClient and getClaims(): it verifies
   // the JWT and refreshes the session if needed.
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
   const user = data?.claims;
+  // Supabase did not answer: that does not mean signed out. The screen itself
+  // checks again and offers to try again (NFR-10).
+  const unknown = isAuthRetryableFetchError(error);
 
-  if (!user && isProtectedPath(request.nextUrl.pathname)) {
+  if (!user && !unknown && isProtectedPath(request.nextUrl.pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", request.nextUrl.pathname);

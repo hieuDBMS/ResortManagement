@@ -7,6 +7,7 @@ import {
   createStaffAccount,
   type CreateStaffState,
 } from "@/app/(manager)/staff/actions";
+import { useOfflineGuard } from "@/components/offline-guard";
 import { errorProps, Field, RoleSelect } from "@/components/staff-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,12 +52,16 @@ function CreateStaffForm() {
   );
   const values = state.values ?? {};
   const errors = state.errors ?? {};
+  const { guard, offlineMessage } = useOfflineGuard();
+  const ok = state.ok && !offlineMessage;
+  const message = offlineMessage ?? state.message;
 
   return (
     // A new key after each success clears the fields for the next account.
     <form
       key={state.ok ? state.message : "form"}
       action={action}
+      onSubmit={guard}
       className="space-y-4 px-4 pb-4"
     >
       <Field id="full_name" label="Họ tên" error={errors.full_name}>
@@ -113,14 +118,14 @@ function CreateStaffForm() {
         />
       </Field>
 
-      {state.message ? (
+      {message ? (
         <p
-          role={state.ok ? "status" : "alert"}
+          role={ok ? "status" : "alert"}
           className={
-            state.ok ? "text-sm text-foreground" : "text-sm text-destructive"
+            ok ? "text-sm text-foreground" : "text-sm text-destructive"
           }
         >
-          {state.message}
+          {message}
         </p>
       ) : null}
 

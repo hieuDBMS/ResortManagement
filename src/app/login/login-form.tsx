@@ -1,11 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
 import { signIn, type SignInState } from "@/app/login/actions";
+import { useOfflineGuard } from "@/components/offline-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { clearAllDrafts } from "@/lib/finance/drafts";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<SignInState, FormData>(
@@ -13,8 +15,12 @@ export function LoginForm() {
     {},
   );
 
+  const { guard, offlineMessage } = useOfflineGuard();
+  const error = offlineMessage ?? state.error;
+  useEffect(clearAllDrafts, []);
+
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={guard} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input
@@ -36,9 +42,9 @@ export function LoginForm() {
           required
         />
       </div>
-      {state.error ? (
+      {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {error}
         </p>
       ) : null}
       <Button type="submit" className="w-full" disabled={pending}>

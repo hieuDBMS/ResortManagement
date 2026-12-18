@@ -41,6 +41,16 @@
     skeleton-in 200ms ease-out 120ms backwards,
     pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 320ms infinite;
 
+  /* "Mạng chậm": only after the placeholders have been there for a while. */
+  --animate-slow-note: slow-note-in 200ms ease-out 5s backwards;
+
+  @keyframes slow-note-in {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
   @keyframes skeleton-in {
     from {
       opacity: 0;

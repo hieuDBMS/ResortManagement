@@ -28,7 +28,7 @@ describe("useSubmit without a network (NFR-09)", () => {
     const action = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     render(<Form action={action} />);
     typeAndSave();
-    expect(await screen.findByText(/chưa rõ đã lưu/)).toBeInTheDocument();
+    expect(await screen.findByText(/không bị ghi trùng/)).toBeInTheDocument();
     expect(screen.getByLabelText("Diễn giải")).toHaveValue("Tiền phòng 101");
     expect(action).toHaveBeenCalledTimes(1);
   });

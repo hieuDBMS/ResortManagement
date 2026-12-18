@@ -79,11 +79,18 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Open screens** (NFR-09, ADR 0009): `LiveStatus` in the console header refreshes
   the screen when the user or the network comes back, and shows a lost network.
   Saves are never sent again automatically, as that could record money twice.
+- **Slow networks** (NFR-10, ADR 0010): reads give up after 10 s (`supabase/hedge.ts`),
+  `Loading` explains a long wait, `useDraft` keeps a new record until it is
+  saved, and its `request_id` becomes the record's id, so `insertOnce` cannot
+  record it twice. `public/sw.js` only shows `offline.html` for a failed page load.
 - **Lists and forms**: `RecordEditor` is the shared side sheet with scanning;
   `IncomeEditor` and `ExpenseEditor` add their form and are loaded on demand.
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to
-  2000 px JPEG and sends it, or a PDF, to the `scanFinanceDocuments` Server
-  Action (manager only, 4 MB, `serverActions.bodySizeLimit` 5 MB).
+  2000 px JPEG and `sendScan` posts it, or a PDF, to the route
+  `/finance/scan` (`scanFinanceDocuments`: manager only, 4 MB). It is a route
+  and not a Server Action because Next.js runs Server Actions one after
+  another and they cannot be given up on (FR-F20). Limits: 10 s for turning a
+  photo, 42 s for reading, 55 s in the browser, 60 s `maxDuration`.
   `scan-reader.ts` (server only) asks Gemini (`gemini-3.1-flash-lite` for
   expenses, `gemini-3.5-flash-lite` for incomes, or `GEMINI_MODEL`; Interactions API with `store: false`, ADR 0004; structured
   JSON output whose enums are the active catalogue names) to read it;
@@ -109,7 +116,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Room charges** (FR-F15): the model copies the room from the "Bàn" line and
   `scan.ts` puts it first in the description of the room income only.
 - **Several receipts at once** (FR-F10): `useScanQueue` (client) keeps the
-  picked files and calls `scanFinanceDocuments` with up to
+  picked files and calls `sendScan` with up to
   `SCAN_GROUP` (3) photos that fit 4 MB together, one request after another,
   so a save never waits for more than one. A PDF goes alone. The form is re-mounted for
   each receipt in turn; the queue lives only in the open sheet.

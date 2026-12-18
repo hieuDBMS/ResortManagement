@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { StatusBadge } from "@/components/manager/status-badge";
 import { SCREEN_LIFE } from "@/lib/cache";
@@ -11,27 +11,49 @@ import { serverReachable, useOnline } from "@/lib/connection";
 /** An open form or dialog: the figures behind it can wait. */
 const isBusy = () => document.querySelector('[role="dialog"]') !== null;
 
+/** Waits between checks while the server does not answer; doubles each time. */
+const CHECK_AGAIN_MS = 5000;
+const CHECK_AGAIN_MAX_MS = 60_000;
+
 /**
  * Keeps an open screen current (NFR-09). Coming back to the tab after a minute,
  * or getting the network back, loads the figures again while the old ones
- * stay on screen. Says so in the header, and says when there is no network.
+ * stay on screen. Says so in the header, and says when there is no network or,
+ * with the Wi-Fi up, the server does not answer (NFR-10).
  */
 export function LiveStatus() {
   const router = useRouter();
   const online = useOnline();
   const [refreshing, startRefresh] = useTransition();
+  const [unreachable, setUnreachable] = useState(false);
   const hiddenAt = useRef<number | null>(null);
   /** The screen may be out of date; stays set until a refresh has started. */
   const due = useRef(false);
 
   useEffect(() => {
     let checking = false;
+    let stopped = false;
+    let wait = CHECK_AGAIN_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function refreshIfDue() {
-      if (!due.current || checking || document.hidden || isBusy()) return;
+      const failing = wait > CHECK_AGAIN_MS;
+      if (!due.current || checking || document.hidden) return;
+      // While the header says "no answer", keep checking behind an open form.
+      if (isBusy() && !failing) return;
+      clearTimeout(timer);
       checking = true;
       const reachable = await serverReachable();
       checking = false;
+      if (stopped) return;
+      setUnreachable(!reachable);
+      if (reachable) {
+        wait = CHECK_AGAIN_MS;
+      } else if (navigator.onLine) {
+        // Without a network the "online" event says when to check again.
+        timer = setTimeout(() => void refreshIfDue(), wait);
+        wait = Math.min(wait * 2, CHECK_AGAIN_MAX_MS);
+      }
       // Things may have changed while waiting for the answer.
       if (!reachable || !due.current || document.hidden || isBusy()) return;
       due.current = false;
@@ -58,6 +80,8 @@ export function LiveStatus() {
     window.addEventListener("offline", onOffline);
     window.addEventListener("online", onOnline);
     return () => {
+      stopped = true;
+      clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("offline", onOffline);
       window.removeEventListener("online", onOnline);
@@ -69,6 +93,10 @@ export function LiveStatus() {
       {!online ? (
         <span title="Số liệu trên màn hình có thể đã cũ. Sẽ tự cập nhật khi có mạng lại.">
           <StatusBadge label="Mất mạng" tone="critical" />
+        </span>
+      ) : unreachable ? (
+        <span title="Số liệu trên màn hình có thể đã cũ. Đang tự thử kết nối lại.">
+          <StatusBadge label="Máy chủ chưa trả lời" tone="warning" />
         </span>
       ) : refreshing ? (
         <span className="flex items-center gap-1.5 text-muted-foreground">

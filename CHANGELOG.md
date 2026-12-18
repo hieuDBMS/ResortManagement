@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Slow networks, on every device: a long wait says "Mạng chậm", data that does
+  not arrive within 10 seconds gives a "Thử lại" button, and without a network
+  the app shows its own page and opens again by itself. An unsaved new
+  income or expense is offered again after a reload or a closed tab. Saving
+  again after a lost connection no longer risks recording it twice. The header
+  also shows when the server does not answer (NFR-10).
 - Screens stay current: coming back to the tab after a minute, or getting the
   network back, loads the figures again without hiding the old ones. The header
   shows "Mất mạng". A save cut off by the network keeps what was typed,
@@ -160,6 +166,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Reading a receipt can no longer run without end: it stops within a minute
+  and says why, and a stuck reading does not block saving (FR-F20).
 - A handwritten "CK 500K" on a receipt is a bank transfer and no longer
   checked as a discount (FR-F19).
 - Finance totals left out the newest records when a period had more than 1000

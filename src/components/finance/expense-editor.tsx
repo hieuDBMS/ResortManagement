@@ -8,6 +8,7 @@ import {
   RecordEditor,
   type EditorProps,
 } from "@/components/finance/record-editor";
+import { expenseFieldsFromDraft } from "@/lib/finance/drafts";
 import { expenseFieldsFromScan } from "@/lib/finance/scan";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 
@@ -21,6 +22,7 @@ export function ExpenseEditor({
       {...props}
       kind="expense"
       fieldsFromScan={expenseFieldsFromScan}
+      fieldsFromDraft={expenseFieldsFromDraft}
       wide
       title={props.defaults.id ? "Sửa khoản chi" : "Tạo khoản chi"}
     >

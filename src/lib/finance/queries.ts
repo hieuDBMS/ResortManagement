@@ -13,6 +13,7 @@ import type {
   PaymentMethodOption,
 } from "@/lib/finance/types";
 import { isMissingSchema } from "@/lib/staff";
+import { isUnanswered } from "@/lib/supabase/unanswered";
 import type { createClient } from "@/lib/supabase/server";
 
 /**
@@ -27,7 +28,11 @@ type DbError = { code?: string; message: string } | null;
 export type Loaded<T> =
   { data: T; error: null } | { data: null; error: string };
 
+const NO_ANSWER =
+  "Máy chủ dữ liệu trả lời quá chậm hoặc đang mất kết nối. Dữ liệu đã lưu không bị ảnh hưởng.";
+
 function failed(error: NonNullable<DbError>): { data: null; error: string } {
+  if (isUnanswered(error)) return { data: null, error: NO_ANSWER };
   return {
     data: null,
     error: isMissingSchema(error)

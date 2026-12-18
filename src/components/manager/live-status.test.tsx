@@ -72,6 +72,21 @@ describe("LiveStatus (NFR-09)", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it("says that the server is silent and checks again by itself (NFR-10)", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    probe.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<LiveStatus />);
+    await leaveFor(MINUTE);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Máy chủ chưa trả lời",
+    );
+    probe.mockResolvedValue(new Response());
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
   it("waits while a form is open, then refreshes on the next return", async () => {
     const { rerender } = render(
       <>

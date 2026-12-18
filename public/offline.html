@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mất kết nối · ResortManagement</title>
+    <style>
+      /* Stands alone: nothing else can be loaded when this page is shown. */
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        background: #fff;
+        color: #171717;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 26rem;
+        padding: 1.5rem;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.25rem;
+      }
+      p {
+        margin: 0 0 1rem;
+        color: #606060;
+      }
+      button {
+        min-height: 44px;
+        margin: 0.25rem;
+        padding: 0 1.25rem;
+        border: 1px solid #171717;
+        border-radius: 0.5rem;
+        background: #171717;
+        color: #fff;
+        font: inherit;
+        cursor: pointer;
+      }
+      button.plain {
+        background: #fff;
+        color: #171717;
+        border-color: #d4d4d4;
+      }
+      button:focus-visible {
+        outline: 3px solid #257de0;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Chưa kết nối được máy chủ</h1>
+      <p>
+        Kiểm tra Wi-Fi hoặc 4G. Trang sẽ tự mở lại khi có kết nối. Dữ liệu đã
+        lưu không bị ảnh hưởng.
+      </p>
+      <button type="button" id="retry">Thử lại</button>
+      <button type="button" id="back" class="plain">Quay lại</button>
+    </main>
+    <script>
+      const reload = () => location.reload();
+      document.getElementById("retry").onclick = reload;
+      document.getElementById("back").onclick = () => history.back();
+      // "online" is not enough: Wi-Fi can be up while the internet is down.
+      async function check() {
+        if (document.hidden || !navigator.onLine) return;
+        try {
+          await fetch("/favicon.ico", { method: "HEAD", cache: "no-store" });
+          reload();
+        } catch {
+          // Still down: the next check tries again.
+        }
+      }
+      addEventListener("online", check);
+      setInterval(check, 5000);
+    </script>
+  </body>
+</html>

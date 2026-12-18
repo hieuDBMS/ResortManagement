@@ -7,6 +7,7 @@ import {
   rejectSignUp,
   type ReviewState,
 } from "@/app/(manager)/staff/actions";
+import { useOfflineGuard } from "@/components/offline-guard";
 import { Button } from "@/components/ui/button";
 
 /** Approve / reject buttons for one pending sign-up (FR-A08). */
@@ -19,13 +20,18 @@ export function ReviewButtons({ id, email }: { id: string; email: string }) {
     rejectSignUp,
     {},
   );
-  const result = rejected.message ? rejected : approved;
+  const { guard, offlineMessage } = useOfflineGuard();
+  const result: ReviewState = offlineMessage
+    ? { message: offlineMessage }
+    : rejected.message
+      ? rejected
+      : approved;
   const busy = approving || rejecting;
 
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex justify-end gap-2">
-        <form action={approve}>
+        <form action={approve} onSubmit={guard}>
           <input type="hidden" name="id" value={id} />
           <Button
             type="submit"
@@ -40,6 +46,7 @@ export function ReviewButtons({ id, email }: { id: string; email: string }) {
           action={reject}
           onSubmit={(event) => {
             if (
+              guard(event) &&
               !window.confirm(
                 `Từ chối và xóa tài khoản ${email}? Không thể hoàn tác.`,
               )

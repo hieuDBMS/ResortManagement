@@ -10,6 +10,8 @@ import {
   parseIncome,
   parseIds,
   parseIncomeParts,
+  recordIds,
+  requestIdOf,
   type FieldErrors,
 } from "@/lib/finance/forms";
 import type { createClient } from "@/lib/supabase/server";
@@ -51,6 +53,65 @@ function savedOne(
   if (!rows || rows.length !== 1) return NOT_FOUND;
   refreshFinanceScreens();
   return { ok: true, id: rows[0].id, message };
+}
+
+const SAVED_DIFFERENTLY: FormState = {
+  message:
+    "Khoản này đã được lưu ở lần bấm trước, với nội dung trước khi bạn sửa. Đóng biểu mẫu, rồi mở khoản đó trong danh sách để sửa.",
+};
+
+/** Same text for equal values; a jsonb column returns its keys in another order. */
+const canonical = (value: unknown) =>
+  JSON.stringify(value, (_, inner: unknown) =>
+    inner && typeof inner === "object" && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : inner,
+  );
+
+/**
+ * Inserts new records in one statement, so all are saved or none, and at most
+ * once per form (ADR 0010): when the answer to an earlier save was lost, the
+ * records are already there under the same ids. That counts as saved, unless
+ * the form was changed in between.
+ */
+async function insertOnce(
+  supabase: Client,
+  table: "incomes" | "expenses",
+  rows: Array<Record<string, unknown>>,
+  requestId: string | null,
+  message: string,
+): Promise<FormState> {
+  const ids = requestId ? recordIds(requestId, rows.length) : [];
+  const { data, error } = await supabase
+    .from(table)
+    // Checked by parseIncome / parseExpense; the two tables share no type.
+    .insert(
+      rows.map((row, i) => (ids[i] ? { ...row, id: ids[i] } : row)) as never,
+    )
+    .select("id");
+  if (!error) {
+    refreshFinanceScreens();
+    return { ok: true, id: data[0]?.id, message };
+  }
+  if (error.code !== "23505" || !requestId) {
+    return { message: financeErrorMessage(error) };
+  }
+
+  const found = await supabase.from(table).select("*").in("id", ids);
+  if (found.error) return { message: financeErrorMessage(found.error) };
+  const saved = found.data as Array<Record<string, unknown>>;
+  if (saved.length === 0) return { message: financeErrorMessage(error) };
+  refreshFinanceScreens();
+  const same = rows.every((row, i) => {
+    const record = saved.find(({ id }) => id === ids[i]);
+    return (
+      record &&
+      Object.keys(row).every((k) => canonical(record[k]) === canonical(row[k]))
+    );
+  });
+  return same ? { ok: true, id: ids[0], message } : SAVED_DIFFERENTLY;
 }
 
 /** Ids per DELETE: they travel in the URL, which has a length limit. */
@@ -111,16 +172,22 @@ export async function saveIncome(formData: FormData): Promise<FormState> {
   if (parsed.errors) return { errors: parsed.errors };
   const { id, ...values } = parsed.data;
 
-  const result = id
-    ? await supabase
-        .from("incomes")
-        .update(values)
-        .eq("id", id)
-        .is("voided_at", null)
-        .select("id")
-    : await supabase.from("incomes").insert(values).select("id");
-
-  return savedOne(result, id ? "Đã lưu khoản thu." : "Đã ghi khoản thu.");
+  if (!id) {
+    return insertOnce(
+      supabase,
+      "incomes",
+      [values],
+      requestIdOf(formData),
+      "Đã ghi khoản thu.",
+    );
+  }
+  const result = await supabase
+    .from("incomes")
+    .update(values)
+    .eq("id", id)
+    .is("voided_at", null)
+    .select("id");
+  return savedOne(result, "Đã lưu khoản thu.");
 }
 
 /** One INSERT statement, so either every part is saved or none is. */
@@ -130,18 +197,13 @@ async function saveIncomeParts(
 ): Promise<FormState> {
   const parsed = parseIncomeParts(formData);
   if (parsed.errors) return { errors: parsed.errors };
-
-  const { data, error } = await supabase
-    .from("incomes")
-    .insert(parsed.data)
-    .select("id");
-  if (error) return { message: financeErrorMessage(error) };
-  refreshFinanceScreens();
-  return {
-    ok: true,
-    id: data[0]?.id,
-    message: `Đã ghi ${parsed.data.length} khoản thu.`,
-  };
+  return insertOnce(
+    supabase,
+    "incomes",
+    parsed.data,
+    requestIdOf(formData),
+    `Đã ghi ${parsed.data.length} khoản thu.`,
+  );
 }
 
 export async function deleteIncomes(ids: string[]): Promise<FormState> {
@@ -159,16 +221,22 @@ export async function saveExpense(formData: FormData): Promise<FormState> {
   const { id, supplier_name, ...rest } = parsed.data;
   const values = { ...rest, supplier_name: supplier_name || null };
 
-  const result = id
-    ? await supabase
-        .from("expenses")
-        .update(values)
-        .eq("id", id)
-        .neq("status", "void")
-        .select("id")
-    : await supabase.from("expenses").insert(values).select("id");
-
-  return savedOne(result, id ? "Đã lưu khoản chi." : "Đã tạo khoản chi.");
+  if (!id) {
+    return insertOnce(
+      supabase,
+      "expenses",
+      [values],
+      requestIdOf(formData),
+      "Đã tạo khoản chi.",
+    );
+  }
+  const result = await supabase
+    .from("expenses")
+    .update(values)
+    .eq("id", id)
+    .neq("status", "void")
+    .select("id");
+  return savedOne(result, "Đã lưu khoản chi.");
 }
 
 export async function deleteExpenses(ids: string[]): Promise<FormState> {

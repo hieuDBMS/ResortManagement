@@ -1,11 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
+import { useDraft } from "@/components/finance/use-draft";
 import { useScanQueue } from "@/components/finance/use-scan-queue";
+import { Button } from "@/components/ui/button";
+import type { Draft } from "@/lib/finance/drafts";
 import type { ScanKind, ScanResult } from "@/lib/finance/scan";
 
 /** What a list passes to the editor of its records. */
@@ -21,6 +24,7 @@ export type EditorProps<Catalogs, Defaults> = {
 /**
  * The side sheet that creates or edits one kind of record, with receipt
  * scanning for new ones (FR-F08) and several receipts in a row (FR-F10).
+ * What is typed in a new one is kept as a draft until it is saved (NFR-10).
  * Mount it to open it. Load it with next/dynamic: the forms and the scanning
  * code are large, and the list does not need them to appear.
  */
@@ -28,6 +32,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
   kind,
   defaults,
   fieldsFromScan,
+  fieldsFromDraft,
   onClose,
   onDone,
   children,
@@ -36,6 +41,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
   kind: ScanKind;
   defaults: Defaults;
   fieldsFromScan: (scan: ScanResult) => Partial<Defaults>;
+  fieldsFromDraft: (draft: Draft) => Partial<Defaults>;
   title: string;
   description?: string;
   wide?: boolean;
@@ -50,9 +56,16 @@ export function RecordEditor<Defaults extends { id?: string }>({
 }) {
   const queue = useScanQueue(kind);
   const { shown } = queue;
+  const formRef = useRef<HTMLDivElement>(null);
+  const draft = useDraft(formRef, kind, {
+    enabled: !defaults.id,
+    filled: Boolean(shown?.result),
+  });
+  const { restored } = draft;
 
   /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
   function advance(status: "saved" | "skipped", message?: string) {
+    draft.clear();
     const { done, saved } = queue.finish(shown?.id, status);
     if (done) onDone(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
   }
@@ -77,15 +90,60 @@ export function RecordEditor<Defaults extends { id?: string }>({
       {defaults.id ? null : (
         <ScanReceipt queue={queue} onSkip={() => advance("skipped")} />
       )}
-      {queue.waiting
-        ? null
-        : children({
-            key: shown?.id ?? "new",
-            defaults: shown?.result
-              ? { ...defaults, ...fieldsFromScan(shown.result) }
-              : defaults,
-            onDone: (state) => advance("saved", state.message),
-          })}
+      {draft.offered && !shown ? (
+        <DraftOffer
+          savedAt={draft.offered.savedAt}
+          onRestore={draft.restore}
+          onDiscard={draft.clear}
+        />
+      ) : null}
+      <div ref={formRef} onChange={draft.onChange}>
+        {queue.waiting
+          ? null
+          : children({
+              key: shown?.id ?? (restored ? "draft" : "new"),
+              defaults: shown?.result
+                ? { ...defaults, ...fieldsFromScan(shown.result) }
+                : restored
+                  ? { ...defaults, ...fieldsFromDraft(restored) }
+                  : defaults,
+              onDone: (state) => advance("saved", state.message),
+            })}
+      </div>
     </RecordSheet>
+  );
+}
+
+const timeOf = (ms: number) =>
+  new Date(ms).toLocaleTimeString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** What was typed last time and never saved. */
+function DraftOffer({
+  savedAt,
+  onRestore,
+  onDiscard,
+}: {
+  savedAt: number;
+  onRestore: () => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="mx-4 flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm"
+    >
+      <span className="flex-1">
+        Còn nội dung chưa lưu lúc {timeOf(savedAt)}.
+      </span>
+      <Button type="button" variant="ghost" size="sm" onClick={onDiscard}>
+        Bỏ
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={onRestore}>
+        Dùng lại
+      </Button>
+    </div>
   );
 }

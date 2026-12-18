@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { HEDGE_AFTER_MS, hedged } from "@/lib/supabase/hedge";
+import { HEDGE_AFTER_MS, hedged, READ_LIMIT_MS } from "@/lib/supabase/hedge";
 
 const URL = "https://db.example/rest/v1/incomes";
 const after = (ms: number, text: string) =>
@@ -68,5 +68,20 @@ describe("hedged reads (NFR-08)", () => {
     const failed = expect(hedged(both)(URL)).rejects.toThrow("first");
     await vi.advanceTimersByTimeAsync(2000);
     await failed;
+  });
+
+  it("gives up on a read that never answers, and ends both copies (NFR-10)", async () => {
+    const signals: AbortSignal[] = [];
+    const send = vi.fn((_: unknown, init?: RequestInit) => {
+      signals.push(init!.signal!);
+      return new Promise<Response>(() => {});
+    });
+    // supabase-js does not send an AbortError again.
+    const failed = expect(
+      hedged(send as typeof fetch)(URL),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(READ_LIMIT_MS);
+    await failed;
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
   });
 });
