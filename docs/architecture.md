@@ -62,7 +62,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   errors into Vietnamese. All writes are Server Actions in
   `src/app/(manager)/finance/actions.ts`; business rules are enforced again
   by constraints and triggers in the `finance_core` migration.
-  Finance screens pick a month with `?month=YYYY-MM`.
+  Finance lists pick a month with `?month=YYYY-MM`.
+- **Finance report** (FR-D05 to FR-D08): `range.ts` reads the period and the
+  comparison from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
+  `&compare=`); `report-data.ts` works out every figure from one read of
+  `finance_entries`, for the screen and for the Excel file (`workbook.ts`,
+  served by `finance/reports/export/route.ts`). `queries.ts` reads page by page,
+  because Supabase returns at most 1000 rows per request.
 - **Reading data** (NFR-08, ADR 0007): screens call `getCurrentUser()`
   (`src/lib/auth.ts`) and `src/lib/finance/data.ts`, which wrap the queries in
   `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.

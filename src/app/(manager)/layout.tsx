@@ -8,7 +8,7 @@ import { UserMenu, UserMenuSkeleton } from "@/components/manager/user-menu";
 export default function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-1">
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 overflow-y-auto border-r bg-muted/30 lg:block">
+      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 overflow-y-auto border-r bg-muted/30 lg:block print:hidden">
         <div className="flex h-14 items-center border-b px-4">
           <Brand />
         </div>
@@ -16,7 +16,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 lg:px-8 print:hidden">
           <MobileNav />
           <span
             className="rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground"

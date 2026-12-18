@@ -81,8 +81,9 @@ src/
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel
     dashboard/         # one file per card of the overview
-    charts/            # ColumnChart, BarList (client; hover tooltip + table view)
+    charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
+      report/          # the parts of the finance report screen
   lib/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
     cache.ts           # cache tag and lifetimes (ADR 0007)
@@ -90,7 +91,8 @@ src/
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
-                       # receipt scanning (scan.ts checks, scan-reader.ts calls Gemini)
+                       # receipt scanning (scan.ts checks, scan-reader.ts calls Gemini),
+                       # report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -177,6 +179,10 @@ text label (`StatusBadge`), never colour alone.
   never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
 - Every finance total, chart and balance comes from `finance_entries`
   through `src/lib/finance/report.ts` (ADR 0003).
+- A list query must read every page (`readAll` in `queries.ts`): Supabase cuts
+  an answer at 1000 rows without an error.
+- Compare a running period with the same number of days, and leave entries
+  dated after today out of both sides.
 
 ## How to work in this repo
 

@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Redesigned "Báo cáo thu chi": see a month, quarter, year or any dates,
+  compared with the previous period or last year. New are the running total
+  against the other period, what stands out, the largest incomes and expenses,
+  a table by month, and rows that open to show the entries behind a total
+  (FR-D05, FR-D06, FR-D07). "Xuất Excel" and "In / PDF" save it (FR-D08).
 - "Chụp hóa đơn": in the new expense and new income forms, take
   a photo of a receipt (or pick an image or PDF e-invoice) and the form is
   filled for you: date, amount, description, supplier, category,
@@ -142,6 +147,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Finance totals left out the newest records when a period had more than 1000
+  of them: Supabase returns at most 1000 rows per request. All are read now
+  (FR-D05).
+- The comparison with the previous month counted records dated after today on
+  one side only (FR-D01, FR-D05).
 - Sign-up and staff creation no longer crash the page when
   `SUPABASE_SECRET_KEY` is missing; the form shows a setup message instead.
 - Sign-in and sign-up say the database is not set up (migrations not applied)

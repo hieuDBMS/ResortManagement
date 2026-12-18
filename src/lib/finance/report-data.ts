@@ -1,0 +1,124 @@
+import "server-only";
+
+import { getEntries } from "@/lib/finance/data";
+import { buildInsights } from "@/lib/finance/insights";
+import { monthPeriod, monthsEndingAt } from "@/lib/finance/period";
+import {
+  bucketsOf,
+  daysBetween,
+  isRunning,
+  monthsOf,
+  type Comparison,
+  type ReportRange,
+} from "@/lib/finance/range";
+import {
+  breakdown,
+  bucketSeries,
+  capitalSpending,
+  cumulativeNet,
+  inRange,
+  monthlySeries,
+  monthMatrix,
+  topEntries,
+  totals,
+} from "@/lib/finance/report";
+
+const min = (a: string, b: string) => (a < b ? a : b);
+const max = (a: string, b: string) => (a > b ? a : b);
+
+/**
+ * Every number of the finance report (screen and Excel file), worked out from
+ * one read of finance_entries, so the parts of the report cannot disagree.
+ */
+export async function loadFinanceReport(
+  range: ReportRange,
+  comparison: Comparison,
+  today: string,
+) {
+  // Months that have not come yet are left out of the 12-month trend.
+  const lastDay = range.from <= today ? min(range.to, today) : range.to;
+  const trendMonths = monthsEndingAt(monthPeriod(lastDay.slice(0, 7)), 12);
+  const first = min(
+    trendMonths[0].from,
+    min(range.from, comparison?.from ?? range.from),
+  );
+  const loaded = await getEntries(`${first.slice(0, 7)}-01`, range.to);
+  if (loaded.error !== null) {
+    return { data: null, error: loaded.error } as const;
+  }
+
+  const all = loaded.data;
+  const entries = inRange(all, range.from, range.to);
+  // Entries dated after today count in the totals, as in the lists, but not
+  // in the comparison: the other period is cut at the same day.
+  const toDate = isRunning(range, today)
+    ? inRange(entries, range.from, today)
+    : entries;
+  const previous = comparison
+    ? inRange(all, comparison.from, comparison.to)
+    : [];
+  const sides = comparison && { current: toDate, previous };
+  const current = totals(entries);
+  const compared = comparison && {
+    current: totals(toDate),
+    previous: totals(previous),
+    label: comparison.label,
+  };
+
+  const { unit, buckets } = bucketsOf(range);
+  const income = breakdown(entries, "income", (e) => e.category, sides);
+  const expense = breakdown(entries, "expense", (e) => e.category, sides);
+
+  // One month alone makes a poor table: show the half year it ends.
+  const oneMonth = range.kind === "month";
+  const matrixMonths = oneMonth
+    ? monthsEndingAt(monthPeriod(range.from.slice(0, 7)), 6)
+    : monthsOf({
+        from: range.from,
+        // Keep a future month only when something is recorded in it.
+        to: max(lastDay, entries.at(-1)?.entry_date ?? lastDay),
+      });
+
+  return {
+    data: {
+      entries,
+      current,
+      capital: capitalSpending(entries),
+      compared,
+      /** Number of entries dated after today. */
+      later: entries.length - toDate.length,
+      averageIncome: totals(toDate).income / daysBetween(range.from, lastDay),
+      unit,
+      series: bucketSeries(entries, buckets),
+      /** The part of `series` that has begun: the rest is empty, not zero. */
+      begun: buckets.filter((b) => b.from <= lastDay).length,
+      cumulative: {
+        from: range.from,
+        current: cumulativeNet(entries, range.from, lastDay),
+        previous: comparison
+          ? cumulativeNet(previous, comparison.from, comparison.to)
+          : null,
+      },
+      trend: monthlySeries(all, trendMonths),
+      incomeBy: {
+        category: income,
+        method: breakdown(entries, "income", (e) => e.payment_method, sides),
+      },
+      expenseBy: {
+        category: expense,
+        department: breakdown(entries, "expense", (e) => e.department, sides),
+      },
+      insights: buildInsights({ current, compared, income, expense }),
+      top: {
+        income: topEntries(entries, "income", 5),
+        expense: topEntries(entries, "expense", 5),
+      },
+      matrix: monthMatrix(oneMonth ? all : entries, matrixMonths),
+    },
+    error: null,
+  } as const;
+}
+
+export type FinanceReport = NonNullable<
+  Awaited<ReturnType<typeof loadFinanceReport>>["data"]
+>;

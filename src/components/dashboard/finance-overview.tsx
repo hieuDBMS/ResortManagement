@@ -48,18 +48,18 @@ export async function FinanceOverview() {
         <StatTile
           label={`Doanh thu ${period.label.toLowerCase()}`}
           value={formatCompactVND(o.current.income)}
-          change={change(o.current.income, o.previous.income)}
+          change={change(o.toDate.income, o.previous.income)}
         />
         <StatTile
           label={`Chi phí ${period.label.toLowerCase()}`}
           value={formatCompactVND(o.current.expense)}
           upIsGood={false}
-          change={change(o.current.expense, o.previous.expense)}
+          change={change(o.toDate.expense, o.previous.expense)}
         />
         <StatTile
           label={`Lợi nhuận ${period.label.toLowerCase()}`}
           value={formatCompactVND(o.current.net)}
-          change={change(o.current.net, o.previous.net)}
+          change={change(o.toDate.net, o.previous.net)}
         />
         <StatTile
           label="Tổng số dư các quỹ"

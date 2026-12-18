@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-type Result = { data?: unknown; error?: unknown };
+type Result = { data?: unknown; error?: unknown; count?: number };
 
 /**
  * A chainable stand-in for a Supabase query. Every builder method is
@@ -35,6 +35,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
     "gte",
     "lte",
     "order",
+    "range",
   ]) {
     query[method] = (...args: unknown[]) => {
       calls.push([method, ...args]);

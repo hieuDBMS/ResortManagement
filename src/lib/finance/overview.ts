@@ -35,6 +35,9 @@ export async function loadFinanceOverview(period: Period, today: string) {
       running,
       month,
       current: totals(month),
+      // The days that `previous` covers: entries dated after today would make
+      // a running month look better or worse than it is.
+      toDate: totals(running ? inRange(month, period.from, today) : month),
       previous: totals(inRange(all, compareTo.from, compareTo.to)),
       comparePeriod: running
         ? `cùng kỳ ${previous.label.toLowerCase()}`

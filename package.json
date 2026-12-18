@@ -36,7 +36,8 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
-    "undici": "^7.30.5"
+    "undici": "^7.30.5",
+    "write-excel-file": "^4.1.18"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

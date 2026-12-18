@@ -4,6 +4,16 @@
 > Màn hình: `/finance/reports` — file chính `src/app/(manager)/finance/reports/page.tsx`.
 > Yêu cầu gốc: FR-D05 trong `docs/requirements.md` (phải tiếp tục đúng sau khi làm lại).
 
+> **Đã thực hiện ngày 18/12/2026.** Phần dưới là kế hoạch ban đầu. Những điểm làm khác đi:
+>
+> - Bỏ kỳ "Từ đầu năm": năm đang chạy đã so với cùng số ngày năm trước.
+> - Bỏ dự báo cuối kỳ: lương, điện trả một lần mỗi tháng nên nhân theo ngày sẽ sai.
+> - Thanh ngang thay cho donut, không dùng trục phải: dễ so sánh, không cần thêm màu.
+> - Gọi là "Còn lại sau khi chi", không gọi "Lợi nhuận ròng"; có dòng trước đầu tư tài sản.
+> - Xuất .xlsx thay cho CSV: Excel tiếng Việt tách cột bằng dấu chấm phẩy.
+> - Bỏ cảnh báo "3 ngày chi > thu", "1 khoản > 25%" và phân tích theo thứ (F15).
+> - Thêm: bấm vào hạng mục để xem từng khoản; đọc đủ dữ liệu khi quá 1000 dòng.
+
 ---
 
 ## 0. Quy tắc bắt buộc trước khi code

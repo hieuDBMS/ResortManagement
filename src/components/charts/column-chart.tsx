@@ -30,6 +30,11 @@ export function ColumnChart({
 }) {
   const [active, setActive] = useState<number | null>(null);
   const scale = niceScale(Math.max(...data.flatMap((d) => d.values)));
+  // Label only every nth column when there are many, so labels never collide.
+  const longest = Math.max(...data.map((d) => d.label.length));
+  const labelStep = Math.ceil(
+    data.length / (longest <= 3 ? 12 : longest <= 6 ? 6 : 4),
+  );
   const pct = (value: number) => `${(value / scale.max) * 100}%`;
 
   return (
@@ -87,14 +92,14 @@ export function ColumnChart({
                 onFocus={() => setActive(index)}
                 onBlur={() => setActive(null)}
                 className={cn(
-                  "relative flex h-full flex-1 items-end justify-center gap-0.5 rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex h-full min-w-0 flex-1 items-end justify-center gap-px rounded-sm px-px outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-0.5 sm:px-1",
                   active === index && "bg-muted/60",
                 )}
               >
                 {datum.values.map((value, i) => (
                   <div
                     key={series[i].name}
-                    className="w-full max-w-6 rounded-t"
+                    className="w-full max-w-6 rounded-t transition-[height] duration-500 motion-reduce:transition-none"
                     style={{ height: pct(value), background: series[i].color }}
                   />
                 ))}
@@ -103,7 +108,7 @@ export function ColumnChart({
                     datum={datum}
                     series={series}
                     showDifference={showDifference}
-                    alignRight={index >= data.length - 2}
+                    alignRight={index >= data.length / 2}
                   />
                 ) : null}
               </div>
@@ -113,16 +118,16 @@ export function ColumnChart({
       </div>
       <div aria-hidden className="ml-14 flex text-xs text-muted-foreground">
         {data.map((datum, index) => (
-          <span key={datum.label} className="flex-1 text-center">
-            {/* Many columns (days of a month): label every fifth so labels never collide. */}
-            {data.length <= 16 || index === 0 || (index + 1) % 5 === 0
-              ? datum.label
-              : ""}
+          <span
+            key={datum.label}
+            className="flex min-w-0 flex-1 justify-center whitespace-nowrap"
+          >
+            {index % labelStep === 0 ? datum.label : ""}
           </span>
         ))}
       </div>
 
-      <details className="text-sm">
+      <details className="text-sm print:hidden">
         <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
           Xem dạng bảng
         </summary>

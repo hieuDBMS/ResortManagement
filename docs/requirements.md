@@ -120,7 +120,10 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-D02 | The overview shows income by payment method. | Must | Done | 2026-12-17 |
 | FR-D03 | The overview shows income and expenses per month for the last 6 months. | Should | Done | 2026-12-17 |
 | FR-D04 | The overview shows room status, today's arrivals and departures, unpaid expenses and items below minimum stock. | Should | Proposed | 2026-12-17 |
-| FR-D05 | A finance report screen, for any month: income, expenses and their difference compared with the previous month, income and expenses per day and over 6 months, breakdowns by income source, payment method, expense category and department. Every figure comes from the same records as the lists and fund balances. | Must | Done | 2026-12-17 |
+| FR-D05 | A finance report screen for a month, quarter, year or any dates up to a year: what is left after spending, income and expenses, each compared with the previous period, the same period last year or nothing; income and expenses per day, week or month and added up; a 12-month trend; a table of categories by month. A running period is compared with the same number of days. Every figure comes from the same records as the lists and fund balances, however many there are. Changed: it was one month, compared with the previous month only. | Must | Done | 2026-12-17 |
+| FR-D06 | The report breaks income down by source and payment method, and expenses by category and department, with the share and change of each. A row opens to show its largest entries. | Must | Done | 2026-12-18 |
+| FR-D07 | The report points out what stands out (a loss, large changes of an income source or expense category), lists the largest incomes and expenses, and shows the difference before buying assets ("Đầu tư tài sản") when there are any. | Should | Done | 2026-12-18 |
+| FR-D08 | The report on screen can be saved as an Excel file (table by month and every entry, with real numbers and dates) and printed or saved as PDF. Anyone who can open the report can export it. | Must | Done | 2026-12-18 |
 
 ### Manager console
 
@@ -150,6 +153,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-18 | FR-D05, FR-D06, FR-D07, FR-D08 | Redesign of the finance report, asked to be attractive, fast, smooth and easy to use. Changed FR-D05: any period, not only a month. Added FR-D06 to FR-D08. No extra permission for viewing or exporting. Left out of the plan: forecast, donut charts and a second axis (see report-redesign-plan.md). | hieuminh |
 | 2026-12-18 | NFR-08 | Added: the console rendered too slowly; make it fast, with proper loading states and code that is easy to extend and maintain. | hieuminh |
 | 2026-12-18 | FR-F18 | Added: cash is the default payment method. Incomes already worked this way. | hieuminh |
 | 2026-12-18 | FR-E07 | Added, from a page of the purchase book: 6 brooms for 190K lost money to rounding. The owner chose a unit price with decimals over keeping the price written on the paper (32K). | hieuminh |

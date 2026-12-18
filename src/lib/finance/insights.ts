@@ -1,0 +1,117 @@
+import { margin, type BreakdownRow, type Totals } from "@/lib/finance/report";
+import { formatCompactVND, formatPercent } from "@/lib/format";
+
+/**
+ * Short remarks on what stands out in the report. Fixed rules, no guessing:
+ * a change must be large both in percent and in money to be mentioned.
+ */
+
+export type Insight = {
+  tone: "good" | "warning" | "critical" | "info";
+  title: string;
+  detail: string;
+};
+
+const MIN_CHANGE_RATIO = 0.2;
+const MIN_CHANGE_VND = 5_000_000;
+/** Drop of the margin, in points (0.05 = 5 điểm %). */
+const MIN_MARGIN_DROP = 0.05;
+const MAX_INSIGHTS = 4;
+
+const ORDER = { critical: 0, warning: 1, good: 2, info: 3 };
+
+export function buildInsights({
+  current,
+  compared,
+  income,
+  expense,
+}: {
+  /** The whole period. */
+  current: Totals;
+  /** Both sides of the comparison, over the same days; null without one. */
+  compared: { current: Totals; previous: Totals; label: string } | null;
+  /** Breakdowns by income source and by expense category. */
+  income: BreakdownRow[];
+  expense: BreakdownRow[];
+}): Insight[] {
+  const found: Array<Insight & { size: number }> = [];
+
+  if (current.net < 0) {
+    found.push({
+      tone: "critical",
+      title: `Chi nhiều hơn thu ${formatCompactVND(-current.net)}`,
+      detail: `Thu ${formatCompactVND(current.income)}, chi ${formatCompactVND(current.expense)}.`,
+      size: -current.net,
+    });
+  }
+
+  // Without any earlier record everything would look like growth.
+  const base =
+    compared && (compared.previous.income > 0 || compared.previous.expense > 0)
+      ? compared
+      : null;
+
+  if (base) {
+    const now = margin(base.current);
+    const before = margin(base.previous);
+    if (now !== null && before !== null && before - now > MIN_MARGIN_DROP) {
+      found.push({
+        tone: "warning",
+        title: `Tỷ lệ còn lại giảm từ ${formatPercent(before)} xuống ${formatPercent(now)}`,
+        detail: `Phần tiền thu còn lại sau khi chi, so với ${base.label}.`,
+        size: base.current.income * (before - now),
+      });
+    }
+    found.push(...changes("Thu", income, base.label));
+    found.push(...changes("Chi", expense, base.label));
+  }
+
+  if (found.length === 0) {
+    return [quiet(base?.label, compared?.label)];
+  }
+  return found
+    .sort((a, b) => ORDER[a.tone] - ORDER[b.tone] || b.size - a.size)
+    .slice(0, MAX_INSIGHTS)
+    .map(({ tone, title, detail }) => ({ tone, title, detail }));
+}
+
+function changes(side: "Thu" | "Chi", rows: BreakdownRow[], period: string) {
+  return rows.flatMap(({ label, change }) => {
+    if (!change) return [];
+    const diff = change.current - change.previous;
+    const size = Math.abs(diff);
+    const up = diff > 0;
+    if (size < MIN_CHANGE_VND || size < change.previous * MIN_CHANGE_RATIO) {
+      return [];
+    }
+    // Spending less needs no attention.
+    if (side === "Chi" && !up) return [];
+    const percent =
+      change.previous > 0 ? ` ${formatPercent(size / change.previous)}` : "";
+    return [
+      {
+        tone: side === "Thu" && up ? ("good" as const) : ("warning" as const),
+        title: `${side} “${label}” ${up ? "tăng" : "giảm"}${percent}`,
+        detail: `${formatCompactVND(change.previous)} → ${formatCompactVND(change.current)}, so với ${period}.`,
+        size,
+      },
+    ];
+  });
+}
+
+function quiet(base?: string, compared?: string): Insight {
+  if (base) {
+    return {
+      tone: "info",
+      title: "Không có biến động lớn",
+      detail: `Không khoản mục nào lệch từ ${formatPercent(MIN_CHANGE_RATIO)} và ${formatCompactVND(MIN_CHANGE_VND)} trở lên so với ${base}.`,
+    };
+  }
+  return {
+    tone: "info",
+    title: "Chưa có gì để so sánh",
+    detail: compared
+      ? `Chưa có số liệu ${compared}.`
+      : "Chọn một kỳ so sánh ở thanh phía trên.",
+  };
+}

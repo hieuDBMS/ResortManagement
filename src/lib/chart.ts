@@ -30,3 +30,27 @@ export function niceScale(
   }
   return { max: niceMax, step, ticks };
 }
+
+/** Like niceScale, for values that can be negative; 0 is always on the axis. */
+export function signedScale(
+  min: number,
+  max: number,
+  targetTicks = 4,
+): { min: number; max: number; ticks: number[] } {
+  const high = Math.max(0, max);
+  const low = Math.max(0, -min);
+  if (high + low === 0) return { min: 0, max: 1, ticks: [0] };
+  const { step } = niceScale(high + low, targetTicks);
+  // A small dip on the other side of zero does not get a whole step.
+  const steps = (value: number) =>
+    value < step / 2 ? 0 : Math.ceil(value / step);
+  const above = steps(high);
+  const below = steps(low);
+  const ticks: number[] = [];
+  for (let i = -below; i <= above; i++) ticks.push(i * step);
+  return {
+    min: below ? -below * step : 0 - low,
+    max: above ? above * step : high,
+    ticks,
+  };
+}

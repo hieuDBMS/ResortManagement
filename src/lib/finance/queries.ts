@@ -36,6 +36,37 @@ function failed(error: NonNullable<DbError>): { data: null; error: string } {
   };
 }
 
+type Page = { data: unknown[] | null; error: DbError; count: number | null };
+
+const PAGE_SIZE = 1000;
+
+/**
+ * Reads every row of a query. Supabase returns at most 1000 rows per request
+ * and says nothing about the rest, which would make totals silently wrong.
+ * `page` must select with `count: "exact"` and sort by a unique column last.
+ */
+async function readAll(
+  page: (from: number, to: number) => PromiseLike<Page>,
+): Promise<{ data: unknown[]; error: DbError }> {
+  const first = await page(0, PAGE_SIZE - 1);
+  const rows = first.data ?? [];
+  // The project may allow fewer rows per request than we ask for.
+  const size = rows.length;
+  const total = first.count ?? 0;
+  if (first.error || size === 0 || total <= size) {
+    return { data: rows, error: first.error };
+  }
+  const rest = await Promise.all(
+    Array.from({ length: Math.ceil(total / size) - 1 }, (_, i) =>
+      page((i + 1) * size, (i + 2) * size - 1),
+    ),
+  );
+  return {
+    data: [...rows, ...rest.flatMap((next) => next.data ?? [])],
+    error: rest.find((next) => next.error)?.error ?? null,
+  };
+}
+
 type Named = { name: string } | null;
 const nameOf = (value: Named | Named[]) =>
   (Array.isArray(value) ? value[0] : value)?.name ?? null;
@@ -119,16 +150,19 @@ export async function listIncomes(
   supabase: Client,
   period: Period,
 ): Promise<Loaded<IncomeRow[]>> {
-  const { data, error } = await supabase
-    .from("incomes")
-    .select(INCOME_COLUMNS)
-    .gte("income_date", period.from)
-    .lte("income_date", period.to)
-    .order("income_date", { ascending: false })
-    .order("number", { ascending: false });
+  const { data, error } = await readAll((from, to) =>
+    supabase
+      .from("incomes")
+      .select(INCOME_COLUMNS, { count: "exact" })
+      .gte("income_date", period.from)
+      .lte("income_date", period.to)
+      .order("income_date", { ascending: false })
+      .order("number", { ascending: false })
+      .range(from, to),
+  );
   if (error) return failed(error);
   return {
-    data: ((data ?? []) as unknown as RawIncome[]).map(toIncome),
+    data: (data as RawIncome[]).map(toIncome),
     error: null,
   };
 }
@@ -167,19 +201,24 @@ export async function listExpenses(
   supabase: Client,
   filter: { period: Period } | { status: ExpenseRow["status"] },
 ): Promise<Loaded<ExpenseRow[]>> {
-  let query = supabase.from("expenses").select(EXPENSE_COLUMNS);
-  query =
-    "period" in filter
-      ? query
-          .gte("expense_date", filter.period.from)
-          .lte("expense_date", filter.period.to)
-      : query.eq("status", filter.status);
-  const { data, error } = await query
-    .order("expense_date", { ascending: false })
-    .order("number", { ascending: false });
+  const { data, error } = await readAll((from, to) => {
+    const all = supabase
+      .from("expenses")
+      .select(EXPENSE_COLUMNS, { count: "exact" });
+    const query =
+      "period" in filter
+        ? all
+            .gte("expense_date", filter.period.from)
+            .lte("expense_date", filter.period.to)
+        : all.eq("status", filter.status);
+    return query
+      .order("expense_date", { ascending: false })
+      .order("number", { ascending: false })
+      .range(from, to);
+  });
   if (error) return failed(error);
   return {
-    data: ((data ?? []) as unknown as RawExpense[]).map(toExpense),
+    data: (data as RawExpense[]).map(toExpense),
     error: null,
   };
 }
@@ -192,17 +231,22 @@ export async function loadEntries(
   from: string,
   to: string,
 ): Promise<Loaded<FinanceEntry[]>> {
-  const { data, error } = await supabase
-    .from("finance_entries")
-    .select(
-      "id, kind, number, entry_date, amount, category, department, payment_method, account_id, account, description",
-    )
-    .gte("entry_date", from)
-    .lte("entry_date", to)
-    .order("entry_date");
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("finance_entries")
+      .select(
+        "id, kind, number, entry_date, amount, category, department, payment_method, account_id, account, description",
+        { count: "exact" },
+      )
+      .gte("entry_date", from)
+      .lte("entry_date", to)
+      .order("entry_date")
+      .order("id")
+      .range(first, last),
+  );
   if (error) return failed(error);
   return {
-    data: ((data ?? []) as unknown as FinanceEntry[]).map((e) => ({
+    data: (data as FinanceEntry[]).map((e) => ({
       ...e,
       amount: Number(e.amount),
     })),
