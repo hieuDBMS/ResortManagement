@@ -13,7 +13,7 @@ and billing, and lets guests view and manage their reservations.
 - **Receptionist**: checks guests in and out, manages bookings and room status.
 - **Housekeeping**: updates room cleaning and maintenance status.
 - **Manager / Admin**: manages rooms, rates, services, staff accounts and
-  reports; also does the accounting (income, expenses, approvals, funds) and
+  reports; also does the accounting (income, expenses, funds) and
   stock work (receipts, issues, transfers, counts). Accountant and
   Storekeeper roles were considered and dropped (FR-A04).
 
@@ -24,11 +24,9 @@ and billing, and lets guests view and manage their reservations.
 | Rooms    | Room types, rates, capacity, status                          |
 | Guests   | Guest profiles and contact details                           |
 | Bookings | Reservations, availability, check-in and check-out           |
-| Services | Extra services (dining, spa, activities) and their bookings  |
-| Billing  | Invoices and payments for stays and services                 |
 | Auth     | Staff and guest accounts, roles and permissions              |
 | Inventory | Items, warehouses, suppliers, stock documents and the stock ledger |
-| Expenses | Expense categories, expenses, approvals, budgets, payables   |
+| Expenses | Expense categories, expenses, budgets, payables              |
 | Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
 | Reports  | Dashboards and exports by period, payment method and category |
 
@@ -39,12 +37,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - A room cannot have two bookings with overlapping dates.
 - Check-in is only possible on or after the booking start date, for a confirmed booking.
 - A room must be marked clean before it can be assigned to a new guest.
-- The invoice for a stay includes the room charges plus all services used.
 - Stock on hand can never go negative; stock changes only through posted stock documents.
-- Expenses above the approval threshold must be approved before they are paid.
-- Posted money and stock documents are never deleted, only voided with a reason.
-- An invoice payment is an income linked to the invoice; the invoice's paid
-  amount and status are computed from those incomes, never typed.
+- Expenses need no approval; they are unpaid (`draft`) or `paid`.
+- Managers may delete incomes and expenses for good; the audit log keeps the
+  deleted row (ADR 0005). Posted stock documents are never deleted, only
+  voided with a reason.
 - Only paid expenses count as spending and reduce a fund; non-cancelled
   incomes count as income. All reports read this one set of rows.
 - Documents in a locked month cannot be changed.
@@ -64,18 +61,51 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `finance_entries` for every chart and total, `errors.ts` turns database
   errors into Vietnamese. All writes are Server Actions in
   `src/app/(manager)/finance/actions.ts`; business rules are enforced again
-  by constraints and triggers in the `finance_core` migration;
-  `invoice_computed_columns` makes `invoices.total` and `invoices.paid`
-  always computed. Finance screens pick a month with `?month=YYYY-MM`.
+  by constraints and triggers in the `finance_core` migration.
+  Finance screens pick a month with `?month=YYYY-MM`.
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to
-  2000 px JPEG and sends it, or a PDF, to the `scanFinanceDocument` Server
+  2000 px JPEG and sends it, or a PDF, to the `scanFinanceDocuments` Server
   Action (manager only, 4 MB, `serverActions.bodySizeLimit` 5 MB).
-  `scan-reader.ts` (server only) asks Claude (`claude-opus-5-5`, structured
+  `scan-reader.ts` (server only) asks Gemini (`gemini-3.5-flash-lite`, or
+  `GEMINI_MODEL`; Interactions API with `store: false`, ADR 0004; structured
   JSON output whose enums are the active catalogue names) to read it;
   `scan.ts` checks every value (real date, amount range, names mapped to
   catalogue ids, lines against the total) and returns form defaults. The
   form is re-mounted with them; nothing is saved until the manager saves.
-  The image is not stored. Needs `ANTHROPIC_API_KEY` on the server.
+  Handwriting wins over print (amount paid, payment method); `scan.ts` adds
+  a handwritten discount as a line and warns with the notes and both totals.
+  The app does not store the image. Needs `GEMINI_API_KEY` on the server.
+- **Saving Gemini quota** (FR-F13, ADR 0004): `scan-reader.ts` returns `stop`
+  for a limit, overload or bad key, and the queue then sends nothing more. Only
+  5xx answers are retried (twice). A group answer that does not match the files
+  is read again one by one. The browser remembers results per file until reload.
+- **Restaurant bills** (FR-F11): `scan.ts` words the description of a scanned
+  restaurant income itself (fixed text plus the dishes from the lines), so it
+  does not depend on the model's summary.
+- **Room charges** (FR-F15): the model copies the room from the "Bàn" line and
+  `scan.ts` puts it first in the description of the room income only.
+- **Several receipts at once** (FR-F10): `useScanQueue` (client) keeps the
+  picked files and calls `scanFinanceDocuments` with up to
+  `SCAN_GROUP` (3) photos that fit 4 MB together, one request after another,
+  so a save never waits for more than one. A PDF goes alone. The form is re-mounted for
+  each receipt in turn; the queue lives only in the open sheet.
+- **Items bought** (FR-E06, FR-F17, ADR 0006): `scan.ts` turns the lines into
+  `ExpenseItem`s for the form. They are stored in `expenses.items` (JSON); a
+  check constraint keeps `amount` equal to their total. `items.ts` has the
+  math and the checks.
+- **Handwritten purchase book** (FR-F16): for expenses, the instructions ask for
+  one receipt per day on the page, so each day becomes its own expense through
+  the same path as several receipts in one photo.
+- **Several receipts in one photo** (FR-F14): the model returns a flat list of
+  receipts, each with the number of its file; `scan-reader.ts` groups them by
+  file and refuses an answer that leaves a file out. The queue replaces the
+  file's item with one item per receipt. A receipt that failed next to readable
+  ones has no "Đọc lại", because that would repeat the others.
+- **Split incomes** (FR-F09): for an income the model also labels each line
+  with an income source. `scan.ts` groups the lines into `parts` only when
+  they add up to the amount paid; `IncomeParts` edits them, and `saveIncome`
+  inserts them in one statement (all or nothing). The incomes are not linked
+  in the database; they share the receipt number in the description.
 - **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
   request and redirects signed-out users away from protected routes.
 - **Supabase**: PostgreSQL holds all data, with row level security on every

@@ -85,6 +85,60 @@ export function MoneyInput({
   );
 }
 
+const showPrice = (value: number | null) =>
+  value === null
+    ? ""
+    : value.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+
+/** "31.666,67" → 31666.67; dots group thousands, a comma starts decimals. */
+function readPrice(text: string) {
+  const [whole, ...rest] = text.replace(/[^\d,]/g, "").split(",");
+  const digits = whole.replace(/^0+(?=\d)/, "");
+  const decimals = rest.join("").slice(0, 2);
+  return {
+    text: groupDigits(digits) + (rest.length > 0 ? `,${decimals}` : ""),
+    value:
+      digits || decimals ? Number(`${digits || 0}.${decimals || 0}`) : null,
+  };
+}
+
+/** Unit price in VND that may have decimals (FR-E07). Not a form field itself. */
+export function PriceInput({
+  value,
+  onValueChange,
+  className,
+  ...props
+}: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "name"> & {
+  value: number | null;
+  onValueChange: (value: number | null) => void;
+}) {
+  // What is being typed, e.g. "31.666,"; otherwise the value is shown.
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <div className="relative">
+      <Input
+        {...props}
+        inputMode="decimal"
+        autoComplete="off"
+        className={cn("pr-8 text-right tabular-nums", className)}
+        value={typed ?? showPrice(value)}
+        onChange={(event) => {
+          const next = readPrice(event.target.value);
+          setTyped(next.text);
+          onValueChange(next.value);
+        }}
+        onBlur={() => setTyped(null)}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
+      >
+        ₫
+      </span>
+    </div>
+  );
+}
+
 /** The result line under a form: success as a status, failure as an alert. */
 export function FormMessage({
   ok,

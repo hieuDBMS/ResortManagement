@@ -20,7 +20,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           <MobileNav />
           <span
             className="rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground"
-            title="Hóa đơn, thu chi, duyệt chi, quỹ và báo cáo dùng dữ liệu thật. Phòng, đặt phòng, khách, dịch vụ, chuyển quỹ, kho và cài đặt vẫn là dữ liệu mẫu."
+            title="Thu chi, quỹ và báo cáo dùng dữ liệu thật. Phòng, đặt phòng, chuyển quỹ, kho và cài đặt vẫn là dữ liệu mẫu."
           >
             Một phần dữ liệu mẫu
           </span>

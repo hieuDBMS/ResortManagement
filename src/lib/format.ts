@@ -99,3 +99,7 @@ export function nightsBetween(checkIn: string, checkOut: string): number {
     Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`);
   return Math.round(ms / 86_400_000);
 }
+
+/** Price of one item; keeps up to two decimals: "31.666,67 ₫". */
+export const formatUnitPrice = (amount: number): string =>
+  `${amount.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ₫`;

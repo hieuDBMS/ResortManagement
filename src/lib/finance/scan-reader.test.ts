@@ -1,26 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  DEFAULT_SCAN_MODEL,
+  readReceipts,
+  SCAN_NOT_CONFIGURED,
+} from "@/lib/finance/scan-reader";
 
 vi.mock("server-only", () => ({}));
 
-const create = vi.fn();
-vi.mock("@anthropic-ai/sdk", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@anthropic-ai/sdk")>();
-  class FakeAnthropic {
-    static AnthropicError = real.default.AnthropicError;
-    static APIError = real.default.APIError;
-    static AuthenticationError = real.default.AuthenticationError;
-    static RateLimitError = real.default.RateLimitError;
-    beta = { messages: { create } };
-  }
-  return { default: FakeAnthropic };
-});
-
-const { readReceipt, SCAN_MODEL, SCAN_NOT_CONFIGURED } =
-  await import("@/lib/finance/scan-reader");
-const { default: RealAnthropic } =
-  await vi.importActual<typeof import("@anthropic-ai/sdk")>(
-    "@anthropic-ai/sdk",
-  );
+const fetchMock = vi.fn();
 
 const catalogs = {
   incomeCategories: [],
@@ -28,106 +16,212 @@ const catalogs = {
   departments: [],
   paymentMethods: [],
   accounts: [],
-  approvalThreshold: 5_000_000,
 };
 
 const args = (mediaType: "image/jpeg" | "application/pdf" = "image/jpeg") => ({
   kind: "expense" as const,
-  mediaType,
-  base64: "QUJD",
+  files: [{ mediaType, base64: "QUJD" }],
   catalogs,
   today: "2026-12-17",
 });
 
-const reply = (text: string, stop_reason = "end_turn") => ({
-  stop_reason,
-  content: [{ type: "text", text }],
+const reply = (text: string, status = "completed") =>
+  Response.json({
+    status,
+    steps: [
+      { type: "thought", content: [{ type: "text", text: "thinking" }] },
+      { type: "model_output", content: [{ type: "text", text }] },
+    ],
+  });
+
+const sentBody = () => JSON.parse(fetchMock.mock.calls[0][1].body);
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
+  vi.stubEnv("GEMINI_MODEL", "");
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-beforeEach(() => create.mockReset());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
-describe("readReceipt", () => {
+describe("readReceipts", () => {
   it("sends the photo with a JSON schema and returns the parsed answer", async () => {
-    create.mockResolvedValue(reply('{"readable":true,"total_amount":5}'));
-    expect(await readReceipt(args())).toEqual({
-      data: { readable: true, total_amount: 5 },
-    });
-
-    const request = create.mock.calls[0][0];
-    expect(request.model).toBe(SCAN_MODEL);
-    expect(request.output_config.format.type).toBe("json_schema");
-    expect(
-      request.output_config.format.schema.properties.category.enum,
-    ).toContain("Thực phẩm");
-    expect(request.messages[0].content[0]).toEqual({
-      type: "image",
-      source: { type: "base64", media_type: "image/jpeg", data: "QUJD" },
-    });
-    expect(request.system).toContain("2026-12-17");
-    expect(request).not.toHaveProperty("thinking");
-    expect(request).not.toHaveProperty("temperature");
-  });
-
-  it("sends a PDF as a document block", async () => {
-    create.mockResolvedValue(reply("{}"));
-    await readReceipt(args("application/pdf"));
-    expect(create.mock.calls[0][0].messages[0].content[0].type).toBe(
-      "document",
+    fetchMock.mockResolvedValue(
+      reply('{"receipts":[{"file":1,"total_amount":5}]}'),
     );
+    expect(await readReceipts(args())).toEqual({
+      data: [[{ file: 1, total_amount: 5 }]],
+    });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).not.toContain("test-key");
+    expect(init.headers["x-goog-api-key"]).toBe("test-key");
+    const body = sentBody();
+    expect(body.model).toBe(DEFAULT_SCAN_MODEL);
+    expect(body.store).toBe(false);
+    expect(body.input[0]).toEqual({
+      type: "image",
+      mime_type: "image/jpeg",
+      data: "QUJD",
+    });
+    expect(body.response_format.mime_type).toBe("application/json");
+    expect(
+      body.response_format.schema.properties.receipts.items.properties.category
+        .enum,
+    ).toContain("Thực phẩm");
+    expect(body.system_instruction).toContain("2026-12-17");
   });
 
-  it("treats a refusal, a cut-off answer or bad JSON as a failed read", async () => {
+  it("uses the model named in GEMINI_MODEL", async () => {
+    vi.stubEnv("GEMINI_MODEL", "gemini-4-hydrogen");
+    fetchMock.mockResolvedValue(reply('{"receipts":[]}'));
+    await readReceipts(args());
+    expect(sentBody().model).toBe("gemini-4-hydrogen");
+  });
+
+  it("sends a PDF as a document", async () => {
+    fetchMock.mockResolvedValue(reply('{"receipts":[]}'));
+    await readReceipts(args("application/pdf"));
+    expect(sentBody().input[0].type).toBe("document");
+  });
+
+  it("treats an unfinished answer or bad JSON as a failed read", async () => {
     for (const response of [
-      reply("{}", "refusal"),
-      reply('{"readable":', "max_tokens"),
-      reply("not json"),
+      reply("{}", "incomplete"),
+      reply('{"readable":'),
+      reply("{}"),
+      reply(""),
     ]) {
-      create.mockResolvedValueOnce(response);
-      const result = await readReceipt(args());
-      expect(result.error).toMatch(/Không đọc được/);
+      fetchMock.mockResolvedValueOnce(response);
+      expect((await readReceipts(args())).error).toMatch(/Không đọc được/);
     }
   });
 
-  it("explains a missing or wrong API key", async () => {
-    create.mockRejectedValueOnce(
-      new RealAnthropic.AuthenticationError(
-        401,
-        undefined,
-        "bad key",
-        new Headers(),
-      ),
-    );
-    expect(await readReceipt(args())).toEqual({ error: SCAN_NOT_CONFIGURED });
-
-    create.mockRejectedValueOnce(
-      new RealAnthropic.AnthropicError("no credentials"),
-    );
-    expect(await readReceipt(args())).toEqual({ error: SCAN_NOT_CONFIGURED });
+  it("does not call the API without a key", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    expect(await readReceipts(args())).toEqual({
+      error: SCAN_NOT_CONFIGURED,
+      stop: true,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("asks to retry later when rate limited or overloaded", async () => {
-    create.mockRejectedValueOnce(
-      new RealAnthropic.RateLimitError(
-        429,
-        undefined,
-        "slow down",
-        new Headers(),
-      ),
-    );
-    expect((await readReceipt(args())).error).toMatch(/quá tải/);
-    create.mockRejectedValueOnce(
-      RealAnthropic.APIError.generate(
-        529,
-        undefined,
-        "overloaded",
-        new Headers(),
-      ),
-    );
-    expect((await readReceipt(args())).error).toMatch(/quá tải/);
+  it("explains a wrong API key, which Google answers with 400", async () => {
+    for (const response of [
+      new Response('{"reason":"API_KEY_INVALID"}', { status: 400 }),
+      new Response("", { status: 403 }),
+    ]) {
+      fetchMock.mockResolvedValueOnce(response);
+      expect(await readReceipts(args())).toEqual({
+        error: SCAN_NOT_CONFIGURED,
+        stop: true,
+      });
+    }
   });
 
-  it("rethrows errors that are not from the API client", async () => {
-    create.mockRejectedValueOnce(new TypeError("bug"));
-    await expect(readReceipt(args())).rejects.toThrow("bug");
+  it("reads several receipts with one request (FR-F13)", async () => {
+    const file = { mediaType: "image/jpeg" as const, base64: "QUJD" };
+    const group = { ...args(), files: [file, file] };
+    fetchMock.mockResolvedValueOnce(
+      reply('{"receipts":[{"file":1},{"file":2}]}'),
+    );
+    expect(await readReceipts(group)).toEqual({
+      data: [[{ file: 1 }], [{ file: 2 }]],
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const { input, system_instruction } = sentBody();
+    expect(
+      input.filter((part: { type: string }) => part.type === "image"),
+    ).toHaveLength(2);
+    expect(system_instruction).toContain("Có 2 tệp");
+
+    // An answer that cannot be matched to the files is not guessed at.
+    for (const receipts of [
+      [{ file: 1 }],
+      [{ file: 1 }, { file: 3 }],
+      [{ file: 1 }, { file: 2 }, {}],
+      [{ file: 1 }, { file: 2 }, null],
+    ]) {
+      fetchMock.mockResolvedValueOnce(reply(JSON.stringify({ receipts })));
+      expect(await readReceipts(group)).toMatchObject({ stop: false });
+    }
+  });
+
+  it("returns every receipt of a photo, kept with its file (FR-F14)", async () => {
+    const [a, b, c] = [
+      { file: 1, document_number: "170007" },
+      { file: 1, document_number: "170008" },
+      { file: 2, document_number: "170011" },
+    ];
+    fetchMock.mockResolvedValueOnce(
+      reply(JSON.stringify({ receipts: [a, b] })),
+    );
+    expect(await readReceipts(args())).toEqual({ data: [[a, b]] });
+
+    const file = { mediaType: "image/jpeg" as const, base64: "QUJD" };
+    fetchMock.mockResolvedValueOnce(
+      reply(JSON.stringify({ receipts: [a, c, b] })),
+    );
+    expect(await readReceipts({ ...args(), files: [file, file] })).toEqual({
+      data: [[a, b], [c]],
+    });
+  });
+
+  it("never repeats a request refused for quota, and says which limit", async () => {
+    for (const [body, message] of [
+      ['{"quotaId":"GenerateRequestsPerDayPerProject"}', /hôm nay/],
+      ['{"quotaId":"GenerateRequestsPerMinutePerProject"}', /một phút/],
+    ] as const) {
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue(new Response(body, { status: 429 }));
+      const result = await readReceipts(args());
+      expect(result).toMatchObject({ stop: true });
+      expect(result.error).toMatch(message);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("tries again when Gemini is overloaded, then gives up", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce(new Response("", { status: 503 }));
+      fetchMock.mockResolvedValueOnce(reply('{"receipts":[]}'));
+      const recovered = readReceipts(args());
+      await vi.runAllTimersAsync();
+      expect(await recovered).toEqual({ data: [[]] });
+
+      fetchMock.mockReset();
+      fetchMock.mockImplementation(
+        async () => new Response("", { status: 503 }),
+      );
+      const refused = readReceipts(args());
+      await vi.runAllTimersAsync();
+      expect(await refused).toMatchObject({ stop: true });
+      expect((await refused).error).toMatch(/quá tải/);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not repeat a request that timed out", async () => {
+    fetchMock.mockRejectedValueOnce(
+      new DOMException("timed out", "TimeoutError"),
+    );
+    expect((await readReceipts(args())).error).toMatch(/quá tải/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports other request and network errors as a failed read", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
+    expect((await readReceipts(args())).error).toMatch(/Không đọc được/);
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    expect((await readReceipts(args())).error).toMatch(/Không đọc được/);
   });
 });

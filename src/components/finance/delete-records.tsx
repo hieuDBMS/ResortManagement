@@ -1,0 +1,158 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+
+import type { FormState } from "@/app/(manager)/finance/actions";
+import { FormMessage } from "@/components/finance/fields";
+import type { Column } from "@/components/manager/data-table";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { formatVND } from "@/lib/format";
+
+type MoneyRow = {
+  id: string;
+  number: string;
+  amount: number;
+  description: string;
+};
+
+/**
+ * Ticked rows of a list. Only rows on screen count: a row hidden by a filter,
+ * the search or another month is never deleted along with the others.
+ */
+export function useRowSelection<T extends MoneyRow>(shown: T[]) {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  const selected = shown.filter((row) => ids.has(row.id));
+  const all = shown.length > 0 && selected.length === shown.length;
+
+  const column: Column<T> = {
+    key: "select",
+    className: "w-8",
+    header: (
+      <input
+        type="checkbox"
+        aria-label="Chọn tất cả"
+        disabled={shown.length === 0}
+        checked={all}
+        ref={(box) => {
+          if (box) box.indeterminate = selected.length > 0 && !all;
+        }}
+        onChange={() => setIds(new Set(all ? [] : shown.map((row) => row.id)))}
+      />
+    ),
+    cell: (row) => (
+      <input
+        type="checkbox"
+        aria-label={`Chọn ${row.number}`}
+        checked={ids.has(row.id)}
+        onChange={(event) => {
+          // Starts from the rows on screen, so hidden ticks are dropped.
+          const next = new Set(selected.map((r) => r.id));
+          if (event.target.checked) next.add(row.id);
+          else next.delete(row.id);
+          setIds(next);
+        }}
+      />
+    ),
+  };
+
+  return { selected, column, clear: () => setIds(new Set()) };
+}
+
+const total = (rows: MoneyRow[]) =>
+  formatVND(rows.reduce((sum, row) => sum + row.amount, 0));
+
+/** Shown above the table while rows are ticked. */
+export function SelectionBar({
+  rows,
+  onClear,
+  onDelete,
+}: {
+  rows: MoneyRow[];
+  onClear: () => void;
+  onDelete: () => void;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+      <span className="flex-1 tabular-nums">
+        Đã chọn {rows.length} khoản · {total(rows)}
+      </span>
+      <Button variant="ghost" size="sm" onClick={onClear}>
+        Bỏ chọn
+      </Button>
+      <Button variant="destructive" size="sm" onClick={onDelete}>
+        <Trash2 aria-hidden />
+        Xóa {rows.length} khoản
+      </Button>
+    </div>
+  );
+}
+
+/** Asks once before deleting one or more records for good (FR-F12). */
+export function DeleteDialog({
+  rows,
+  noun,
+  action,
+  onClose,
+  onDone,
+}: {
+  rows: MoneyRow[];
+  noun: "khoản thu" | "khoản chi";
+  action: (ids: string[]) => Promise<FormState>;
+  onClose: () => void;
+  onDone: (state: FormState) => void;
+}) {
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const one = rows.length === 1 ? rows[0] : undefined;
+
+  function confirm() {
+    setError(undefined);
+    startTransition(async () => {
+      try {
+        const state = await action(rows.map((row) => row.id));
+        if (state.ok) onDone(state);
+        else setError(state.message);
+      } catch {
+        setError("Không kết nối được máy chủ. Tải lại trang rồi kiểm tra.");
+      }
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {one ? `Xóa ${noun} ${one.number}?` : `Xóa ${rows.length} ${noun}?`}
+          </DialogTitle>
+          <DialogDescription>
+            {one
+              ? `${formatVND(one.amount)} · ${one.description}.`
+              : `Tổng cộng ${total(rows)}.`}{" "}
+            Xóa vĩnh viễn, không khôi phục được. Tổng thu chi và số dư quỹ sẽ
+            được tính lại.
+          </DialogDescription>
+        </DialogHeader>
+        <FormMessage message={error} />
+        <DialogFooter>
+          <Button variant="outline" disabled={pending} onClick={onClose}>
+            Quay lại
+          </Button>
+          <Button variant="destructive" disabled={pending} onClick={confirm}>
+            {pending ? "Đang xóa..." : "Xóa vĩnh viễn"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

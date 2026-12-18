@@ -67,16 +67,16 @@ Then check the finance rules on the same project:
 npm run test:e2e:finance
 ```
 
-With a throw-away manager, receptionist and housekeeper it creates, edits,
-collects and cancels invoices, incomes and expenses dated January 2001 (a
-month no real document uses), and checks totals, payment status,
-overpayment, approvals, cancelling, report totals, fund balances, the audit
+With a throw-away manager, receptionist and housekeeper it creates, edits
+and cancels incomes and expenses dated January 2001 (a
+month no real document uses), and checks totals,
+split receipts, approvals, cancelling, report totals, fund balances, the audit
 log and who may read or write what. At the end, also after a failure, it
 deletes every test document, its audit rows, the `0101` number counters and
 the accounts, and checks that nothing is left. Every check must print
 `PASS`.
 
-To use "Chụp hóa đơn" (FR-F08) in production, set `ANTHROPIC_API_KEY` in the
+To use "Chụp hóa đơn" (FR-F08) in production, set `GEMINI_API_KEY` in the
 Vercel project's environment variables (server only).
 
 ### 1.3 Manual smoke test (local, against the same project)

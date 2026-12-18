@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  invoiceTotal,
+  linesTotal,
   lineAmount,
   parseExpense,
   parseIncome,
-  parseInvoice,
-  parseReason,
+  parseIncomeParts,
 } from "@/lib/finance/forms";
 
 const ID = "6c1f8a52-0d9e-4c7b-9a51-3a8f7e2b1c40";
@@ -18,7 +17,7 @@ function form(values: Record<string, string>) {
   return data;
 }
 
-describe("invoice math (same formula as the database)", () => {
+describe("receipt line math", () => {
   it("rounds quantity × price and subtracts discounts", () => {
     expect(
       lineAmount({ kind: "room", quantity: 2, unit_price: 1_500_000 }),
@@ -30,7 +29,7 @@ describe("invoice math (same formula as the database)", () => {
       lineAmount({ kind: "discount", quantity: 1, unit_price: 200_000 }),
     ).toBe(-200_000);
     expect(
-      invoiceTotal([
+      linesTotal([
         {
           kind: "room",
           description: "P101",
@@ -45,74 +44,6 @@ describe("invoice math (same formula as the database)", () => {
         },
       ]),
     ).toBe(2_800_000);
-  });
-});
-
-describe("parseInvoice (FR-BL03)", () => {
-  const lines = (rows: unknown[]) => JSON.stringify(rows);
-
-  it("reads the header and lines, accepting typed money", () => {
-    const parsed = parseInvoice(
-      form({
-        issued_on: "2026-12-17",
-        guest_name: " Hồ Thị Lan ",
-        booking_code: "BK-1",
-        lines: lines([
-          {
-            kind: "room",
-            description: "Phòng 101",
-            quantity: 2,
-            unit_price: "1.500.000",
-          },
-        ]),
-      }),
-    );
-    expect(parsed.errors).toBeUndefined();
-    expect(parsed.data).toMatchObject({
-      id: null,
-      guest_name: "Hồ Thị Lan",
-      lines: [{ kind: "room", quantity: 2, unit_price: 1_500_000 }],
-    });
-  });
-
-  it("requires a guest, a date and at least one valid line", () => {
-    const parsed = parseInvoice(form({ issued_on: "2026-02-30", lines: "[]" }));
-    expect(parsed.errors).toEqual({
-      issued_on: "Chọn ngày lập hóa đơn.",
-      guest_name: "Nhập tên khách.",
-      lines: "Thêm ít nhất một dòng.",
-    });
-  });
-
-  it("names the first bad line and refuses a total of zero or less", () => {
-    expect(
-      parseInvoice(
-        form({
-          issued_on: "2026-12-17",
-          guest_name: "A",
-          lines: lines([
-            { kind: "room", description: "x", quantity: 1, unit_price: "100" },
-            { kind: "room", description: "", quantity: 1, unit_price: "100" },
-          ]),
-        }),
-      ).errors?.lines,
-    ).toBe("Dòng 2: nhập nội dung.");
-    expect(
-      parseInvoice(
-        form({
-          issued_on: "2026-12-17",
-          guest_name: "A",
-          lines: lines([
-            {
-              kind: "discount",
-              description: "x",
-              quantity: 1,
-              unit_price: "5",
-            },
-          ]),
-        }),
-      ).errors?.lines,
-    ).toBe("Tổng hóa đơn phải lớn hơn 0.");
   });
 });
 
@@ -134,15 +65,8 @@ describe("parseIncome (FR-F03)", () => {
       amount: 6_240_000,
       payment_method_id: ID,
       account_id: ID2,
-      invoice_id: null,
       description: "Nhà hàng ca sáng",
     });
-  });
-
-  it("keeps the invoice of a payment", () => {
-    expect(
-      parseIncome(form({ ...valid, invoice_id: ID2 })).data?.invoice_id,
-    ).toBe(ID2);
   });
 
   it("rejects zero, negative or non-numeric amounts", () => {
@@ -155,6 +79,62 @@ describe("parseIncome (FR-F03)", () => {
   });
 });
 
+describe("parseIncomeParts (FR-F09)", () => {
+  const split = (parts: unknown, overrides: Record<string, string> = {}) => {
+    const data = new FormData();
+    const values = {
+      income_date: "2026-12-17",
+      payment_method_id: ID,
+      account_id: ID2,
+      parts: JSON.stringify(parts),
+      ...overrides,
+    };
+    for (const [key, value] of Object.entries(values)) data.set(key, value);
+    return data;
+  };
+  const room = { category_id: ID, amount: 1_625_000, description: "Thêm giờ" };
+  const food = { category_id: ID2, amount: 675_000, description: "Đồ ăn" };
+
+  it("gives one income per source with the shared date and account", () => {
+    const { data } = parseIncomeParts(split([room, food]));
+    const shared = {
+      income_date: "2026-12-17",
+      payment_method_id: ID,
+      account_id: ID2,
+    };
+    expect(data).toEqual([
+      { ...shared, ...room },
+      { ...shared, ...food },
+    ]);
+  });
+
+  it("names the row that is wrong", () => {
+    for (const bad of [
+      { ...food, category_id: "" },
+      { ...food, amount: null },
+      { ...food, amount: 0 },
+      { ...food, description: " " },
+    ]) {
+      const { data, errors } = parseIncomeParts(split([room, bad]));
+      expect(data).toBeUndefined();
+      expect(errors?.parts).toMatch(/^Khoản 2: /);
+    }
+  });
+
+  it("checks the shared fields and the number of rows", () => {
+    expect(
+      parseIncomeParts(split([room], { account_id: "" })).errors?.account_id,
+    ).toBeTruthy();
+    expect(parseIncomeParts(split([])).errors?.parts).toBeTruthy();
+    expect(
+      parseIncomeParts(split(null, { parts: "{bad" })).errors?.parts,
+    ).toBeTruthy();
+    expect(parseIncomeParts(split(Array(11).fill(room))).errors?.parts).toMatch(
+      /Tối đa/,
+    );
+  });
+});
+
 describe("parseExpense (FR-E02, FR-E05)", () => {
   const valid = {
     expense_date: "2026-12-17",
@@ -162,15 +142,40 @@ describe("parseExpense (FR-E02, FR-E05)", () => {
     department_id: ID2,
     description: "Hải sản",
     amount: "18600000",
-    status: "pending_approval",
+    status: "draft",
   };
 
-  it("reads an expense waiting for approval without an account", () => {
+  it("reads an unpaid expense without an account, whatever the amount", () => {
     expect(parseExpense(form(valid)).data).toMatchObject({
-      status: "pending_approval",
+      status: "draft",
       account_id: null,
       amount: 18_600_000,
     });
+  });
+
+  it("takes the amount from the items, never from the form (FR-E06)", () => {
+    const items = [
+      { name: "Mực", quantity: 2, unit: "con", unit_price: 20_000 },
+      { name: "Giảm giá", quantity: 1, unit: "", unit_price: -5_000 },
+    ];
+    expect(
+      parseExpense(
+        form({ ...valid, amount: "1", items: JSON.stringify(items) }),
+      ).data,
+    ).toMatchObject({ amount: 35_000, items });
+    expect(parseExpense(form(valid)).data?.items).toEqual([]);
+  });
+
+  it("refuses bad items and a total that is not above 0", () => {
+    const errors = (items: unknown) =>
+      parseExpense(form({ ...valid, items: JSON.stringify(items) })).errors;
+    expect(errors([])?.items).toMatch(/ít nhất một món/);
+    expect(
+      errors([{ name: "Giảm", quantity: 1, unit: "", unit_price: -5 }])?.items,
+    ).toMatch(/lớn hơn 0/);
+    expect(
+      errors([{ name: "", quantity: 1, unit: "", unit_price: 5 }]),
+    ).toEqual({ items: "Dòng 1: nhập tên món." });
   });
 
   it("needs the paying account once paid", () => {
@@ -179,24 +184,14 @@ describe("parseExpense (FR-E02, FR-E05)", () => {
     });
   });
 
-  it("does not let the form set rejected or cancelled", () => {
+  it("has no approval steps and cannot be cancelled in the form", () => {
+    for (const status of ["pending_approval", "approved", "rejected"]) {
+      expect(parseExpense(form({ ...valid, status })).errors?.status).toBe(
+        "Chọn trạng thái.",
+      );
+    }
     expect(
       parseExpense(form({ ...valid, status: "void" })).errors?.status,
     ).toBe("Chọn trạng thái.");
-  });
-});
-
-describe("parseReason", () => {
-  it("needs a record id and a reason of at least 3 characters", () => {
-    expect(parseReason(form({ id: ID, reason: "ok" })).errors).toEqual({
-      reason: "Nhập lý do (ít nhất 3 ký tự).",
-    });
-    expect(
-      parseReason(form({ id: "x", reason: "nhập nhầm" })).errors?.form,
-    ).toBeDefined();
-    expect(parseReason(form({ id: ID, reason: " nhập nhầm " })).data).toEqual({
-      id: ID,
-      reason: "nhập nhầm",
-    });
   });
 });

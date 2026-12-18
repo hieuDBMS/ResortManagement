@@ -60,7 +60,7 @@ npm run db:types       # regenerate src/types/database.ts from the local DB
 npm run db:push        # apply migrations to the linked hosted project
 npm run db:types:remote  # regenerate src/types/database.ts from the hosted project
 npm run test:e2e       # sign-up / approval / RLS check against the Supabase in .env.local
-npm run test:e2e:finance  # invoices, incomes, expenses, reports, RLS on that Supabase; deletes its data
+npm run test:e2e:finance  # incomes, expenses, reports, RLS on that Supabase; deletes its data
 npm run user:create -- --email a@b.vn --password "..." --role manager --name "..."
 ```
 
@@ -86,7 +86,7 @@ src/
     format.ts          # VND, date and percent formatting
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
     finance/           # finance reads (queries), form checks, report math, error messages,
-                       # receipt scanning (scan.ts checks, scan-reader.ts calls Claude)
+                       # receipt scanning (scan.ts checks, scan-reader.ts calls Gemini)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -150,12 +150,20 @@ text label (`StatusBadge`), never colour alone.
 - No overlapping bookings for the same room.
 - Check-in only for confirmed bookings, on or after the start date.
 - A room must be clean before it is assigned to a new guest.
-- A stay's invoice includes room charges plus all services used.
-- An invoice payment is an income with `invoice_id`; never set
-  `invoices.paid`, `total` or `status` yourself (triggers recompute them
-  from lines and incomes; `status` is a generated column).
+- There are no guests, services or invoices features (FR-M04): an income
+  stands on its own, and the invoice tables were dropped.
 - A scanned receipt (FR-F08) only fills a form; the manager saves it.
-- Money records are never deleted: "Xóa" sets `void_reason` (cancel).
+  Handwriting on the receipt wins over print (amount, payment method).
+- Several files picked together (FR-F10), or several receipts in one photo
+  (FR-F14), are separate receipts, each checked and saved on its own; never save a batch without the manager's check.
+- A page of the handwritten purchase book (FR-F16) is one expense per day.
+- A receipt with several income sources (FR-F09) is one income per source,
+  inserted in one statement; the parts add up to the amount paid.
+- Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
+- An expense with `items` (FR-E06, ADR 0006) has `amount` = their total, checked
+  by the database; compute it with `src/lib/finance/items.ts`. No items = total only.
+- "Xóa" deletes incomes and expenses for good, one or many (FR-F12, ADR 0005);
+  never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
 - Every finance total, chart and balance comes from `finance_entries`
   through `src/lib/finance/report.ts` (ADR 0003).
 

@@ -1,0 +1,60 @@
+# 0004. Read receipts with Gemini
+
+- Status: accepted
+- Date: 2026-12-18
+
+## Context
+
+Receipt scanning (FR-F08) was first built on the Claude API. The project
+owner has a Gemini API key and asked to use it instead. Real receipts also
+carry handwriting that changes the printed bill, such as a discount or
+"CK" (bank transfer).
+
+On 2026-12-18, with the project's free-tier key, `gemini-3.5-flash-lite`
+read a sample bill correctly in about two seconds. `gemini-4-hydrogen` and
+the larger Flash models accepted requests but did not answer within 75 s.
+
+## Decision
+
+1. Call the Gemini Interactions API with `fetch`, without an SDK, using
+   structured JSON output and `store: false`.
+2. Default to `gemini-3.5-flash-lite`; `GEMINI_MODEL` selects another one.
+3. Handwriting wins over print. The model returns the printed total, the
+   notes and the amount paid separately; `scan.ts` adds the discount line
+   and the warnings, so the manager always sees why the numbers differ.
+
+## Consequences
+
+- One dependency less; request and response shapes are ours to maintain.
+- Receipts are sent to Google. The free tier has low quotas and its terms on
+  data use should be reviewed before production use; a paid tier may suit.
+- Changing the model needs only an environment variable and a restart.
+
+## Update 2026-12-18: fewer requests (FR-F13)
+
+Measured with the app's own prompt on four synthetic receipts (tilted,
+blurred, handwritten notes). The sample is small, so repeat it with real
+photos before changing these settings.
+
+| Setting | Input tokens per receipt | Result |
+|---------|--------------------------|--------|
+| Full resolution, one per request | about 1,950 | all printed totals correct; a "3tr1" written over print misread 1 time in 6 |
+| Full resolution, three per request | about 1,390 | 21 of 21 amounts correct; one date swapped before the date fix, none in 12 after it |
+| Medium resolution | about 1,290 | the same "3tr1" misread 2 times in 4 |
+| `thinking_level: low` | unchanged | no thinking tokens used, no gain |
+
+- Requests per day run out first on the free tier, so photos are grouped by
+  three. The resolution stays full.
+- The model copies the date as printed and `scan.ts` converts it, instead of
+  the model converting it.
+- No setting reads handwriting perfectly, so `scan.ts` warns when a handwritten
+  discount does not fit the amount paid.
+
+## Update 2026-12-18: several receipts in one photo (FR-F14)
+
+Every answer is now a list of receipts, each with its file number, so one
+photo still costs one request whatever it shows. Measured with the app's own
+code at 2000 px: a real photo of three income receipts and a synthetic one of
+four expense receipts, upright, turned and up to three photos per request.
+All receipts were found with the right number, date and amount. The note
+"16 tây đã cọc 875" was often misspelt but always kept "đã cọc".

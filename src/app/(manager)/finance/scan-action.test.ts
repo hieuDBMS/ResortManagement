@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { scanFinanceDocument } from "@/app/(manager)/finance/scan-action";
+import { scanFinanceDocuments } from "@/app/(manager)/finance/scan-action";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { fakeClient, fakeQuery, type FakeClient } from "@/test/fake-supabase";
 
@@ -8,12 +8,12 @@ let server: FakeClient;
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => server }));
 vi.mock("server-only", () => ({}));
 
-const readReceipt = vi.fn();
+const readReceipts = vi.fn();
 vi.mock("@/lib/finance/scan-reader", () => ({
-  readReceipt: (...args: unknown[]) => readReceipt(...args),
+  readReceipts: (...args: unknown[]) => readReceipts(...args),
 }));
 
-/** The six catalogue reads loadCatalogs makes, in order. */
+/** The five catalogue reads loadCatalogs makes, in order. */
 function catalogQueries() {
   return [
     fakeQuery({ data: [{ id: "ic-1", name: "Nhà hàng" }] }),
@@ -30,14 +30,13 @@ function catalogQueries() {
       ],
     }),
     fakeQuery({ data: [{ id: "a-1", name: "Quỹ tiền mặt", kind: "cash" }] }),
-    fakeQuery({ data: { approval_threshold: 5_000_000 } }),
   ];
 }
 
-function form(file: File | null, kind = "expense") {
+function form(file: File | File[] | null, kind = "expense") {
   const data = new FormData();
   data.set("kind", kind);
-  if (file) data.set("file", file);
+  for (const one of file ? [file].flat() : []) data.append("file", one);
   return data;
 }
 
@@ -61,88 +60,173 @@ const answer = {
 
 beforeEach(() => {
   server = fakeClient({ isManager: true, queries: catalogQueries() });
-  readReceipt.mockReset();
+  readReceipts.mockReset();
 });
 
-describe("scanFinanceDocument (FR-F08)", () => {
+describe("scanFinanceDocuments (FR-F08)", () => {
   it("refuses a non-manager before reading the file", async () => {
     server = fakeClient({ isManager: false });
-    expect(await scanFinanceDocument(form(photo()))).toEqual({
+    expect(await scanFinanceDocuments(form(photo()))).toEqual({
       message: NO_PERMISSION,
+      stop: true,
     });
-    expect(readReceipt).not.toHaveBeenCalled();
+    expect(readReceipts).not.toHaveBeenCalled();
   });
 
   it("checks the kind, the file, its type and its size", async () => {
     expect(
-      (await scanFinanceDocument(form(photo(), "transfer"))).message,
+      (await scanFinanceDocuments(form(photo(), "transfer"))).message,
     ).toMatch(/loại chứng từ/);
-    expect((await scanFinanceDocument(form(null))).message).toMatch(/Chọn/);
+    expect((await scanFinanceDocuments(form(null))).message).toMatch(/Gửi/);
+    const four = [photo(), photo(), photo(), photo()];
+    expect((await scanFinanceDocuments(form(four))).message).toMatch(/Gửi/);
     expect(
-      (await scanFinanceDocument(form(photo("image/jpeg", 0)))).message,
+      (await scanFinanceDocuments(form(photo("image/jpeg", 0)))).results?.[0][0]
+        .message,
     ).toMatch(/Chọn/);
     expect(
-      (await scanFinanceDocument(form(photo("text/html")))).message,
+      (await scanFinanceDocuments(form(photo("text/html")))).results?.[0][0]
+        .message,
     ).toMatch(/Chỉ nhận/);
     expect(
-      (await scanFinanceDocument(form(photo("image/png", 4 * 1024 * 1024 + 1))))
-        .message,
+      (
+        await scanFinanceDocuments(
+          form(photo("image/png", 4 * 1024 * 1024 + 1)),
+        )
+      ).results?.[0][0].message,
     ).toMatch(/quá lớn/);
-    expect(readReceipt).not.toHaveBeenCalled();
+    expect(readReceipts).not.toHaveBeenCalled();
   });
 
   it("returns form values read from the photo, without saving anything", async () => {
-    readReceipt.mockResolvedValue({ data: answer });
-    const state = await scanFinanceDocument(form(photo()));
+    readReceipts.mockResolvedValue({ data: [[answer]] });
+    const state = await scanFinanceDocuments(form(photo()));
 
-    expect(state).toEqual({
-      ok: true,
-      data: expect.objectContaining({
-        kind: "expense",
-        date: "2026-12-10",
-        amount: 1_200_000,
-        category_id: "ec-1",
-        department_id: "d-1",
-        payment_method_id: "pm-1",
-        account_id: "a-1",
-        supplier_name: "Chợ Đầm",
-      }),
-    });
-    const call = readReceipt.mock.calls[0][0];
+    expect(state.results?.[0]).toEqual([
+      {
+        ok: true,
+        data: expect.objectContaining({
+          kind: "expense",
+          date: "2026-12-10",
+          amount: 1_200_000,
+          category_id: "ec-1",
+          department_id: "d-1",
+          payment_method_id: "pm-1",
+          account_id: "a-1",
+          supplier_name: "Chợ Đầm",
+        }),
+      },
+    ]);
+    const call = readReceipts.mock.calls[0][0];
     expect(call.kind).toBe("expense");
-    expect(call.mediaType).toBe("image/jpeg");
-    expect(typeof call.base64).toBe("string");
+    expect(call.files[0].mediaType).toBe("image/jpeg");
+    expect(typeof call.files[0].base64).toBe("string");
     expect(call.catalogs.expenseCategories).toEqual([
       { id: "ec-1", name: "Thực phẩm" },
     ]);
     // Only the six catalogue reads: no insert or update.
-    expect(server.from).toHaveBeenCalledTimes(6);
+    expect(server.from).toHaveBeenCalledTimes(5);
   });
 
   it("accepts a PDF e-invoice", async () => {
-    readReceipt.mockResolvedValue({ data: answer });
-    const state = await scanFinanceDocument(
+    readReceipts.mockResolvedValue({ data: [[answer]] });
+    const state = await scanFinanceDocuments(
       form(
         new File(["%PDF-1.7"], "hd.pdf", { type: "application/pdf" }),
         "income",
       ),
     );
-    expect(state.ok).toBe(true);
-    expect(readReceipt.mock.calls[0][0].mediaType).toBe("application/pdf");
+    expect(state.results?.[0][0].ok).toBe(true);
+    expect(readReceipts.mock.calls[0][0].files[0].mediaType).toBe(
+      "application/pdf",
+    );
   });
 
   it("passes on the reader's error (e.g. no API key)", async () => {
-    readReceipt.mockResolvedValue({ error: "chưa được cấu hình" });
-    expect(await scanFinanceDocument(form(photo()))).toEqual({
+    readReceipts.mockResolvedValue({ error: "chưa được cấu hình", stop: true });
+    expect(await scanFinanceDocuments(form(photo()))).toEqual({
       message: "chưa được cấu hình",
+      stop: true,
     });
   });
 
   it("says so when the picture is not a receipt", async () => {
-    readReceipt.mockResolvedValue({ data: { ...answer, readable: false } });
-    expect((await scanFinanceDocument(form(photo()))).message).toMatch(
-      /Không đọc được/,
+    readReceipts.mockResolvedValue({
+      data: [[{ ...answer, readable: false }]],
+    });
+    expect(
+      (await scanFinanceDocuments(form(photo()))).results?.[0][0].message,
+    ).toMatch(/Không đọc được/);
+  });
+
+  it("reads several photos with one request, leaving out bad files (FR-F13)", async () => {
+    readReceipts.mockResolvedValue({
+      data: [[answer], [{ ...answer, total_amount: 5_000 }]],
+    });
+    const { results } = await scanFinanceDocuments(
+      form([photo(), photo("text/html"), photo()]),
     );
+    expect(readReceipts).toHaveBeenCalledTimes(1);
+    expect(readReceipts.mock.calls[0][0].files).toHaveLength(2);
+    expect(results?.map(([r]) => r.data?.amount)).toEqual([
+      1_200_000,
+      undefined,
+      5_000,
+    ]);
+    expect(results?.[1][0].message).toMatch(/Chỉ nhận/);
+  });
+
+  it.each(["income", "expense"])(
+    "returns every receipt of one photo for an %s (FR-F14)",
+    async (kind) => {
+      readReceipts.mockResolvedValue({
+        data: [
+          [
+            { ...answer, document_number: "170007" },
+            { ...answer, document_number: "170008", total_amount: 5_000 },
+            { ...answer, readable: false },
+          ],
+        ],
+      });
+      const { results } = await scanFinanceDocuments(form(photo(), kind));
+      expect(results).toHaveLength(1);
+      expect(
+        results?.[0].map((r) => [r.data?.document_number, r.data?.amount]),
+      ).toEqual([
+        ["170007", 1_200_000],
+        ["170008", 5_000],
+        [undefined, undefined],
+      ]);
+      // The unreadable one is reported, not dropped.
+      expect(results?.[0][2].message).toMatch(/Không đọc được/);
+    },
+  );
+
+  it("gives one error for a photo with nothing readable (FR-F14)", async () => {
+    const bad = { ...answer, readable: false };
+    for (const receipts of [[], [bad, bad]]) {
+      server = fakeClient({ isManager: true, queries: catalogQueries() });
+      readReceipts.mockResolvedValue({ data: [receipts] });
+      const { results } = await scanFinanceDocuments(form(photo()));
+      expect(results?.[0]).toHaveLength(1);
+      expect(results?.[0][0].message).toMatch(/Không đọc được/);
+    }
+  });
+
+  it("reads one by one when the shared answer is unusable, until a limit", async () => {
+    readReceipts
+      .mockResolvedValueOnce({ error: "hỏng", stop: false })
+      .mockResolvedValueOnce({ data: [[answer]] })
+      .mockResolvedValueOnce({ error: "hết lượt", stop: true });
+    const { results } = await scanFinanceDocuments(
+      form([photo(), photo(), photo()]),
+    );
+    expect(readReceipts).toHaveBeenCalledTimes(3);
+    expect(results?.map(([r]) => r.ok ?? r.message)).toEqual([
+      true,
+      "hết lượt",
+      "hết lượt",
+    ]);
   });
 
   it("reports a catalogue read error instead of calling the model", async () => {
@@ -150,8 +234,8 @@ describe("scanFinanceDocument (FR-F08)", () => {
       isManager: true,
       queries: [fakeQuery({ data: null, error: { message: "boom" } })],
     });
-    const state = await scanFinanceDocument(form(photo()));
+    const state = await scanFinanceDocuments(form(photo()));
     expect(state.message).toMatch(/boom/);
-    expect(readReceipt).not.toHaveBeenCalled();
+    expect(readReceipts).not.toHaveBeenCalled();
   });
 });

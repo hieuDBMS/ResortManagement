@@ -21,8 +21,8 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | ID     | Requirement                                                              | Priority | Status   | Added      |
 |--------|--------------------------------------------------------------------------|----------|----------|------------|
 | FR-G01 | Guests can sign up and sign in with email.                               | Must     | Proposed | 2026-12-17 |
-| FR-G02 | Staff can create and edit guest profiles with contact details.           | Must     | Proposed | 2026-12-17 |
-| FR-G03 | Staff can view a guest's stay history.                                   | Should   | Proposed | 2026-12-17 |
+| FR-G02 | Staff can create and edit guest profiles with contact details.           | Must     | Removed | 2026-12-17 |
+| FR-G03 | Staff can view a guest's stay history.                                   | Should   | Removed | 2026-12-17 |
 
 ### Bookings
 
@@ -39,17 +39,17 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID     | Requirement                                                                     | Priority | Status   | Added      |
 |--------|---------------------------------------------------------------------------------|----------|----------|------------|
-| FR-S01 | Managers can define resort services (dining, spa, activities) with prices.      | Should   | Proposed | 2026-12-17 |
-| FR-S02 | Staff can add services used by a guest to their stay.                           | Should   | Proposed | 2026-12-17 |
+| FR-S01 | Managers can define resort services (dining, spa, activities) with prices.      | Should   | Removed | 2026-12-17 |
+| FR-S02 | Staff can add services used by a guest to their stay.                           | Should   | Removed | 2026-12-17 |
 
 ### Billing
 
 | ID      | Requirement                                                                 | Priority | Status   | Added      |
 |---------|-----------------------------------------------------------------------------|----------|----------|------------|
-| FR-BL01 | The system creates an invoice for each stay with room charges and services. | Must     | Proposed | 2026-12-17 |
-| FR-BL02 | Staff can record payments against an invoice and see the remaining balance. | Must     | Done     | 2026-12-17 |
-| FR-BL03 | Managers create, edit and cancel invoices by hand: guest name, optional booking code, date and lines (room, service, discount, other) with quantity and unit price; the total is computed. Each invoice gets a number per month (`HD-YYMM-NNNN`). | Must | Done | 2026-12-17 |
-| FR-BL04 | Collecting money on an invoice records an income linked to it. The invoice's paid amount and status (unpaid, partial, paid) are always computed from its non-cancelled incomes; a payment can never exceed what is due, and an invoice with payments cannot be cancelled until they are. | Must | Done | 2026-12-17 |
+| FR-BL01 | The system creates an invoice for each stay with room charges and services. | Must     | Removed | 2026-12-17 |
+| FR-BL02 | Staff can record payments against an invoice and see the remaining balance. | Must     | Removed     | 2026-12-17 |
+| FR-BL03 | Managers create, edit and cancel invoices by hand: guest name, optional booking code, date and lines (room, service, discount, other) with quantity and unit price; the total is computed. Each invoice gets a number per month (`HD-YYMM-NNNN`). | Must | Removed | 2026-12-17 |
+| FR-BL04 | Collecting money on an invoice records an income linked to it. The invoice's paid amount and status (unpaid, partial, paid) are always computed from its non-cancelled incomes; a payment can never exceed what is due, and an invoice with payments cannot be cancelled until they are. | Must | Removed | 2026-12-17 |
 
 ### Access control
 
@@ -70,12 +70,22 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 |----|-------------|----------|--------|-------|
 | FR-F01 | Managers configure payment methods (cash, bank transfer, card, e-wallet, OTA collect), each with a default money account. | Must | Proposed | 2026-12-17 |
 | FR-F02 | Managers keep money accounts (cash funds, bank accounts, e-wallets); balances are computed from transactions, never edited. | Must | Proposed | 2026-12-17 |
-| FR-F03 | Income is recorded by hand or created from invoice payments, with category, payment method and account. | Must | Done | 2026-12-17 |
+| FR-F03 | Income is recorded by hand, with category, payment method and account. | Must | Done | 2026-12-17 |
 | FR-F04 | Managers record transfers between money accounts; transfers are neither income nor expense. | Must | Proposed | 2026-12-17 |
 | FR-F05 | Each money account has a cash book: opening balance, ins, outs and closing balance per day. | Should | Proposed | 2026-12-17 |
-| FR-F06 | Managers edit and cancel incomes. Incomes are listed per month with search and filters, totals and breakdowns by source and payment method. | Must | Done | 2026-12-17 |
+| FR-F06 | Managers edit and delete incomes (FR-F12). Incomes are listed per month with search and filters, totals and breakdowns by source and payment method. | Must | Done | 2026-12-17 |
 | FR-F07 | Incomes and expenses get a number per month (`PT-YYMM-NNNN`, `PC-YYMM-NNNN`), assigned by the database so two users never get the same one. | Should | Done | 2026-12-17 |
-| FR-F08 | Besides typing, a manager can take a photo of a receipt or invoice (or pick an image / PDF e-invoice) in the expense, income and new-invoice forms; the system reads it (Claude vision) and fills date, amount, description, supplier / guest, category, department, payment method and invoice lines. Nothing is saved until the manager checks the form and saves it; unreadable fields stay empty, doubtful ones are listed as warnings. | Should | Done | 2026-12-17 |
+| FR-F08 | Besides typing, a manager can take a photo of a receipt or invoice (or pick an image / PDF e-invoice) in the expense and income forms; the system reads it (Gemini vision) and fills date, amount, description, supplier, category, department and payment method. Nothing is saved until the manager checks the form and saves it; unreadable fields stay empty, doubtful ones are listed as warnings. Handwritten notes win over the printed text ("CK" = bank transfer, "giảm 10%, 539K" = 539.000 ₫ paid) and are shown to the manager. | Should | Done | 2026-12-17 |
+| FR-F09 | One receipt can cover several income sources (e.g. room and food). Scanning it fills one row per source, with discounts shared in proportion; a manager can also split by hand, change or merge the rows. Saving records one income per source, all or none, with the same date, payment method and account, so reports by source are right. | Must | Done | 2026-12-18 |
+| FR-F10 | A manager can pick several receipt images / PDFs at once (up to 20) in the income or expense form. A file holds one receipt or several (FR-F14); they are read one after another, then checked and saved (or skipped) one by one in the same form. An unreadable one can be read again or typed by hand; closing with unsaved receipts asks first. | Should | Done | 2026-12-18 |
+| FR-F11 | A scanned income whose source is the restaurant is always described as "Thanh toán hóa đơn nhà hàng", followed by a note of the dishes ordered with their quantities, then the guest and receipt number. On a split receipt this applies to the restaurant part. The manager can edit it before saving. | Should | Done | 2026-12-18 |
+| FR-F12 | A manager ticks several incomes or several expenses (or all rows on screen) and deletes them at once, after one confirmation. Deleting is permanent: the records leave every list and total and cannot be restored in the app. | Must | Done | 2026-12-18 |
+| FR-F13 | Reading receipts uses as few Gemini requests as possible without losing accuracy: up to three photos per request, no request for a file already read or picked twice, a batch stops at a quota limit, and only a short overload is retried automatically. Photos are sent at full resolution, and a handwritten discount that does not fit the amount paid gives a warning. | Should | Done | 2026-12-18 |
+| FR-F14 | One photo (or PDF) can show several receipts, all incomes or all expenses; the manager sorts them first and opens the matching form. Every receipt in the photo is read, also when the photo is turned sideways, and becomes its own record, checked and saved (or skipped) one by one as in FR-F10. A receipt that cannot be read is shown, not dropped. A handwritten deposit ("đã cọc") does not change the amount but gives a warning. | Must | Done | 2026-12-18 |
+| FR-F15 | A scanned income whose source is room charges starts its description with the room printed on the bill, e.g. "Phòng VIP 2 · Lưu trú thêm giờ". Scanned descriptions start with a capital letter. On a split receipt this applies to the room part only. Dining tables and groups are not rooms. The manager can edit it before saving. | Should | Done | 2026-12-18 |
+| FR-F16 | A scanned page of the handwritten purchase book (date, item, quantity, unit price, total) becomes one expense per day on the page, with that day's total; a day without a total line gets the sum of its items. Rows without a date belong to the last date above. The cells of the table are not shown as "handwritten notes". | Must | Done | 2026-12-18 |
+| FR-F17 | The items bought are read from the photo of an expense and kept with their prices (FR-E06); the list of expenses shows their names under the description. Changed: they were a note in the description. | Should | Changed | 2026-12-18 |
+| FR-F18 | A new income or expense starts with cash ("Tiền mặt") as payment method and the cash fund as account. A receipt that names another method, or the manager, changes both. | Should | Done | 2026-12-18 |
 
 ### Expenses
 
@@ -84,8 +94,10 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-E01 | Managers keep a tree of expense categories (USALI-based) and departments. | Must | Proposed | 2026-12-17 |
 | FR-E02 | Staff record expenses with date, amount, category, department, supplier and the account paid from. Changed: managers only for now; receptionists read. | Must | Done | 2026-12-17 |
 | FR-E03 | Receipts and invoices can be attached to an expense (Supabase Storage). | Should | Proposed | 2026-12-17 |
-| FR-E04 | Expenses at or above the approval threshold must be approved by a manager before they are paid. | Must | Done | 2026-12-17 |
-| FR-E05 | Managers edit and cancel expenses and move them through draft → pending approval → approved → paid, or reject them with a reason. Only paid expenses count as spending and reduce a fund. | Must | Done | 2026-12-17 |
+| FR-E04 | Expenses at or above the approval threshold must be approved by a manager before they are paid. | Must | Removed | 2026-12-17 |
+| FR-E05 | Managers edit and delete expenses (FR-F12). An expense is either not paid yet ("Chưa chi") or paid ("Đã chi"). Only paid expenses count as spending and reduce a fund. | Must | Changed | 2026-12-17 |
+| FR-E06 | An expense lists the items bought, each with quantity, unit and unit price; the amount is their total, a discount is a negative item. The prices can be opened in the list of expenses, and an expense can be found by item name. A scanned receipt fills the items; when they do not add up to its total, the manager settles the difference before saving. An expense with only a total (salaries, electricity) is still possible. | Must | Done | 2026-12-18 |
+| FR-E07 | The line total of an item is exact. When it is not quantity × price (6 brooms for 190.000 ₫), the unit price is the line total divided by the quantity, with decimals (31.666,67 ₫), both from a photo and when the manager types the line total. | Must | Done | 2026-12-18 |
 
 ### Inventory
 
@@ -107,16 +119,17 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-D01 | The overview shows month-to-date income, expenses, profit and total fund balance, compared with the same days of last month. | Must | Done | 2026-12-17 |
 | FR-D02 | The overview shows income by payment method. | Must | Done | 2026-12-17 |
 | FR-D03 | The overview shows income and expenses per month for the last 6 months. | Should | Done | 2026-12-17 |
-| FR-D04 | The overview shows room status, today's arrivals and departures, expenses awaiting approval and items below minimum stock. | Should | Proposed | 2026-12-17 |
-| FR-D05 | A finance report screen, for any month: income, expenses and their difference compared with the previous month, income and expenses per day and over 6 months, breakdowns by income source, payment method, expense category and department, and the age of unpaid invoices. Every figure comes from the same records as the lists and fund balances. | Must | Done | 2026-12-17 |
+| FR-D04 | The overview shows room status, today's arrivals and departures, unpaid expenses and items below minimum stock. | Should | Proposed | 2026-12-17 |
+| FR-D05 | A finance report screen, for any month: income, expenses and their difference compared with the previous month, income and expenses per day and over 6 months, breakdowns by income source, payment method, expense category and department. Every figure comes from the same records as the lists and fund balances. | Must | Done | 2026-12-17 |
 
 ### Manager console
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
 | FR-M01 | Managers use one console with a sidebar grouped by Overview, Rooms & bookings, Finance, Inventory, and Staff & settings; on mobile the sidebar opens as a drawer. | Must | Done | 2026-12-17 |
-| FR-M02 | The console has screens for overview, room board, room types, bookings, guests, services, invoices, incomes, expenses, approvals, money accounts, transfers, stock, items, stock documents, suppliers, staff and settings. They show sample data until each module's tables exist (see [database-plan.md](database-plan.md)). | Must | In progress | 2026-12-17 |
+| FR-M02 | The console has screens for overview, room board, room types, bookings, incomes, expenses, money accounts, transfers, stock, items, stock documents, suppliers, staff and settings. They show sample data until each module's tables exist (see [database-plan.md](database-plan.md)). | Must | In progress | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
+| FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
 
 ## Non-functional requirements
 
@@ -128,7 +141,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-04 | Every change passes formatting, lint, type-check, tests and build in CI.     | Done     | 2026-12-17 |
 | NFR-05 | No secrets are committed; configuration comes from environment variables.    | Done     | 2026-12-17 |
 | NFR-06 | The app can be deployed to Vercel with a hosted Supabase project by following a documented guide with pre-deploy checks ([deployment.md](deployment.md)). | Done | 2026-12-17 |
-| NFR-07 | Money records (invoices, incomes, expenses) are never deleted: "Xóa" cancels with a reason, the record is kept and excluded from all totals. Every insert, change and cancel is written to an audit log with who and when. | Done | 2026-12-17 |
+| NFR-07 | "Xóa" deletes an income or expense for good (ADR 0005). Every insert, change and delete is written to an audit log, not shown on screen, with who, when and the old values. Numbers of deleted records are not reused. | Done | 2026-12-17 |
 
 ## Change history
 
@@ -136,6 +149,22 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-18 | FR-F18 | Added: cash is the default payment method. Incomes already worked this way. | hieuminh |
+| 2026-12-18 | FR-E07 | Added, from a page of the purchase book: 6 brooms for 190K lost money to rounding. The owner chose a unit price with decimals over keeping the price written on the paper (32K). | hieuminh |
+| 2026-12-18 | FR-E04, FR-E05, FR-E06, FR-D04, FR-M02 | Removed FR-E04: expenses need no approval, whatever the amount. The approval screen, the threshold and the pending / approved / rejected steps are gone; "Nháp" is now "Chưa chi". | hieuminh |
+| 2026-12-18 | FR-E06, FR-F17 | Added FR-E06: record the price of every item bought, with the expense screens redesigned for it. Changed FR-F17: the items now have their own list instead of a note in the description, so the two cannot disagree. | hieuminh |
+| 2026-12-18 | FR-F17 | Added: keep the list of items in the description of a scanned expense. This replaces the earlier note under FR-F11 that expenses keep only their own description. | hieuminh |
+| 2026-12-18 | FR-F16 | Added, from a sample photo of the daily purchase book: read it correctly. A page with two days used to lose or merge the second day. | hieuminh |
+| 2026-12-18 | FR-F15 | Changed: the room comes first in the description (it was after the text), and the text starts with a capital letter. | hieuminh |
+| 2026-12-18 | FR-F15 | Added: show which room a scanned room charge is for. | hieuminh |
+| 2026-12-18 | FR-F14, FR-F10 | Added FR-F14, from a sample photo of three income receipts: several receipts in one photo, for incomes and for expenses. Incomes and expenses are never mixed in one photo. Changed FR-F10: a file used to be exactly one receipt. | hieuminh |
+| 2026-12-18 | FR-F13 | Added: save Gemini quota while keeping the best reading. | hieuminh |
+| 2026-12-18 | FR-F12, NFR-07, FR-F06, FR-E05 | Added FR-F12: delete several incomes or expenses at once. Changed NFR-07: "Xóa" used to cancel with a reason and keep the record; it now deletes it for good, without a reason. The owner chose to keep the audit log entry. Records cancelled earlier stay until deleted. | hieuminh |
+| 2026-12-18 | FR-F11 | Added: one fixed wording for restaurant bills read from a photo, with the dishes as a note (in the description; there is no separate note column). Expenses keep their own description. | hieuminh |
+| 2026-12-18 | FR-F10 | Added: send several receipt photos at once to fill incomes or expenses. Each record is still checked and saved by the manager (FR-F08). | hieuminh |
+| 2026-12-18 | FR-M04, FR-M02, FR-G02, FR-G03, FR-S01, FR-S02, FR-BL01–BL04, FR-F03, FR-F08, FR-D05 | Removed the guests, services and invoices features (first hidden, then removed the same day) to focus on incomes and expenses. Incomes no longer link to an invoice on screen, receipts fill only the income and expense forms, and the report has no unpaid-invoice figures. The empty `invoices` and `invoice_lines` tables were dropped from the database (migration `drop_invoices`). | hieuminh |
+| 2026-12-18 | FR-F09 | Added: receipts often mix room charges and food; record each income source separately, in one save. Expenses are not split, so that a split cannot avoid the approval threshold (FR-E04). | hieuminh |
+| 2026-12-18 | FR-F08 | Changed: receipts are read by Gemini instead of Claude (ADR 0004). Added, from a sample restaurant bill: handwritten corrections (discount, amount paid, payment method) win over the print; a handwritten discount becomes an invoice line. | hieuminh |
 | 2026-12-17 | FR-F08, FR-BL04 | Added FR-F08: fill the expense, income and invoice forms from a photo of a receipt / invoice, besides typing. Fixed FR-BL04: the database now ignores any value a client writes to `invoices.total` / `invoices.paid` and always recomputes them. Asked for all finance tests to run against the hosted Supabase project, removing their data afterwards (`npm run test:e2e:finance`). | hieuminh |
 | 2026-12-17 | FR-BL02–BL04, FR-F03, FR-F06, FR-F07, FR-E02, FR-E04, FR-E05, FR-D01–D03, FR-D05, NFR-07 | Added: invoices, incomes and expenses are entered by hand, and managers can add, edit and delete them; all screens must agree and be visualised. "Delete" is implemented as cancel-with-reason (database plan: money documents are never deleted). Changed FR-E02: managers write, receptionists read, for now. | hieuminh |
 | 2026-12-17 | NFR-06 | Added: deployment guide for Vercel and Supabase, with a pre-deploy test checklist. | hieuminh |

@@ -15,8 +15,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Availability search and booking for guests
 - Check-in and check-out for reception staff
 - Housekeeping status updates
-- Extra services (dining, spa, activities)
-- Invoices and payments
+- Incomes and expenses, with receipts read from a photo
 - Role-based access for guests, receptionists, housekeeping and managers
 
 ## Tech stack

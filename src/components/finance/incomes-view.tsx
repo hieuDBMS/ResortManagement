@@ -1,17 +1,21 @@
 "use client";
 
 import { Plus, Search } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
-import { voidIncome } from "@/app/(manager)/finance/actions";
+import { deleteIncomes } from "@/app/(manager)/finance/actions";
+import {
+  DeleteDialog,
+  SelectionBar,
+  useRowSelection,
+} from "@/components/finance/delete-records";
 import { NativeSelect } from "@/components/finance/fields";
 import {
   IncomeForm,
   type IncomeDefaults,
 } from "@/components/finance/income-form";
-import { ReasonDialog } from "@/components/finance/reason-dialog";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
+import { useScanQueue } from "@/components/finance/use-scan-queue";
 import {
   Notice,
   RecordSheet,
@@ -19,21 +23,21 @@ import {
 } from "@/components/finance/record-sheet";
 import { DataTable } from "@/components/manager/data-table";
 import { StatusBadge } from "@/components/manager/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { INCOME_STATUS } from "@/lib/domain";
+import { cashDefaults } from "@/lib/finance/forms";
 import { incomeFieldsFromScan } from "@/lib/finance/scan";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const matches = (row: IncomeRow, query: string) =>
-  `${row.number} ${row.description} ${row.invoice_number ?? ""}`
+  `${row.number} ${row.description}`
     .toLowerCase()
     .includes(query.trim().toLowerCase());
 
-/** Income list with search, filters and create / edit / cancel (FR-F03, FR-F06). */
+/** Income list with search, filters and create / edit / delete (FR-F03, FR-F06, FR-F12). */
 export function IncomesView({
   rows,
   catalogs,
@@ -47,9 +51,8 @@ export function IncomesView({
   defaultDate: string;
 }) {
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
-  // Bumped after a scan so the form starts again from the scanned values.
-  const [formKey, setFormKey] = useState(0);
-  const [voiding, setVoiding] = useState<IncomeRow | null>(null);
+  const queue = useScanQueue("income");
+  const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [query, setQuery] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -61,10 +64,28 @@ export function IncomesView({
       (!categoryId || row.category_id === categoryId) &&
       (!query || matches(row, query)),
   );
+  const selection = useRowSelection(shown);
   const total = shown
     .filter((row) => !row.void_reason)
     .reduce((sum, row) => sum + row.amount, 0);
   const voidCount = rows.filter((row) => row.void_reason).length;
+
+  function closeSheet() {
+    queue.reset();
+    setEditing(null);
+  }
+
+  /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
+  function advance(
+    id: number | undefined,
+    status: "saved" | "skipped",
+    message?: string,
+  ) {
+    const { done, saved } = queue.finish(id, status);
+    if (!done) return;
+    setNotice(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
+    closeSheet();
+  }
 
   return (
     <div className="space-y-3">
@@ -109,9 +130,7 @@ export function IncomesView({
             onClick={() =>
               setEditing({
                 income_date: defaultDate,
-                payment_method_id: catalogs.paymentMethods[0]?.id,
-                account_id:
-                  catalogs.paymentMethods[0]?.default_account_id ?? undefined,
+                ...cashDefaults(catalogs),
               })
             }
           >
@@ -121,6 +140,11 @@ export function IncomesView({
         ) : null}
       </div>
       <Notice message={notice} />
+      <SelectionBar
+        rows={selection.selected}
+        onClear={selection.clear}
+        onDelete={() => setDeleting(selection.selected)}
+      />
 
       <DataTable<IncomeRow>
         rows={shown}
@@ -137,6 +161,7 @@ export function IncomesView({
           </div>
         }
         columns={[
+          ...(canEdit ? [selection.column] : []),
           {
             key: "date",
             header: "Ngày",
@@ -158,13 +183,6 @@ export function IncomesView({
                 <span className={cn(row.void_reason && "line-through")}>
                   {row.description}
                 </span>
-                {row.invoice_id ? (
-                  <Badge variant="secondary" asChild>
-                    <Link href={`/invoices/${row.invoice_id}`}>
-                      Thu hóa đơn {row.invoice_number}
-                    </Link>
-                  </Badge>
-                ) : null}
                 {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">
                     Lý do hủy: {row.void_reason}
@@ -202,15 +220,17 @@ export function IncomesView({
             align: "right",
             className: "w-10",
             cell: (row) =>
-              canEdit && !row.void_reason ? (
+              canEdit ? (
                 <RowActions
                   label={row.number}
                   actions={[
-                    { label: "Sửa", onSelect: () => setEditing(row) },
+                    ...(row.void_reason
+                      ? []
+                      : [{ label: "Sửa", onSelect: () => setEditing(row) }]),
                     {
-                      label: "Xóa (hủy khoản thu)",
+                      label: "Xóa",
                       destructive: true,
-                      onSelect: () => setVoiding(row),
+                      onSelect: () => setDeleting([row]),
                     },
                   ]}
                 />
@@ -221,49 +241,52 @@ export function IncomesView({
 
       <RecordSheet
         open={editing !== null}
-        onOpenChange={(open) => !open && setEditing(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (
+            queue.left > 0 &&
+            !window.confirm(
+              `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
+            )
+          ) {
+            return;
+          }
+          closeSheet();
+        }}
         title={editing?.id ? "Sửa khoản thu" : "Ghi khoản thu"}
-        description={
-          editing?.invoice_id
-            ? "Khoản thu này là thanh toán của một hóa đơn; số đã thu của hóa đơn được cập nhật theo."
-            : "Thu ngoài hóa đơn: nhà hàng, spa, tour, sự kiện..."
-        }
+        description="Tiền phòng, nhà hàng, spa, tour, sự kiện..."
       >
-        {editing && !editing.id && !editing.invoice_id ? (
+        {editing && !editing.id ? (
           <ScanReceipt
-            kind="income"
-            onScanned={(scan) => {
-              setEditing((current) => ({
-                ...current,
-                ...incomeFieldsFromScan(scan),
-              }));
-              setFormKey((key) => key + 1);
-            }}
+            queue={queue}
+            onSkip={() => advance(queue.shown?.id, "skipped")}
           />
         ) : null}
-        {editing ? (
+        {editing && !queue.waiting ? (
           <IncomeForm
-            key={formKey}
+            // Starts again from the scanned values of each receipt.
+            key={queue.shown?.id ?? "new"}
             catalogs={catalogs}
-            defaults={editing}
-            onDone={(state) => {
-              setEditing(null);
-              setNotice(state.message);
-            }}
+            defaults={
+              queue.shown?.result
+                ? { ...editing, ...incomeFieldsFromScan(queue.shown.result) }
+                : editing
+            }
+            onDone={(state) => advance(queue.shown?.id, "saved", state.message)}
           />
         ) : null}
       </RecordSheet>
 
-      {voiding ? (
-        <ReasonDialog
-          open
-          onOpenChange={(open) => !open && setVoiding(null)}
-          id={voiding.id}
-          action={voidIncome}
-          title={`Hủy khoản thu ${voiding.number}?`}
-          description={`${formatVND(voiding.amount)} · ${voiding.description}. Khoản thu được giữ lại với lý do hủy để đối chiếu, nhưng không còn tính vào tổng thu, số dư quỹ${voiding.invoice_id ? " và số đã thu của hóa đơn" : ""}.`}
-          confirmLabel="Hủy khoản thu"
-          onDone={(state) => setNotice(state.message)}
+      {deleting ? (
+        <DeleteDialog
+          rows={deleting}
+          noun="khoản thu"
+          action={deleteIncomes}
+          onClose={() => setDeleting(null)}
+          onDone={(state) => {
+            setDeleting(null);
+            setNotice(state.message);
+          }}
         />
       ) : null}
     </div>

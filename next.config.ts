@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       // Receipt photos for "Chụp hóa đơn" (FR-F08). The browser shrinks
-      // photos first; PDFs are capped at 4 MB in scanFinanceDocument.
+      // photos first; PDFs are capped at 4 MB in scanFinanceDocuments.
       bodySizeLimit: "5mb",
     },
   },

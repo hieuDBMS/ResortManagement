@@ -28,7 +28,7 @@ export default function IncomesPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Khoản thu"
-        description="Mọi khoản tiền vào: thanh toán hóa đơn và thu khác (nhà hàng, spa, tour, sự kiện). Xóa một khoản thu là hủy có lý do; khoản đã hủy không tính vào tổng."
+        description="Mọi khoản tiền vào: tiền phòng, nhà hàng, spa, tour, sự kiện. Khoản đã xóa không khôi phục được."
       />
       <Suspense fallback={<TableSkeleton />}>
         <IncomesContent searchParams={searchParams} />
@@ -52,9 +52,6 @@ async function IncomesContent({ searchParams }: Props) {
     .filter((row) => !row.void_reason)
     .map((row) => ({ ...row, kind: "income" as const }));
   const total = posted.reduce((sum, row) => sum + row.amount, 0);
-  const fromInvoices = posted
-    .filter((row) => row.invoice_id)
-    .reduce((sum, row) => sum + row.amount, 0);
 
   return (
     <div className="space-y-4">
@@ -69,16 +66,6 @@ async function IncomesContent({ searchParams }: Props) {
           label={`Tổng thu ${period.label.toLowerCase()}`}
           value={formatVND(total)}
           hint={`${posted.length} khoản đã ghi sổ`}
-        />
-        <StatTile
-          label="Thu từ hóa đơn"
-          value={formatVND(fromInvoices)}
-          hint="Thanh toán của khách lưu trú"
-        />
-        <StatTile
-          label="Thu khác"
-          value={formatVND(total - fromInvoices)}
-          hint="Nhà hàng, spa, tour, sự kiện..."
         />
       </div>
 

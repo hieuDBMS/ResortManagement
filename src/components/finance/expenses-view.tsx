@@ -1,19 +1,21 @@
 "use client";
 
-import { Plus, Search } from "lucide-react";
-import { useState, useTransition } from "react";
+import { ChevronDown, Plus, Search } from "lucide-react";
+import { useState } from "react";
 
+import { deleteExpenses } from "@/app/(manager)/finance/actions";
 import {
-  approveExpense,
-  rejectExpense,
-  voidExpense,
-} from "@/app/(manager)/finance/actions";
+  DeleteDialog,
+  SelectionBar,
+  useRowSelection,
+} from "@/components/finance/delete-records";
 import {
   ExpenseForm,
   type ExpenseDefaults,
 } from "@/components/finance/expense-form";
-import { ReasonDialog } from "@/components/finance/reason-dialog";
+import { ExpenseItemsTable } from "@/components/finance/expense-items";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
+import { useScanQueue } from "@/components/finance/use-scan-queue";
 import {
   Notice,
   RecordSheet,
@@ -26,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
+import { cashDefaults } from "@/lib/finance/forms";
 import { expenseFieldsFromScan } from "@/lib/finance/scan";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
@@ -33,22 +36,23 @@ import { cn } from "@/lib/utils";
 
 const FILTERS: Array<"all" | ExpenseStatus> = [
   "all",
+  "draft",
+  "paid",
   "pending_approval",
   "approved",
-  "paid",
-  "draft",
   "rejected",
   "void",
 ];
 
+/** Other statuses only exist on older records. */
+const IN_USE: Array<"all" | ExpenseStatus> = ["all", "draft", "paid"];
+
 const matches = (row: ExpenseRow, query: string) =>
-  `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department}`
+  `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`
     .toLowerCase()
     .includes(query.trim().toLowerCase());
 
-type Dialog = { kind: "void" | "reject"; row: ExpenseRow } | null;
-
-/** Expense list with status tabs and create / edit / approve / cancel (FR-E02, FR-E04, FR-E05). */
+/** Expense list with status tabs and create / edit / delete (FR-E02, FR-E05, FR-F12). */
 export function ExpensesView({
   rows,
   catalogs,
@@ -61,13 +65,12 @@ export function ExpensesView({
   defaultDate: string;
 }) {
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
-  // Bumped after a scan so the form starts again from the scanned values.
-  const [formKey, setFormKey] = useState(0);
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const queue = useScanQueue("expense");
+  const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<"all" | ExpenseStatus>("all");
   const [query, setQuery] = useState("");
-  const [approving, startApprove] = useTransition();
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
   const count = (status: "all" | ExpenseStatus) =>
     status === "all"
@@ -78,39 +81,48 @@ export function ExpensesView({
       (filter === "all" ? row.status !== "void" : row.status === filter) &&
       (!query || matches(row, query)),
   );
+  const selection = useRowSelection(shown);
   const paidTotal = shown
     .filter((row) => row.status === "paid")
     .reduce((sum, row) => sum + row.amount, 0);
 
-  function approve(row: ExpenseRow) {
-    const formData = new FormData();
-    formData.set("id", row.id);
-    startApprove(async () => {
-      const state = await approveExpense(formData);
-      setNotice(state.message);
+  function toggleItems(id: string) {
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
     });
   }
 
   function actionsFor(row: ExpenseRow): RowAction[] {
-    if (!canEdit || row.status === "void") return [];
-    const actions: RowAction[] = [
-      { label: "Sửa", onSelect: () => setEditing(row) },
-    ];
-    if (row.status === "pending_approval") {
-      actions.push(
-        { label: "Duyệt", onSelect: () => approve(row) },
-        {
-          label: "Từ chối",
-          onSelect: () => setDialog({ kind: "reject", row }),
-        },
-      );
+    if (!canEdit) return [];
+    const actions: RowAction[] = [];
+    if (row.status !== "void") {
+      actions.push({ label: "Sửa", onSelect: () => setEditing(row) });
     }
     actions.push({
-      label: "Xóa (hủy khoản chi)",
+      label: "Xóa",
       destructive: true,
-      onSelect: () => setDialog({ kind: "void", row }),
+      onSelect: () => setDeleting([row]),
     });
     return actions;
+  }
+
+  function closeSheet() {
+    queue.reset();
+    setEditing(null);
+  }
+
+  /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
+  function advance(
+    id: number | undefined,
+    status: "saved" | "skipped",
+    message?: string,
+  ) {
+    const { done, saved } = queue.finish(id, status);
+    if (!done) return;
+    setNotice(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
+    closeSheet();
   }
 
   return (
@@ -124,7 +136,7 @@ export function ExpensesView({
           <Input
             type="search"
             aria-label="Tìm khoản chi"
-            placeholder="Tìm theo số phiếu, nội dung, nhà cung cấp, hạng mục"
+            placeholder="Tìm theo số phiếu, nội dung, tên món, nhà cung cấp, hạng mục"
             className="pl-8"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -133,7 +145,11 @@ export function ExpensesView({
         {canEdit ? (
           <Button
             onClick={() =>
-              setEditing({ expense_date: defaultDate, status: "paid" })
+              setEditing({
+                expense_date: defaultDate,
+                status: "paid",
+                ...cashDefaults(catalogs),
+              })
             }
           >
             <Plus aria-hidden />
@@ -147,7 +163,10 @@ export function ExpensesView({
         onValueChange={(value) => setFilter(value as typeof filter)}
       >
         <TabsList className="h-auto flex-wrap">
-          {FILTERS.map((status) => (
+          {FILTERS.filter(
+            (status) =>
+              IN_USE.includes(status) || filter === status || count(status) > 0,
+          ).map((status) => (
             <TabsTrigger key={status} value={status}>
               {status === "all" ? "Tất cả" : EXPENSE_STATUS[status].label} (
               {count(status)})
@@ -155,11 +174,23 @@ export function ExpensesView({
           ))}
         </TabsList>
       </Tabs>
-      <Notice message={approving ? "Đang duyệt..." : notice} />
+      <Notice message={notice} />
+      <SelectionBar
+        rows={selection.selected}
+        onClear={selection.clear}
+        onDelete={() => setDeleting(selection.selected)}
+      />
 
       <DataTable<ExpenseRow>
         rows={shown}
         rowKey={(row) => row.id}
+        detail={(row) =>
+          openIds.has(row.id) && row.items.length > 0 ? (
+            <div className="max-w-2xl py-1 pr-2 sm:pl-8">
+              <ExpenseItemsTable items={row.items} />
+            </div>
+          ) : null
+        }
         empty="Không có khoản chi nào."
         footer={
           <div className="flex justify-between">
@@ -170,6 +201,7 @@ export function ExpensesView({
           </div>
         }
         columns={[
+          ...(canEdit ? [selection.column] : []),
           {
             key: "date",
             header: "Ngày",
@@ -200,9 +232,32 @@ export function ExpensesView({
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {row.reject_reason || row.void_reason ? (
+                {row.items.length > 0 ? (
+                  <button
+                    type="button"
+                    aria-expanded={openIds.has(row.id)}
+                    aria-label={`Giá ${row.items.length} món của ${row.number}`}
+                    onClick={() => toggleItems(row.id)}
+                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <ChevronDown
+                      aria-hidden
+                      className={cn(
+                        "size-3.5 shrink-0 transition-transform",
+                        openIds.has(row.id) && "rotate-180",
+                      )}
+                    />
+                    <span className="shrink-0 font-medium">
+                      {row.items.length} món:
+                    </span>
+                    <span className="truncate">
+                      {row.items.map((item) => item.name).join(", ")}
+                    </span>
+                  </button>
+                ) : null}
+                {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">
-                    Lý do: {row.reject_reason ?? row.void_reason}
+                    Lý do: {row.void_reason}
                   </span>
                 ) : null}
               </span>
@@ -236,16 +291,7 @@ export function ExpensesView({
           {
             key: "status",
             header: "Trạng thái",
-            cell: (row) => (
-              <span className="flex flex-col items-start gap-0.5">
-                <StatusBadge {...EXPENSE_STATUS[row.status]} />
-                {row.approved_by_name ? (
-                  <span className="text-xs text-muted-foreground">
-                    Duyệt: {row.approved_by_name}
-                  </span>
-                ) : null}
-              </span>
-            ),
+            cell: (row) => <StatusBadge {...EXPENSE_STATUS[row.status]} />,
           },
           {
             key: "actions",
@@ -261,53 +307,52 @@ export function ExpensesView({
 
       <RecordSheet
         open={editing !== null}
-        onOpenChange={(open) => !open && setEditing(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          if (
+            queue.left > 0 &&
+            !window.confirm(
+              `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
+            )
+          ) {
+            return;
+          }
+          closeSheet();
+        }}
+        wide
         title={editing?.id ? "Sửa khoản chi" : "Tạo khoản chi"}
-        description={`Khoản từ ${formatVND(catalogs.approvalThreshold)} trở lên cần quản lý duyệt trước khi chi.`}
       >
         {editing && !editing.id ? (
           <ScanReceipt
-            kind="expense"
-            onScanned={(scan) => {
-              setEditing((current) => ({
-                ...current,
-                ...expenseFieldsFromScan(scan),
-              }));
-              setFormKey((key) => key + 1);
-            }}
+            queue={queue}
+            onSkip={() => advance(queue.shown?.id, "skipped")}
           />
         ) : null}
-        {editing ? (
+        {editing && !queue.waiting ? (
           <ExpenseForm
-            key={formKey}
+            // Starts again from the scanned values of each receipt.
+            key={queue.shown?.id ?? "new"}
             catalogs={catalogs}
-            defaults={editing}
-            onDone={(state) => {
-              setEditing(null);
-              setNotice(state.message);
-            }}
+            defaults={
+              queue.shown?.result
+                ? { ...editing, ...expenseFieldsFromScan(queue.shown.result) }
+                : editing
+            }
+            onDone={(state) => advance(queue.shown?.id, "saved", state.message)}
           />
         ) : null}
       </RecordSheet>
 
-      {dialog ? (
-        <ReasonDialog
-          open
-          onOpenChange={(open) => !open && setDialog(null)}
-          id={dialog.row.id}
-          action={dialog.kind === "void" ? voidExpense : rejectExpense}
-          title={
-            dialog.kind === "void"
-              ? `Hủy khoản chi ${dialog.row.number}?`
-              : `Từ chối khoản chi ${dialog.row.number}?`
-          }
-          description={
-            dialog.kind === "void"
-              ? `${formatVND(dialog.row.amount)} · ${dialog.row.description}. Khoản chi được giữ lại với lý do hủy, nhưng không còn tính vào tổng chi và số dư quỹ.`
-              : `${formatVND(dialog.row.amount)} · ${dialog.row.description}. Người đề nghị sẽ thấy lý do từ chối.`
-          }
-          confirmLabel={dialog.kind === "void" ? "Hủy khoản chi" : "Từ chối"}
-          onDone={(state) => setNotice(state.message)}
+      {deleting ? (
+        <DeleteDialog
+          rows={deleting}
+          noun="khoản chi"
+          action={deleteExpenses}
+          onClose={() => setDeleting(null)}
+          onDone={(state) => {
+            setDeleting(null);
+            setNotice(state.message);
+          }}
         />
       ) : null}
     </div>

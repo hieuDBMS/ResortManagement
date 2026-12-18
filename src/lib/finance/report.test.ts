@@ -12,7 +12,6 @@ import {
   byAccount,
   dailySeries,
   monthlySeries,
-  receivableAging,
   sameDaysOf,
   sumBy,
   totals,
@@ -150,18 +149,5 @@ describe("report aggregation", () => {
     const map = byAccount(entries);
     expect(map.get("acc-1")).toEqual({ in: 4_700, out: 200 });
     expect(map.get("acc-2")).toEqual({ in: 0, out: 500 });
-  });
-
-  it("ages what is still to collect", () => {
-    const aging = receivableAging(
-      [
-        { issued_on: "2026-12-17", total: 100, paid: 0 },
-        { issued_on: "2026-12-01", total: 100, paid: 40 },
-        { issued_on: "2026-09-01", total: 50, paid: 0 },
-        { issued_on: "2026-12-10", total: 100, paid: 100 },
-      ],
-      "2026-12-17",
-    );
-    expect(aging.map((b) => b.value)).toEqual([100, 60, 0, 50]);
   });
 });

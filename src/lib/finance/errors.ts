@@ -8,18 +8,21 @@ type DbError = {
 
 /** Check constraints of the finance tables and what they mean to a person. */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
-  invoices_paid_le_total:
-    "Số đã thu sẽ lớn hơn tổng hóa đơn. Kiểm tra lại số tiền thu hoặc các dòng của hóa đơn.",
+  expenses_items_match_amount:
+    "Tổng các món không khớp số tiền. Tải lại trang rồi thử lại.",
   expenses_paid_needs_account: "Khoản đã chi phải chọn quỹ chi tiền.",
   expenses_rejected_needs_reason: "Từ chối cần có lý do.",
   expenses_void_needs_reason: "Hủy cần có lý do.",
 };
 
 export const NO_PERMISSION =
-  "Bạn không có quyền thực hiện thao tác này. Chỉ quản lý được thêm, sửa, hủy chứng từ thu chi.";
+  "Bạn không có quyền thực hiện thao tác này. Chỉ quản lý được thêm, sửa, xóa chứng từ thu chi.";
 
 export const FINANCE_SETUP_MESSAGE =
   "Database chưa có bảng thu chi: hãy chạy migration finance_core (npm run db:push). Xem docs/deployment.md.";
+
+export const FINANCE_UPDATE_MESSAGE =
+  "Database chưa có bản cập nhật mới nhất: hãy chạy migration (npm run db:push). Xem docs/deployment.md.";
 
 /**
  * Turns a Supabase / Postgres error from a finance write into a sentence
@@ -29,6 +32,10 @@ export const FINANCE_SETUP_MESSAGE =
 export function financeErrorMessage(error: DbError): string {
   if (!error) return "Không lưu được. Vui lòng thử lại.";
   if (isMissingSchema(error)) return FINANCE_SETUP_MESSAGE;
+  // A column of a newer migration: unknown to Postgres or to the API.
+  if (error.code === "42703" || error.code === "PGRST204") {
+    return FINANCE_UPDATE_MESSAGE;
+  }
 
   const message = error.message ?? "";
   if (error.code === "P0001" || error.code === "P0002") return message;
@@ -43,7 +50,7 @@ export function financeErrorMessage(error: DbError): string {
     if (name) return CONSTRAINT_MESSAGES[name];
   }
   if (error.code === "23503") {
-    return "Danh mục, quỹ hoặc hóa đơn đã chọn không còn tồn tại. Tải lại trang rồi thử lại.";
+    return "Danh mục hoặc quỹ đã chọn không còn tồn tại. Tải lại trang rồi thử lại.";
   }
   return `Không lưu được: ${message || "lỗi không rõ"}.`;
 }

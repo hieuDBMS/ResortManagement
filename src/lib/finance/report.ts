@@ -96,39 +96,3 @@ export function byAccount(
   }
   return map;
 }
-
-/** Days between two "YYYY-MM-DD" dates (b − a). */
-function daysBetween(a: string, b: string): number {
-  return Math.round(
-    (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000,
-  );
-}
-
-export const AGING_BUCKETS = [
-  { label: "0–7 ngày", max: 7 },
-  { label: "8–30 ngày", max: 30 },
-  { label: "31–60 ngày", max: 60 },
-  { label: "Trên 60 ngày", max: Infinity },
-] as const;
-
-/**
- * Money still to collect, by how long ago the invoice was issued. Every
- * bucket is listed, even when empty, so the chart keeps its shape.
- */
-export function receivableAging(
-  invoices: Array<{ issued_on: string; total: number; paid: number }>,
-  today: string,
-): BarDatum[] {
-  const sums = AGING_BUCKETS.map((bucket) => ({
-    label: bucket.label,
-    value: 0,
-  }));
-  for (const invoice of invoices) {
-    const due = invoice.total - invoice.paid;
-    if (due <= 0) continue;
-    const age = Math.max(0, daysBetween(invoice.issued_on, today));
-    const index = AGING_BUCKETS.findIndex((bucket) => age <= bucket.max);
-    sums[index].value += due;
-  }
-  return sums;
-}

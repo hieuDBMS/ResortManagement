@@ -24,7 +24,6 @@
     "user:create": "node --env-file=.env.local scripts/create-user.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",

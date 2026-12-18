@@ -23,8 +23,7 @@ export const metadata: Metadata = { title: "Nhân viên · ResortManagement" };
 const ROLE_SCOPE: Record<StaffRole, string> = {
   manager:
     "Toàn quyền: phòng, giá, dịch vụ, thu chi, duyệt chi, kho, nhân viên, cài đặt và báo cáo.",
-  receptionist:
-    "Đặt phòng, nhận và trả phòng, khách hàng, hóa đơn, thu tiền, đề nghị chi.",
+  receptionist: "Đặt phòng, nhận và trả phòng, thu tiền, đề nghị chi.",
   housekeeping: "Cập nhật trạng thái dọn phòng và bảo trì, đề nghị cấp vật tư.",
 };
 

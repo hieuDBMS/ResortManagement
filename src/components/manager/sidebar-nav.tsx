@@ -15,7 +15,7 @@ type Props = { onNavigate?: () => void };
 
 /**
  * The console menu. The current path is only known at request time (dynamic
- * routes such as /invoices/[id]), so the highlighted item streams in behind
+ * routes such as /finance/reports?month=), so the highlighted item streams in behind
  * Suspense while the links themselves are part of the prerendered shell.
  */
 export function SidebarNav(props: Props) {

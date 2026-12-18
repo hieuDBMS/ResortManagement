@@ -3,6 +3,11 @@
 - Status: accepted
 - Date: 2026-12-17
 
+> Update 2026-12-18: the invoices feature was removed (FR-M04) and its tables
+> dropped. Point 1 and the invoice rules below no longer apply; the rest does.
+> Point 2 was replaced the same day by [ADR 0005](0005-delete-money-records.md):
+> "Xóa" now deletes for good.
+
 ## Context
 
 The resort keeps invoices, incomes and expenses by hand: there is no booking

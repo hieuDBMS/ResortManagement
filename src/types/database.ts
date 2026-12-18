@@ -177,6 +177,7 @@ export type Database = {
           description: string;
           expense_date: string;
           id: string;
+          items: NonNullable<Json>;
           number: string;
           payment_method_id: string | null;
           reject_reason: string | null;
@@ -200,6 +201,7 @@ export type Database = {
           description: string;
           expense_date: string;
           id?: string;
+          items?: NonNullable<Json>;
           number?: string;
           payment_method_id?: string | null;
           reject_reason?: string | null;
@@ -222,6 +224,7 @@ export type Database = {
           description?: string;
           expense_date?: string;
           id?: string;
+          items?: NonNullable<Json>;
           number?: string;
           payment_method_id?: string | null;
           reject_reason?: string | null;
@@ -326,7 +329,6 @@ export type Database = {
           description: string;
           id: string;
           income_date: string;
-          invoice_id: string | null;
           number: string;
           payment_method_id: string;
           updated_at: string;
@@ -344,7 +346,6 @@ export type Database = {
           description: string;
           id?: string;
           income_date: string;
-          invoice_id?: string | null;
           number?: string;
           payment_method_id: string;
           updated_at?: string;
@@ -361,7 +362,6 @@ export type Database = {
           description?: string;
           id?: string;
           income_date?: string;
-          invoice_id?: string | null;
           number?: string;
           payment_method_id?: string;
           updated_at?: string;
@@ -399,13 +399,6 @@ export type Database = {
             referencedColumns: ["id"];
           },
           {
-            foreignKeyName: "incomes_invoice_id_fkey";
-            columns: ["invoice_id"];
-            isOneToOne: false;
-            referencedRelation: "invoices";
-            referencedColumns: ["id"];
-          },
-          {
             foreignKeyName: "incomes_payment_method_id_fkey";
             columns: ["payment_method_id"];
             isOneToOne: false;
@@ -414,118 +407,6 @@ export type Database = {
           },
           {
             foreignKeyName: "incomes_voided_by_fkey";
-            columns: ["voided_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      invoice_lines: {
-        Row: {
-          amount: number | null;
-          description: string;
-          id: string;
-          invoice_id: string;
-          kind: Database["public"]["Enums"]["invoice_line_kind"];
-          position: number;
-          quantity: number;
-          unit_price: number;
-        };
-        ComputedFields: never;
-        Insert: {
-          amount?: never;
-          description: string;
-          id?: string;
-          invoice_id: string;
-          kind: Database["public"]["Enums"]["invoice_line_kind"];
-          position: number;
-          quantity: number;
-          unit_price: number;
-        };
-        Update: {
-          amount?: never;
-          description?: string;
-          id?: string;
-          invoice_id?: string;
-          kind?: Database["public"]["Enums"]["invoice_line_kind"];
-          position?: number;
-          quantity?: number;
-          unit_price?: number;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "invoice_lines_invoice_id_fkey";
-            columns: ["invoice_id"];
-            isOneToOne: false;
-            referencedRelation: "invoices";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      invoices: {
-        Row: {
-          booking_code: string | null;
-          created_at: string;
-          created_by: string | null;
-          guest_name: string;
-          id: string;
-          issued_on: string;
-          note: string | null;
-          number: string;
-          paid: number;
-          status: Database["public"]["Enums"]["invoice_status"] | null;
-          total: number;
-          updated_at: string;
-          void_reason: string | null;
-          voided_at: string | null;
-          voided_by: string | null;
-        };
-        ComputedFields: never;
-        Insert: {
-          booking_code?: string | null;
-          created_at?: string;
-          created_by?: string | null;
-          guest_name: string;
-          id?: string;
-          issued_on: string;
-          note?: string | null;
-          number?: string;
-          paid?: number;
-          status?: never;
-          total?: number;
-          updated_at?: string;
-          void_reason?: string | null;
-          voided_at?: string | null;
-          voided_by?: string | null;
-        };
-        Update: {
-          booking_code?: string | null;
-          created_at?: string;
-          created_by?: string | null;
-          guest_name?: string;
-          id?: string;
-          issued_on?: string;
-          note?: string | null;
-          number?: string;
-          paid?: number;
-          status?: never;
-          total?: number;
-          updated_at?: string;
-          void_reason?: string | null;
-          voided_at?: string | null;
-          voided_by?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "invoices_created_by_fkey";
-            columns: ["created_by"];
-            isOneToOne: false;
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "invoices_voided_by_fkey";
             columns: ["voided_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -702,18 +583,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["user_role"];
       };
+      expense_items_valid: {
+        Args: { p_amount: number; p_items: Json };
+        Returns: boolean;
+      };
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
       next_doc_number: {
         Args: { p_date: string; p_prefix: string };
-        Returns: string;
-      };
-      refresh_invoice_paid: {
-        Args: { p_invoice_id: string };
-        Returns: undefined;
-      };
-      save_invoice: {
-        Args: { p_invoice: Json; p_lines: Json };
         Returns: string;
       };
     };
@@ -726,8 +603,6 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
-      invoice_line_kind: "room" | "service" | "discount" | "other";
-      invoice_status: "unpaid" | "partial" | "paid" | "void";
       payment_kind: "cash" | "bank" | "card" | "ewallet" | "ota" | "credit";
       user_role: "guest" | "receptionist" | "housekeeping" | "manager";
     };
@@ -869,8 +744,6 @@ export const Constants = {
         "rejected",
         "void",
       ],
-      invoice_line_kind: ["room", "service", "discount", "other"],
-      invoice_status: ["unpaid", "partial", "paid", "void"],
       payment_kind: ["cash", "bank", "card", "ewallet", "ota", "credit"],
       user_role: ["guest", "receptionist", "housekeeping", "manager"],
     },

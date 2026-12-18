@@ -9,36 +9,69 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- "Chụp hóa đơn": in the new expense, new income and new invoice forms, take
+- "Chụp hóa đơn": in the new expense and new income forms, take
   a photo of a receipt (or pick an image or PDF e-invoice) and the form is
-  filled for you: date, amount, description, supplier or guest, category,
-  department, payment method and invoice lines. Check the values, then save
+  filled for you: date, amount, description, supplier, category,
+  department and payment method. Check the values, then save
   as usual; doubtful readings are listed as warnings (FR-F08). Needs
-  `ANTHROPIC_API_KEY` on the server.
-- `npm run test:e2e:finance`: checks invoices, payments, incomes, expenses,
+  `GEMINI_API_KEY` on the server. Handwritten notes win over the print:
+  "CK" selects bank transfer, "giảm 10%, 539K" fills 539.000 ₫,
+  and the form shows what was written.
+- One receipt with several income sources (e.g. room and food) is recorded as
+  one income per source in a single save. Scanning fills the split, sharing
+  any discount in proportion; "Tách nhiều nguồn thu" does it by hand (FR-F09).
+- Reading receipts uses fewer Gemini requests: three photos per request, none
+  for a file already read, and a batch stops at a quota limit; "Đọc lại" then
+  reads the rest. Short overloads are retried automatically. Handwritten totals,
+  printed discounts and dates are read more reliably (FR-F13).
+- Delete several incomes or expenses at once: tick the rows (or all of them)
+  and confirm. "Xóa" now removes a record for good instead of cancelling it
+  with a reason; only the audit log keeps a copy (FR-F12, NFR-07). Needs the
+  `delete_money_records` migration.
+- Restaurant bills read from a photo are described as "Thanh toán hóa đơn nhà
+  hàng", with a note of the dishes ordered and their quantities (FR-F11).
+- One photo can show several receipts: each is read and becomes its own income
+  or expense, checked and saved one by one. A handwritten deposit ("đã cọc")
+  gives a warning so that it is not counted twice (FR-F14).
+- Room charges read from a photo start with the room on the bill, e.g.
+  "Phòng VIP 2 · Lưu trú thêm giờ"; every description read from a photo starts
+  with a capital letter (FR-F15).
+- A photo of the handwritten purchase book fills one expense per day on the
+  page, with that day's total, without listing every cell as a "handwritten
+  note" (FR-F16).
+- New expenses start with "Tiền mặt" and the cash fund, like incomes; changing
+  the method changes the fund (FR-F18).
+- Expenses list the items bought with quantity, unit and price; the amount is
+  their total. Open the prices under a row of "Khoản chi"
+  and search by item name. A photo of a receipt fills the items, and a
+  difference with its total must be settled before saving. "Chỉ ghi tổng tiền"
+  keeps the old way for salaries or bills. The line total can be typed too:
+  6 for 190.000 ₫ gives 31.666,67 ₫ each, and nothing is lost to rounding
+  (FR-E06, FR-E07, FR-F17). Needs the
+  `expense_items` migration.
+- Pick up to 20 receipt images or PDFs at once in the new income and new
+  expense forms. Check and save (or skip) the receipts one
+  by one, with a list showing what is read, saved or unreadable (FR-F10).
+- `npm run test:e2e:finance`: checks incomes, expenses,
   approvals, cancelling, reports, fund balances, audit log and access rights
   against the real Supabase project, then deletes all its test data.
 
-- Invoices, incomes and expenses are now real records that managers add,
-  edit and delete ("Xóa" cancels with a reason and keeps the record for the
-  audit trail) (FR-BL03, FR-F06, FR-E05, NFR-07):
-  - Invoices by hand with room, service, discount and other lines; "Thu tiền"
-    records a payment as an income, and the invoice's paid amount and status
-    follow automatically (FR-BL02, FR-BL04). New invoice page `/invoices/[id]`.
+- Incomes and expenses are now real records that managers add,
+  edit and delete ("Xóa" deletes for good; the audit log keeps a copy) (FR-F06, FR-E05, NFR-07):
   - Incomes and expenses per month with search, filters, totals and
     breakdown charts; expenses move through draft, pending approval,
     approved and paid; the approvals screen approves and rejects for real
     (FR-E04).
-  - Numbers per month: `HD-`, `PT-`, `PC-` (FR-F07).
+  - Numbers per month: `PT-`, `PC-` (FR-F07).
 - "Báo cáo thu chi" screen (`/finance/reports`): month picker, income,
   expenses and difference against the previous month, daily and 6-month
-  charts, breakdowns by source, payment method, category and department, and
-  the age of unpaid invoices (FR-D05).
+  charts, breakdowns by source, payment method, category and department
+  (FR-D05).
 - Finance tables are now created on the hosted Supabase project; document
   numbers can be left out of an insert (`doc_number_default` migration) and
   `src/types/database.ts` is generated from the real schema
   (`npm run db:types:remote`).
-- `finance_core` migration: finance catalogues with default values, invoices,
+- `finance_core` migration: finance catalogues with default values,
   incomes, expenses, audit log, the `finance_entries` and
   `money_account_balances` views, row level security
   ([ADR 0003](docs/adr/0003-manual-finance-records.md)).
@@ -102,10 +135,6 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- An invoice's total and paid amount can no longer be written directly
-  through the API (which could mark an invoice paid with no income behind
-  it); the database always recomputes them from its lines and its
-  non-cancelled incomes (FR-BL04, migration `invoice_computed_columns`).
 - Sign-up and staff creation no longer crash the page when
   `SUPABASE_SECRET_KEY` is missing; the form shows a setup message instead.
 - Sign-in and sign-up say the database is not set up (migrations not applied)
@@ -115,4 +144,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- Approval of expenses: no threshold, no "Duyệt chi" screen and no approve or
+  reject step. An expense is "Chưa chi" (was "Nháp") or "Đã chi" (FR-E04,
+  FR-E05). The dashboard lists unpaid expenses instead.
+- The guests, services and invoices screens, with the invoice form, invoice
+  payments and unpaid-invoice figures, to focus on incomes and expenses
+  (FR-M04). The empty invoice tables and `incomes.invoice_id` are
+  dropped from the database (migration `drop_invoices`).
 - Proposed Accountant and Storekeeper roles (FR-A04); the four existing roles stay.

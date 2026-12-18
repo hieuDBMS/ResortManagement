@@ -16,7 +16,7 @@ const modules = [
   },
   {
     title: "Thu chi & quỹ",
-    description: "Khoản thu, khoản chi, duyệt chi và số dư từng quỹ.",
+    description: "Khoản thu, khoản chi và số dư từng quỹ.",
     icon: Wallet,
   },
   {

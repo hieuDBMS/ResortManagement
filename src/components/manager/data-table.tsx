@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   Table,
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export type Column<T> = {
   key: string;
-  header: string;
+  header: ReactNode;
   cell: (row: T) => ReactNode;
   /** Right-align numbers and money so the digits line up. */
   align?: "left" | "right" | "center";
@@ -29,17 +29,20 @@ export function DataTable<T>({
   columns,
   rows,
   rowKey,
+  detail,
   empty = "Chưa có dữ liệu.",
   footer,
 }: {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
+  /** Content shown under a row across the table; null when closed. */
+  detail?: (row: T) => ReactNode;
   empty?: string;
   footer?: ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="@container overflow-hidden rounded-lg border bg-card">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">
@@ -64,21 +67,36 @@ export function DataTable<T>({
               </TableCell>
             </TableRow>
           ) : (
-            rows.map((row) => (
-              <TableRow key={rowKey(row)}>
-                {columns.map((column) => (
-                  <TableCell
-                    key={column.key}
-                    className={cn(
-                      ALIGN[column.align ?? "left"],
-                      column.className,
-                    )}
-                  >
-                    {column.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
+            rows.map((row) => {
+              const more = detail?.(row);
+              return (
+                <Fragment key={rowKey(row)}>
+                  <TableRow>
+                    {columns.map((column) => (
+                      <TableCell
+                        key={column.key}
+                        className={cn(
+                          ALIGN[column.align ?? "left"],
+                          column.className,
+                        )}
+                      >
+                        {column.cell(row)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                  {more ? (
+                    <TableRow className="bg-muted/20 hover:bg-muted/20">
+                      <TableCell colSpan={columns.length}>
+                        {/* Stays in view when a wide table is scrolled sideways. */}
+                        <div className="sticky left-2 w-[calc(100cqw-1rem)]">
+                          {more}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
+              );
+            })
           )}
         </TableBody>
       </Table>

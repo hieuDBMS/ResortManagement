@@ -16,8 +16,8 @@ import {
 } from "@/components/ui/card";
 import { loadFinanceOverview } from "@/lib/finance/overview";
 import { parsePeriod } from "@/lib/finance/period";
-import { financeContext, listOpenInvoices } from "@/lib/finance/queries";
-import { receivableAging, sumBy } from "@/lib/finance/report";
+import { financeContext } from "@/lib/finance/queries";
+import { sumBy } from "@/lib/finance/report";
 import { formatVND, percentChange } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -50,14 +50,9 @@ export default function ReportsPage({ searchParams }: Props) {
 async function ReportContent({ searchParams }: Props) {
   const { supabase, today } = await financeContext();
   const period = parsePeriod((await searchParams).month, today);
-  const [overview, open] = await Promise.all([
-    loadFinanceOverview(supabase, period, today),
-    listOpenInvoices(supabase),
-  ]);
-  const error = overview.error ?? open.error;
-  if (error) return <LoadError message={error} />;
+  const overview = await loadFinanceOverview(supabase, period, today);
+  if (overview.error) return <LoadError message={overview.error} />;
   const o = overview.data!;
-  const receivable = open.data!.reduce((sum, i) => sum + i.total - i.paid, 0);
   const change = (a: number, b: number) => ({
     ratio: percentChange(a, b),
     period: o.comparePeriod,
@@ -71,7 +66,7 @@ async function ReportContent({ searchParams }: Props) {
         currentKey={today.slice(0, 7)}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3">
         <StatTile
           label="Tổng thu"
           value={formatVND(o.current.income)}
@@ -92,11 +87,6 @@ async function ReportContent({ searchParams }: Props) {
           value={formatVND(o.current.net)}
           change={change(o.current.net, o.previous.net)}
         />
-        <StatTile
-          label="Còn phải thu"
-          value={formatVND(receivable)}
-          hint={`${open.data!.length} hóa đơn chưa thu đủ, mọi tháng`}
-        />
       </div>
 
       <Card>
@@ -116,39 +106,22 @@ async function ReportContent({ searchParams }: Props) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Thu và chi 6 tháng</CardTitle>
-            <CardDescription>
-              Kết thúc ở {period.label.toLowerCase()}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ColumnChart
-              title="Thu và chi theo tháng"
-              data={o.monthly}
-              series={SERIES}
-              showDifference
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Tuổi công nợ</CardTitle>
-            <CardDescription>
-              Số còn phải thu theo ngày lập hóa đơn.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <BarList
-              title="Tuổi công nợ"
-              data={receivableAging(open.data!, today)}
-              empty="Không còn hóa đơn nào phải thu."
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Thu và chi 6 tháng</CardTitle>
+          <CardDescription>
+            Kết thúc ở {period.label.toLowerCase()}.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ColumnChart
+            title="Thu và chi theo tháng"
+            data={o.monthly}
+            series={SERIES}
+            showDifference
+          />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <BreakdownCard

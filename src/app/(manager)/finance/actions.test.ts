@@ -1,15 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  approveExpense,
-  rejectExpense,
+  deleteExpenses,
+  deleteIncomes,
   saveExpense,
   saveIncome,
-  saveInvoice,
-  voidIncome,
-  voidInvoice,
 } from "@/app/(manager)/finance/actions";
-import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
+import { NO_PERMISSION } from "@/lib/finance/errors";
 import {
   argOf,
   fakeClient,
@@ -40,7 +37,7 @@ const income = {
   amount: "1.000.000",
   payment_method_id: ID,
   account_id: ID2,
-  description: "Thu HD-2612-0001 · Lan",
+  description: "Tiền phòng 101 · Lan",
 };
 
 beforeEach(() => {
@@ -51,112 +48,30 @@ beforeEach(() => {
 describe("only managers write finance records", () => {
   it("refuses every action for a non-manager without touching the database", async () => {
     server = fakeClient({ isManager: false });
-    for (const action of [
-      saveInvoice,
-      saveIncome,
-      saveExpense,
-      voidInvoice,
-      voidIncome,
-    ]) {
+    for (const action of [saveIncome, saveExpense]) {
       expect(await action(form({}))).toEqual({ message: NO_PERMISSION });
+    }
+    for (const action of [deleteIncomes, deleteExpenses]) {
+      expect(await action([ID])).toEqual({ message: NO_PERMISSION });
     }
     expect(server.from).not.toHaveBeenCalled();
   });
 });
 
-describe("saveInvoice (FR-BL03)", () => {
-  it("sends the header and lines to save_invoice in one call", async () => {
-    server = fakeClient({
-      isManager: true,
-      rpc: { save_invoice: { data: ID } },
-    });
-
-    const state = await saveInvoice(
-      form({
-        issued_on: "2026-12-17",
-        guest_name: "Lan",
-        lines: JSON.stringify([
-          {
-            kind: "room",
-            description: "P101",
-            quantity: 2,
-            unit_price: "1500000",
-          },
-        ]),
-      }),
-    );
-
-    expect(state).toEqual({ ok: true, id: ID, message: "Đã lập hóa đơn." });
-    expect(server.rpc).toHaveBeenCalledWith("save_invoice", {
-      p_invoice: {
-        id: null,
-        issued_on: "2026-12-17",
-        guest_name: "Lan",
-        booking_code: "",
-        note: "",
-      },
-      p_lines: [
-        {
-          kind: "room",
-          description: "P101",
-          quantity: 2,
-          unit_price: 1_500_000,
-        },
-      ],
-    });
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
-  });
-
-  it("explains a total lowered below what is already paid", async () => {
-    const error = {
-      code: "23514",
-      message:
-        'new row for relation "invoices" violates check constraint "invoices_paid_le_total"',
-    };
-    server = fakeClient({ isManager: true, rpc: { save_invoice: { error } } });
-
-    const state = await saveInvoice(
-      form({
-        id: ID,
-        issued_on: "2026-12-17",
-        guest_name: "Lan",
-        lines: JSON.stringify([
-          { kind: "room", description: "P", quantity: 1, unit_price: "10" },
-        ]),
-      }),
-    );
-
-    expect(state.ok).toBeUndefined();
-    expect(state.message).toBe(financeErrorMessage(error));
-    expect(state.message).toContain("Số đã thu sẽ lớn hơn tổng hóa đơn");
-  });
-
-  it("returns field errors without calling the database", async () => {
-    const state = await saveInvoice(
-      form({ issued_on: "", guest_name: "", lines: "[]" }),
-    );
-    expect(state.errors?.guest_name).toBe("Nhập tên khách.");
-    expect(server.rpc).toHaveBeenCalledTimes(1); // only is_manager
-  });
-});
-
-describe("saveIncome (FR-F03, FR-BL04)", () => {
-  it("inserts a payment linked to its invoice", async () => {
+describe("saveIncome (FR-F03)", () => {
+  it("inserts an income", async () => {
     const insert = fakeQuery({ data: [{ id: ID }] });
     server = fakeClient({ isManager: true, queries: [insert] });
 
-    const state = await saveIncome(form({ ...income, invoice_id: ID2 }));
+    const state = await saveIncome(form(income));
 
     expect(state).toEqual({
       ok: true,
       id: ID,
-      message: "Đã ghi nhận thanh toán.",
+      message: "Đã ghi khoản thu.",
     });
     expect(server.from).toHaveBeenCalledWith("incomes");
-    expect(argOf(insert, "insert")).toMatchObject({
-      amount: 1_000_000,
-      invoice_id: ID2,
-    });
+    expect(argOf(insert, "insert")).toMatchObject({ amount: 1_000_000 });
   });
 
   it("updates only a record that is not cancelled", async () => {
@@ -173,42 +88,69 @@ describe("saveIncome (FR-F03, FR-BL04)", () => {
   it("shows the database's own message for a business rule", async () => {
     const insert = fakeQuery({
       data: null,
-      error: { code: "P0001", message: "Không thu tiền cho hóa đơn đã hủy." },
+      error: { code: "P0001", message: "Chứng từ đã hủy, không sửa được." },
     });
     server = fakeClient({ isManager: true, queries: [insert] });
 
-    const state = await saveIncome(form({ ...income, invoice_id: ID2 }));
+    const state = await saveIncome(form(income));
 
-    expect(state).toEqual({ message: "Không thu tiền cho hóa đơn đã hủy." });
+    expect(state).toEqual({ message: "Chứng từ đã hủy, không sửa được." });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 
-describe("cancelling ('xóa') keeps the record (NFR-07)", () => {
-  it("sets a reason instead of deleting", async () => {
-    const update = fakeQuery({ data: [{ id: ID }] });
-    server = fakeClient({ isManager: true, queries: [update] });
-
-    const state = await voidIncome(form({ id: ID, reason: "Nhập nhầm" }));
-
-    expect(state.ok).toBe(true);
-    expect(argOf(update, "update")).toEqual({ void_reason: "Nhập nhầm" });
+describe("deleting one or more records (FR-F12)", () => {
+  it("deletes the chosen records for good", async () => {
+    for (const [action, table, message] of [
+      [deleteIncomes, "incomes", "Đã xóa 2 khoản thu."],
+      [deleteExpenses, "expenses", "Đã xóa 2 khoản chi."],
+    ] as const) {
+      const query = fakeQuery({ data: [{ id: ID }, { id: ID2 }] });
+      server = fakeClient({ isManager: true, queries: [query] });
+      expect(await action([ID, ID2, ID])).toEqual({ ok: true, message });
+      expect(server.from).toHaveBeenCalledWith(table);
+      expect(query.calls).toEqual([
+        ["delete"],
+        ["in", "id", [ID, ID2]],
+        ["select", "id"],
+      ]);
+    }
   });
 
-  it("reports a record already cancelled or hidden by RLS", async () => {
+  it("says when some or all were already gone", async () => {
     server = fakeClient({
       isManager: true,
-      queries: [fakeQuery({ data: [] })],
+      queries: [fakeQuery({ data: [{ id: ID }] }), fakeQuery({ data: [] })],
     });
-    const state = await voidInvoice(form({ id: ID, reason: "Khách hủy" }));
-    expect(state.ok).toBeUndefined();
-    expect(state.message).toContain("Không tìm thấy chứng từ");
+    expect((await deleteIncomes([ID, ID2])).message).toBe(
+      "Đã xóa 1 khoản thu. 1 khoản đã không còn từ trước.",
+    );
+    const none = await deleteIncomes([ID]);
+    expect(none.ok).toBeUndefined();
+    expect(none.message).toContain("Không tìm thấy chứng từ");
   });
 
-  it("needs a reason", async () => {
-    const state = await voidInvoice(form({ id: ID, reason: "" }));
-    expect(state.errors?.reason).toBeDefined();
+  it("refuses an empty list or a bad id without touching the database", async () => {
+    for (const ids of [[], ["x"], [ID, "x"]]) {
+      expect((await deleteExpenses(ids)).ok).toBeUndefined();
+    }
     expect(server.from).not.toHaveBeenCalled();
+  });
+
+  it("sends long lists in batches and reports how far it got", async () => {
+    const ids = Array.from(
+      { length: 150 },
+      (_, i) => `${ID.slice(0, -3)}${String(i).padStart(3, "0")}`,
+    );
+    const first = fakeQuery({ data: ids.slice(0, 100).map((id) => ({ id })) });
+    server = fakeClient({
+      isManager: true,
+      queries: [first, fakeQuery({ error: { message: "mất kết nối" } })],
+    });
+    const state = await deleteIncomes(ids);
+    expect(state.ok).toBeUndefined();
+    expect(state.message).toMatch(/Mới xóa được 100 khoản thu.*mất kết nối/);
+    expect(revalidatePath).toHaveBeenCalled();
   });
 });
 
@@ -238,28 +180,59 @@ describe("expenses (FR-E02, FR-E04, FR-E05)", () => {
     });
   });
 
-  it("approves only an expense that is still pending", async () => {
+  it("saves the items with the expense, and clears them for a total only (FR-E06)", async () => {
+    const insert = fakeQuery({ data: [{ id: ID }] });
     const update = fakeQuery({ data: [{ id: ID }] });
-    server = fakeClient({ isManager: true, queries: [update] });
+    server = fakeClient({ isManager: true, queries: [insert, update] });
+    const values = {
+      expense_date: "2026-12-17",
+      category_id: ID,
+      department_id: ID2,
+      description: "Đi chợ",
+      status: "draft",
+    };
+    const items = [
+      { name: "Mực", quantity: 2, unit: "con", unit_price: 20_000 },
+    ];
 
-    await approveExpense(form({ id: ID }));
+    await saveExpense(form({ ...values, items: JSON.stringify(items) }));
+    await saveExpense(form({ ...values, id: ID, amount: "40.000" }));
 
-    expect(argOf(update, "update")).toEqual({ status: "approved" });
-    expect(update.calls).toContainEqual(["eq", "status", "pending_approval"]);
+    expect(argOf(insert, "insert")).toMatchObject({ amount: 40_000, items });
+    expect(argOf(update, "update")).toMatchObject({
+      amount: 40_000,
+      items: [],
+    });
+  });
+});
+
+describe("saveIncome with several sources (FR-F09)", () => {
+  const split = (parts: unknown) => {
+    const data = form(income);
+    data.set("parts", JSON.stringify(parts));
+    return data;
+  };
+  const parts = [
+    { category_id: ID, amount: 1_625_000, description: "Thêm giờ" },
+    { category_id: ID2, amount: 675_000, description: "Đồ ăn" },
+  ];
+
+  it("inserts all the incomes in one statement", async () => {
+    const query = fakeQuery({ data: [{ id: ID }, { id: ID2 }] });
+    server = fakeClient({ isManager: true, queries: [query] });
+    const state = await saveIncome(split(parts));
+    expect(state).toMatchObject({ ok: true, message: "Đã ghi 2 khoản thu." });
+    expect(server.from).toHaveBeenCalledTimes(1);
+    expect(argOf(query, "insert")).toEqual(
+      parts.map((part) => expect.objectContaining(part)),
+    );
   });
 
-  it("rejects with the reason", async () => {
-    const update = fakeQuery({ data: [{ id: ID }] });
-    server = fakeClient({ isManager: true, queries: [update] });
-
-    const state = await rejectExpense(
-      form({ id: ID, reason: "Chưa có báo giá" }),
+  it("writes nothing when one source is wrong", async () => {
+    const state = await saveIncome(
+      split([parts[0], { ...parts[1], amount: 0 }]),
     );
-
-    expect(state.message).toBe("Đã từ chối khoản chi.");
-    expect(argOf(update, "update")).toEqual({
-      status: "rejected",
-      reject_reason: "Chưa có báo giá",
-    });
+    expect(state.errors?.parts).toMatch(/Khoản 2/);
+    expect(server.from).not.toHaveBeenCalled();
   });
 });

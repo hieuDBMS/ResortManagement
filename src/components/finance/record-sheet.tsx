@@ -38,7 +38,9 @@ export function RecordSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         className={
-          wide ? "overflow-y-auto sm:max-w-xl" : "overflow-y-auto sm:max-w-md"
+          wide
+            ? "w-full overflow-y-auto sm:max-w-3xl"
+            : "overflow-y-auto sm:max-w-md"
         }
       >
         <SheetHeader>

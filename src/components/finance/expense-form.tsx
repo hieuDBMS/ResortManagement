@@ -2,6 +2,13 @@
 
 import { useState } from "react";
 
+import {
+  blankItem,
+  draftTotal,
+  ExpenseItemsEditor,
+  toDraftItems,
+  type DraftItem,
+} from "@/components/finance/expense-items";
 import { saveExpense, type FormState } from "@/app/(manager)/finance/actions";
 import {
   errorProps,
@@ -19,7 +26,6 @@ import {
   type EditableExpenseStatus,
 } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
-import { formatVND } from "@/lib/format";
 
 export type ExpenseDefaults = Partial<
   Pick<
@@ -31,12 +37,16 @@ export type ExpenseDefaults = Partial<
     | "supplier_name"
     | "description"
     | "amount"
+    | "items"
     | "account_id"
     | "payment_method_id"
   >
 > & { status?: ExpenseRow["status"] };
 
-/** Create or edit an expense (FR-E02, FR-E05). */
+/**
+ * Create or edit an expense (FR-E02, FR-E05): a list of items with prices that
+ * add up to the amount (FR-E06), or only a total, e.g. for salaries.
+ */
 export function ExpenseForm({
   catalogs,
   defaults,
@@ -47,7 +57,21 @@ export function ExpenseForm({
   onDone: (state: FormState) => void;
 }) {
   const { state, pending, onSubmit, errors } = useSubmit(saveExpense, onDone);
-  const [amount, setAmount] = useState<number | null>(defaults.amount ?? null);
+  const [total, setTotal] = useState<number | null>(defaults.amount ?? null);
+  const [items, setItems] = useState<DraftItem[]>(() =>
+    defaults.items?.length ? toDraftItems(defaults.items) : [blankItem()],
+  );
+  // A new expense starts as a list; one with only a total stays that way.
+  const [itemized, setItemized] = useState(
+    Boolean(defaults.items?.length) || defaults.amount === undefined,
+  );
+  // What the receipt or saved expense says; the items have to agree with it.
+  const [expected, setExpected] = useState(
+    // Editing prices is meant to change the total of a saved list.
+    defaults.id && defaults.items?.length ? undefined : defaults.amount,
+  );
+  const amount = itemized ? draftTotal(items) : total;
+  const unsettled = itemized && expected !== undefined && expected !== amount;
   const [status, setStatus] = useState<EditableExpenseStatus>(
     EDITABLE_EXPENSE_STATUSES.includes(defaults.status as EditableExpenseStatus)
       ? (defaults.status as EditableExpenseStatus)
@@ -55,14 +79,13 @@ export function ExpenseForm({
   );
   const [methodId, setMethodId] = useState(defaults.payment_method_id ?? "");
   const [accountId, setAccountId] = useState(defaults.account_id ?? "");
-  const needsApproval = (amount ?? 0) >= catalogs.approvalThreshold;
   const paying = status === "paid";
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-[11rem_1fr]">
         <Field id="expense_date" label="Ngày chi" error={errors.expense_date}>
           <Input
             id="expense_date"
@@ -73,28 +96,53 @@ export function ExpenseForm({
             {...errorProps("expense_date", errors.expense_date)}
           />
         </Field>
-        <Field id="amount" label="Số tiền" error={errors.amount}>
-          <MoneyInput
-            id="amount"
-            name="amount"
-            value={amount}
-            onValueChange={setAmount}
+        <Field id="description" label="Nội dung chi" error={errors.description}>
+          <Input
+            id="description"
+            name="description"
+            defaultValue={defaults.description}
+            placeholder="Ví dụ: Hải sản cho BBQ cuối tuần"
             required
-            {...errorProps("amount", errors.amount)}
+            {...errorProps("description", errors.description)}
           />
         </Field>
       </div>
 
-      <Field id="description" label="Nội dung chi" error={errors.description}>
-        <Input
-          id="description"
-          name="description"
-          defaultValue={defaults.description}
-          placeholder="Ví dụ: Hải sản cho BBQ cuối tuần"
-          required
-          {...errorProps("description", errors.description)}
+      {itemized ? (
+        <ExpenseItemsEditor
+          items={items}
+          setItems={setItems}
+          expected={expected}
+          onAcceptTotal={() => setExpected(undefined)}
+          error={errors.items}
         />
-      </Field>
+      ) : (
+        <Field id="amount" label="Số tiền" error={errors.amount}>
+          <MoneyInput
+            id="amount"
+            name="amount"
+            value={total}
+            onValueChange={setTotal}
+            required
+            {...errorProps("amount", errors.amount)}
+          />
+        </Field>
+      )}
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        className="h-auto px-0"
+        onClick={() => {
+          if (itemized) setTotal(expected ?? (amount || null));
+          else setExpected(total ?? undefined);
+          setItemized(!itemized);
+        }}
+      >
+        {itemized
+          ? "Chỉ ghi tổng tiền (lương, tiền điện...)"
+          : "Ghi chi tiết giá từng món"}
+      </Button>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="category_id" label="Hạng mục" error={errors.category_id}>
@@ -150,13 +198,6 @@ export function ExpenseForm({
           {...errorProps("status", errors.status)}
         />
       </Field>
-      {needsApproval && (status === "approved" || status === "paid") ? (
-        <p className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
-          Khoản từ {formatVND(catalogs.approvalThreshold)} trở lên cần duyệt.
-          Lưu ở trạng thái “{EXPENSE_STATUS[status].label}” nghĩa là bạn (quản
-          lý) duyệt khoản này; tên bạn được ghi lại.
-        </p>
-      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -188,7 +229,7 @@ export function ExpenseForm({
               const method = catalogs.paymentMethods.find(
                 (m) => m.id === event.target.value,
               );
-              if (method?.default_account_id && !accountId) {
+              if (method?.default_account_id) {
                 setAccountId(method.default_account_id);
               }
             }}
@@ -202,7 +243,7 @@ export function ExpenseForm({
       </div>
 
       <FormMessage ok={state.ok} message={state.message} />
-      <Button type="submit" className="w-full" disabled={pending}>
+      <Button type="submit" className="w-full" disabled={pending || unsettled}>
         {pending
           ? "Đang lưu..."
           : defaults.id

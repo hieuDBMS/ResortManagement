@@ -12,15 +12,15 @@ describe("financeErrorMessage", () => {
     expect(
       financeErrorMessage({
         code: "P0001",
-        message: "Hóa đơn HD-1 đã thu tiền.",
+        message: "Chứng từ PT-1 đã hủy, không sửa được.",
       }),
-    ).toBe("Hóa đơn HD-1 đã thu tiền.");
+    ).toBe("Chứng từ PT-1 đã hủy, không sửa được.");
     expect(
       financeErrorMessage({
         code: "42501",
-        message: "Chỉ quản lý mới được lập hoặc sửa hóa đơn.",
+        message: "Chỉ quản lý mới được duyệt chi.",
       }),
-    ).toBe("Chỉ quản lý mới được lập hoặc sửa hóa đơn.");
+    ).toBe("Chỉ quản lý mới được duyệt chi.");
   });
 
   it("explains row level security and missing tables", () => {

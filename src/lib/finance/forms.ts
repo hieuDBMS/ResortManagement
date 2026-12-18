@@ -1,6 +1,8 @@
-import type { ExpenseStatus, InvoiceLineKind } from "@/lib/domain";
+import type { ExpenseStatus, ReceiptLineKind } from "@/lib/domain";
 import { parseVND } from "@/lib/format";
+import { itemsTotal, parseItems, type ExpenseItem } from "@/lib/finance/items";
 import { isIsoDate } from "@/lib/finance/period";
+import type { FinanceCatalogs } from "@/lib/finance/types";
 
 /**
  * Reads and checks the finance forms. The database checks the same rules
@@ -37,105 +39,43 @@ function result<T, K extends string>(
   return Object.keys(errors).length > 0 ? { errors } : { data };
 }
 
-// ---------------------------------------------------------------- Invoices
+/** A new income or expense starts as cash, from or into the cash fund (FR-F18). */
+export function cashDefaults({
+  paymentMethods,
+}: Pick<FinanceCatalogs, "paymentMethods">) {
+  const cash = paymentMethods.find((method) => method.kind === "cash");
+  return {
+    payment_method_id: cash?.id,
+    account_id: cash?.default_account_id ?? undefined,
+  };
+}
 
-export const INVOICE_LINE_KINDS: InvoiceLineKind[] = [
+// ---------------------------------------------------------------- Receipt lines
+
+export const RECEIPT_LINE_KINDS: ReceiptLineKind[] = [
   "room",
   "service",
   "discount",
   "other",
 ];
 
-export type InvoiceLineInput = {
-  kind: InvoiceLineKind;
+export type ReceiptLine = {
+  kind: ReceiptLineKind;
   description: string;
   quantity: number;
   unit_price: number;
 };
 
-export type InvoiceInput = {
-  id: string | null;
-  issued_on: string;
-  guest_name: string;
-  booking_code: string;
-  note: string;
-  lines: InvoiceLineInput[];
-};
-
-/** Same formula as invoice_lines.amount in the database. */
+/** Quantity × price in whole VND; a discount is negative. */
 export function lineAmount(
-  line: Pick<InvoiceLineInput, "kind" | "quantity" | "unit_price">,
+  line: Pick<ReceiptLine, "kind" | "quantity" | "unit_price">,
 ): number {
   const amount = Math.round(line.quantity * line.unit_price);
   return line.kind === "discount" ? -amount : amount;
 }
 
-export function invoiceTotal(lines: InvoiceLineInput[]): number {
+export function linesTotal(lines: ReceiptLine[]): number {
   return lines.reduce((sum, line) => sum + lineAmount(line), 0);
-}
-
-type InvoiceField = "issued_on" | "guest_name" | "lines";
-
-/** The invoice form sends its lines as JSON in a hidden "lines" field. */
-export function parseInvoice(
-  formData: FormData,
-): Parsed<InvoiceInput, InvoiceField> {
-  const errors: FieldErrors<InvoiceField> = {};
-  const issued_on = text(formData, "issued_on");
-  const guest_name = text(formData, "guest_name");
-  if (!isIsoDate(issued_on)) errors.issued_on = "Chọn ngày lập hóa đơn.";
-  if (!guest_name) errors.guest_name = "Nhập tên khách.";
-
-  let raw: unknown;
-  try {
-    raw = JSON.parse(String(formData.get("lines") ?? "[]"));
-  } catch {
-    raw = null;
-  }
-  const lines: InvoiceLineInput[] = [];
-  if (!Array.isArray(raw) || raw.length === 0) {
-    errors.lines = "Thêm ít nhất một dòng.";
-  } else {
-    raw.forEach((item, index) => {
-      const row = (item ?? {}) as Record<string, unknown>;
-      const kind = String(row.kind) as InvoiceLineKind;
-      const description = String(row.description ?? "").trim();
-      const quantity = Number(row.quantity);
-      const unit_price = parseVND(String(row.unit_price ?? ""));
-      const n = index + 1;
-      if (!INVOICE_LINE_KINDS.includes(kind)) {
-        errors.lines ??= `Dòng ${n}: chọn loại.`;
-      } else if (!description) {
-        errors.lines ??= `Dòng ${n}: nhập nội dung.`;
-      } else if (!(quantity > 0) || quantity > 10_000) {
-        errors.lines ??= `Dòng ${n}: số lượng phải lớn hơn 0.`;
-      } else if (unit_price === null || unit_price > MAX_AMOUNT) {
-        errors.lines ??= `Dòng ${n}: đơn giá không hợp lệ.`;
-      } else {
-        lines.push({
-          kind,
-          description,
-          quantity: Math.round(quantity * 100) / 100,
-          unit_price,
-        });
-      }
-    });
-    if (!errors.lines && invoiceTotal(lines) <= 0) {
-      errors.lines = "Tổng hóa đơn phải lớn hơn 0.";
-    }
-  }
-
-  return result(
-    {
-      id: optionalId(formData, "id"),
-      issued_on,
-      guest_name,
-      booking_code: text(formData, "booking_code"),
-      note: text(formData, "note"),
-      lines,
-    },
-    errors,
-  );
 }
 
 // ---------------------------------------------------------------- Incomes
@@ -147,7 +87,6 @@ export type IncomeInput = {
   amount: number;
   payment_method_id: string;
   account_id: string;
-  invoice_id: string | null;
   description: string;
 };
 
@@ -185,20 +124,72 @@ export function parseIncome(
       amount: amount ?? 0,
       payment_method_id: payment_method_id ?? "",
       account_id: account_id ?? "",
-      invoice_id: optionalId(formData, "invoice_id"),
       description,
     },
     errors,
   );
 }
 
+/** One income source of a receipt that mixes several, e.g. room and food. */
+export type IncomePart = {
+  category_id: string;
+  amount: number;
+  description: string;
+};
+
+const MAX_INCOME_PARTS = 10;
+
+/**
+ * A receipt split by income source (FR-F09): the date, payment method and
+ * account are shared, and "parts" holds one JSON row per income to record.
+ */
+export function parseIncomeParts(
+  formData: FormData,
+): Parsed<Array<Omit<IncomeInput, "id">>, IncomeField | "parts"> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text(formData, "parts"));
+  } catch {
+    raw = null;
+  }
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { errors: { parts: "Thêm ít nhất một nguồn thu." } };
+  }
+  if (raw.length > MAX_INCOME_PARTS) {
+    return { errors: { parts: `Tối đa ${MAX_INCOME_PARTS} nguồn thu.` } };
+  }
+
+  const errors: FieldErrors<IncomeField | "parts"> = {};
+  const incomes: Array<Omit<IncomeInput, "id">> = [];
+  raw.forEach((item, index) => {
+    const row = (item ?? {}) as Record<string, unknown>;
+    const one = new FormData();
+    for (const name of ["income_date", "payment_method_id", "account_id"]) {
+      one.set(name, text(formData, name));
+    }
+    for (const name of ["category_id", "amount", "description"]) {
+      one.set(name, String(row[name] ?? ""));
+    }
+    const parsed = parseIncome(one);
+    if (parsed.errors) {
+      const { category_id, amount, description, ...shared } = parsed.errors;
+      Object.assign(errors, shared);
+      const own = category_id ?? amount ?? description;
+      if (own) errors.parts ??= `Khoản ${index + 1}: ${own}`;
+      return;
+    }
+    const { id: _id, ...values } = parsed.data;
+    void _id;
+    incomes.push(values);
+  });
+  return result(incomes, errors);
+}
+
 // ---------------------------------------------------------------- Expenses
 
-/** Statuses a manager can pick in the form; rejecting and cancelling have their own buttons. */
+/** An expense is written down first, or already paid; nobody approves it. */
 export const EDITABLE_EXPENSE_STATUSES = [
   "draft",
-  "pending_approval",
-  "approved",
   "paid",
 ] as const satisfies readonly ExpenseStatus[];
 
@@ -211,7 +202,9 @@ export type ExpenseInput = {
   department_id: string;
   supplier_name: string;
   description: string;
+  /** Always the total of the items when there are any (FR-E06). */
   amount: number;
+  items: ExpenseItem[];
   status: EditableExpenseStatus;
   account_id: string | null;
   payment_method_id: string | null;
@@ -223,6 +216,7 @@ export type ExpenseField =
   | "department_id"
   | "description"
   | "amount"
+  | "items"
   | "status"
   | "account_id";
 
@@ -234,7 +228,13 @@ export function parseExpense(
   const category_id = optionalId(formData, "category_id");
   const department_id = optionalId(formData, "department_id");
   const description = text(formData, "description");
-  const amount = readAmount(text(formData, "amount"));
+  // Sent only when the person lists the items; the total is never trusted.
+  const list = text(formData, "items");
+  const parsed = list ? parseItems(list) : { items: [] };
+  const items = parsed.items ?? [];
+  const amount = readAmount(
+    list ? String(itemsTotal(items)) : text(formData, "amount"),
+  );
   const status = text(formData, "status") as EditableExpenseStatus;
   const account_id = optionalId(formData, "account_id");
 
@@ -242,7 +242,11 @@ export function parseExpense(
   if (!category_id) errors.category_id = "Chọn hạng mục.";
   if (!department_id) errors.department_id = "Chọn bộ phận.";
   if (!description) errors.description = "Nhập nội dung chi.";
-  if (amount === null) errors.amount = "Nhập số tiền lớn hơn 0.";
+  if (parsed.error) errors.items = parsed.error;
+  else if (amount === null) {
+    if (list) errors.items = "Tổng tiền các món phải lớn hơn 0.";
+    else errors.amount = "Nhập số tiền lớn hơn 0.";
+  }
   if (!EDITABLE_EXPENSE_STATUSES.includes(status)) {
     errors.status = "Chọn trạng thái.";
   } else if (status === "paid" && !account_id) {
@@ -258,6 +262,7 @@ export function parseExpense(
       supplier_name: text(formData, "supplier_name"),
       description,
       amount: amount ?? 0,
+      items,
       status,
       account_id,
       payment_method_id: optionalId(formData, "payment_method_id"),
@@ -266,19 +271,11 @@ export function parseExpense(
   );
 }
 
-// ---------------------------------------------------------------- Cancel and reject
+// ---------------------------------------------------------------- Deleting
 
-export const MIN_REASON_LENGTH = 3;
-
-/** The reason typed when cancelling ("xóa") or rejecting a record. */
-export function parseReason(
-  formData: FormData,
-): Parsed<{ id: string; reason: string }, "reason"> {
-  const id = optionalId(formData, "id");
-  const reason = text(formData, "reason");
-  if (!id) return { errors: { form: "Không xác định được chứng từ." } };
-  if (reason.length < MIN_REASON_LENGTH) {
-    return { errors: { reason: "Nhập lý do (ít nhất 3 ký tự)." } };
-  }
-  return { data: { id, reason } };
+/** Ids sent to a delete, without repeats; null when any is not an id. */
+export function parseIds(ids: unknown): string[] | null {
+  if (!Array.isArray(ids) || ids.length === 0) return null;
+  if (!ids.every((id) => typeof id === "string" && UUID.test(id))) return null;
+  return [...new Set(ids as string[])];
 }

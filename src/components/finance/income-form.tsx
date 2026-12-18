@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Split } from "lucide-react";
+import { useState, type MouseEvent } from "react";
 
 import { saveIncome, type FormState } from "@/app/(manager)/finance/actions";
 import {
@@ -10,10 +11,16 @@ import {
   MoneyInput,
   NativeSelect,
 } from "@/components/finance/fields";
+import {
+  IncomeParts,
+  toDraftParts,
+  type DraftPart,
+} from "@/components/finance/income-parts";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatVND } from "@/lib/format";
+import type { ScanPart } from "@/lib/finance/scan";
+import { parseVND } from "@/lib/format";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 
 export type IncomeDefaults = Partial<
@@ -25,49 +32,71 @@ export type IncomeDefaults = Partial<
     | "amount"
     | "payment_method_id"
     | "account_id"
-    | "invoice_id"
     | "description"
   >
->;
+> & {
+  /** One receipt with several income sources (FR-F09). */
+  parts?: ScanPart[];
+};
 
 /**
- * Create or edit an income (FR-F03, FR-F06). With `invoice` it records a
- * payment for that invoice (FR-BL04): the amount defaults to the balance.
+ * Create or edit an income (FR-F03, FR-F06).
+ * A new income can be split into several sources, saved together (FR-F09).
  */
 export function IncomeForm({
   catalogs,
   defaults,
-  invoice,
   onDone,
 }: {
   catalogs: FinanceCatalogs;
   defaults: IncomeDefaults;
-  invoice?: { number: string; balance: number };
   onDone: (state: FormState) => void;
 }) {
   const { state, pending, onSubmit, errors } = useSubmit(saveIncome, onDone);
   const [methodId, setMethodId] = useState(defaults.payment_method_id ?? "");
   const [accountId, setAccountId] = useState(defaults.account_id ?? "");
+  // The fields of an unsplit income, kept while it is split and back.
+  const [single, setSingle] = useState({
+    amount: defaults.amount,
+    category_id: defaults.category_id,
+    description: defaults.description,
+  });
+  const [parts, setParts] = useState<DraftPart[] | null>(() =>
+    defaults.parts ? toDraftParts(defaults.parts) : null,
+  );
+
+  function split(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form) return;
+    const typed = new FormData(form);
+    const value = (name: string) => String(typed.get(name) ?? "");
+    const current = {
+      amount: parseVND(value("amount")) ?? undefined,
+      category_id: value("category_id"),
+      description: value("description"),
+    };
+    setSingle(current);
+    setParts(
+      toDraftParts([
+        { ...current, amount: current.amount ?? 0 },
+        { amount: 0, description: current.description },
+      ]),
+    );
+  }
+
+  function merge() {
+    if (!parts) return;
+    setSingle({
+      amount: parts.reduce((sum, part) => sum + (part.amount ?? 0), 0),
+      category_id: single.category_id || parts[0]?.category_id,
+      description: single.description || parts[0]?.description,
+    });
+    setParts(null);
+  }
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
-      <input
-        type="hidden"
-        name="invoice_id"
-        value={defaults.invoice_id ?? ""}
-      />
-
-      {invoice ? (
-        <p className="rounded-md border bg-muted/40 p-3 text-sm">
-          Hóa đơn <span className="font-mono">{invoice.number}</span> còn phải
-          thu{" "}
-          <span className="font-medium tabular-nums">
-            {formatVND(invoice.balance)}
-          </span>
-          .
-        </p>
-      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="income_date" label="Ngày thu" error={errors.income_date}>
@@ -80,31 +109,52 @@ export function IncomeForm({
             {...errorProps("income_date", errors.income_date)}
           />
         </Field>
-        <Field id="amount" label="Số tiền" error={errors.amount}>
-          <MoneyInput
-            id="amount"
-            name="amount"
-            defaultValue={defaults.amount}
-            required
-            {...errorProps("amount", errors.amount)}
-          />
-        </Field>
+        {parts ? null : (
+          <Field id="amount" label="Số tiền" error={errors.amount}>
+            <MoneyInput
+              id="amount"
+              name="amount"
+              defaultValue={single.amount}
+              required
+              {...errorProps("amount", errors.amount)}
+            />
+          </Field>
+        )}
       </div>
 
-      <Field id="category_id" label="Nguồn thu" error={errors.category_id}>
-        <NativeSelect
-          id="category_id"
-          name="category_id"
-          defaultValue={defaults.category_id ?? ""}
-          placeholder="Chọn nguồn thu"
-          options={catalogs.incomeCategories.map((c) => ({
-            value: c.id,
-            label: c.name,
-          }))}
-          required
-          {...errorProps("category_id", errors.category_id)}
+      {parts ? (
+        <IncomeParts
+          parts={parts}
+          setParts={setParts}
+          expected={single.amount}
+          catalogs={catalogs}
+          error={errors.parts}
+          onMerge={merge}
         />
-      </Field>
+      ) : (
+        <>
+          <Field id="category_id" label="Nguồn thu" error={errors.category_id}>
+            <NativeSelect
+              id="category_id"
+              name="category_id"
+              defaultValue={single.category_id ?? ""}
+              placeholder="Chọn nguồn thu"
+              options={catalogs.incomeCategories.map((c) => ({
+                value: c.id,
+                label: c.name,
+              }))}
+              required
+              {...errorProps("category_id", errors.category_id)}
+            />
+          </Field>
+          {defaults.id ? null : (
+            <Button type="button" variant="outline" size="sm" onClick={split}>
+              <Split aria-hidden />
+              Tách nhiều nguồn thu
+            </Button>
+          )}
+        </>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
@@ -152,16 +202,18 @@ export function IncomeForm({
         </Field>
       </div>
 
-      <Field id="description" label="Diễn giải" error={errors.description}>
-        <Input
-          id="description"
-          name="description"
-          defaultValue={defaults.description}
-          placeholder="Ví dụ: Doanh thu nhà hàng ca sáng"
-          required
-          {...errorProps("description", errors.description)}
-        />
-      </Field>
+      {parts ? null : (
+        <Field id="description" label="Diễn giải" error={errors.description}>
+          <Input
+            id="description"
+            name="description"
+            defaultValue={single.description}
+            placeholder="Ví dụ: Doanh thu nhà hàng ca sáng"
+            required
+            {...errorProps("description", errors.description)}
+          />
+        </Field>
+      )}
 
       <FormMessage ok={state.ok} message={state.message} />
       <Button type="submit" className="w-full" disabled={pending}>
@@ -169,7 +221,9 @@ export function IncomeForm({
           ? "Đang lưu..."
           : defaults.id
             ? "Lưu thay đổi"
-            : "Ghi khoản thu"}
+            : parts
+              ? `Ghi ${parts.length} khoản thu`
+              : "Ghi khoản thu"}
       </Button>
     </form>
   );

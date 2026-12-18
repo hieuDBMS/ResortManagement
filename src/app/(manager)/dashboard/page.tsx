@@ -180,7 +180,7 @@ export default function DashboardPage() {
         </Card>
 
         <Suspense fallback={<Card className="h-48 animate-pulse" />}>
-          <PendingApprovalsCard />
+          <UnpaidExpensesCard />
         </Suspense>
 
         <Suspense
@@ -321,25 +321,26 @@ async function FinanceOverview() {
   );
 }
 
-async function PendingApprovalsCard() {
+/** Expenses written down but not paid yet, of every month. */
+async function UnpaidExpensesCard() {
   const { supabase } = await financeContext();
-  const pending = await listExpenses(supabase, { status: "pending_approval" });
-  const rows = pending.data ?? [];
+  const unpaid = await listExpenses(supabase, { status: "draft" });
+  const rows = unpaid.data ?? [];
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Khoản chi chờ duyệt</CardTitle>
+        <CardTitle>Khoản chưa chi</CardTitle>
         <CardDescription>
-          {pending.error
+          {unpaid.error
             ? "Chưa đọc được dữ liệu."
             : `${rows.length} khoản, ${formatVND(rows.reduce((sum, e) => sum + e.amount, 0))}`}
         </CardDescription>
         <CardAction>
           <Link
-            href="/finance/approvals"
+            href="/finance/expenses"
             className="text-sm underline-offset-4 hover:underline"
           >
-            Duyệt chi
+            Khoản chi
           </Link>
         </CardAction>
       </CardHeader>

@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PAYMENT_METHOD_KIND } from "@/lib/domain";
-import { formatVND } from "@/lib/format";
 import {
   appSettings,
   departments,
@@ -31,7 +30,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Cài đặt"
-        description="Thông tin resort, quy tắc duyệt chi và các danh mục dùng chung."
+        description="Thông tin resort và các danh mục dùng chung."
       />
 
       <Tabs defaultValue="general">
@@ -55,11 +54,6 @@ export default function SettingsPage() {
                 id="resort_name"
                 label="Tên resort"
                 value={appSettings.resort_name}
-              />
-              <Field
-                id="approval_threshold"
-                label="Ngưỡng cần duyệt chi"
-                value={formatVND(appSettings.approval_threshold)}
               />
               <Field
                 id="check_in"

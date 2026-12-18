@@ -1,13 +1,13 @@
-// End-to-end check of invoices, payments, incomes, expenses, approvals,
+// End-to-end check of incomes, expenses, approvals,
 // cancelling, reports, fund balances, audit log and row level security
-// (FR-BL02–BL04, FR-F03, FR-F06, FR-F07, FR-E02, FR-E04, FR-E05, FR-D05,
+// (FR-F03, FR-F06, FR-F07, FR-E02, FR-E04, FR-E05, FR-D05,
 // NFR-07) against the real Supabase project in .env.local.
 //
 //   npm run test:e2e:finance
 //
 // Every write goes through the API with a signed-in user's session, the way
 // the app's Server Actions do, so RLS, triggers and constraints run for real.
-// Test documents are dated in January 2001 (numbers HD/PT/PC-0101-NNNN), a
+// Test documents are dated in January 2001 (numbers PT/PC-0101-NNNN), a
 // month no real document uses. At the end — also when a check fails — the
 // script deletes every test document, its audit rows, the 0101 number
 // counters and the throw-away accounts (e2e-*@example.com), then checks
@@ -103,11 +103,13 @@ async function balances() {
 
 // ---------------------------------------------------------------- Cleanup
 
+/** Documents the test itself deleted; their audit rows must go too. */
+const deletedIds = [];
+
 async function cleanup() {
   console.log("\n--- Dọn dữ liệu test ---");
-  const ids = { invoices: [], incomes: [], expenses: [] };
+  const ids = { incomes: [], expenses: [] };
   const dateColumn = {
-    invoices: "issued_on",
     incomes: "income_date",
     expenses: "expense_date",
   };
@@ -120,9 +122,7 @@ async function cleanup() {
     if (error) console.log(`  ! đọc ${table}: ${error.message}`);
     ids[table] = (data ?? []).map((row) => row.id);
   }
-  // Payments first (they reference invoices), then expenses, then invoices
-  // (their lines go with them: on delete cascade).
-  for (const table of ["incomes", "expenses", "invoices"]) {
+  for (const table of ["incomes", "expenses"]) {
     if (ids[table].length === 0) continue;
     const { error } = await admin.from(table).delete().in("id", ids[table]);
     console.log(
@@ -131,7 +131,7 @@ async function cleanup() {
         : `  đã xóa ${ids[table].length} ${table}`,
     );
   }
-  const all = [...ids.invoices, ...ids.incomes, ...ids.expenses];
+  const all = [...ids.incomes, ...ids.expenses, ...deletedIds];
   if (all.length > 0) {
     const { error } = await admin.from("audit_log").delete().in("row_id", all);
     console.log(
@@ -233,134 +233,15 @@ try {
     hkCats?.length > 0,
   );
 
-  // ------------------------------------------------------------ Invoices (FR-BL03)
-  console.log("\n--- Hóa đơn ---");
-  const lines = [
-    {
-      kind: "room",
-      description: "Phòng 101, 2 đêm",
-      quantity: 2,
-      unit_price: 1_500_000,
-    },
-    {
-      kind: "service",
-      description: "Ăn sáng",
-      quantity: 1,
-      unit_price: 300_000,
-    },
-    {
-      kind: "discount",
-      description: "Khách quen",
-      quantity: 1,
-      unit_price: 200_000,
-    },
-  ];
-  const header = {
-    id: null,
-    issued_on: D(10),
-    guest_name: "E2E Nguyễn Lan",
-    booking_code: "BK-E2E",
-    note: "",
-  };
-
-  const denied = await r.rpc("save_invoice", {
-    p_invoice: header,
-    p_lines: lines,
-  });
-  check("Lễ tân không lập được hóa đơn", !!denied.error, show(denied.data));
-
-  const created = await m.rpc("save_invoice", {
-    p_invoice: header,
-    p_lines: lines,
-  });
-  check("Quản lý lập hóa đơn", !created.error, created.error?.message);
-  const invoiceId = created.data;
-  let invoice = await one(m, "invoices", invoiceId);
-  check(
-    "Hóa đơn: số HD-0101-NNNN, tổng = 2×1.500.000 + 300.000 − 200.000 = 3.100.000, chưa thu",
-    /^HD-0101-\d{4}$/.test(invoice?.number) &&
-      invoice.total === 3_100_000 &&
-      invoice.paid === 0 &&
-      invoice.status === "unpaid",
-    show(invoice),
-  );
-  const { data: savedLines } = await m
-    .from("invoice_lines")
-    .select("position, kind, amount")
-    .eq("invoice_id", invoiceId)
-    .order("position");
-  check(
-    "Dòng hóa đơn lưu đúng thứ tự, giảm giá là số âm",
-    show(savedLines?.map((l) => l.amount)) ===
-      show([3_000_000, 300_000, -200_000]),
-    show(savedLines),
-  );
-
-  const edited = await m.rpc("save_invoice", {
-    p_invoice: { ...header, id: invoiceId, guest_name: "E2E Nguyễn Thị Lan" },
-    p_lines: [lines[0], { ...lines[1], unit_price: 500_000 }, lines[2]],
-  });
-  invoice = await one(m, "invoices", invoiceId);
-  check(
-    "Sửa hóa đơn: thay dòng, tổng tính lại 3.300.000, số hóa đơn giữ nguyên",
-    !edited.error &&
-      invoice.total === 3_300_000 &&
-      invoice.guest_name === "E2E Nguyễn Thị Lan" &&
-      /^HD-0101-/.test(invoice.number),
-    edited.error?.message ?? show(invoice),
-  );
-  const { count: lineCount } = await m
-    .from("invoice_lines")
-    .select("id", { count: "exact", head: true })
-    .eq("invoice_id", invoiceId);
-  check("Sửa hóa đơn không để lại dòng cũ", lineCount === 3, String(lineCount));
-
-  const negative = await m.rpc("save_invoice", {
-    p_invoice: { ...header, id: null },
-    p_lines: [lines[2]],
-  });
-  check("Không lập được hóa đơn có tổng ≤ 0", !!negative.error);
-  const empty = await m.rpc("save_invoice", { p_invoice: header, p_lines: [] });
-  check("Không lập được hóa đơn không có dòng", !!empty.error);
-
-  // Computed columns cannot be typed in.
-  await m
-    .from("invoices")
-    .update({ paid: 3_300_000, total: 1 })
-    .eq("id", invoiceId);
-  invoice = await one(m, "invoices", invoiceId);
-  check(
-    "Không ghi tay được invoices.paid / total (database tự tính lại)",
-    invoice.paid === 0 &&
-      invoice.total === 3_300_000 &&
-      invoice.status === "unpaid",
-    show(invoice),
-  );
-
-  const rUpdate = await r
-    .from("invoices")
-    .update({ guest_name: "Hacked" })
-    .eq("id", invoiceId)
-    .select("id");
-  check(
-    "Lễ tân không sửa được hóa đơn (RLS)",
-    (rUpdate.data ?? []).length === 0,
-  );
-  const rRead = await r.from("invoices").select("id").eq("id", invoiceId);
-  check("Lễ tân đọc được hóa đơn", rRead.data?.length === 1);
-  const hRead = await h.from("invoices").select("id").eq("id", invoiceId);
-  check("Buồng phòng không đọc được hóa đơn", (hRead.data ?? []).length === 0);
-
-  // ------------------------------------------------------------ Payments (FR-BL02, FR-BL04)
-  console.log("\n--- Thu tiền hóa đơn ---");
+  // ------------------------------------------------------------ Incomes (FR-F03, FR-F06, FR-F07)
+  console.log("\n--- Khoản thu ---");
   const payment = (amount, day = 11, method = CASH) => ({
     income_date: D(day),
     category_id: CAT_ROOM,
     amount,
     payment_method_id: method.id,
     account_id: method.default_account_id,
-    invoice_id: invoiceId,
-    description: `Thu ${invoice.number}`,
+    description: "E2E Tiền phòng 101",
   });
 
   const p1 = await m
@@ -368,58 +249,32 @@ try {
     .insert(payment(1_000_000))
     .select("id, number")
     .single();
-  invoice = await one(m, "invoices", invoiceId);
   check(
-    "Thu 1.000.000: khoản thu PT-0101-NNNN, hóa đơn đã thu 1.000.000, trạng thái thu một phần",
-    !p1.error &&
-      /^PT-0101-\d{4}$/.test(p1.data.number) &&
-      invoice.paid === 1_000_000 &&
-      invoice.status === "partial",
-    p1.error?.message ?? show(invoice),
+    "Ghi khoản thu 1.000.000: số PT-0101-NNNN",
+    !p1.error && /^PT-0101-\d{4}$/.test(p1.data.number),
+    p1.error?.message,
   );
-
-  const over = await m.from("incomes").insert(payment(2_400_000)).select("id");
-  invoice = await one(m, "invoices", invoiceId);
-  check(
-    "Không thu vượt số còn phải thu (còn 2.300.000, thu 2.400.000 bị từ chối)",
-    !!over.error && invoice.paid === 1_000_000,
-    over.error?.message,
-  );
-
-  const lower = await m.rpc("save_invoice", {
-    p_invoice: { ...header, id: invoiceId },
-    p_lines: [
-      { kind: "other", description: "Giảm", quantity: 1, unit_price: 500_000 },
-    ],
-  });
-  invoice = await one(m, "invoices", invoiceId);
-  check(
-    "Không sửa tổng hóa đơn xuống dưới số đã thu",
-    !!lower.error && invoice.total === 3_300_000,
-    lower.error?.message,
-  );
-
-  const voidPaid = await m
-    .from("invoices")
-    .update({ void_reason: "Thử hủy" })
-    .eq("id", invoiceId)
-    .select("id");
-  check(
-    "Không hủy được hóa đơn đã thu tiền",
-    !!voidPaid.error,
-    show(voidPaid.data),
-  );
-
   const p2 = await m
     .from("incomes")
     .insert(payment(2_300_000, 12, BANK))
     .select("id")
     .single();
-  invoice = await one(m, "invoices", invoiceId);
+  check("Ghi khoản thu 2.300.000 (chuyển khoản)", !p2.error, p2.error?.message);
+  const rRead = await r.from("incomes").select("id").eq("id", p1.data.id);
+  check("Lễ tân đọc được khoản thu", rRead.data?.length === 1);
+  const rUpdate = await r
+    .from("incomes")
+    .update({ description: "Hacked" })
+    .eq("id", p1.data.id)
+    .select("id");
   check(
-    "Thu nốt 2.300.000 (chuyển khoản): hóa đơn đã thu đủ",
-    !p2.error && invoice.paid === 3_300_000 && invoice.status === "paid",
-    p2.error?.message ?? show(invoice),
+    "Lễ tân không sửa được khoản thu (RLS)",
+    (rUpdate.data ?? []).length === 0,
+  );
+  const hRead = await h.from("incomes").select("id").eq("id", p1.data.id);
+  check(
+    "Buồng phòng không đọc được khoản thu",
+    (hRead.data ?? []).length === 0,
   );
 
   const rPay = await r.from("incomes").insert(payment(1)).select("id");
@@ -428,21 +283,17 @@ try {
     !!rPay.error || (rPay.data ?? []).length === 0,
   );
 
-  // Cancel ("Xóa") the first payment.
+  // Cancel ("Xóa") the first income.
   const v1 = await m
     .from("incomes")
     .update({ void_reason: "Thu nhầm" })
     .eq("id", p1.data.id)
     .is("voided_at", null)
     .select("id, voided_at, voided_by");
-  invoice = await one(m, "invoices", invoiceId);
   check(
-    "Hủy khoản thu 1.000.000: ghi người hủy, hóa đơn quay lại thu một phần (2.300.000)",
-    v1.data?.[0]?.voided_at &&
-      v1.data[0].voided_by === manager.id &&
-      invoice.paid === 2_300_000 &&
-      invoice.status === "partial",
-    show({ v1: v1.data, e: v1.error?.message, invoice }),
+    "Hủy khoản thu 1.000.000: ghi người hủy và thời điểm hủy",
+    v1.data?.[0]?.voided_at && v1.data[0].voided_by === manager.id,
+    show({ v1: v1.data, e: v1.error?.message }),
   );
   const editVoided = await m
     .from("incomes")
@@ -462,19 +313,34 @@ try {
     "Không bỏ hủy được khoản thu",
     !!unvoid.error || (unvoid.data ?? []).length === 0,
   );
+  deletedIds.push(p1.data.id);
+  const rDel = await r
+    .from("incomes")
+    .delete()
+    .eq("id", p1.data.id)
+    .select("id");
+  check(
+    "Lễ tân không xóa được khoản thu",
+    (rDel.data ?? []).length === 0 &&
+      !!(await one(admin, "incomes", p1.data.id, "id")),
+  );
   const del = await m
     .from("incomes")
     .delete()
     .eq("id", p1.data.id)
     .select("id");
-  const stillThere = await one(admin, "incomes", p1.data.id, "id");
+  const { data: gone } = await admin
+    .from("incomes")
+    .select("id")
+    .eq("id", p1.data.id);
   check(
-    "Không xóa hẳn được khoản thu (chỉ hủy)",
-    (del.data ?? []).length === 0 && !!stillThere,
+    "Quản lý xóa hẳn được khoản thu (FR-F12)",
+    del.data?.length === 1 && gone?.length === 0,
+    del.error?.message,
   );
 
   // ------------------------------------------------------------ Manual income (FR-F03, FR-F06)
-  console.log("\n--- Khoản thu ngoài hóa đơn ---");
+  console.log("\n--- Sửa và tách khoản thu ---");
   const fb = await m
     .from("incomes")
     .insert({
@@ -485,13 +351,9 @@ try {
       account_id: FUND_CASH,
       description: "E2E Doanh thu nhà hàng ca tối",
     })
-    .select("id, number, invoice_id")
+    .select("id, number")
     .single();
-  check(
-    "Ghi khoản thu nhà hàng 750.000 không gắn hóa đơn",
-    !fb.error && fb.data.invoice_id === null,
-    fb.error?.message,
-  );
+  check("Ghi khoản thu nhà hàng 750.000", !fb.error, fb.error?.message);
   const fbEdit = await m
     .from("incomes")
     .update({ amount: 800_000, description: "E2E Doanh thu nhà hàng (sửa)" })
@@ -503,16 +365,61 @@ try {
       fbEdit.data[0].number === fb.data.number,
     fbEdit.error?.message,
   );
-  const badIncome = await m
-    .from("incomes")
-    .insert({ ...payment(0), invoice_id: null })
-    .select("id");
+  const badIncome = await m.from("incomes").insert(payment(0)).select("id");
   check("Không ghi được khoản thu số tiền 0", !!badIncome.error);
   const noDesc = await m
     .from("incomes")
-    .insert({ ...payment(100), invoice_id: null, description: "  " })
+    .insert({ ...payment(100), description: "  " })
     .select("id");
   check("Không ghi được khoản thu thiếu diễn giải", !!noDesc.error);
+
+  // One receipt with room and food: one INSERT, all or nothing (FR-F09).
+  const part = (category_id, amount) => ({
+    income_date: D(13),
+    category_id,
+    amount,
+    payment_method_id: BANK.id,
+    account_id: FUND_BANK,
+    description: "E2E Hóa đơn gộp",
+  });
+  const splitBad = await m
+    .from("incomes")
+    .insert([part(CAT_ROOM, 1_625_000), part(CAT_FB, 0)])
+    .select("id");
+  const { count: splitLeft } = await m
+    .from("incomes")
+    .select("id", { count: "exact", head: true })
+    .eq("description", "E2E Hóa đơn gộp");
+  check(
+    "Tách hóa đơn: một khoản sai thì không khoản nào được lưu",
+    !!splitBad.error && splitLeft === 0,
+    String(splitLeft),
+  );
+  const split = await m
+    .from("incomes")
+    .insert([part(CAT_ROOM, 1_625_000), part(CAT_FB, 675_000)])
+    .select("id, number, amount, category_id");
+  check(
+    "Tách hóa đơn: 1.625.000 tiền phòng + 675.000 nhà hàng, mỗi khoản một số phiếu",
+    split.data?.length === 2 &&
+      new Set(split.data.map((row) => row.number)).size === 2 &&
+      split.data.find((row) => row.category_id === CAT_ROOM)?.amount ===
+        1_625_000 &&
+      split.data.find((row) => row.category_id === CAT_FB)?.amount === 675_000,
+    split.error?.message ?? show(split.data),
+  );
+  // Deleted together, so the report totals checked below stay the same.
+  deletedIds.push(...(split.data ?? []).map((row) => row.id));
+  const splitDel = await m
+    .from("incomes")
+    .delete()
+    .in("id", split.data?.map((row) => row.id) ?? [])
+    .select("id");
+  check(
+    "Xóa hai khoản thu cùng lúc (FR-F12)",
+    splitDel.data?.length === 2,
+    splitDel.error?.message,
+  );
 
   // ------------------------------------------------------------ Expenses (FR-E02, FR-E04, FR-E05)
   console.log("\n--- Khoản chi và duyệt chi ---");
@@ -673,6 +580,17 @@ try {
     "Không sửa được khoản chi đã hủy",
     !!editVoidE4.error || (editVoidE4.data ?? []).length === 0,
   );
+  deletedIds.push(e4.data.id);
+  const delE4 = await m
+    .from("expenses")
+    .delete()
+    .in("id", [e4.data.id])
+    .select("id");
+  check(
+    "Quản lý xóa hẳn được khoản chi (FR-F12)",
+    delE4.data?.length === 1,
+    delE4.error?.message,
+  );
   const draft = await m
     .from("expenses")
     .insert(
@@ -691,6 +609,41 @@ try {
     draft.error?.message,
   );
 
+  const ITEMS = [
+    { name: "Mực", quantity: 1.5, unit: "kg", unit_price: 30_000 },
+    { name: "Giảm giá", quantity: 1, unit: "", unit_price: -5_000 },
+    // 190.000 for 6 (FR-E07)
+    { name: "Chổi", quantity: 6, unit: "cây", unit_price: 31_666.666667 },
+  ];
+  const listed = await m
+    .from("expenses")
+    .insert(
+      expense({
+        description: "E2E Đi chợ",
+        amount: 230_000,
+        status: "draft",
+        items: ITEMS,
+      }),
+    )
+    .select("id, items")
+    .single();
+  check(
+    "Khoản chi giữ giá từng món (FR-E06)",
+    JSON.stringify(listed.data?.items?.map((x) => [x.name, x.unit_price])) ===
+      JSON.stringify(ITEMS.map((x) => [x.name, x.unit_price])),
+    listed.error?.message,
+  );
+  const wrongSum = await m
+    .from("expenses")
+    .update({ amount: 232_000 })
+    .eq("id", listed.data?.id ?? "")
+    .select("id");
+  check(
+    "Database từ chối số tiền khác tổng các món (FR-E06)",
+    wrongSum.error?.code === "23514",
+    wrongSum.error?.message ?? "đã được lưu",
+  );
+
   // ------------------------------------------------------------ Reports (FR-D05) and balances (FR-F02)
   console.log("\n--- Báo cáo, biểu đồ và số dư quỹ ---");
   const { data: entries, error: entriesError } = await m
@@ -704,7 +657,7 @@ try {
       .reduce((s, x) => s + x.amount, 0);
   const income = sum(entries ?? [], "income");
   const spent = sum(entries ?? [], "expense");
-  // Incomes: 2.300.000 (payment, the cancelled 1.000.000 left out) + 800.000.
+  // Incomes: 2.300.000 (room, the cancelled 1.000.000 left out) + 800.000.
   // Expenses: only paid ones: 1.300.000 + big. Rejected, draft, cancelled are out.
   check(
     "Tổng thu tháng = 3.100.000 (không tính khoản thu đã hủy)",
@@ -782,25 +735,26 @@ try {
   console.log("\n--- Nhật ký ---");
   const { data: audit } = await m
     .from("audit_log")
-    .select("table_name, action, actor")
-    .in("row_id", [invoiceId, p1.data.id, e4.data.id]);
+    .select("table_name, action, actor, old_data")
+    .in("row_id", [p1.data.id, e4.data.id]);
   const has = (table, action) =>
     (audit ?? []).some(
       (a) =>
         a.table_name === table && a.action === action && a.actor === manager.id,
     );
   check(
-    "Nhật ký ghi lập, sửa hóa đơn; hủy khoản thu; hủy khoản chi — kèm người làm",
-    has("invoices", "insert") &&
-      has("invoices", "update") &&
-      has("incomes", "void") &&
-      has("expenses", "void"),
+    "Nhật ký giữ khoản thu mới, khoản thu và khoản chi đã xóa, kèm người xóa",
+    has("incomes", "insert") &&
+      has("incomes", "delete") &&
+      has("expenses", "delete") &&
+      audit.find((a) => a.table_name === "incomes" && a.action === "delete")
+        ?.old_data?.amount === 1_000_000,
     show(audit),
   );
   const rAudit = await r
     .from("audit_log")
     .select("id")
-    .in("row_id", [invoiceId]);
+    .in("row_id", [p1.data.id]);
   check("Lễ tân không xem được nhật ký", (rAudit.data ?? []).length === 0);
 } catch (error) {
   failures += 1;

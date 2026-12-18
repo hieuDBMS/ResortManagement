@@ -29,7 +29,7 @@ export default function ExpensesPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Khoản chi"
-        description="Nháp → chờ duyệt → đã duyệt → đã chi. Chỉ khoản “Đã chi” mới trừ vào quỹ và tính vào tổng chi. Xóa một khoản chi là hủy có lý do."
+        description="Chỉ khoản “Đã chi” mới trừ vào quỹ và tính vào tổng chi. Khoản đã xóa không khôi phục được."
       />
       <Suspense fallback={<TableSkeleton />}>
         <ExpensesContent searchParams={searchParams} />
@@ -55,10 +55,7 @@ async function ExpensesContent({ searchParams }: Props) {
   const paid = expenses.data
     .filter((row) => row.status === "paid")
     .map((row) => ({ ...row, kind: "expense" as const }));
-  const pending = expenses.data.filter(
-    (row) => row.status === "pending_approval",
-  );
-  const approved = expenses.data.filter((row) => row.status === "approved");
+  const unpaid = expenses.data.filter((row) => row.status === "draft");
 
   return (
     <div className="space-y-4">
@@ -68,21 +65,16 @@ async function ExpensesContent({ searchParams }: Props) {
         currentKey={today.slice(0, 7)}
       />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatTile
           label={`Đã chi ${period.label.toLowerCase()}`}
           value={formatVND(sum(paid))}
           hint={`${paid.length} khoản đã chi`}
         />
         <StatTile
-          label="Chờ duyệt"
-          value={formatVND(sum(pending))}
-          hint={`${pending.length} khoản, từ ${formatVND(catalogs.data.approvalThreshold)} cần quản lý duyệt`}
-        />
-        <StatTile
-          label="Đã duyệt, chưa chi"
-          value={formatVND(sum(approved))}
-          hint={`${approved.length} khoản sắp phải chi`}
+          label="Chưa chi"
+          value={formatVND(sum(unpaid))}
+          hint={`${unpaid.length} khoản đã ghi nhưng chưa trả tiền`}
         />
       </div>
 

@@ -16,8 +16,7 @@ export type BookingStatus =
   | "cancelled"
   | "no_show";
 
-export type InvoiceStatus = "unpaid" | "partial" | "paid" | "void";
-
+/** The form only uses draft and paid; the database still knows the others. */
 export type ExpenseStatus =
   "draft" | "pending_approval" | "approved" | "paid" | "rejected" | "void";
 
@@ -34,7 +33,7 @@ export type MoneyAccountKind = "cash" | "bank" | "ewallet" | "clearing";
 export type Tone =
   "good" | "info" | "warning" | "serious" | "critical" | "neutral";
 
-type Labelled = { label: string; tone: Tone };
+export type Labelled = { label: string; tone: Tone };
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   guest: "Khách",
@@ -59,15 +58,8 @@ export const BOOKING_STATUS: Record<BookingStatus, Labelled> = {
   no_show: { label: "Không đến", tone: "serious" },
 };
 
-export const INVOICE_STATUS: Record<InvoiceStatus, Labelled> = {
-  unpaid: { label: "Chưa thu", tone: "critical" },
-  partial: { label: "Thu một phần", tone: "warning" },
-  paid: { label: "Đã thu đủ", tone: "good" },
-  void: { label: "Đã hủy", tone: "neutral" },
-};
-
 export const EXPENSE_STATUS: Record<ExpenseStatus, Labelled> = {
-  draft: { label: "Nháp", tone: "neutral" },
+  draft: { label: "Chưa chi", tone: "warning" },
   pending_approval: { label: "Chờ duyệt", tone: "warning" },
   approved: { label: "Đã duyệt", tone: "info" },
   paid: { label: "Đã chi", tone: "good" },
@@ -75,14 +67,8 @@ export const EXPENSE_STATUS: Record<ExpenseStatus, Labelled> = {
   void: { label: "Đã hủy", tone: "neutral" },
 };
 
-export type InvoiceLineKind = "room" | "service" | "discount" | "other";
-
-export const INVOICE_LINE_KIND: Record<InvoiceLineKind, string> = {
-  room: "Tiền phòng",
-  service: "Dịch vụ",
-  discount: "Giảm giá",
-  other: "Khác",
-};
+/** Kind of a line read from a receipt (FR-F08). */
+export type ReceiptLineKind = "room" | "service" | "discount" | "other";
 
 /** A cancelled ("xóa") income: kept for the audit trail, excluded from totals. */
 export const INCOME_STATUS: Record<"posted" | "void", Labelled> = {

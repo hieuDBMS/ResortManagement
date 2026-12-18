@@ -26,6 +26,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
     "select",
     "insert",
     "update",
+    "delete",
     "eq",
     "neq",
     "is",

@@ -28,7 +28,8 @@ the property with proper controls (section 6).
 - **Ledgers, never edited balances**: every stock change is a row in
   `stock_movements`; every fund change is a row in `cash_transactions`.
   Balances are always computed from the ledger, so everything is traceable.
-- **Posted documents are never deleted**: to correct one, void it and post a
+- **Posted documents are never deleted** (except incomes and expenses, see
+  [ADR 0005](adr/0005-delete-money-records.md)): to correct one, void it and post a
   reversing document, with a reason and the user who did it.
 - **Money is stored as integer VND** (`bigint`), never floating point.
   Reports use the `Asia/Ho_Chi_Minh` time zone.
@@ -72,7 +73,7 @@ Access per table is in [database-plan.md, section 4](database-plan.md#4-roles-an
 | Expense categories | Category tree by department, based on USALI: Rooms, F&B, Spa, Payroll (salaries, social insurance), Utilities, Repairs & maintenance, Marketing & OTA commission, Administration, Taxes & fees, Capital expenditure. |
 | Expense | Date, amount, category, department, supplier / payee, payment method, money account paid from, note. |
 | Attachments | Photo or upload of invoices and receipts to Supabase Storage, viewable on the expense. |
-| Approval | Expenses below a threshold are auto-approved; above it (configurable, e.g. 5,000,000 VND) a manager must approve before the payment is posted to a fund. |
+| Approval (removed 2026-12-18, FR-E04) | Expenses below a threshold are auto-approved; above it (configurable, e.g. 5,000,000 VND) a manager must approve before the payment is posted to a fund. |
 | Recurring expenses | Templates for repeating costs (electricity, internet, land lease, payroll) that create draft expenses each period. |
 | Budgets | Budget per month × category; alerts at 80% and 100%. |
 | Payables | Unpaid supplier invoices, due dates, partial payments. |
@@ -178,7 +179,7 @@ Key data rules (also recorded in [architecture.md](architecture.md)):
 
 - Stock can never go negative when an issue or transfer is posted (checked in
   a Postgres function `post_stock_document()` that runs in one transaction).
-- Expenses above the threshold must be approved before they are paid.
+- Expenses need no approval (FR-E04 was removed on 2026-12-18).
 - Posted documents cannot be deleted, only voided with a reason.
 - Documents in a locked month cannot be changed.
 - Transfers between accounts do not change total income or total expenses.
@@ -219,7 +220,6 @@ All screens are behind sign-in (add them to `PROTECTED_PREFIXES`).
 | `/finance/incomes` | List / create income |
 | `/finance/expenses` | Expense list, filter by status, category, period |
 | `/finance/expenses/new` | Create an expense, upload attachments |
-| `/finance/approvals` | Manager's approval queue |
 | `/finance/accounts` | Money accounts and balances; `/finance/accounts/[id]` cash book |
 | `/finance/transfers` | Transfers, bank deposits |
 | `/finance/shifts` | Open / close cashier shifts |
