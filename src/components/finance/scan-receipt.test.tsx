@@ -109,7 +109,7 @@ beforeEach(() => {
   requests = [];
   perPhoto = {};
   // Not in jsdom.
-  URL.createObjectURL = () => "blob:x";
+  URL.createObjectURL = () => `blob:${++clock}`;
   URL.revokeObjectURL = () => {};
 });
 
@@ -452,6 +452,194 @@ describe("ScanReceipt with several receipts in one photo (FR-F14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ghi khoản thu" }));
     pick([same]);
     expect(await screen.findByText(/Hóa đơn 1\/2/)).toBeInTheDocument();
+    expect(requests).toHaveLength(1);
+  });
+});
+
+describe("ScanReceipt with a day on several pages (FR-F22)", () => {
+  /** A page of the purchase book, as the server answers it. */
+  const page = (
+    prices: number[],
+    book: { date?: string; next_date?: string; total?: number } = {},
+  ) => {
+    const items = prices.map((unit_price) => ({
+      name: `Món ${unit_price}`,
+      quantity: 1,
+      unit: "kg",
+      unit_price,
+    }));
+    const { total, ...dates } = book;
+    return ok({
+      kind: "expense",
+      date: book.date ?? "2026-12-18",
+      amount: total ?? prices.reduce((a, b) => a + b, 0),
+      description: `Trang ${prices[0]}`,
+      category_id: "food",
+      department_id: "kitchen",
+      payment_method_id: "cash",
+      account_id: "a",
+      items,
+      book: {
+        undated: !book.date,
+        ...dates,
+        sheets: [
+          {
+            lines: items.map((i) => ({ name: i.name, amount: i.unit_price })),
+            total,
+          },
+        ],
+      },
+    });
+  };
+  const note = () => screen.getByLabelText("Nội dung chi");
+  const submit = () => fireEvent.submit(note().closest("form")!);
+  const sent = (call = 0) => saveExpense.mock.calls[call][0] as FormData;
+  const items = (call = 0) =>
+    JSON.parse(String(sent(call).get("items"))) as Array<{
+      name: string;
+      unit_price: number;
+    }>;
+  const total = (call = 0) =>
+    items(call).reduce((sum, item) => sum + item.unit_price, 0);
+
+  it("saves two photos with one date as one expense", async () => {
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000, 200_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce(page([50_000], { total: 350_000 }));
+    await openExpense();
+    pick([photo("1"), photo("2")]);
+
+    expect(await screen.findByText(/Đã gộp 2 phần/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Ngày chi")).toHaveValue("2026-12-08");
+    expect(screen.getAllByRole("img", { name: /^Trang/ })).toHaveLength(2);
+    submit();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(saveExpense).toHaveBeenCalledTimes(1);
+    expect(total()).toBe(350_000);
+    expect(sent().get("expense_date")).toBe("2026-12-08");
+    expect(items().map(({ name }) => name)).toEqual([
+      "Món 100000",
+      "Món 200000",
+      "Món 50000",
+    ]);
+  });
+
+  it("waits for a page in a later request before filling the form", async () => {
+    let release: (answer: unknown) => void = () => {};
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([1_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce(page([2_000]))
+      .mockResolvedValueOnce(page([3_000]))
+      .mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+    await openExpense();
+    pick(["1", "2", "3", "4"].map(photo));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(screen.queryByLabelText("Nội dung chi")).not.toBeInTheDocument();
+    release(page([4_000], { total: 10_000 }));
+    expect(await screen.findByText(/Đã gộp 4 phần/)).toBeInTheDocument();
+    submit();
+    await waitFor(() => expect(saveExpense).toHaveBeenCalledTimes(1));
+    expect(total()).toBe(10_000);
+  });
+
+  it("adds a page photographed afterwards and keeps the corrections", async () => {
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce(page([50_000]));
+    await openExpense();
+    pick([photo("1")], "Chụp ảnh hóa đơn");
+    await waitFor(() => expect(note()).toHaveValue("Trang 100000"));
+    fireEvent.change(note(), { target: { value: "Đi chợ" } });
+    pick([photo("2")], "Chụp ảnh hóa đơn");
+
+    expect(await screen.findByText(/Đã gộp 2 phần/)).toBeInTheDocument();
+    expect(note()).toHaveValue("Đi chợ");
+    submit();
+    await waitFor(() => expect(saveExpense).toHaveBeenCalledTimes(1));
+    expect(total()).toBe(150_000);
+    expect(sent().get("expense_date")).toBe("2026-12-08");
+  });
+
+  it("does not add a page to an expense that may be saved already", async () => {
+    let saved: (state: unknown) => void = () => {};
+    saveExpense.mockReturnValueOnce(
+      new Promise((resolve) => (saved = resolve)),
+    );
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce(page([50_000]));
+    await openExpense();
+    pick([photo("1")]);
+    await waitFor(() => expect(note()).toHaveValue("Trang 100000"));
+    submit();
+    await screen.findByText("Đang lưu...");
+    pick([photo("2")]);
+    await screen.findByText(/Hóa đơn 1\/2/);
+    await waitFor(() => expect(requests).toHaveLength(2));
+    saved({ ok: true, message: "Đã ghi." });
+
+    await waitFor(() => expect(note()).toHaveValue("Trang 50000"));
+    expect(screen.getByText(/đã được xử lý riêng/)).toBeInTheDocument();
+    submit();
+    expect(await screen.findByText("Đã lưu 2 hóa đơn.")).toBeInTheDocument();
+    expect(total(0)).toBe(100_000);
+    expect(total(1)).toBe(50_000);
+    expect(sent(1).get("expense_date")).toBe("2026-12-08");
+  });
+
+  it("asks about a page that failed before the day can be saved", async () => {
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce({ message: "Quá tải." })
+      .mockResolvedValueOnce(page([50_000]));
+    await openExpense();
+    pick([photo("1"), photo("2")]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Quá tải.");
+    fireEvent.click(screen.getByRole("button", { name: "Đọc lại" }));
+    expect(await screen.findByText(/Đã gộp 2 phần/)).toBeInTheDocument();
+  });
+
+  it("goes on with the day when the failed page is skipped", async () => {
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce({ message: "Quá tải." });
+    await openExpense();
+    pick([photo("1"), photo("2")]);
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: /Bỏ qua/ }));
+    await waitFor(() => expect(note()).toHaveValue("Trang 100000"));
+  });
+
+  it("takes the pages apart again when the manager says so", async () => {
+    scanFinanceDocument
+      .mockResolvedValueOnce(page([100_000], { date: "2026-12-08" }))
+      .mockResolvedValueOnce(page([50_000]));
+    await openExpense();
+    pick([photo("1"), photo("2")]);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Tách lại từng trang" }),
+    );
+    for (const text of ["Trang 100000", "Trang 50000"]) {
+      await waitFor(() => expect(note()).toHaveValue(text));
+      submit();
+    }
+    expect(await screen.findByText("Đã lưu 2 hóa đơn.")).toBeInTheDocument();
+    expect([total(0), total(1)]).toEqual([100_000, 50_000]);
+  });
+
+  it("keeps the corrections when the same photo is picked again", async () => {
+    scanFinanceDocument.mockResolvedValueOnce(
+      page([100_000], { date: "2026-12-08" }),
+    );
+    await openExpense();
+    const same = photo("1");
+    pick([same]);
+    await waitFor(() => expect(note()).toHaveValue("Trang 100000"));
+    fireEvent.change(note(), { target: { value: "Đi chợ" } });
+    pick([same]);
+    await waitFor(() => expect(note()).toHaveValue("Đi chợ"));
     expect(requests).toHaveLength(1);
   });
 });

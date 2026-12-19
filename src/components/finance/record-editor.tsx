@@ -8,7 +8,7 @@ import { ScanReceipt } from "@/components/finance/scan-receipt";
 import { useDraft } from "@/components/finance/use-draft";
 import { useScanQueue } from "@/components/finance/use-scan-queue";
 import { Button } from "@/components/ui/button";
-import type { Draft } from "@/lib/finance/drafts";
+import { draftOf, type Draft } from "@/lib/finance/drafts";
 import type { ScanKind, ScanResult } from "@/lib/finance/scan";
 
 /** What a list passes to the editor of its records. */
@@ -54,9 +54,12 @@ export function RecordEditor<Defaults extends { id?: string }>({
     onDone: (state: FormState) => void;
   }) => ReactNode;
 }) {
-  const queue = useScanQueue(kind);
-  const { shown } = queue;
   const formRef = useRef<HTMLDivElement>(null);
+  const queue = useScanQueue(kind, () => {
+    const form = formRef.current?.querySelector("form");
+    return form && !form.dataset.sent ? draftOf(form) : null;
+  });
+  const { shown } = queue;
   const draft = useDraft(formRef, kind, {
     enabled: !defaults.id,
     filled: Boolean(shown?.result),

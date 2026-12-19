@@ -84,3 +84,23 @@ The sample is small.
 - Incomes keep `gemini-3.5-flash-lite` and are not turned: they were not
   measured here.
 - `sharp` is now a direct dependency (Next.js already installed it).
+
+## Update 2026-12-19: a day on several pages (FR-F22)
+
+Measured with two real photos of one day (14 and 11 items, 26.082.000 ₫). The
+second page has no date, but the next sheet shows beside it with 9/12 and 10/12.
+
+| Setting | Result |
+|---------|--------|
+| As before | the second page became two days, 9/12 and 10/12; the model added up the first page wrongly (16.905.000 instead of 17.475.000) |
+| Told to ignore dates of other sheets | still 9/12 in every run of `gemini-3.1-flash-lite` |
+| Also asked on which side of the items the date is | the date beside the page was marked as such, or left out, in every run |
+
+- The model therefore describes what it sees and `scan-pages.ts` decides. In
+  the 23 runs after this change, with both models and both orders, the two pages
+  always became one expense of 8/12. Amounts were
+  misread in 5 runs: the check against the written total reported four, and one
+  missed both the total line and a price. Items without a price now give a
+  warning of their own.
+- A real page of 16/12 without its date column, next to 17/12, showed that "no
+  date" alone is not enough: the date beside a page rules out that day.

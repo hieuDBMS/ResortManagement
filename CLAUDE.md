@@ -99,7 +99,8 @@ src/
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
                        # scan-reader.ts reads, gemini.ts calls the API,
-                       # scan-client.ts sends, scan-documents.ts answers),
+                       # scan-client.ts sends, scan-documents.ts answers,
+                       # scan-pages.ts joins the pages of one day),
                        # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
     sample-data.ts     # sample data used until each module's tables exist
@@ -197,8 +198,10 @@ text label (`StatusBadge`), never colour alone.
   Handwriting on the receipt wins over print (amount, payment method).
 - "CK" on a receipt is a bank transfer, "TM" is cash; only "CK" with a percentage is a discount.
 - Several files picked together (FR-F10), or several receipts in one photo
-  (FR-F14), are separate receipts, each checked and saved on its own; never save a batch without the manager's check.
-- A page of the handwritten purchase book (FR-F16) is one expense per day.
+  (FR-F14), are separate receipts (except FR-F22), each checked and saved on its own; never save a batch without the manager's check.
+- A page of the handwritten purchase book (FR-F16) is one expense per day. A day can
+  go on over several photos with one date (FR-F22): `joinDays` joins them by fixed rules,
+  never the model, and never into a record that may be saved. Unclear pages stay apart.
 - A receipt with several income sources (FR-F09) is one income per source,
   inserted in one statement; the parts add up to the amount paid.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.

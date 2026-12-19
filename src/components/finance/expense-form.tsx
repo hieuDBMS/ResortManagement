@@ -65,7 +65,10 @@ export function ExpenseForm({
   defaults: ExpenseDefaults;
   onDone: (state: FormState) => void;
 }) {
-  const { state, pending, onSubmit, errors } = useSubmit(saveExpense, onDone);
+  const { state, pending, sent, onSubmit, errors } = useSubmit(
+    saveExpense,
+    onDone,
+  );
   const [requestId] = useState(() => defaults.request_id || newRequestId());
   const [total, setTotal] = useState<number | null>(defaults.amount ?? null);
   const [items, setItems] = useState<DraftItem[]>(() =>
@@ -92,7 +95,11 @@ export function ExpenseForm({
   const paying = status === "paid";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 px-4">
+    <form
+      onSubmit={onSubmit}
+      data-sent={sent || undefined}
+      className="space-y-4 px-4"
+    >
       <input type="hidden" name="id" value={defaults.id ?? ""} />
       <input type="hidden" name="request_id" value={requestId} />
 

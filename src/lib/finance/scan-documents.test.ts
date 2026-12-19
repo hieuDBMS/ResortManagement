@@ -202,6 +202,32 @@ describe("scanFinanceDocuments (FR-F08)", () => {
     },
   );
 
+  it("leaves out the dates of a neighbouring page (FR-F22)", async () => {
+    const page = {
+      ...answer,
+      book: true,
+      date_place: "right_of_items",
+      total_note: "",
+      document_date: "9/12/2026",
+      lines: ["Rau|1|kg|25000|25000"],
+    };
+    const edge = { ...page, document_date: "10/12/2026", lines: [] };
+    readReceipts.mockResolvedValue({ data: [[page, edge]] });
+    const { results } = await scanFinanceDocuments(form(photo()));
+    expect(results?.[0]).toHaveLength(1);
+    expect(results?.[0][0].data).toMatchObject({
+      amount: 25_000,
+      book: { undated: true, next_date: "2026-12-09" },
+    });
+    // A blurred page is reported, never dropped.
+    server = fakeClient({ isManager: true, queries: catalogQueries() });
+    const blurred = { ...edge, date_place: "none", readable: false };
+    readReceipts.mockResolvedValue({ data: [[page, blurred]] });
+    expect(
+      (await scanFinanceDocuments(form(photo()))).results?.[0],
+    ).toHaveLength(2);
+  });
+
   it("gives one error for a photo with nothing readable (FR-F14)", async () => {
     const bad = { ...answer, readable: false };
     for (const receipts of [[], [bad, bad]]) {

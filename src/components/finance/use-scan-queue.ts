@@ -9,6 +9,8 @@ import {
   type ScanResult,
 } from "@/lib/finance/scan";
 import { sendScan } from "@/lib/finance/scan-client";
+import { joinDays, withTyped } from "@/lib/finance/scan-pages";
+import type { Draft } from "@/lib/finance/drafts";
 
 /** Most files in one batch; they are read a few at a time. */
 export const MAX_BATCH = 20;
@@ -56,6 +58,12 @@ export type ScanItem = {
   part?: { index: number; count: number };
   status: "waiting" | "reading" | "ready" | "failed" | "saved" | "skipped";
   result?: ScanResult;
+  /** For the purchase book: as read, before its pages were put together. */
+  read?: ScanResult;
+  /** The pages this day was put together from (FR-F22). */
+  pages?: ScanItem[];
+  /** Taken apart by the manager: never joined again. */
+  alone?: boolean;
   error?: string;
   /** Not read because of a limit or lost connection; retried together. */
   blocked?: boolean;
@@ -76,11 +84,61 @@ const isOpen = (item: ScanItem) =>
 const isRead = (item: ScanItem) =>
   item.status === "ready" || item.status === "failed";
 
-const countFiles = (items: ScanItem[]) =>
-  new Set(items.map((item) => item.file)).size;
+/** A day of the purchase book, which can go on in another photo (FR-F22). */
+const isBook = (item: ScanItem) =>
+  item.status === "ready" && Boolean(item.result?.book);
+/** May still turn out to be a page of a day that was read. */
+const isUnread = (item: ScanItem) =>
+  item.status === "waiting" ||
+  item.status === "reading" ||
+  (item.status === "failed" && !item.part);
+
+const filesOf = (items: ScanItem[]) =>
+  new Set(
+    items.flatMap((item) => item.pages ?? [item]).map(({ file }) => file),
+  );
+
+/** The queue with the pages of each day put together in one item (FR-F22). */
+function joinPages(items: ScanItem[], shown: ScanItem | undefined): ScanItem[] {
+  const pages = items.flatMap((item) => {
+    const result = item.read ?? item.result;
+    return result && !item.alone
+      ? [
+          {
+            id: item.id,
+            file: item.file,
+            result,
+            locked: !isOpen(item) || item.id === shown?.id,
+          },
+        ]
+      : [];
+  });
+  const days = joinDays(pages);
+  return items.flatMap((item) => {
+    const day = days.find(({ ids }) => ids.includes(item.id));
+    if (!day) return [item];
+    // The day takes the place of its first page in the list.
+    const members = items.filter(({ id }) => day.ids.includes(id));
+    if (members[0] !== item) return [];
+    if (members.length === 1) {
+      return [{ ...item, read: item.read ?? item.result, result: day.result }];
+    }
+    const first = members.find(({ id }) => id === day.ids[0]) ?? item;
+    return [
+      {
+        ...first,
+        part: undefined,
+        read: day.joined,
+        result: day.result,
+        pages: members.flatMap((member) => member.pages ?? [member]),
+      },
+    ];
+  });
+}
 
 function revoke(items: ScanItem[]) {
-  for (const { preview } of items) if (preview) URL.revokeObjectURL(preview);
+  for (const { preview } of items.flatMap((item) => item.pages ?? [item]))
+    if (preview) URL.revokeObjectURL(preview);
 }
 
 /**
@@ -88,9 +146,11 @@ function revoke(items: ScanItem[]) {
  * Several photos make a batch, read a few per request to save quota (FR-F13),
  * one request after another (a save waits for at most one). A photo that
  * shows several receipts becomes one item per receipt (FR-F14), and the form
- * visits all of them in turn.
+ * visits all of them in turn. Pages of the purchase book are put together per
+ * day first, so they wait until every photo has been read (FR-F22).
+ * `typed` gives what is in the form now, or null when it may already be saved.
  */
-export function useScanQueue(kind: ScanKind) {
+export function useScanQueue(kind: ScanKind, typed: () => Draft | null) {
   const [queue, setQueue] = useState<Queue>(EMPTY);
   const [limited, setLimited] = useState(false);
   // The current queue for the reading loop, which outlives a render.
@@ -140,11 +200,17 @@ export function useScanQueue(kind: ScanKind) {
 
   /** Shows the next receipt that was read, if the form is free. */
   function showNext() {
-    const { items, shown } = latest.current;
-    if (shown && items.length > 1) return;
-    // A single photo that failed leaves the form as it was typed.
-    const next = items.find(items.length > 1 ? isRead : hasValues);
-    if (next) commit({ items, shown: next });
+    const { shown } = latest.current;
+    const complete = !latest.current.items.some(isUnread);
+    const items = complete
+      ? joinPages(latest.current.items, shown)
+      : latest.current.items;
+    const ready = (item: ScanItem) =>
+      (items.length > 1 ? isRead(item) : hasValues(item)) &&
+      // A photo not read yet can hold the rest of this day.
+      (complete || !isBook(item));
+    const next = shown && items.length > 1 ? undefined : items.find(ready);
+    commit({ items, shown: next ?? shown });
   }
 
   async function run() {
@@ -189,15 +255,17 @@ export function useScanQueue(kind: ScanKind) {
   /** Adds photos to the batch; a single new photo replaces the last one. */
   function pick(files: File[]) {
     if (files.length === 0) return;
+    putAside();
     const { items, shown } = latest.current;
     const append =
-      items.length > 1 || (files.length > 1 && items.some(hasValues));
+      items.length > 1 ||
+      (files.length > 1 && items.some(hasValues)) ||
+      // The next photo can be the next page of the same day (FR-F22).
+      items.some((item) => isOpen(item) && isBook(item));
     if (!append) clear(files.length > 1 ? undefined : shown);
     const kept = latest.current.items;
     // The same file twice is the same receipt: it must not be recorded twice.
-    const seen = new Set(
-      kept.filter(isOpen).map((item) => fingerprint(item.file)),
-    );
+    const seen = new Set([...filesOf(kept.filter(isOpen))].map(fingerprint));
     const fresh = files.filter((file) => {
       const key = fingerprint(file);
       if (seen.has(key)) return false;
@@ -205,7 +273,7 @@ export function useScanQueue(kind: ScanKind) {
       return true;
     });
     const added = fresh
-      .slice(0, Math.max(0, MAX_BATCH - countFiles(kept)))
+      .slice(0, Math.max(0, MAX_BATCH - filesOf(kept).size))
       .map((file): ScanItem => ({
         id: ++lastId.current,
         file,
@@ -216,7 +284,48 @@ export function useScanQueue(kind: ScanKind) {
       }));
     setLimited(added.length < fresh.length);
     commit({ items: [...kept, ...added], shown: latest.current.shown });
+    showNext();
     void run();
+  }
+
+  /**
+   * Takes a day of the purchase book out of the form, with the corrections
+   * made there, so that the pages picked now can be added to it. One that may
+   * already be saved stays: adding to it could record its items twice.
+   */
+  function putAside() {
+    const { items, shown } = latest.current;
+    const item = items.find(({ id }) => id === shown?.id);
+    if (!item?.result || !isBook(item) || item.alone) return;
+    const draft = typed();
+    if (!draft) return;
+    const read = { ...(item.read ?? item.result), date: item.result.date };
+    update(item.id, { read: withTyped(read, draft) });
+    commit({ items: latest.current.items, shown: undefined });
+  }
+
+  /** Undoes putting pages together: each one is a record of its own again. */
+  function split(id: number) {
+    const { items } = latest.current;
+    const next = items.flatMap((item) =>
+      item.id === id && item.pages
+        ? item.pages.map((page): ScanItem => {
+            const read = page.read ?? page.result;
+            return {
+              ...page,
+              id: ++lastId.current,
+              alone: true,
+              result: read && {
+                ...read,
+                // The date of the day is still the best guess for each page.
+                date: read.book?.date ?? item.result?.date ?? read.date,
+              },
+            };
+          })
+        : [item],
+    );
+    commit({ items: next, shown: undefined });
+    showNext();
   }
 
   /** Reads a failed photo again, with those stopped by the same limit. */
@@ -270,6 +379,7 @@ export function useScanQueue(kind: ScanKind) {
   const { items, shown } = queue;
   const batch = items.length > 1;
   return {
+    kind,
     items,
     shown,
     batch,
@@ -281,6 +391,7 @@ export function useScanQueue(kind: ScanKind) {
     pick,
     retry,
     finish,
+    split,
     reset,
   };
 }

@@ -138,6 +138,16 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Handwritten purchase book** (FR-F16): for expenses, the instructions ask for
   one receipt per day on the page, so each day becomes its own expense through
   the same path as several receipts in one photo.
+- **A day on several pages** (FR-F22): photos can be read in different requests,
+  so the model never joins pages. It reports per page where the date is
+  (`date_place`) and the total line as written (`total_note`). `scan.ts` drops
+  a date on the right of the items: it is on the next sheet, and only says that
+  this page is older. `scan-pages.ts` (`joinDays`) then finds the day of a page
+  without a date, in this order: the pages add up to the written total; the date
+  in the total line; the only day there is; the page before it, if the dates
+  ascend. Otherwise it stays apart with a warning. `useScanQueue` shows a day
+  only after all photos are read, and takes it out of the form with its
+  corrections when more are picked, unless it was sent to be saved.
 - **Several receipts in one photo** (FR-F14): the model returns a flat list of
   receipts, each with the number of its file; `scan-reader.ts` groups them by
   file and refuses an answer that leaves a file out. The queue replaces the

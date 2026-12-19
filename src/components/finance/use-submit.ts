@@ -51,5 +51,14 @@ export function useSubmit(
     });
   }
 
-  return { state, pending, onSubmit, errors: state.errors ?? {} };
+  return {
+    state,
+    pending,
+    /** The record may be in the database already: being saved, or no clear answer. */
+    sent:
+      pending ||
+      Boolean(state.message && !state.errors && state.message !== OFFLINE),
+    onSubmit,
+    errors: state.errors ?? {},
+  };
 }

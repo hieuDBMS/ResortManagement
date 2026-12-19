@@ -5,6 +5,7 @@ import { NO_PERMISSION } from "@/lib/finance/errors";
 import { todayInResort } from "@/lib/finance/period";
 import { loadCatalogs } from "@/lib/finance/queries";
 import {
+  isEmptyDay,
   NOT_READABLE,
   normalizeScan,
   SCAN_GROUP,
@@ -72,7 +73,8 @@ export async function scanFinanceDocuments(
     const files = kind === "expense" ? await uprightFiles(photos) : photos;
     const turned = Date.now();
     const toStates = (receipts: unknown[]): ScanState[] => {
-      const states = receipts.map((raw): ScanState => {
+      const found = receipts.filter((raw) => !isEmptyDay(raw));
+      const states = found.map((raw): ScanState => {
         const scan = normalizeScan(raw, kind, shared.catalogs, shared.today);
         return scan.error !== undefined
           ? { message: scan.error }

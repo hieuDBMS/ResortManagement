@@ -6,7 +6,11 @@ import {
   type IncomePart,
   type ReceiptLine,
 } from "@/lib/finance/forms";
-import { priceFromAmount, type ExpenseItem } from "@/lib/finance/items";
+import {
+  itemAmount,
+  priceFromAmount,
+  type ExpenseItem,
+} from "@/lib/finance/items";
 import { isIsoDate } from "@/lib/finance/period";
 import type { FinanceCatalogs, Option } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -48,6 +52,15 @@ const MAX_LINES = 50;
 /** What the model is asked to return (see scanSchema). */
 export type RawScan = {
   readable: boolean;
+  /** A page of the handwritten purchase book; asked for expenses only (FR-F16). */
+  book?: boolean;
+  /**
+   * Where the date of a book page is, seen from the names of the items. Only a
+   * date on their left is theirs: one on the right is on another sheet (FR-F22).
+   */
+  date_place?: string;
+  /** The total line of a book page as written, "Tổng chi tiêu 8/12/2026: 26.082K". */
+  total_note?: string;
   document_date: string;
   seller_name: string;
   /** Asked for incomes only. */
@@ -87,6 +100,8 @@ export type RawScan = {
   warnings: string[];
 };
 
+const DATE_PLACES = ["none", "left_of_items", "right_of_items"];
+
 const names = (options: Option[]) => options.map((option) => option.name);
 
 /** Category list the model may pick from for this kind of form. */
@@ -112,6 +127,7 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
     additionalProperties: false,
     required: [
       "readable",
+      ...(kind === "expense" ? ["book", "date_place", "total_note"] : []),
       "document_date",
       "seller_name",
       ...(kind === "income" ? ["buyer_name", "room"] : []),
@@ -128,6 +144,13 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
     ],
     properties: {
       readable: { type: "boolean" },
+      ...(kind === "expense"
+        ? {
+            book: { type: "boolean" },
+            date_place: { type: "string", enum: DATE_PLACES },
+            total_note: { type: "string" },
+          }
+        : {}),
       document_date: { type: "string" },
       seller_name: { type: "string" },
       ...(kind === "income"
@@ -242,8 +265,13 @@ export function scanPrompt(kind: ScanKind, today: string): string {
           `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). Mỗi dòng là MỘT chuỗi "tên|số lượng|đơn vị|đơn giá|thành tiền", tiền là số nguyên bằng đồng viết liền, ví dụ "Giá hẹ|2|kg|14000|28000". Phần không ghi trên giấy thì để trống, ví dụ "Cà rốt||||9000". Tên chép đúng như ghi, không kèm số lượng hay giá.`,
           '- Số lượng, đơn giá và thành tiền chép độc lập, KHÔNG tự tính lại hay sửa cho khớp nhau: "6 cây, 32/1 cây, 190K" là "6|cây|32000|190000". Các dòng cộng lại không khớp dòng "Tổng" thì vẫn chép đúng như ghi. Thuế, phí vận chuyển cộng thêm ngoài giá các món là một dòng riêng. Chiết khấu / giảm giá được in (kể cả ở phần tổng) là một dòng có thành tiền âm; không thêm dòng cho giảm giá viết tay.',
           // A purchase book filled in by hand, often several days a page (FR-F16).
-          '- Sổ / bảng kê mua hàng kẻ bảng, điền bằng tay (cột ngày mua, tên mặt hàng, số lượng, đơn giá, tổng giá): MỖI NGÀY trong cột ngày là một chứng từ riêng, kể cả khi nằm chung một trang. Dòng để trống ngày thuộc ngày ghi gần nhất phía trên. Phải ghi đủ mọi ngày, kể cả ngày nằm sau dòng "Tổng" của ngày khác.',
-          '- Với sổ này: lines là các dòng hàng viết tay của ngày đó, không ghi dòng "Tổng"; đơn giá viết tắt theo nghìn (14/1kg là 14000); total_amount là dòng "Tổng" của ngày đó, chép đúng như viết; ngày không có dòng "Tổng" thì cộng tổng giá các dòng của ngày. printed_total = 0. handwriting chỉ chép cột Ghi chú và chữ viết ngoài bảng (ví dụ "CK"); không chép ngày, tên hàng, số lượng, giá.',
+          '- Sổ / bảng kê mua hàng kẻ bảng, điền bằng tay (cột ngày mua, tên mặt hàng, số lượng, đơn giá, tổng giá): book = true; chứng từ khác: book = false, date_place = "none", total_note = "". MỖI NGÀY trong cột ngày là một chứng từ riêng, kể cả khi nằm chung một trang. Dòng để trống ngày thuộc ngày ghi gần nhất phía trên. Phải ghi đủ mọi ngày, kể cả ngày nằm sau dòng "Tổng" của ngày khác.',
+          // A day can go on overleaf, where nobody writes the date again (FR-F22).
+          '- Ngày của sổ: chỉ lấy ngày ghi trong cột ngày của CHÍNH tờ giấy có các dòng hàng, là cột ngoài cùng bên TRÁI tên hàng. Ảnh hay lộ một phần tờ khác nằm cạnh hoặc bên dưới: ngày nằm bên PHẢI cột tổng giá, hoặc dưới một tiêu đề "Ngày tháng năm mua hàng" khác, là của tờ đó; không dùng ngày ấy và không tách chứng từ theo nó. date_place: vị trí của ngày so với tên hàng.',
+          '- Một ngày mua nhiều thì viết tiếp sang trang sau mà không ghi lại ngày. Vì vậy trang không có ngày, hoặc các dòng hàng nằm TRÊN ngày đầu tiên của trang, là một chứng từ có document_date = "" và date_place = "none". Không lấy ngày từ tệp khác, từ dòng "Tổng" hay tự đoán.',
+          "- Không ghép các tệp với nhau, kể cả khi tệp sau là trang viết tiếp của tệp trước: mỗi tệp chỉ ghi những gì thấy trong tệp đó.",
+          '- total_note: chép nguyên văn dòng "Tổng" viết tay của ngày đó, cả ngày và số tiền, trong hoặc ngoài bảng, ví dụ "Tổng chi tiêu 8/12/2026: 26.082K"; không có thì để "".',
+          '- Với sổ này: lines là các dòng hàng viết tay của ngày đó, không ghi dòng "Tổng"; đơn giá viết tắt theo nghìn (14/1kg là 14000); total_amount là số tiền trong total_note, chép đúng như viết, dù khác tổng các dòng của trang; không có dòng "Tổng" thì total_amount = 0, không tự cộng. printed_total = 0. handwriting chỉ chép cột Ghi chú và chữ viết ngoài bảng (ví dụ "CK"); không chép ngày, tên hàng, số lượng, giá, dòng "Tổng".',
           "- Tên hàng viết tay thường là thực phẩm đi chợ (rau, củ, thịt, cá, gia vị, ví dụ: giá hẹ, hành tím, đậu phộng, trái thơm, bơ thực vật, sữa chua), nhưng cũng có đồ dùng và khoản chi khác (xăng, rác, in ấn, phí gửi hàng): đọc kỹ từng chữ và dấu để ra tên có nghĩa, không đổi thành món ăn khi chữ viết không phải vậy.",
         ]),
     "- warnings: ghi chú ngắn bằng tiếng Việt cho chỗ mờ hoặc bị che. Không cần so tổng các dòng với tổng tiền.",
@@ -257,6 +285,13 @@ export function scanPrompt(kind: ScanKind, today: string): string {
 /** An income source found on the receipt; the category may be unknown. */
 export type ScanPart = Omit<IncomePart, "category_id"> & {
   category_id?: string;
+};
+
+/** One page of the purchase book, kept to check totals and find repeats. */
+export type BookSheet = {
+  lines: Array<{ name: string; amount: number }>;
+  /** The total written on the page: of the day so far, or of the page. */
+  total?: number;
 };
 
 /** Form values filled from a scan; any field may be missing. */
@@ -274,6 +309,21 @@ export type ScanResult = {
   department_id?: string;
   payment_method_id?: string;
   account_id?: string;
+  /** Set by the manager in the form before another page was added (FR-F22). */
+  status?: "draft" | "paid";
+  edited?: boolean;
+  /** Set for a day in the purchase book; joinDays() puts its pages together. */
+  book?: {
+    /** No date is written beside the items: the day began on another page. */
+    undated: boolean;
+    /** Missing when undated, or when the date cannot be read. */
+    date?: string;
+    /** The date in the total line, "Tổng chi tiêu 8/12/2026". */
+    total_date?: string;
+    /** The date on the sheet beside this one: the next page, so a later day. */
+    next_date?: string;
+    sheets: BookSheet[];
+  };
   /** Set when an income covers several sources (FR-F09); adds up to amount. */
   parts?: ScanPart[];
   warnings: string[];
@@ -360,6 +410,21 @@ function readDate(value: unknown, today: string): string | undefined {
   return date;
 }
 
+/** A date in the purchase book, where the year is often left out: "8/12". */
+function readBookDate(value: unknown, today: string): string | undefined {
+  const full = readDate(value, today);
+  if (full) return full;
+  const short = /(?<![\d/.-])(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[\d/.-])/.exec(
+    clean(value, 60),
+  );
+  if (!short) return undefined;
+  const year = Number(today.slice(0, 4));
+  // The last time this day came by: a purchase is never in the future.
+  return [year, year - 1]
+    .map((y) => readDate(`${short[1]}/${short[2]}/${y}`, today))
+    .find((date) => date !== undefined && date <= today);
+}
+
 /** "14000", "14.000", "14K" and "0,5" as numbers; anything else is 0. */
 function lineNumber(text: string): number {
   const match = /^(-?[\d.,]+)\s*(k?)\s*đ?$/i.exec(text);
@@ -375,9 +440,10 @@ function lineNumber(text: string): number {
  * Parts that are not on the paper are empty; a negative total is a discount.
  */
 function parseExpenseLine(text: string): Record<string, unknown> {
-  const [description, quantity = "", unit = "", price = "", total = ""] = text
-    .split("|")
-    .map((part) => part.trim());
+  const parts = text.split("|").map((part) => part.trim());
+  // One "|" too many before the total must not lose the amount.
+  if (parts.length > 5 && !parts[4]) parts[4] = parts.at(-1)!;
+  const [description, quantity = "", unit = "", price = "", total = ""] = parts;
   const unit_price = lineNumber(price);
   const amount = lineNumber(total);
   return {
@@ -390,6 +456,30 @@ function parseExpenseLine(text: string): Record<string, unknown> {
     unit_price,
     amount,
   };
+}
+
+/** The amount in "Tổng chi tiêu 8/12/2026: 26.082K". */
+function noteTotal(note: string): number | undefined {
+  // Without "K" or zeros it is not clear what "Tổng 630" stands for.
+  const amounts = note
+    .replace(/\d{1,2}\s*[/-]\s*\d{1,2}(?:\s*[/-]\s*\d{2,4})?/g, " ")
+    .match(/\d[\d.,]*\s*k(?![a-z])|\d{1,3}(?:[.,]\d{3})+|\d{4,}/gi);
+  return readAmount(lineNumber(amounts?.at(-1) ?? ""));
+}
+
+/**
+ * A date of the purchase book without any item: the photo also shows the edge
+ * of another page, whose items are not in it (FR-F22).
+ */
+export function isEmptyDay(raw: unknown): boolean {
+  const scan = (raw ?? {}) as Partial<RawScan>;
+  if (scan.book !== true || readLines(scan.lines).length > 0) return false;
+  if (scan.date_place === "right_of_items") return true;
+  return (
+    scan.readable !== false &&
+    !clean(scan.total_note) &&
+    readAmount(scan.total_amount) === undefined
+  );
 }
 
 type ReadLine = ReceiptLine & { category?: string; unit?: string };
@@ -535,6 +625,36 @@ function afterDiscount(notes: string[], printed: number): number | undefined {
   }
 }
 
+/**
+ * Rows of the purchase book to look at again: no price was read, or the total
+ * is far from quantity × price, such as 33.000 for 15 × 22.000. People round
+ * a little ("6 cây, 32/1 cây, 190K"), so a small difference is fine.
+ */
+function lineWarnings(raw: unknown): string[] {
+  const warnings: string[] = [];
+  for (const text of Array.isArray(raw) ? raw.slice(0, MAX_LINES) : []) {
+    if (typeof text !== "string") continue;
+    const row = parseExpenseLine(text);
+    const name = clean(row.description);
+    const amount = Math.abs(Number(row.amount));
+    const price = Math.abs(Number(row.unit_price));
+    const product = Number(row.quantity) * price;
+    if (!name) continue;
+    if (amount === 0 && price === 0) {
+      warnings.push(`Chưa đọc được giá của "${name}". Hãy nhập giá.`);
+    } else if (
+      amount > 0 &&
+      product > 0 &&
+      Math.abs(amount - product) > product * 0.05
+    ) {
+      warnings.push(
+        `"${name}": số lượng × đơn giá là ${formatVND(Math.round(product))} nhưng thành tiền đọc được là ${formatVND(amount)}. Xem lại ảnh.`,
+      );
+    }
+  }
+  return warnings;
+}
+
 export const NOT_READABLE =
   "Không đọc được hóa đơn từ ảnh này. Hãy chụp lại rõ hơn, đủ sáng và thẳng, hoặc nhập tay.";
 
@@ -559,8 +679,15 @@ export function normalizeScan(
         .slice(0, 5)
     : [];
 
-  const amount = readAmount(scan.total_amount);
   const lines = readLines(scan.lines);
+  const book = kind === "expense" && scan.book === true;
+  const note = book ? clean(scan.total_note) : "";
+  // Without a total line in the book the model would have added up the items
+  // itself, and it does that badly: the sum is made here instead.
+  const amount =
+    book && !note && lines.length > 0
+      ? undefined
+      : (noteTotal(note) ?? readAmount(scan.total_amount));
   if (scan.readable === false || (amount === undefined && lines.length === 0)) {
     return { error: NOT_READABLE };
   }
@@ -570,11 +697,14 @@ export function normalizeScan(
         .map((note) => clean(note, 60))
         // The label of the total in the purchase book is not a note.
         .filter(
-          (note) => note && !/^(?:tong|cong|tong cong)\s*:?$/.test(fold(note)),
+          (text) =>
+            text &&
+            !/^(?:tong|cong|tong cong)\s*:?$/.test(fold(text)) &&
+            !(book && /^tong\b/.test(fold(text))),
         )
         .slice(0, 5)
     : [];
-  const printed = readAmount(scan.printed_total);
+  const printed = book ? undefined : readAmount(scan.printed_total);
   if (handwriting.length > 0) {
     warnings.push(
       `Có ghi chú viết tay: ${handwriting.map((note) => `"${note}"`).join(", ")}. Kiểm tra số tiền và cách thanh toán.`,
@@ -616,8 +746,19 @@ export function normalizeScan(
     }
   }
 
-  const date = readDate(scan.document_date, today);
-  if (clean(scan.document_date) && !date) {
+  // A date on the right of the items is on the sheet beside them (FR-F22).
+  const written =
+    book && scan.date_place === "right_of_items"
+      ? ""
+      : clean(scan.document_date);
+  const totalDate = book ? readBookDate(note, today) : undefined;
+  const date = (book ? readBookDate : readDate)(written, today);
+  // Not beside the items at all: the model took it from the total line.
+  const beside =
+    book && !written ? readBookDate(scan.document_date, today) : undefined;
+  const undated =
+    !written || (scan.date_place === "none" && date === totalDate);
+  if (written && !date) {
     warnings.push("Ngày trên chứng từ không hợp lệ; đã để ngày hôm nay.");
   }
 
@@ -632,7 +773,7 @@ export function normalizeScan(
   const result: ScanResult = {
     kind,
     document_number: number || undefined,
-    date: date ?? today,
+    date: date ?? totalDate ?? today,
     amount,
     payment_method_id: method?.id,
     account_id: method?.default_account_id ?? undefined,
@@ -655,6 +796,25 @@ export function normalizeScan(
         unit_price:
           line.kind === "discount" ? -line.unit_price : line.unit_price,
       }));
+    }
+    if (book) {
+      warnings.push(...lineWarnings(scan.lines));
+      result.book = {
+        undated,
+        date: undated ? undefined : date,
+        total_date: totalDate,
+        // The date in the total line is sometimes reported as the one beside.
+        next_date: beside === totalDate ? undefined : beside,
+        sheets: [
+          {
+            lines: (result.items ?? []).map((item) => ({
+              name: item.name,
+              amount: itemAmount(item),
+            })),
+            total: amount,
+          },
+        ],
+      };
     }
   } else {
     result.category_id = matchOption(catalogs.incomeCategories, scan.category);
@@ -719,8 +879,9 @@ export function normalizeScan(
     }
   }
 
-  // The lines are a check on the total the model read.
-  if (lines.length > 0 && amount !== undefined) {
+  // The lines are a check on the total the model read. A total in the book can
+  // be for several pages, so joinDays() checks it.
+  if (!book && lines.length > 0 && amount !== undefined) {
     const sum = linesTotal(lines);
     if (sum !== amount) {
       warnings.push(
@@ -764,6 +925,7 @@ export function expenseFieldsFromScan(scan: ScanResult) {
       category_id: scan.category_id,
       department_id: scan.department_id,
       payment_method_id: scan.payment_method_id,
+      status: scan.status,
     }),
     ...scannedAccount(scan),
   };

@@ -32,12 +32,17 @@ export function readDraft(kind: ScanKind): Draft | null {
   });
 }
 
-export function writeDraft(kind: ScanKind, form: HTMLFormElement) {
+/** What is in the form now. */
+export function draftOf(form: HTMLFormElement): Draft {
   const fields: Record<string, string> = {};
   new FormData(form).forEach((value, name) => {
     if (typeof value === "string") fields[name] = value;
   });
-  const draft: Draft = { savedAt: Date.now(), fields };
+  return { savedAt: Date.now(), fields };
+}
+
+export function writeDraft(kind: ScanKind, form: HTMLFormElement) {
+  const draft = draftOf(form);
   tryStorage((storage) => storage.setItem(KEY + kind, JSON.stringify(draft)));
 }
 

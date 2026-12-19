@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A day of the purchase book written over several pages becomes one expense:
+  photos with only one date among them are put together, with every item and a
+  check against the written total. "Tách lại từng trang" undoes it. A date on a
+  neighbouring page in the photo is no longer taken for the date of the items,
+  and items without a price, or with a total that does not fit, are pointed out
+  (FR-F22).
 - "Đổi ngoại tệ": convert between VND and 18 currencies in both directions with
   Vietcombank's prices, which update by themselves while the screen is open. If
   the bank does not answer, a daily middle rate is shown and named as such (FR-F21).

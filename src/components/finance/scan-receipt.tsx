@@ -1,6 +1,13 @@
 "use client";
 
-import { Camera, FileUp, Loader2, RotateCw, ScanText } from "lucide-react";
+import {
+  Camera,
+  FileUp,
+  Loader2,
+  RotateCw,
+  ScanText,
+  Split,
+} from "lucide-react";
 import { useRef } from "react";
 
 import {
@@ -29,6 +36,11 @@ function partLabel({ part, result }: ScanItem): string {
   const number = result?.document_number;
   return `${part.index + 1}/${part.count} trong ảnh${number ? ` · HĐ ${number}` : ""}`;
 }
+
+/** The photos of a receipt, one for each page of the purchase book. */
+const previewsOf = (item: ScanItem) => [
+  ...new Set((item.pages ?? [item]).flatMap(({ preview }) => preview ?? [])),
+];
 
 /**
  * "Chụp hóa đơn": take a photo (or pick images / PDFs) and fill the form
@@ -72,7 +84,11 @@ export function ScanReceipt({
         <p className="text-sm text-muted-foreground">
           Chụp hoặc tải ảnh / PDF hóa đơn để tự điền các ô bên dưới. Có thể chọn
           nhiều ảnh cùng lúc (tối đa {MAX_BATCH}); một ảnh có nhiều hóa đơn sẽ
-          được tách ra từng hóa đơn. Kiểm tra lại trước khi lưu.
+          được tách ra từng hóa đơn.
+          {queue.kind === "expense"
+            ? " Trang sổ không ghi ngày được gộp vào ngày của trang trước."
+            : null}{" "}
+          Kiểm tra lại trước khi lưu.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -136,7 +152,12 @@ export function ScanReceipt({
                   name, the number, the amount and the status in one line. */}
               <span className="min-w-0 flex-1">
                 <span className="block truncate">
-                  {index + 1}. {item.file.name}
+                  {index + 1}.{" "}
+                  {[
+                    ...new Set(
+                      (item.pages ?? [item]).map(({ file }) => file.name),
+                    ),
+                  ].join(" + ")}
                 </span>
                 {item.part ? (
                   <span className="block truncate text-xs font-normal text-muted-foreground">
@@ -175,23 +196,28 @@ export function ScanReceipt({
           </p>
         ) : null}
         {shown && (result || batch) ? (
-          <div className="flex gap-3">
-            {shown.preview ? (
+          <div className="flex flex-wrap gap-3">
+            {previewsOf(shown).map((preview, index, all) => (
               <a
-                href={shown.preview}
+                key={preview}
+                href={preview}
                 target="_blank"
                 rel="noreferrer"
                 className="shrink-0"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
                 <img
-                  src={shown.preview}
-                  alt="Ảnh hóa đơn vừa đọc (mở ảnh lớn)"
+                  src={preview}
+                  alt={
+                    all.length > 1
+                      ? `Trang ${index + 1} vừa đọc (mở ảnh lớn)`
+                      : "Ảnh hóa đơn vừa đọc (mở ảnh lớn)"
+                  }
                   className="h-20 w-16 rounded border object-cover"
                 />
               </a>
-            ) : null}
-            <div className="space-y-1">
+            ))}
+            <div className="min-w-40 flex-1 space-y-1">
               <p role="status">
                 {batch
                   ? `Hóa đơn ${items.indexOf(shown) + 1}/${items.length}${
@@ -216,8 +242,19 @@ export function ScanReceipt({
             </div>
           </div>
         ) : null}
-        {batch && shown ? (
+        {shown && (batch || shown.pages) ? (
           <div className="flex flex-wrap gap-2">
+            {shown.pages ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => queue.split(shown.id)}
+              >
+                <Split aria-hidden />
+                Tách lại từng trang
+              </Button>
+            ) : null}
             {/* Reading the photo again would repeat its other receipts. */}
             {shown.status === "failed" && !shown.part ? (
               <Button
@@ -230,9 +267,11 @@ export function ScanReceipt({
                 Đọc lại
               </Button>
             ) : null}
-            <Button type="button" variant="ghost" size="sm" onClick={onSkip}>
-              Bỏ qua hóa đơn này
-            </Button>
+            {batch ? (
+              <Button type="button" variant="ghost" size="sm" onClick={onSkip}>
+                Bỏ qua hóa đơn này
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
