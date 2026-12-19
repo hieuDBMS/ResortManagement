@@ -28,11 +28,13 @@ export default function TransfersPage() {
         columns={[
           {
             key: "date",
+            phone: "meta",
             header: "Ngày",
             cell: (row) => formatDate(row.txn_date),
           },
           {
             key: "route",
+            phone: "title",
             header: "Từ → Đến",
             cell: (row) => (
               <span className="flex items-center gap-1.5 font-medium">
@@ -45,10 +47,16 @@ export default function TransfersPage() {
               </span>
             ),
           },
-          { key: "note", header: "Ghi chú", cell: (row) => row.note },
+          {
+            key: "note",
+            phone: "meta",
+            header: "Ghi chú",
+            cell: (row) => row.note,
+          },
           { key: "by", header: "Người lập", cell: (row) => row.created_by },
           {
             key: "amount",
+            phone: "value",
             header: "Số tiền",
             align: "right",
             cell: (row) => (

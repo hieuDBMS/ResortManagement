@@ -25,5 +25,12 @@ export const CATALOG_TAG = "finance-catalogs";
  */
 export const CATALOG_LIFE = { stale: 300, revalidate: 600, expire: 86_400 };
 
+/**
+ * Exchange rates (FR-F21, ADR 0012). Vietcombank asks for at most one request
+ * every five minutes. After 15 minutes without visitors the next one waits for
+ * new rates instead of getting the old ones.
+ */
+export const RATES_LIFE = { stale: 60, revalidate: 300, expire: 900 };
+
 /** For a failed read, so that the next visit tries again. */
 export const NOT_KEPT = { stale: 0, revalidate: 0, expire: 1 };

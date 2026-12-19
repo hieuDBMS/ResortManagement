@@ -26,11 +26,16 @@ export function StatTile({
   const Arrow = up ? ArrowUpRight : ArrowDownRight;
 
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="h-full rounded-xl border bg-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      {/* The number shrinks with its tile, so billions fit half a phone. */}
+      <p className="@container mt-1 font-semibold tracking-tight">
+        <span className="block text-[clamp(0.875rem,11cqw,1.5rem)] leading-8">
+          {value}
+        </span>
+      </p>
       {change ? (
-        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
           {ratio === null ? (
             <span>Chưa có số liệu {change.period}</span>
           ) : (

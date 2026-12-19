@@ -6,6 +6,7 @@ import {
   BedDouble,
   Boxes,
   CalendarCheck,
+  Coins,
   FileText,
   LayoutDashboard,
   Package,
@@ -17,12 +18,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import type { Preload } from "@/components/manager/nav-link";
+
 export type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
-  /** Load the screen's data ahead. Each one costs queries on every page load. */
-  eager?: boolean;
+  /** What to load ahead. Each one costs server time on every page load (ADR 0013). */
+  preload?: Preload;
 };
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -35,7 +38,7 @@ export const MANAGER_NAV: NavGroup[] = [
         title: "Tổng quan",
         href: "/dashboard",
         icon: LayoutDashboard,
-        eager: true,
+        preload: "frame",
       },
     ],
   },
@@ -54,22 +57,23 @@ export const MANAGER_NAV: NavGroup[] = [
         title: "Báo cáo thu chi",
         href: "/finance/reports",
         icon: BarChart3,
-        eager: true,
+        preload: "frame",
       },
       {
         title: "Khoản thu",
         href: "/finance/incomes",
         icon: ArrowDownLeft,
-        eager: true,
+        preload: "data",
       },
       {
         title: "Khoản chi",
         href: "/finance/expenses",
         icon: ArrowUpRight,
-        eager: true,
+        preload: "data",
       },
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
       { title: "Chuyển quỹ", href: "/finance/transfers", icon: ArrowLeftRight },
+      { title: "Đổi ngoại tệ", href: "/finance/exchange", icon: Coins },
     ],
   },
   {

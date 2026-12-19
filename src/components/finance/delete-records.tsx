@@ -24,6 +24,10 @@ type MoneyRow = {
   description: string;
 };
 
+/** A tick box that is easy to hit with a thumb. */
+const TICK =
+  "flex items-center gap-2 max-md:min-h-11 max-md:min-w-10 max-md:px-2.5 [&_input]:size-4 max-md:[&_input]:size-5";
+
 /**
  * Ticked rows of a list. Only rows on screen count: a row hidden by a filter,
  * the search or another month is never deleted along with the others.
@@ -36,31 +40,41 @@ export function useRowSelection<T extends MoneyRow>(shown: T[]) {
   const column: Column<T> = {
     key: "select",
     className: "w-8",
+    phone: "lead",
     header: (
-      <input
-        type="checkbox"
-        aria-label="Chọn tất cả"
-        disabled={shown.length === 0}
-        checked={all}
-        ref={(box) => {
-          if (box) box.indeterminate = selected.length > 0 && !all;
-        }}
-        onChange={() => setIds(new Set(all ? [] : shown.map((row) => row.id)))}
-      />
+      <label className={TICK}>
+        <input
+          type="checkbox"
+          aria-label="Chọn tất cả"
+          disabled={shown.length === 0}
+          checked={all}
+          ref={(box) => {
+            if (box) box.indeterminate = selected.length > 0 && !all;
+          }}
+          onChange={() =>
+            setIds(new Set(all ? [] : shown.map((row) => row.id)))
+          }
+        />
+        <span aria-hidden className="text-sm font-normal md:hidden">
+          Chọn tất cả
+        </span>
+      </label>
     ),
     cell: (row) => (
-      <input
-        type="checkbox"
-        aria-label={`Chọn ${row.number}`}
-        checked={ids.has(row.id)}
-        onChange={(event) => {
-          // Starts from the rows on screen, so hidden ticks are dropped.
-          const next = new Set(selected.map((r) => r.id));
-          if (event.target.checked) next.add(row.id);
-          else next.delete(row.id);
-          setIds(next);
-        }}
-      />
+      <label className={TICK}>
+        <input
+          type="checkbox"
+          aria-label={`Chọn ${row.number}`}
+          checked={ids.has(row.id)}
+          onChange={(event) => {
+            // Starts from the rows on screen, so hidden ticks are dropped.
+            const next = new Set(selected.map((r) => r.id));
+            if (event.target.checked) next.add(row.id);
+            else next.delete(row.id);
+            setIds(next);
+          }}
+        />
+      </label>
     ),
   };
 

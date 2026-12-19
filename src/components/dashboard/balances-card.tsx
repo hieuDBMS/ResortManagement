@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { getBalances } from "@/lib/finance/data";
 import { formatCompactVND, formatVND } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** Balance of every money account. */
 export async function BalancesCard() {
@@ -33,32 +34,30 @@ export async function BalancesCard() {
             <RetryButton />
           </div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground">
-              <tr>
-                <th className="pb-2 text-left font-medium">Tài khoản</th>
-                <th className="pb-2 text-right font-medium">Vào</th>
-                <th className="pb-2 text-right font-medium">Ra</th>
-                <th className="pb-2 text-right font-medium">Số dư</th>
-              </tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {balances.data!.map((a) => (
-                <tr key={a.id} className="border-t">
-                  <td className="py-2">{a.name}</td>
-                  <td className="py-2 text-right text-muted-foreground">
-                    {formatCompactVND(a.total_in)}
-                  </td>
-                  <td className="py-2 text-right text-muted-foreground">
+          <ul className="divide-y text-sm">
+            {balances.data!.map((a) => (
+              <li
+                key={a.id}
+                className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+              >
+                <span className="min-w-0">
+                  <span className="block">{a.name}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    Vào {formatCompactVND(a.total_in)} · Ra{" "}
                     {formatCompactVND(a.total_out)}
-                  </td>
-                  <td className="py-2 text-right font-medium">
-                    {formatVND(a.balance)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "shrink-0 font-medium tabular-nums",
+                    a.balance < 0 && "text-destructive",
+                  )}
+                >
+                  {formatVND(a.balance)}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>

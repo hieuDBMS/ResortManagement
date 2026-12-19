@@ -14,6 +14,7 @@ import { saveExpense, type FormState } from "@/app/(manager)/finance/actions";
 import {
   errorProps,
   Field,
+  FormFooter,
   FormMessage,
   MoneyInput,
   NativeSelect,
@@ -91,7 +92,7 @@ export function ExpenseForm({
   const paying = status === "paid";
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
+    <form onSubmit={onSubmit} className="space-y-4 px-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
       <input type="hidden" name="request_id" value={requestId} />
 
@@ -252,15 +253,21 @@ export function ExpenseForm({
         </Field>
       </div>
 
-      <FormMessage ok={state.ok} message={state.message} />
-      <SlowNote pending={pending} />
-      <Button type="submit" className="w-full" disabled={pending || unsettled}>
-        {pending
-          ? "Đang lưu..."
-          : defaults.id
-            ? "Lưu thay đổi"
-            : "Tạo khoản chi"}
-      </Button>
+      <FormFooter>
+        <FormMessage ok={state.ok} message={state.message} />
+        <SlowNote pending={pending} />
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={pending || unsettled}
+        >
+          {pending
+            ? "Đang lưu..."
+            : defaults.id
+              ? "Lưu thay đổi"
+              : "Tạo khoản chi"}
+        </Button>
+      </FormFooter>
     </form>
   );
 }

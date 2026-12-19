@@ -2,7 +2,8 @@ import { Suspense, type ReactNode } from "react";
 
 import { Brand } from "@/components/manager/brand";
 import { LiveStatus } from "@/components/manager/live-status";
-import { MobileNav } from "@/components/manager/mobile-nav";
+import { MobileTabBar } from "@/components/manager/mobile-nav";
+import { SampleDataBadge } from "@/components/manager/sample-data-badge";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
 import { UserMenu, UserMenuSkeleton } from "@/components/manager/user-menu";
 
@@ -18,20 +19,22 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-background px-4 lg:px-8 print:hidden">
-          <MobileNav />
-          <span
-            className="min-w-0 truncate rounded-full border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground"
-            title="Thu chi, quỹ và báo cáo dùng dữ liệu thật. Phòng, đặt phòng, chuyển quỹ, kho và cài đặt vẫn là dữ liệu mẫu."
-          >
-            Một phần dữ liệu mẫu
-          </span>
+          <div className="shrink-0 lg:hidden">
+            <Brand compact />
+          </div>
+          <Suspense fallback={null}>
+            <SampleDataBadge />
+          </Suspense>
           <div className="flex-1" />
           <LiveStatus />
           <Suspense fallback={<UserMenuSkeleton />}>
             <UserMenu />
           </Suspense>
         </header>
-        <main className="flex-1 px-4 py-6 lg:px-8">{children}</main>
+        <main className="flex-1 px-4 pt-4 pb-[calc(var(--tab-bar)+1.5rem)] sm:pt-6 lg:px-8 print:p-0">
+          {children}
+        </main>
+        <MobileTabBar />
       </div>
     </div>
   );

@@ -80,14 +80,17 @@ src/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
-                       # LiveStatus (refresh on return, offline), RetryButton, usePreload
+                       # LiveStatus (refresh on return, offline), RetryButton, usePreload,
+                       # MobileTabBar, CardStrip (cards swiped sideways on a phone)
     dashboard/         # one file per card of the overview
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
+      exchange/        # currency converter, rates refreshed while open
   lib/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
     cache.ts           # cache tags and lifetimes (ADR 0007, 0008)
+    exchange/          # exchange rates: sources and shared copy (data), parsing and converting (rates)
     connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
     request-id.ts      # id a form chooses for a new record (ADR 0010)
     domain.ts          # domain types and Vietnamese status labels
@@ -97,7 +100,8 @@ src/
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
                        # scan-reader.ts reads, gemini.ts calls the API,
                        # scan-client.ts sends, scan-documents.ts answers),
-                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts)
+                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts;
+                       # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
     sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -156,10 +160,12 @@ text label (`StatusBadge`), never colour alone.
   `queries.ts` directly. Start independent reads with `Promise.all`. A finance
   write must call `updateTag(FINANCE_TAG)`. Never use plain `"use cache"` for
   user data. Only the finance catalogues use it, after `getCurrentUser()`; a
-  write to them must call `updateTag(CATALOG_TAG)` (ADR 0008).
+  write to them must call `updateTag(CATALOG_TAG)` (ADR 0008). Public data from a
+  rate-limited service uses `"use cache: remote"` (exchange rates, ADR 0012).
 - Wrap each part that loads in `<Suspense>` with a skeleton from
-  `manager/skeletons`; link to console screens with `NavLink`. Use its `eager` only for
-  screens opened all day: it runs their queries on every page load.
+  `manager/skeletons`; link to console screens with `NavLink`. Use its
+  `preload="data"` only for small screens opened all day: it runs their queries on every
+  page load. Vercel and Supabase are on free plans (NFR-12, ADR 0013): CPU time is scarce.
 - Call a read-only SQL function with `{ get: true }` so a stalled call is retried.
 - Wrap placeholders in `Loading` (explains a long wait). Insert money records through
   `insertOnce` with the form's `request_id`; tell "no answer" from "refused" with
@@ -175,6 +181,10 @@ text label (`StatusBadge`), never colour alone.
 - Use the theme tokens (`bg-background`, `text-muted-foreground`, ...) from
   `src/app/globals.css` instead of raw colours.
 - Combine classes with `cn()` from `@/lib/utils`.
+- Phones first (NFR-11): check 320, 390 and 768 px. Give every `DataTable` column a
+  `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
+  form in `FormFooter`, and keep fixed elements above `--tab-bar`.
+- After a change to `workbook*.ts`, open an exported file in Excel (ADR 0011).
 
 ## Domain rules to respect
 

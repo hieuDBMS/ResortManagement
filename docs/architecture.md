@@ -67,15 +67,26 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   comparison from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
   `&compare=`); `report-data.ts` works out every figure from one read of
   `finance_entries`, for the screen and for the Excel file (`workbook.ts`,
-  served by `finance/reports/export/route.ts`). `queries.ts` reads page by page,
+  ADR 0011, served by `finance/reports/export/route.ts` for any period picked in
+  `export-dialog.tsx`). `queries.ts` reads page by page,
   because Supabase returns at most 1000 rows per request.
+- **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks below 48rem, each
+  column with its `phone` place; `MobileTabBar` is the bottom bar; `Sheet` fills the
+  width and `Dialog` rises from the bottom; charts are read with `useScrub` and show
+  their figures above the plot. The markup is the same on every device.
 - **Reading data** (NFR-08, ADR 0007): screens call `getCurrentUser()`
   (`src/lib/auth.ts`) and `src/lib/finance/data.ts`, which wrap the queries in
   `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.
   Each part of a screen has its own `<Suspense>` with a skeleton, and starts its
   reads together. Server-side clients share open connections (`supabase/fetch.ts`).
   The finance catalogues are one server copy for all staff, stalled reads are
-  sent twice, and the main links load ahead (ADR 0008).
+  sent twice (ADR 0008). To stay within the free plans only incomes and expenses
+  load ahead; other links load when pointed at (NFR-12, ADR 0013).
+- **Exchange rates** (FR-F21, ADR 0012): `src/lib/exchange/data.ts` reads
+  Vietcombank, else ExchangeRate-API, into one copy shared by all server
+  instances (`"use cache: remote"`, 5 minutes); `rates.ts` checks the answers and
+  converts. An open screen reads that copy every two minutes from the public,
+  CDN-cached `/api/exchange-rates`. Rates are never stored; money records stay in VND.
 - **Open screens** (NFR-09, ADR 0009): `LiveStatus` in the console header refreshes
   the screen when the user or the network comes back, and shows a lost network.
   Saves are never sent again automatically, as that could record money twice.

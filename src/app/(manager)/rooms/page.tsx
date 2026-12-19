@@ -41,7 +41,7 @@ export default function RoomsPage() {
       </PageHeader>
 
       <Tabs defaultValue="all">
-        <TabsList className="flex-wrap">
+        <TabsList>
           {FILTERS.map((filter) => (
             <TabsTrigger key={filter.value} value={filter.value}>
               {filter.label}

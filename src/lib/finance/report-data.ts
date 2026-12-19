@@ -82,6 +82,10 @@ export async function loadFinanceReport(
   return {
     data: {
       entries,
+      /** The days compared, on both sides; null without a comparison. */
+      sides,
+      /** Last day with figures: today while the period is running. */
+      lastDay,
       current,
       capital: capitalSpending(entries),
       compared,

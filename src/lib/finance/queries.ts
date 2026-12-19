@@ -204,7 +204,8 @@ function toExpense(raw: RawExpense): ExpenseRow {
 
 export async function listExpenses(
   supabase: Client,
-  filter: { period: Period } | { status: ExpenseRow["status"] },
+  filter:
+    { period: Pick<Period, "from" | "to"> } | { status: ExpenseRow["status"] },
 ): Promise<Loaded<ExpenseRow[]>> {
   const { data, error } = await readAll((from, to) => {
     const all = supabase

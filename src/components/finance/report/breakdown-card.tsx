@@ -55,7 +55,7 @@ export function BreakdownCard({
         </CardHeader>
         {views.map((view) => (
           <TabsContent key={view.name} value={view.name}>
-            <CardContent className="px-4">
+            <CardContent className="px-2 sm:px-4">
               <Rows rows={view.rows} color={color} upIsGood={upIsGood} />
             </CardContent>
           </TabsContent>

@@ -4,6 +4,7 @@ import {
   formatCompactVND,
   formatDate,
   formatDateTime,
+  formatMillions,
   formatPercent,
   formatVND,
   nightsBetween,
@@ -59,5 +60,14 @@ describe("dates", () => {
   it("counts nights between check-in and check-out", () => {
     expect(nightsBetween("2026-12-17", "2026-12-19")).toBe(2);
     expect(nightsBetween("2026-12-31", "2027-01-02")).toBe(2);
+  });
+});
+
+describe("formatMillions", () => {
+  it("shows millions, and never zero for something that is there", () => {
+    expect(formatMillions(401_090_000)).toBe("401,1");
+    expect(formatMillions(-2_500_000)).toBe("−2,5");
+    expect(formatMillions(0)).toBe("–");
+    expect(formatMillions(20_000)).toBe("<0,1");
   });
 });

@@ -34,7 +34,7 @@ export default function SettingsPage() {
       />
 
       <Tabs defaultValue="general">
-        <TabsList className="flex-wrap">
+        <TabsList>
           <TabsTrigger value="general">Chung</TabsTrigger>
           <TabsTrigger value="payments">Phương thức thanh toán</TabsTrigger>
           <TabsTrigger value="departments">Bộ phận và kho</TabsTrigger>

@@ -88,6 +88,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-F18 | A new income or expense starts with cash ("Tiền mặt") as payment method and the cash fund as account. A receipt that names another method, or the manager, changes both. | Should | Done | 2026-12-18 |
 | FR-F19 | Reading an expense receipt is fast and accurate, also from a photo taken sideways or upside down: the photo is turned upright before it is read, and an overloaded or slow Gemini model is replaced by a second one. One page of the purchase book usually takes 3 to 5 seconds. Notes such as "CK" (bank transfer) and "TM" (cash) are used only when they are on the paper; "CK 500K" is a transfer, not a discount. | Must | Done | 2026-12-18 |
 | FR-F20 | Reading receipts always ends: within a minute the form shows the values or says what went wrong, so that the manager can try again or type. A stuck reading does not hold up saving or the rest of the screen. | Must | Done | 2026-12-18 |
+| FR-F21 | Staff convert between VND and foreign currencies (USD, KRW, JPY, CNY, EUR and 13 more) on the "Đổi ngoại tệ" screen, typing either amount. It uses Vietcombank's prices for buying notes, buying transfers or selling, shows their time, and keeps them current while open (a change appears within about 10 minutes). When the bank does not answer, a daily middle rate is used and named as such. Nothing is recorded (ADR 0012). | Should | Done | 2026-12-19 |
 
 ### Expenses
 
@@ -125,16 +126,17 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-D05 | A finance report screen for a month, quarter, year or any dates up to a year: what is left after spending, income and expenses, each compared with the previous period, the same period last year or nothing; income and expenses per day, week or month and added up; a 12-month trend; a table of categories by month. A running period is compared with the same number of days. Every figure comes from the same records as the lists and fund balances, however many there are. Changed: it was one month, compared with the previous month only. | Must | Done | 2026-12-17 |
 | FR-D06 | The report breaks income down by source and payment method, and expenses by category and department, with the share and change of each. A row opens to show its largest entries. | Must | Done | 2026-12-18 |
 | FR-D07 | The report points out what stands out (a loss, large changes of an income source or expense category), lists the largest incomes and expenses, and shows the difference before buying assets ("Đầu tư tài sản") when there are any. | Should | Done | 2026-12-18 |
-| FR-D08 | The report on screen can be saved as an Excel file (table by month and every entry, with real numbers and dates) and printed or saved as PDF. Anyone who can open the report can export it. | Must | Done | 2026-12-18 |
+| FR-D08 | The finance report can be saved as a detailed Excel file for any month, quarter or year, picked when exporting, or for the dates on screen: overview with comparison and chart, by month, by day, by source / category / department / supplier / payment method / fund, every income and expense, every item bought with its price, unpaid expenses, and one sheet per month for a longer period. Numbers and dates are real ones. The report can also be printed or saved as PDF. Anyone who can open the report can export it (ADR 0011). | Must | Done | 2026-12-18 |
 
 ### Manager console
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-M01 | Managers use one console with a sidebar grouped by Overview, Rooms & bookings, Finance, Inventory, and Staff & settings; on mobile the sidebar opens as a drawer. | Must | Done | 2026-12-17 |
+| FR-M01 | Managers use one console with a sidebar grouped by Overview, Rooms & bookings, Finance, Inventory, and Staff & settings; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
 | FR-M02 | The console has screens for overview, room board, room types, bookings, incomes, expenses, money accounts, transfers, stock, items, stock documents, suppliers, staff and settings. They show sample data until each module's tables exist (see [database-plan.md](database-plan.md)). | Must | In progress | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
 | FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
+| FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
 
 ## Non-functional requirements
 
@@ -147,9 +149,11 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-05 | No secrets are committed; configuration comes from environment variables.    | Done     | 2026-12-17 |
 | NFR-06 | The app can be deployed to Vercel with a hosted Supabase project by following a documented guide with pre-deploy checks ([deployment.md](deployment.md)). | Done | 2026-12-17 |
 | NFR-07 | "Xóa" deletes an income or expense for good (ADR 0005). Every insert, change and delete is written to an audit log, not shown on screen, with who, when and the old values. Numbers of deleted records are not reused. | Done | 2026-12-17 |
-| NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. The dashboard, report, incomes and expenses are loaded before they are clicked, and one stalled request does not hold up a screen. A screen that fails offers to try again (ADR 0007, ADR 0008). | Done | 2026-12-18 |
+| NFR-08 | The console responds quickly: a screen shows its frame at once while data loads, a screen seen in the last minute opens without waiting, and long lists draw 50 rows at a time. Changes by other people appear within a minute; the user's own at once. Incomes and expenses are loaded before they are clicked, other screens when the user points at or touches their link (ADR 0013), and one stalled request does not hold up a screen. A screen that fails offers to try again (ADR 0007, ADR 0008). | Done | 2026-12-18 |
 | NFR-09 | An open screen stays current and survives a bad network: it loads its figures again when the user returns after a minute or the network comes back, keeping the old ones on screen meanwhile. The header shows a lost network. A save that fails because of the network keeps what was typed and is never sent twice by itself. A part that could not read its data has a "Thử lại" button (ADR 0009). | Done | 2026-12-18 |
 | NFR-10 | A slow network or server never leaves the user guessing, on phone, tablet or computer: a long wait is explained, loading data ends within about 10 seconds with the data or a "Thử lại" button, a new income or expense saved again after a lost answer is recorded once, what was typed survives a reload or a closed tab, and a page opened without a network shows the app's own page and comes back by itself (ADR 0010). | Done | 2026-12-18 |
+| NFR-11 | Every screen works on a phone from 320 px wide: no sideways scrolling of the page, nothing overlapping or cut off, table rows shown as blocks, charts read by touch, forms and dialogs that fill the width with the save button always in reach, and controls large enough for a finger (about 44 px). | Done | 2026-12-19 |
+| NFR-12 | The app runs within the free plans of Vercel and Supabase: work nobody asked for is not done ahead, answers that are the same for everybody come from a shared copy, and no paid service is needed (ADR 0013). | Done | 2026-12-19 |
 
 ## Change history
 
@@ -157,6 +161,10 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-19 | NFR-12, NFR-08 | Added NFR-12: Vercel and Supabase are on their free plans, so design for them. Changed NFR-08: the dashboard, the report and the previous month no longer load ahead by themselves, only when pointed at or touched, because that used most of the free CPU time. | hieuminh |
+| 2026-12-19 | FR-F21 | Added: convert Vietnamese money to other currencies (US, Japan, Korea, ...) with rates that keep updating. Also asked how to make the app smoother, with caching or Kafka: Kafka was rejected (ADR 0012). | hieuminh |
+| 2026-12-19 | FR-D08 | Changed: the Excel file had only a table by month and a list of entries, for the period on screen. It must be really detailed, for each month, quarter or year. | hieuminh |
+| 2026-12-19 | NFR-11, FR-M05 | Added, from a photo of the income form with overlapping receipts: review all screens and charts on a phone so that the owner can read the report there, without any layout fault. | hieuminh |
 | 2026-12-18 | NFR-10 | Added: a slow network or slow data from the server must not hurt the experience on laptop, PC, tablet, iPad or phone, in every case. | hieuminh |
 | 2026-12-18 | FR-F20 | Added: on the website a photo was still being read after five minutes, without an answer. | hieuminh |
 | 2026-12-18 | FR-F19, FR-F13 | Added FR-F19, from a sideways photo of the purchase book: reading expenses was slow and not accurate enough. Confirmed that "CK" is a bank transfer and "TM" is cash. Changed FR-F13: speed and accuracy now come before the number of requests, for expenses. | hieuminh |

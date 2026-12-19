@@ -29,15 +29,22 @@ export default function ItemsPage() {
         columns={[
           {
             key: "sku",
+            phone: "meta",
             header: "Mã",
             cell: (row) => <span className="font-mono text-xs">{row.sku}</span>,
           },
           {
             key: "name",
+            phone: "title",
             header: "Tên mặt hàng",
             cell: (row) => <span className="font-medium">{row.name}</span>,
           },
-          { key: "category", header: "Nhóm", cell: (row) => row.category },
+          {
+            key: "category",
+            phone: "meta",
+            header: "Nhóm",
+            cell: (row) => row.category,
+          },
           { key: "unit", header: "Đơn vị gốc", cell: (row) => row.base_unit },
           {
             key: "conversion",
@@ -57,6 +64,7 @@ export default function ItemsPage() {
           },
           {
             key: "cost",
+            phone: "value",
             header: "Giá BQ",
             align: "right",
             cell: (row) => formatVND(row.avg_cost),
@@ -68,6 +76,7 @@ export default function ItemsPage() {
           },
           {
             key: "status",
+            phone: "meta",
             header: "Trạng thái",
             cell: (row) =>
               row.is_active ? (

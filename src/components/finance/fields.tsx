@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { useSlow } from "@/components/manager/use-slow";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export { errorProps, Field } from "@/components/staff-fields";
 
 const SELECT_CLASS =
-  "h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
+  "h-9 w-full pointer-coarse:h-11 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
 
 /** A native drop-down styled like the other inputs (works without JavaScript). */
 export function NativeSelect({
@@ -103,15 +103,20 @@ function readPrice(text: string) {
   };
 }
 
-/** Unit price in VND that may have decimals (FR-E07). Not a form field itself. */
+/**
+ * Unit price in VND that may have decimals (FR-E07), or an amount in another
+ * currency, named by `unit`. Not a form field itself.
+ */
 export function PriceInput({
   value,
   onValueChange,
+  unit = "₫",
   className,
   ...props
 }: Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "name"> & {
   value: number | null;
   onValueChange: (value: number | null) => void;
+  unit?: string;
 }) {
   // What is being typed, e.g. "31.666,"; otherwise the value is shown.
   const [typed, setTyped] = useState<string | null>(null);
@@ -121,7 +126,11 @@ export function PriceInput({
         {...props}
         inputMode="decimal"
         autoComplete="off"
-        className={cn("pr-8 text-right tabular-nums", className)}
+        className={cn(
+          "text-right tabular-nums",
+          unit.length > 1 ? "pr-13" : "pr-8",
+          className,
+        )}
         value={typed ?? showPrice(value)}
         onChange={(event) => {
           const next = readPrice(event.target.value);
@@ -134,8 +143,20 @@ export function PriceInput({
         aria-hidden
         className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground"
       >
-        ₫
+        {unit}
       </span>
+    </div>
+  );
+}
+
+/**
+ * The save button of a form. On a phone it stays at the bottom of the sheet,
+ * so a long form never has to be scrolled to its end to be saved.
+ */
+export function FormFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {children}
     </div>
   );
 }

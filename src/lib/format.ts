@@ -48,6 +48,15 @@ export function formatCompactVND(amount: number): string {
   return `${sign}${abs}`;
 }
 
+/** Money in millions for narrow tables: 401090000 → "401,1", 0 → "–". */
+export function formatMillions(amount: number): string {
+  if (amount === 0) return "–";
+  const abs = Math.abs(amount);
+  // Never "0" for something that is there.
+  const text = abs < 50_000 ? "<0,1" : oneDecimal.format(abs / 1e6);
+  return amount < 0 ? `−${text}` : text;
+}
+
 /** Quantities: 1234.5 → "1.234,5" */
 export function formatNumber(value: number): string {
   return numberFormatter.format(value);

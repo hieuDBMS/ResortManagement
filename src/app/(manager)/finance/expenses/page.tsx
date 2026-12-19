@@ -6,6 +6,7 @@ import { ExpensesView } from "@/components/finance/expenses-view";
 import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
+import { CardStrip } from "@/components/manager/card-strip";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
@@ -51,7 +52,7 @@ const sum = (rows: ExpenseRow[]) =>
 function ExpensesSkeleton() {
   return (
     <Loading className="space-y-4">
-      <StatTilesSkeleton count={2} className="sm:grid-cols-2" />
+      <StatTilesSkeleton count={2} className="grid-cols-2" />
       <div className="grid gap-4 lg:grid-cols-2">
         <CardSkeleton />
         <CardSkeleton />
@@ -79,7 +80,7 @@ async function ExpensesContent({ searchParams }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <StatTile
           label={`Đã chi ${period.label.toLowerCase()}`}
           value={formatVND(sum(paid))}
@@ -92,7 +93,7 @@ async function ExpensesContent({ searchParams }: Props) {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <CardStrip>
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Đã chi theo hạng mục</CardTitle>
@@ -115,7 +116,7 @@ async function ExpensesContent({ searchParams }: Props) {
             />
           </CardContent>
         </Card>
-      </div>
+      </CardStrip>
 
       <ExpensesView
         rows={expenses.data}

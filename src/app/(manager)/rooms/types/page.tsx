@@ -31,6 +31,7 @@ export default function RoomTypesPage() {
         columns={[
           {
             key: "code",
+            phone: "meta",
             header: "Mã",
             cell: (row) => (
               <span className="font-mono text-xs">{row.code}</span>
@@ -38,10 +39,16 @@ export default function RoomTypesPage() {
           },
           {
             key: "name",
+            phone: "title",
             header: "Tên loại phòng",
             cell: (row) => <span className="font-medium">{row.name}</span>,
           },
-          { key: "bed", header: "Giường", cell: (row) => row.bed },
+          {
+            key: "bed",
+            phone: "meta",
+            header: "Giường",
+            cell: (row) => row.bed,
+          },
           {
             key: "capacity",
             header: "Sức chứa",
@@ -63,6 +70,7 @@ export default function RoomTypesPage() {
           },
           {
             key: "base",
+            phone: "value",
             header: "Giá ngày thường",
             align: "right",
             cell: (row) => formatVND(row.base_rate),
@@ -75,6 +83,7 @@ export default function RoomTypesPage() {
           },
           {
             key: "status",
+            phone: "meta",
             header: "Trạng thái",
             cell: (row) =>
               row.is_active ? (

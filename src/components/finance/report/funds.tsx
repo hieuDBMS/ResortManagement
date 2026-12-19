@@ -5,6 +5,7 @@ import { StatTilesSkeleton } from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import type { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
 import { formatDate, formatVND } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /**
  * Money in hand and money still to pay. Both are as of now, whatever period
@@ -20,10 +21,13 @@ export async function FundTiles({
   const [funds, bills] = await Promise.all([balances, unpaid]);
   const oldest = bills.data?.at(-1)?.expense_date;
   const focus =
-    "rounded-lg outline-none transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring";
+    "rounded-xl outline-none transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring";
   return (
     <>
-      <NavLink href="/finance/accounts" className={focus}>
+      <NavLink
+        href="/finance/accounts"
+        className={cn(focus, "max-sm:order-last max-sm:col-span-2")}
+      >
         <StatTile
           label="Số dư các quỹ, hiện tại"
           value={
@@ -64,7 +68,5 @@ export async function FundTiles({
 }
 
 export function FundTilesSkeleton() {
-  return (
-    <StatTilesSkeleton count={2} className="sm:col-span-2 sm:grid-cols-2" />
-  );
+  return <StatTilesSkeleton count={2} className="col-span-2 grid-cols-2" />;
 }

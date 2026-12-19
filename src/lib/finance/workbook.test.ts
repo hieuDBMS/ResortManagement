@@ -1,49 +1,231 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import writeXlsxFile from "write-excel-file/node";
 
-import { monthPeriod } from "@/lib/finance/period";
-import { monthMatrix } from "@/lib/finance/report";
-import type { FinanceEntry } from "@/lib/finance/types";
-import { reportSheets } from "@/lib/finance/workbook";
+import { comparisonOf, parseRange } from "@/lib/finance/range";
+import { inRange } from "@/lib/finance/report";
+import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
+import { reportSheets, type ReportSheet } from "@/lib/finance/workbook";
+import { chartFeature } from "@/lib/finance/workbook-chart";
+import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
 
-const entry: FinanceEntry = {
-  id: "1",
-  kind: "expense",
-  number: "PC-2612-0001",
-  entry_date: "2026-12-05",
-  amount: 1_250_000,
-  category: "Thực phẩm",
-  department: null,
+const { getEntries } = vi.hoisted(() => ({ getEntries: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/finance/data", () => ({ getEntries }));
+
+const TODAY = "2026-12-19";
+
+const entry = (
+  id: string,
+  kind: "income" | "expense",
+  entry_date: string,
+  amount: number,
+  more: Partial<FinanceEntry> = {},
+): FinanceEntry => ({
+  id,
+  kind,
+  number: `P-${id}`,
+  entry_date,
+  amount,
+  category: kind === "income" ? "Tiền phòng" : "Thực phẩm",
+  department: kind === "income" ? null : "Nhà hàng",
   payment_method: "Tiền mặt",
   account_id: "a",
   account: "Két chính",
-  description: "=1+1",
-};
+  description: "Mô tả",
+  ...more,
+});
+
+const ALL = [
+  entry("1", "income", "2026-10-05", 5_000_000),
+  entry("2", "income", "2026-11-10", 8_000_000),
+  entry("3", "expense", "2026-12-05", 1_250_000, { description: "=1+1" }),
+  entry("4", "income", "2026-12-06", 3_000_000),
+];
+
+const expense = (id: string, more: Partial<ExpenseRow>): ExpenseRow => ({
+  id,
+  number: `P-${id}`,
+  expense_date: "2026-12-05",
+  amount: 1_250_000,
+  description: "Đi chợ",
+  supplier_name: "Chợ Dương Đông",
+  items: [],
+  status: "paid",
+  category_id: "c",
+  department_id: "d",
+  account_id: "a",
+  payment_method_id: null,
+  void_reason: null,
+  category: "Thực phẩm",
+  department: "Nhà hàng",
+  account: "Két chính",
+  created_by_name: "Lan",
+  ...more,
+});
+
+const EXPENSES = [
+  expense("3", {
+    items: [
+      { name: "Tôm", quantity: 2.5, unit: "kg", unit_price: 520_000 },
+      { name: "Giảm giá", quantity: 1, unit: "", unit_price: -50_000 },
+    ],
+  }),
+  expense("9", { status: "draft", amount: 700_000 }),
+  expense("8", { status: "void", amount: 1 }),
+];
+
+async function sheetsOf(
+  params: Record<string, string>,
+  entries = ALL,
+): Promise<ReportSheet[]> {
+  const { loadFinanceReport } = await import("@/lib/finance/report-data");
+  getEntries.mockImplementation(async (from: string, to: string) => ({
+    data: inRange(entries, from, to),
+    error: null,
+  }));
+  const range = parseRange(params, TODAY);
+  const comparison = comparisonOf(range, "previous", TODAY);
+  const report = await loadFinanceReport(range, comparison, TODAY);
+  return reportSheets({
+    range,
+    comparison,
+    today: TODAY,
+    report: report.data!,
+    expenses: EXPENSES.filter(
+      (e) => e.expense_date >= range.from && e.expense_date <= range.to,
+    ),
+    balances: [
+      {
+        id: "a",
+        name: "Két chính",
+        kind: "cash",
+        bank_name: null,
+        account_no: null,
+        opening_balance: 0,
+        is_active: true,
+        total_in: 0,
+        total_out: 0,
+        balance: 14_750_000,
+      },
+    ],
+  });
+}
+
+type Plain = { value?: unknown; type?: unknown } | null;
+const values = (sheet: ReportSheet) =>
+  sheet.data.map((row) => row.map((cell) => (cell as Plain)?.value));
+const rowOf = (sheet: ReportSheet, label: string) =>
+  values(sheet).find((row) => String(row[0]).trim() === label);
 
 describe("reportSheets", () => {
-  const [table, detail] = reportSheets(
-    "Tháng 12/2026",
-    monthMatrix([entry], [monthPeriod("2026-12")]),
-    [entry],
-  );
+  let sheets: ReportSheet[];
+  const named = (name: string) => sheets.find((s) => s.sheet === name)!;
+
+  beforeEach(async () => {
+    sheets = await sheetsOf({ quarter: "2026-Q4" });
+  });
+
+  it("has a sheet for each part, and one for each month with entries", () => {
+    expect(sheets.map((s) => s.sheet)).toEqual([
+      "Tổng quan",
+      "Theo tháng",
+      "Theo ngày",
+      "Phân tích thu",
+      "Phân tích chi",
+      "Khoản thu",
+      "Khoản chi",
+      "Chi tiết món",
+      "Chưa chi",
+      "T10-2026",
+      "T11-2026",
+      "T12-2026",
+    ]);
+  });
+
+  it("leaves the month sheets out of the file of one month", async () => {
+    const month = await sheetsOf({ month: "2026-12" });
+    expect(month.some((s) => /^T\d/.test(s.sheet))).toBe(false);
+  });
+
+  it("gives the same totals on every sheet", () => {
+    expect(rowOf(named("Tổng quan"), "Tổng thu")?.[1]).toBe(16_000_000);
+    expect(rowOf(named("Tổng quan"), "Còn lại (thu − chi)")?.[1]).toBe(
+      14_750_000,
+    );
+    expect(rowOf(named("Theo tháng"), "Tổng thu")?.at(-1)).toBe(16_000_000);
+    expect(rowOf(named("Phân tích thu"), "Tổng cộng")?.[2]).toBe(16_000_000);
+    expect(rowOf(named("Khoản thu"), "Tổng cộng")?.[4]).toBe(16_000_000);
+    expect(rowOf(named("Khoản chi"), "Tổng cộng")?.[4]).toBe(1_250_000);
+    expect(rowOf(named("Chi tiết món"), "Tổng cộng")?.[6]).toBe(1_250_000);
+    // The running total ends at the difference of the period.
+    expect(values(named("Theo ngày")).at(-1)?.at(-1)).toBe(14_750_000);
+    const december = rowOf(named("T12-2026"), "Tổng cộng")!;
+    expect(december.slice(4, 7)).toEqual([3_000_000, 1_250_000, 1_750_000]);
+  });
+
+  it("lists every day up to today, with a total per month", () => {
+    const labels = values(named("Theo ngày")).map((row) => row[0]);
+    expect(labels.filter((v) => v instanceof Date)).toHaveLength(31 + 30 + 19);
+    expect(labels).toContain("Cộng tháng 10/2026");
+  });
 
   it("writes amounts as numbers and dates as dates", () => {
-    const row = detail.data[1];
+    const row = named("Khoản chi").data[4] as Plain[];
     expect(row[0]).toMatchObject({
       type: Date,
       value: new Date("2026-12-05T00:00:00Z"),
     });
-    expect(row.at(-1)).toMatchObject({ type: Number, value: 1_250_000 });
+    expect(row[4]).toMatchObject({ type: Number, value: 1_250_000 });
+    expect(row[6]).toMatchObject({ value: "Chợ Dương Đông" });
   });
 
   it("keeps a description that looks like a formula as text", () => {
-    expect(detail.data[1][7]).toEqual({ type: String, value: "=1+1" });
+    expect(named("Khoản chi").data[4][2]).toMatchObject({
+      type: String,
+      value: "=1+1",
+    });
   });
 
-  it("has the totals of the table", () => {
-    expect(table.data.at(-1)).toMatchObject([
-      { value: "Chênh lệch thu − chi" },
-      { value: -1_250_000 },
-      { value: -1_250_000 },
-    ]);
+  it("drops characters that would damage the file", async () => {
+    const [bad] = (
+      await sheetsOf({ month: "2026-12" }, [
+        entry("5", "income", "2026-12-01", 1, {
+          description: `a${String.fromCharCode(11)}b`,
+        }),
+      ])
+    ).filter((s) => s.sheet === "Khoản thu");
+    expect(values(bad)[4][2]).toBe("ab");
+  });
+
+  it("lists unpaid expenses apart, without the cancelled ones", () => {
+    const rows = values(named("Chưa chi"));
+    expect(rows).toHaveLength(5);
+    expect(rows[4][1]).toBe("P-9");
+  });
+
+  it("draws the chart over the rows it points to", () => {
+    const { chart, data } = named("Tổng quan");
+    const first = data[chart!.rows.from - 1] as Plain[];
+    const last = data[chart!.rows.to - 1] as Plain[];
+    expect(first[0]?.value).toBe(chart!.labels.values[0]);
+    expect(last[0]?.value).toBe(chart!.labels.values.at(-1));
+    expect(last[1]?.value).toBe(chart!.series[0].values.at(-1));
+    // Nothing is written where the chart sits.
+    const { row } = chart!.anchor;
+    expect(data.slice(row - 1, row + 15).every((r) => r.length === 0)).toBe(
+      true,
+    );
+  });
+
+  it("can be written as a file, also when the period is empty", async () => {
+    const empty = await sheetsOf({ month: "2030-01" }, []);
+    expect(empty[0].chart).toBeUndefined();
+    for (const list of [sheets, empty]) {
+      const file = await writeXlsxFile(list, {
+        features: [chartFeature, sheetXmlFeature],
+      }).toBuffer();
+      expect(file.subarray(0, 2).toString()).toBe("PK");
+    }
   });
 });

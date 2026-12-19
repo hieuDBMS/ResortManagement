@@ -38,7 +38,7 @@ export function Loading({
       <span className="sr-only">Đang tải dữ liệu...</span>
       {children}
       {/* Fixed, so nothing moves; notes of several groups cover each other. */}
-      <div className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 mx-auto flex w-fit animate-slow-note items-center gap-3 rounded-full border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg print:hidden">
+      <div className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+1rem)] z-30 mx-auto flex w-fit animate-slow-note items-center gap-3 rounded-full border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg print:hidden">
         <span>Mạng chậm, vẫn đang tải...</span>
         <a href="" className="py-1 font-medium underline underline-offset-4">
           Tải lại

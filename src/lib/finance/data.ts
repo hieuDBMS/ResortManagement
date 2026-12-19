@@ -56,7 +56,7 @@ export async function getCatalogs() {
 
 /** Never call this without checking the caller: it bypasses RLS. */
 async function readSharedCatalogs() {
-  "use cache";
+  "use cache: remote"; // Vercel's function instances do not share memory.
   cacheTag(CATALOG_TAG);
   const result = await loadCatalogs(createAdminClient()!);
   cacheLife(result.error === null ? CATALOG_LIFE : NOT_KEPT);
@@ -87,6 +87,17 @@ export async function getExpenses(month: string) {
   cacheTag(FINANCE_TAG);
   const result = await listExpenses(await createClient(), {
     period: monthPeriod(month),
+  });
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** Expenses dated from `from` to `to`, paid or not, for the Excel file. */
+export async function getExpensesBetween(from: string, to: string) {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await listExpenses(await createClient(), {
+    period: { from, to },
   });
   cacheLife(lifeOf(result));
   return result;

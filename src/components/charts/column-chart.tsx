@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-
+import { ChartTable } from "@/components/charts/chart-table";
+import { Readout } from "@/components/charts/readout";
+import { useScrub } from "@/components/charts/use-scrub";
 import { niceScale } from "@/lib/chart";
 import { formatCompactVND, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -10,8 +11,9 @@ export type ColumnSeries = { name: string; color: string };
 export type ColumnDatum = { label: string; values: number[] };
 
 /**
- * Grouped column chart for money (VND) with one baseline. Hovering or
- * focusing a group shows its values; "Xem dạng bảng" shows every number.
+ * Grouped column chart for money (VND) with one baseline. Pointing at a group,
+ * sliding a finger over the chart or the arrow keys show its values; "Xem
+ * dạng bảng" shows every number.
  */
 export function ColumnChart({
   data,
@@ -28,7 +30,10 @@ export function ColumnChart({
   /** Accessible name of the chart. */
   title: string;
 }) {
-  const [active, setActive] = useState<number | null>(null);
+  const { active, handlers } = useScrub(data.length, {
+    start: data.length - 1,
+    centered: true,
+  });
   const scale = niceScale(Math.max(...data.flatMap((d) => d.values)));
   // Label only every nth column when there are many, so labels never collide.
   const longest = Math.max(...data.map((d) => d.label.length));
@@ -36,11 +41,40 @@ export function ColumnChart({
     data.length / (longest <= 3 ? 12 : longest <= 6 ? 6 : 4),
   );
   const pct = (value: number) => `${(value / scale.max) * 100}%`;
+  const shown = active === null ? null : data[active];
+  const values =
+    shown?.values ??
+    series.map((_, i) => data.reduce((sum, d) => sum + d.values[i], 0));
+  const describe = (datum: ColumnDatum) =>
+    `${datum.label}: ${series
+      .map((s, i) => `${s.name} ${formatVND(datum.values[i])}`)
+      .join(", ")}`;
 
   return (
     <figure aria-label={title} className="space-y-3">
+      <Readout
+        label={shown?.label ?? "Tổng cộng"}
+        note={
+          !shown
+            ? "Chạm biểu đồ để xem từng cột"
+            : showDifference
+              ? `Chênh lệch ${formatVND(values[0] - values[1])}`
+              : undefined
+        }
+        items={series.map((s, i) => ({
+          name: s.name,
+          value: formatVND(values[i]),
+          mark: (
+            <span
+              aria-hidden
+              className="size-2.5 rounded-sm"
+              style={{ background: s.color }}
+            />
+          ),
+        }))}
+      />
       {series.length > 1 ? (
-        <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <ul className="hidden flex-wrap gap-4 text-xs text-muted-foreground sm:flex print:flex">
           {series.map((s) => (
             <li key={s.name} className="flex items-center gap-1.5">
               <span
@@ -55,18 +89,24 @@ export function ColumnChart({
       ) : null}
 
       <div className="flex" style={{ height }}>
-        <div aria-hidden className="relative w-14 shrink-0">
+        <div aria-hidden className="relative w-11 shrink-0 sm:w-14">
           {scale.ticks.map((tick) => (
             <span
               key={tick}
-              className="absolute right-2 translate-y-1/2 text-xs text-muted-foreground tabular-nums"
+              className="absolute right-1.5 translate-y-1/2 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums sm:right-2 sm:text-xs"
               style={{ bottom: pct(tick) }}
             >
               {formatCompactVND(tick)}
             </span>
           ))}
         </div>
-        <div className="relative flex-1">
+        <div
+          role="img"
+          tabIndex={0}
+          aria-label={`${title}. ${shown ? describe(shown) : "Dùng phím mũi tên trái, phải để xem từng cột."}`}
+          className="relative min-w-0 flex-1 cursor-default touch-pan-y rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+          {...handlers}
+        >
           {scale.ticks.map((tick) => (
             <div
               key={tick}
@@ -82,24 +122,15 @@ export function ColumnChart({
             {data.map((datum, index) => (
               <div
                 key={datum.label}
-                tabIndex={0}
-                role="img"
-                aria-label={`${datum.label}: ${series
-                  .map((s, i) => `${s.name} ${formatVND(datum.values[i])}`)
-                  .join(", ")}`}
-                onMouseEnter={() => setActive(index)}
-                onMouseLeave={() => setActive(null)}
-                onFocus={() => setActive(index)}
-                onBlur={() => setActive(null)}
                 className={cn(
-                  "relative flex h-full min-w-0 flex-1 items-end justify-center gap-px rounded-sm px-px outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-0.5 sm:px-1",
-                  active === index && "bg-muted/60",
+                  "relative flex h-full min-w-0 flex-1 items-end justify-center gap-px rounded-sm px-px sm:gap-0.5 sm:px-1",
+                  active === index && "bg-muted",
                 )}
               >
                 {datum.values.map((value, i) => (
                   <div
                     key={series[i].name}
-                    className="w-full max-w-6 rounded-t transition-[height] duration-500 motion-reduce:transition-none"
+                    className="w-full max-w-6 rounded-t-[3px] transition-[height] duration-500 motion-reduce:transition-none sm:rounded-t"
                     style={{ height: pct(value), background: series[i].color }}
                   />
                 ))}
@@ -116,22 +147,26 @@ export function ColumnChart({
           </div>
         </div>
       </div>
-      <div aria-hidden className="ml-14 flex text-xs text-muted-foreground">
+      <div
+        aria-hidden
+        className="ml-11 flex text-[10px] text-muted-foreground sm:ml-14 sm:text-xs"
+      >
         {data.map((datum, index) => (
           <span
             key={datum.label}
-            className="flex min-w-0 flex-1 justify-center whitespace-nowrap"
+            className={cn(
+              "flex min-w-0 flex-1 justify-center whitespace-nowrap",
+              // A label wider than its column would stick out at the end.
+              labelStep > 1 && "last:justify-end",
+            )}
           >
             {index % labelStep === 0 ? datum.label : ""}
           </span>
         ))}
       </div>
 
-      <details className="text-sm print:hidden">
-        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-          Xem dạng bảng
-        </summary>
-        <table className="mt-2 w-full text-xs">
+      <ChartTable>
+        <table className="w-full text-xs">
           <thead className="text-muted-foreground">
             <tr>
               <th className="py-1 text-left font-medium">Kỳ</th>
@@ -163,7 +198,7 @@ export function ColumnChart({
             ))}
           </tbody>
         </table>
-      </details>
+      </ChartTable>
     </figure>
   );
 }
@@ -182,7 +217,7 @@ function Tooltip({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-0 z-10 min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md",
+        "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md sm:block",
         alignRight ? "right-0" : "left-0",
       )}
     >

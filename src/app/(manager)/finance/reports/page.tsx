@@ -26,14 +26,15 @@ export default function ReportsPage({
   return (
     <>
       <PageHeader
+        inline
         title="Báo cáo thu chi"
         description="Tính từ các khoản thu và các khoản đã chi."
       >
-        <Suspense fallback={<Skeleton className="h-9 w-60" />}>
+        <Suspense fallback={<Skeleton className="h-11 w-32 sm:h-9 sm:w-60" />}>
           <ReportActions />
         </Suspense>
       </PageHeader>
-      <div className="space-y-4">
+      <div>
         <Suspense fallback={<ReportToolbarSkeleton />}>
           <ReportToolbar />
         </Suspense>

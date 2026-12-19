@@ -123,6 +123,7 @@ async function PendingSignUps() {
         columns={[
           {
             key: "name",
+            phone: "title",
             header: "Họ tên",
             cell: (row) => (
               <span>
@@ -216,6 +217,7 @@ async function StaffList() {
         columns={[
           {
             key: "name",
+            phone: "title",
             header: "Họ tên",
             cell: (row) => (
               <span>
@@ -237,6 +239,7 @@ async function StaffList() {
           },
           {
             key: "role",
+            phone: "value",
             header: "Vai trò",
             cell: (row) => ROLE_LABELS[row.role],
           },
@@ -248,6 +251,7 @@ async function StaffList() {
           },
           {
             key: "status",
+            phone: "meta",
             header: "Trạng thái",
             cell: (row) =>
               row.is_active ? (

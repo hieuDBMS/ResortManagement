@@ -40,10 +40,16 @@ export default function SuppliersPage() {
         columns={[
           {
             key: "name",
+            phone: "title",
             header: "Tên",
             cell: (row) => <span className="font-medium">{row.name}</span>,
           },
-          { key: "category", header: "Nhóm hàng", cell: (row) => row.category },
+          {
+            key: "category",
+            phone: "meta",
+            header: "Nhóm hàng",
+            cell: (row) => row.category,
+          },
           {
             key: "tax",
             header: "Mã số thuế",
@@ -72,6 +78,7 @@ export default function SuppliersPage() {
           },
           {
             key: "payable",
+            phone: "value",
             header: "Phải trả",
             align: "right",
             cell: (row) => formatVND(row.payable),

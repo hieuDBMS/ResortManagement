@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ChartTable } from "@/components/charts/chart-table";
 import { formatCompactVND, formatPercent, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function BarList({
           onFocus={() => setActive(index)}
           onBlur={() => setActive(null)}
           className={cn(
-            "relative grid grid-cols-[7.5rem_1fr] items-center gap-3 rounded-sm px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "relative grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-sm px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
             active === index && "bg-muted/60",
           )}
         >
@@ -63,7 +64,7 @@ export function BarList({
             </span>
           </span>
           {active === index ? (
-            <span className="pointer-events-none absolute top-full right-0 z-10 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md">
+            <span className="pointer-events-none absolute top-full right-0 z-10 hidden rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md lg:block">
               <span className="font-semibold">{datum.label}</span>
               <span className="ml-3 tabular-nums">
                 {formatVND(datum.value)}
@@ -76,11 +77,8 @@ export function BarList({
         </div>
       ))}
 
-      <details className="pt-2 text-sm">
-        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-          Xem dạng bảng
-        </summary>
-        <table className="mt-2 w-full text-xs">
+      <ChartTable>
+        <table className="w-full text-xs">
           <tbody className="tabular-nums">
             {data.map((datum) => (
               <tr key={datum.label} className="border-t">
@@ -93,7 +91,7 @@ export function BarList({
             ))}
           </tbody>
         </table>
-      </details>
+      </ChartTable>
     </figure>
   );
 }

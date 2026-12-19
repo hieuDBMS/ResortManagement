@@ -42,7 +42,7 @@ export default function BookingsPage() {
       </PageHeader>
 
       <Tabs defaultValue="all">
-        <TabsList className="flex-wrap">
+        <TabsList>
           {FILTERS.map((filter) => (
             <TabsTrigger key={filter.value} value={filter.value}>
               {filter.label}
@@ -74,17 +74,20 @@ function BookingTable({ rows }: { rows: Booking[] }) {
       columns={[
         {
           key: "code",
+          phone: "meta",
           header: "Mã",
           cell: (row) => <span className="font-mono text-xs">{row.code}</span>,
         },
         {
           key: "guest",
+          phone: "title",
           header: "Khách",
           cell: (row) => <span className="font-medium">{row.guest_name}</span>,
         },
         { key: "rooms", header: "Phòng", cell: (row) => row.rooms.join(", ") },
         {
           key: "dates",
+          phone: "meta",
           header: "Lưu trú",
           cell: (row) => (
             <span className="whitespace-nowrap">
@@ -106,6 +109,7 @@ function BookingTable({ rows }: { rows: Booking[] }) {
         { key: "channel", header: "Kênh", cell: (row) => row.channel },
         {
           key: "total",
+          phone: "value",
           header: "Tổng tiền",
           align: "right",
           cell: (row) => formatVND(row.total_amount),
@@ -125,6 +129,7 @@ function BookingTable({ rows }: { rows: Booking[] }) {
         },
         {
           key: "status",
+          phone: "meta",
           header: "Trạng thái",
           cell: (row) => <StatusBadge {...BOOKING_STATUS[row.status]} />,
         },

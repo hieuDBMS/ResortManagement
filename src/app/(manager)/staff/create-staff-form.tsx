@@ -31,15 +31,17 @@ export function CreateStaffSheet() {
           Thêm nhân viên
         </Button>
       </SheetTrigger>
-      <SheetContent className="overflow-y-auto">
-        <SheetHeader>
+      <SheetContent className="gap-0">
+        <SheetHeader className="border-b">
           <SheetTitle>Thêm nhân viên</SheetTitle>
           <SheetDescription>
             Tài khoản được kích hoạt ngay, không cần xác nhận email. Gửi email
             và mật khẩu cho nhân viên; họ có thể đổi mật khẩu sau.
           </SheetDescription>
         </SheetHeader>
-        <CreateStaffForm />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4">
+          <CreateStaffForm />
+        </div>
       </SheetContent>
     </Sheet>
   );

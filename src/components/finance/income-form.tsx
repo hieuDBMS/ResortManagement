@@ -7,6 +7,7 @@ import { saveIncome, type FormState } from "@/app/(manager)/finance/actions";
 import {
   errorProps,
   Field,
+  FormFooter,
   FormMessage,
   MoneyInput,
   NativeSelect,
@@ -100,7 +101,7 @@ export function IncomeForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4 px-4 pb-4">
+    <form onSubmit={onSubmit} className="space-y-4 px-4">
       <input type="hidden" name="id" value={defaults.id ?? ""} />
       <input type="hidden" name="request_id" value={requestId} />
 
@@ -221,17 +222,19 @@ export function IncomeForm({
         </Field>
       )}
 
-      <FormMessage ok={state.ok} message={state.message} />
-      <SlowNote pending={pending} />
-      <Button type="submit" className="w-full" disabled={pending}>
-        {pending
-          ? "Đang lưu..."
-          : defaults.id
-            ? "Lưu thay đổi"
-            : parts
-              ? `Ghi ${parts.length} khoản thu`
-              : "Ghi khoản thu"}
-      </Button>
+      <FormFooter>
+        <FormMessage ok={state.ok} message={state.message} />
+        <SlowNote pending={pending} />
+        <Button type="submit" className="w-full" disabled={pending}>
+          {pending
+            ? "Đang lưu..."
+            : defaults.id
+              ? "Lưu thay đổi"
+              : parts
+                ? `Ghi ${parts.length} khoản thu`
+                : "Ghi khoản thu"}
+        </Button>
+      </FormFooter>
     </form>
   );
 }

@@ -39,18 +39,20 @@ export function RecordSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         className={
-          wide
-            ? "w-full overflow-y-auto sm:max-w-3xl"
-            : "overflow-y-auto sm:max-w-md"
+          wide ? "gap-0 sm:w-full sm:max-w-3xl" : "gap-0 sm:w-full sm:max-w-md"
         }
       >
-        <SheetHeader>
+        <SheetHeader className="border-b">
           <SheetTitle>{title}</SheetTitle>
           {description ? (
             <SheetDescription>{description}</SheetDescription>
           ) : null}
         </SheetHeader>
-        {open ? children : null}
+        {open ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain pt-4">
+            {children}
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );

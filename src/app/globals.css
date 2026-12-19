@@ -66,6 +66,8 @@
 
 :root {
   --radius: 0.625rem;
+  /* Height of the phone's bottom bar (MobileTabBar); none from lg up. */
+  --tab-bar: calc(3.5rem + env(safe-area-inset-bottom));
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -127,13 +129,78 @@
   --success: #53c556;
 }
 
+@media (width >= 64rem) {
+  :root {
+    --tab-bar: 0px;
+  }
+}
+
+/* Strips that scroll sideways under the finger. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Dialogs and sheets slide in from their own side. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="sheet-content"][data-state="open"] {
+    animation: enter-right 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  [data-slot="dialog-content"][data-state="open"] {
+    animation: enter-up 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  [data-slot="sheet-overlay"][data-state="open"],
+  [data-slot="dialog-overlay"][data-state="open"] {
+    animation: enter-fade 180ms ease-out;
+  }
+}
+
+@keyframes enter-right {
+  from {
+    opacity: 0;
+    margin-right: -2rem;
+  }
+}
+
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    margin-bottom: -2rem;
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
 
+  html {
+    /* Phones must not enlarge text on their own when turned sideways. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
+  }
+
+  button,
+  a,
+  summary,
+  label {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

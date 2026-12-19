@@ -54,17 +54,17 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
               {group.title}
             </p>
           ) : null}
-          {group.items.map(({ title, href, icon: Icon, eager }) => {
+          {group.items.map(({ title, href, icon: Icon, preload }) => {
             const isActive = href === current;
             return (
               <NavLink
                 key={href}
                 href={href}
-                eager={eager && !isActive}
+                preload={isActive ? undefined : preload}
                 onClick={isActive ? onNavigate : undefined}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+                  "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors pointer-coarse:py-2.5",
                   isActive
                     ? "bg-primary font-medium text-primary-foreground"
                     : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",

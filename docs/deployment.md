@@ -79,6 +79,10 @@ the accounts, and checks that nothing is left. Every check must print
 To use "Chụp hóa đơn" (FR-F08) in production, set `GEMINI_API_KEY` in the
 Vercel project's environment variables (server only).
 
+"Đổi ngoại tệ" (FR-F21) needs no key. After the first deployment, open it and
+check that it names Vietcombank as the source: the bank may refuse Vercel's servers,
+and the screen then shows "Nguồn dự phòng" with a daily middle rate (ADR 0012).
+
 ### 1.3 Manual smoke test (local, against the same project)
 
 Run `npm run dev` and go through this list in a browser. Use made-up
@@ -217,7 +221,25 @@ migrations. To undo a migration, write a new one that reverses it.
 | Sign-in works but you are sent back to `/login` | The account is pending, locked or `guest`; check `public.profiles` |
 | Old Supabase values still used | `NEXT_PUBLIC_*` was changed without a redeploy |
 
-## 8. Known issues (test run of 2026-12-17)
+## 8. Running on the free plans
+
+The app is designed for Vercel Hobby and Supabase Free (NFR-12, ADR 0013). What
+the plans do not give:
+
+- **Commercial use**: Vercel's terms allow Hobby for "personal or non-commercial
+  use" only. A resort that runs its business on it should plan for Vercel Pro
+  or another host; Vercel can stop a project that breaks its terms.
+- **Backups**: Supabase Free makes none, and "Xóa" in the app is permanent. Until
+  backups are automatic, export the data regularly: the Excel report of each month,
+  or a full copy with `npx supabase db dump --linked --data-only -f backup.sql`
+  (needs Docker; keep the file private and out of Git).
+- **Rest**: a Supabase project without use for a week is paused, and has to be
+  started again from its dashboard. Think of this before closing for a season.
+
+Once a week, look at **Usage** in Vercel (Active CPU: 4 hours a month) and in
+Supabase (egress: 5 GB a month, database: 500 MB).
+
+## 9. Known issues (test run of 2026-12-17)
 
 Found by browser and API testing against a real Supabase project. Nothing
 here blocks a deploy, but check this list before you release:

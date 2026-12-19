@@ -21,7 +21,7 @@ export async function UserMenu() {
       <form action={signOut}>
         <Button type="submit" variant="outline" size="sm">
           <LogOut aria-hidden />
-          Đăng xuất
+          <span className="max-sm:sr-only">Đăng xuất</span>
         </Button>
       </form>
     </div>

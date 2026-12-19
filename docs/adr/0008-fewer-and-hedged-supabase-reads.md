@@ -1,6 +1,6 @@
 # 0008. Fewer, hedged and earlier reads from Supabase
 
-- Status: accepted
+- Status: accepted; what loads ahead is changed by [ADR 0013](0013-fit-the-free-plans.md)
 - Date: 2026-12-18
 - Builds on: [ADR 0007](0007-private-cache-and-keep-alive.md)
 

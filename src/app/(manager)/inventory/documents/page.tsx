@@ -47,6 +47,7 @@ export default function StockDocumentsPage() {
         columns={[
           {
             key: "no",
+            phone: "meta",
             header: "Số phiếu",
             cell: (row) => (
               <span className="font-mono text-xs">{row.doc_no}</span>
@@ -54,11 +55,13 @@ export default function StockDocumentsPage() {
           },
           {
             key: "date",
+            phone: "meta",
             header: "Ngày",
             cell: (row) => formatDate(row.doc_date),
           },
           {
             key: "type",
+            phone: "title",
             header: "Loại",
             cell: (row) => {
               const Icon = DOC_ICON[row.doc_type];
@@ -87,6 +90,7 @@ export default function StockDocumentsPage() {
           },
           {
             key: "value",
+            phone: "value",
             header: "Giá trị",
             align: "right",
             cell: (row) => formatVND(row.value),
@@ -94,6 +98,7 @@ export default function StockDocumentsPage() {
           { key: "by", header: "Người lập", cell: (row) => row.created_by },
           {
             key: "status",
+            phone: "meta",
             header: "Trạng thái",
             cell: (row) => <StatusBadge {...DOC_STATUS[row.status]} />,
           },

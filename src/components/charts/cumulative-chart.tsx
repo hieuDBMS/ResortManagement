@@ -1,7 +1,10 @@
 "use client";
 
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useState } from "react";
 
+import { ChartTable } from "@/components/charts/chart-table";
+import { Readout } from "@/components/charts/readout";
+import { useScrub } from "@/components/charts/use-scrub";
 import { signedScale } from "@/lib/chart";
 import { addDays } from "@/lib/finance/range";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
@@ -29,7 +32,6 @@ export function CumulativeChart({
   previous: number[] | null;
   previousLabel?: string;
 }) {
-  const [active, setActive] = useState<number | null>(null);
   const [tableOpen, setTableOpen] = useState(false);
   const count = Math.max(days, 2);
   // The other period can be a day or two longer (31 against 30 days).
@@ -47,19 +49,12 @@ export function CumulativeChart({
       .join("");
   const last = current.length - 1;
 
-  const pick = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    const ratio = (event.clientX - box.left) / box.width;
-    setActive(
-      Math.min(count - 1, Math.max(0, Math.round(ratio * (count - 1)))),
-    );
-  };
-  const move = (event: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    setActive((day) => Math.min(count - 1, Math.max(0, (day ?? last) + step)));
-  };
+  const { active, handlers } = useScrub(count, {
+    start: last,
+    centered: false,
+  });
+  /** The day being read: the one pointed at, or the latest. */
+  const read = active ?? Math.max(0, last);
 
   const rows = [
     { name: "Kỳ này", points: current, dashed: false },
@@ -73,7 +68,16 @@ export function CumulativeChart({
 
   return (
     <figure aria-label={title} className="space-y-3">
-      <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+      <Readout
+        label={`Đến ${formatDate(addDays(from, read))}`}
+        note={active === null ? "Chạm biểu đồ để xem từng ngày" : undefined}
+        items={rows.map((row) => ({
+          name: row.name,
+          value: read < row.points.length ? formatVND(row.points[read]) : "—",
+          mark: <LineKey dashed={row.dashed} />,
+        }))}
+      />
+      <ul className="hidden flex-wrap gap-4 text-xs text-muted-foreground sm:flex print:flex">
         {rows.map((row) => (
           <li key={row.name} className="flex items-center gap-1.5">
             <LineKey dashed={row.dashed} />
@@ -83,11 +87,11 @@ export function CumulativeChart({
       </ul>
 
       <div className="flex h-55">
-        <div aria-hidden className="relative w-14 shrink-0">
+        <div aria-hidden className="relative w-11 shrink-0 sm:w-14">
           {scale.ticks.map((tick) => (
             <span
               key={tick}
-              className="absolute right-2 -translate-y-1/2 text-xs text-muted-foreground tabular-nums"
+              className="absolute right-1.5 -translate-y-1/2 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums sm:right-2 sm:text-xs"
               style={{ top: `${y(tick)}%` }}
             >
               {formatCompactVND(tick)}
@@ -98,12 +102,8 @@ export function CumulativeChart({
           role="img"
           tabIndex={0}
           aria-label={`${title}: ${formatVND(current[last] ?? 0)} đến ${formatDate(addDays(from, Math.max(0, last)))}. Dùng phím mũi tên trái, phải để xem từng ngày.`}
-          className="relative flex-1 touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onPointerMove={pick}
-          onPointerDown={pick}
-          onPointerLeave={() => setActive(null)}
-          onKeyDown={move}
-          onBlur={() => setActive(null)}
+          className="relative min-w-0 flex-1 touch-pan-y rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+          {...handlers}
         >
           {scale.ticks.map((tick) => (
             <div
@@ -140,6 +140,13 @@ export function CumulativeChart({
               className="stroke-foreground"
             />
           </svg>
+          {read < current.length ? (
+            <span
+              aria-hidden
+              className="absolute size-2.5 -translate-1/2 rounded-full bg-foreground ring-2 ring-card"
+              style={{ left: `${x(read)}%`, top: `${y(current[read])}%` }}
+            />
+          ) : null}
           {active !== null ? (
             <>
               <div
@@ -148,9 +155,8 @@ export function CumulativeChart({
                 style={{ left: `${x(active)}%` }}
               />
               <div
-                aria-live="polite"
                 className={cn(
-                  "pointer-events-none absolute top-0 z-10 min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md",
+                  "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md sm:block",
                   active > count / 2 ? "-translate-x-[calc(100%+8px)]" : "ml-2",
                 )}
                 style={{ left: `${x(active)}%` }}
@@ -181,50 +187,42 @@ export function CumulativeChart({
       </div>
       <div
         aria-hidden
-        className="ml-14 flex justify-between text-xs text-muted-foreground"
+        className="ml-11 flex justify-between text-xs text-muted-foreground sm:ml-14"
       >
         {axisDays.map((day, i) => (
           <span key={i}>{formatDate(addDays(from, day)).slice(0, 5)}</span>
         ))}
       </div>
 
-      <details
-        className="text-sm print:hidden"
-        onToggle={(event) => setTableOpen(event.currentTarget.open)}
-      >
-        <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
-          Xem dạng bảng
-        </summary>
+      <ChartTable onToggle={setTableOpen}>
         {tableOpen ? (
-          <div className="mt-2 max-h-72 overflow-y-auto">
-            <table className="w-full text-xs">
-              <thead className="text-muted-foreground">
-                <tr>
-                  <th className="py-1 text-left font-medium">Đến ngày</th>
-                  {rows.map((row) => (
-                    <th key={row.name} className="py-1 text-right font-medium">
-                      {row.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="tabular-nums">
-                {current.map((value, day) => (
-                  <tr key={day} className="border-t">
-                    <td className="py-1">{formatDate(addDays(from, day))}</td>
-                    <td className="py-1 text-right">{formatVND(value)}</td>
-                    {before ? (
-                      <td className="py-1 text-right">
-                        {day < before.length ? formatVND(before[day]) : "—"}
-                      </td>
-                    ) : null}
-                  </tr>
+          <table className="w-full text-xs">
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="py-1 text-left font-medium">Đến ngày</th>
+                {rows.map((row) => (
+                  <th key={row.name} className="py-1 text-right font-medium">
+                    {row.name}
+                  </th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {current.map((value, day) => (
+                <tr key={day} className="border-t">
+                  <td className="py-1">{formatDate(addDays(from, day))}</td>
+                  <td className="py-1 text-right">{formatVND(value)}</td>
+                  {before ? (
+                    <td className="py-1 text-right">
+                      {day < before.length ? formatVND(before[day]) : "—"}
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : null}
-      </details>
+      </ChartTable>
     </figure>
   );
 }

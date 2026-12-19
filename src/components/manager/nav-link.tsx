@@ -7,37 +7,52 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { savesData } from "@/lib/connection";
 import { cn } from "@/lib/utils";
 
-const EAGER_DELAY_MS = 800;
+const DATA_DELAY_MS = 800;
+
+/** What a link loads before anybody points at it. */
+export type Preload =
+  /** The screen's static frame. */
+  | "frame"
+  /** Also its data: only for screens opened all day whose reads are small. */
+  | "data";
 
 /**
- * A link to a console screen. Every visible link loads the screen's static
- * frame ahead; pointing at (or touching, or focusing) this one also starts
- * loading its data, so most screens are ready when the click lands. Loading
- * the data of every link in the sidebar up front would cost far more queries;
- * `eager` does it for the few screens people open all day, once this screen
- * has had a moment to load its own data, unless the connection is slow or
- * the browser is saving data.
+ * A link to a console screen. Pointing at it (or touching, or focusing) starts
+ * loading the screen with its data, so most screens are ready when the click
+ * lands. Loading more than that ahead uses up the free plan's CPU time (ADR
+ * 0013), so a link does it only with `preload`. "data" waits until this screen
+ * has had a moment to load its own data, and is skipped when the connection is
+ * slow or the browser is saving data.
  */
 export function NavLink({
-  eager = false,
+  preload,
   onMouseEnter,
+  onMouseLeave,
   onTouchStart,
   onFocus,
   ...rest
-}: Omit<ComponentProps<typeof Link>, "prefetch"> & { eager?: boolean }) {
+}: Omit<ComponentProps<typeof Link>, "prefetch"> & { preload?: Preload }) {
   const [likely, setLikely] = useState(false);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (!eager || savesData()) return;
-    const timer = setTimeout(() => setLikely(true), EAGER_DELAY_MS);
+    if (preload !== "data" || savesData()) return;
+    const timer = setTimeout(() => setSettled(true), DATA_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [eager]);
+  }, [preload]);
+  const withData = likely || (preload === "data" && settled);
   return (
     <Link
       {...rest}
-      prefetch={likely ? true : "auto"}
+      prefetch={withData ? true : preload ? "auto" : false}
       onMouseEnter={(event) => {
         setLikely(true);
         onMouseEnter?.(event);
+      }}
+      // Next.js loads a link again whenever its copy is out of date: stop that
+      // for a link that was only passed over.
+      onMouseLeave={(event) => {
+        setLikely(false);
+        onMouseLeave?.(event);
       }}
       onTouchStart={(event) => {
         setLikely(true);

@@ -62,7 +62,7 @@ export default function StockPage() {
       </div>
 
       <Tabs defaultValue="all">
-        <TabsList className="flex-wrap">
+        <TabsList>
           <TabsTrigger value="all">Tất cả kho</TabsTrigger>
           {warehouses.map((wh) => (
             <TabsTrigger key={wh.id} value={wh.id}>
@@ -112,6 +112,7 @@ function StockTable({
       columns={[
         {
           key: "sku",
+          phone: "meta" as const,
           header: "Mã",
           cell: (row) => (
             <span className="font-mono text-xs">{row.item.sku}</span>
@@ -119,12 +120,19 @@ function StockTable({
         },
         {
           key: "name",
+          phone: "title" as const,
           header: "Mặt hàng",
           cell: (row) => <span className="font-medium">{row.item.name}</span>,
         },
-        { key: "category", header: "Nhóm", cell: (row) => row.item.category },
+        {
+          key: "category",
+          phone: "meta" as const,
+          header: "Nhóm",
+          cell: (row) => row.item.category,
+        },
         {
           key: "qty",
+          phone: "value" as const,
           header: "Tồn",
           align: "right",
           cell: (row) => `${formatNumber(row.qty)} ${row.item.base_unit}`,
@@ -173,6 +181,7 @@ function StockTable({
           : [
               {
                 key: "status",
+                phone: "meta" as const,
                 header: "Tình trạng",
                 cell: (row: Row) =>
                   row.isLow ? (

@@ -97,7 +97,7 @@ export function IncomesView({
           }))}
         />
         {voidCount > 0 ? (
-          <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+          <label className="flex items-center gap-2 text-sm whitespace-nowrap pointer-coarse:min-h-11 [&_input]:size-4">
             <input
               type="checkbox"
               checked={showVoid}
@@ -108,6 +108,8 @@ export function IncomesView({
         ) : null}
         {canEdit ? (
           <Button
+            // Within reach of the thumb however long the list is.
+            className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg"
             // Starts loading the form before the click.
             onMouseEnter={() => void loadIncomeEditor().catch(() => {})}
             onFocus={() => void loadIncomeEditor().catch(() => {})}
@@ -149,18 +151,27 @@ export function IncomesView({
           {
             key: "date",
             header: "Ngày",
+            phone: "meta",
             cell: (row) => (
               <span className="whitespace-nowrap">
-                <span className="block">{formatDate(row.income_date)}</span>
+                <span className="block max-md:mr-2 max-md:inline">
+                  {formatDate(row.income_date)}
+                </span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {row.number}
                 </span>
               </span>
             ),
           },
-          { key: "category", header: "Nguồn thu", cell: (row) => row.category },
+          {
+            key: "category",
+            header: "Nguồn thu",
+            phone: "meta",
+            cell: (row) => row.category,
+          },
           {
             key: "description",
+            phone: "title",
             header: "Diễn giải",
             cell: (row) => (
               <span className="flex flex-col gap-1">
@@ -177,11 +188,14 @@ export function IncomesView({
           },
           {
             key: "method",
+            phone: "meta",
             header: "Phương thức · Quỹ",
             cell: (row) => (
               <span>
-                <span className="block">{row.payment_method}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="block max-md:inline">
+                  {row.payment_method}
+                </span>
+                <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
                   {row.account}
                 </span>
               </span>
@@ -189,6 +203,7 @@ export function IncomesView({
           },
           {
             key: "amount",
+            phone: "value",
             header: "Số tiền",
             align: "right",
             cell: (row) =>
@@ -200,6 +215,7 @@ export function IncomesView({
           },
           {
             key: "actions",
+            phone: "action",
             header: "",
             align: "right",
             className: "w-10",

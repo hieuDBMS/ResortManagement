@@ -10,7 +10,7 @@ import {
   FundTilesSkeleton,
 } from "@/components/finance/report/funds";
 import { InsightsCard } from "@/components/finance/report/insights-card";
-import { KpiCard } from "@/components/finance/report/kpi-card";
+import { HeroCard, KpiCard } from "@/components/finance/report/kpi-card";
 import { MonthTable } from "@/components/finance/report/month-table";
 import {
   CardSkeleton,
@@ -31,11 +31,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
 import { daysBetween } from "@/lib/finance/range";
 import { readRange, type MonthSearchParams } from "@/lib/finance/read-period";
-import { FINANCE_SERIES, margin } from "@/lib/finance/report";
+import { FINANCE_SERIES } from "@/lib/finance/report";
 import { loadFinanceReport } from "@/lib/finance/report-data";
-import { formatPercent, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 
-const KPI_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4";
+const KPI_GRID =
+  "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 print:grid-cols-4";
+const TILE_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4";
 
 /** The finance report (FR-D05 – FR-D08) for the period in the URL. */
 export async function ReportView({
@@ -62,13 +64,12 @@ export async function ReportView({
           label: compared.label,
         }
       : null;
-  const left = margin(current);
   const perUnit = `Thu và chi theo ${r.unit}`;
   const begun = r.series.slice(0, r.begun);
   const empty = r.entries.length === 0;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 pt-4 sm:space-y-4">
       <p className="hidden text-sm print:block">
         {range.label}
         {compared ? `, so với ${compared.label}` : ""}
@@ -77,9 +78,7 @@ export async function ReportView({
       {empty ? <EmptyPeriod label={range.label} /> : null}
 
       <div className={KPI_GRID}>
-        <KpiCard
-          className="sm:col-span-2"
-          large
+        <HeroCard
           label={
             current.net === 0
               ? "Còn lại sau khi chi"
@@ -89,16 +88,12 @@ export async function ReportView({
           }
           value={current.net}
           change={change("net")}
-          as="money"
           trend={r.cumulative.current}
           color="var(--foreground)"
+          income={current.income}
+          expense={current.expense}
         >
-          <p className="mt-2 text-xs text-muted-foreground">
-            {left !== null
-              ? left >= 0
-                ? `Giữ lại ${formatPercent(left)} tổng thu. `
-                : "Tiền thu không đủ bù chi. "
-              : ""}
+          <p className="mt-3 text-xs text-muted-foreground empty:hidden">
             {r.capital > 0
               ? `Trước đầu tư tài sản: ${formatVND(current.net + r.capital)}. `
               : ""}
@@ -109,7 +104,7 @@ export async function ReportView({
               ? `Gồm ${r.later} khoản ghi sau hôm nay, không tính khi so sánh.`
               : ""}
           </p>
-        </KpiCard>
+        </HeroCard>
         <KpiCard
           label="Tổng thu"
           value={current.income}
@@ -127,7 +122,7 @@ export async function ReportView({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={TILE_GRID}>
         <StatTile
           label="Thu trung bình mỗi ngày"
           value={formatVND(Math.round(r.averageIncome))}
@@ -140,9 +135,9 @@ export async function ReportView({
 
       {!empty ? (
         <>
-          <div className="grid gap-4 xl:grid-cols-3 print:grid-cols-3">
+          <div className="grid gap-3 sm:gap-4 xl:grid-cols-3 print:grid-cols-3">
             <Card className="min-w-0 xl:col-span-2 print:col-span-2">
-              <Tabs defaultValue="series" className="gap-6">
+              <Tabs defaultValue="series" className="gap-4 sm:gap-6">
                 <CardHeader className="flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-1.5">
                     <CardTitle>Dòng tiền</CardTitle>
@@ -175,10 +170,14 @@ export async function ReportView({
                 </CardContent>
               </Tabs>
             </Card>
-            <InsightsCard insights={r.insights} />
+            {/* On a phone what stands out comes before the charts. */}
+            <InsightsCard
+              insights={r.insights}
+              className="max-xl:order-first"
+            />
           </div>
 
-          <div className="grid items-start gap-4 lg:grid-cols-2 print:grid-cols-2">
+          <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2 print:grid-cols-2">
             <BreakdownCard
               title="Tiền thu từ đâu"
               color="var(--chart-1)"
@@ -218,7 +217,7 @@ export async function ReportView({
       ) : null}
 
       {!empty ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2 print:grid-cols-2">
+        <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2 print:grid-cols-2">
           <TopCard title="Khoản thu lớn nhất" entries={r.top.income} />
           <TopCard title="Khoản chi lớn nhất" entries={r.top.expense} />
         </div>
@@ -289,13 +288,13 @@ function EmptyPeriod({ label }: { label: string }) {
 
 export function ReportSkeleton() {
   return (
-    <Loading className="space-y-4">
+    <Loading className="space-y-4 pt-4">
       <div className={KPI_GRID}>
-        <Skeleton className="h-48 rounded-xl sm:col-span-2" />
+        <Skeleton className="col-span-2 h-48 rounded-xl" />
         <Skeleton className="h-48 rounded-xl" />
         <Skeleton className="h-48 rounded-xl" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={TILE_GRID}>
         <Skeleton className="h-26" />
         <FundTilesSkeleton />
       </div>

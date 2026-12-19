@@ -6,6 +6,7 @@ import { IncomesView } from "@/components/finance/incomes-view";
 import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
+import { CardStrip } from "@/components/manager/card-strip";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
@@ -83,7 +84,7 @@ async function IncomesContent({ searchParams }: Props) {
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <CardStrip>
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Thu theo nguồn</CardTitle>
@@ -106,7 +107,7 @@ async function IncomesContent({ searchParams }: Props) {
             />
           </CardContent>
         </Card>
-      </div>
+      </CardStrip>
 
       <IncomesView
         rows={incomes.data}

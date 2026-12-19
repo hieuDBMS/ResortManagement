@@ -21,12 +21,12 @@ export function PeriodNav({ basePath }: { basePath: string }) {
   return (
     <nav aria-label="Chọn tháng" className="flex items-center gap-1">
       <Button asChild variant="outline" size="icon">
-        <NavLink eager href={href(period.prev)} aria-label="Tháng trước">
+        <NavLink href={href(period.prev)} aria-label="Tháng trước">
           <NavIcon icon={ChevronLeft} />
         </NavLink>
       </Button>
       <span
-        className="min-w-32 text-center text-sm font-medium"
+        className="min-w-32 text-center text-sm font-medium max-sm:flex-1"
         aria-live="polite"
       >
         {period.label}

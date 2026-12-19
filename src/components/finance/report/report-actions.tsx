@@ -1,25 +1,31 @@
 "use client";
 
-import { Download, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
+import { ExportDialog } from "@/components/finance/report/export-dialog";
 import { Button } from "@/components/ui/button";
+import { todayInResort } from "@/lib/finance/period";
+import { parseCompare, parseRange } from "@/lib/finance/range";
 
-/** Excel file of the period on screen, and printing (or saving as PDF). */
+/** Excel file of a period, and printing (or saving as PDF). */
 export function ReportActions() {
-  const query = useSearchParams().toString();
+  const params = Object.fromEntries(useSearchParams());
+  const today = todayInResort();
   return (
-    <div className="flex gap-2 print:hidden">
-      <Button asChild variant="outline">
-        {/* A plain link: the answer is a file, not a page to prefetch. */}
-        <a href={`/finance/reports/export${query ? `?${query}` : ""}`} download>
-          <Download aria-hidden />
-          Xuất Excel
-        </a>
-      </Button>
-      <Button variant="outline" onClick={() => window.print()}>
+    <div className="flex shrink-0 gap-2 print:hidden">
+      <ExportDialog
+        shown={parseRange(params, today)}
+        compare={parseCompare(params)}
+        today={today}
+      />
+      <Button
+        variant="outline"
+        className="max-sm:w-11 max-sm:px-0"
+        onClick={() => window.print()}
+      >
         <Printer aria-hidden />
-        In / PDF
+        <span className="max-sm:sr-only">In / PDF</span>
       </Button>
     </div>
   );

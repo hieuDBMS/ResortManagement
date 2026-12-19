@@ -1,101 +1,925 @@
-import type { Cell, Row } from "write-excel-file/node";
+import type {
+  Cell,
+  FileContent,
+  Row,
+  SheetOptions,
+} from "write-excel-file/node";
 
-import type { Matrix, MatrixRow } from "@/lib/finance/report";
-import type { FinanceEntry } from "@/lib/finance/types";
+import { EXPENSE_STATUS } from "@/lib/domain";
+import { itemAmount } from "@/lib/finance/items";
+import type { Period } from "@/lib/finance/period";
+import {
+  addDays,
+  daysBetween,
+  monthsOf,
+  type Comparison,
+  type ReportRange,
+} from "@/lib/finance/range";
+import {
+  breakdown,
+  byAccount,
+  inRange,
+  totals,
+  type BreakdownRow,
+  type MatrixRow,
+} from "@/lib/finance/report";
+import type { FinanceReport } from "@/lib/finance/report-data";
+import type {
+  AccountBalance,
+  ExpenseRow,
+  FinanceEntry,
+} from "@/lib/finance/types";
+import type { SheetChart } from "@/lib/finance/workbook-chart";
+import { formatDate, percentChange } from "@/lib/format";
 
 /**
- * The Excel file of the finance report: the table by month and every entry of
- * the period. Amounts and dates are real numbers and dates, so the
- * accountant can sum and filter them.
+ * The Excel file of the finance report (FR-D08). Amounts and dates are real
+ * numbers and dates, so the accountant can sum and filter them. Totals are
+ * values, not formulas: the preview of a phone shows a formula as empty.
  */
 
-type DataSheet = {
+export type ReportSheet = SheetOptions<FileContent> & {
   sheet: string;
   data: Row[];
   columns: Array<{ width: number }>;
-  stickyRowsCount?: number;
+  chart?: SheetChart;
 };
 
-const MONEY = "#,##0";
-const bold = { fontWeight: "bold" } as const;
+export type WorkbookInput = {
+  range: ReportRange;
+  comparison: Comparison;
+  today: string;
+  report: Pick<
+    FinanceReport,
+    | "entries"
+    | "sides"
+    | "lastDay"
+    | "current"
+    | "capital"
+    | "compared"
+    | "later"
+    | "averageIncome"
+    | "unit"
+    | "series"
+    | "begun"
+    | "insights"
+    | "incomeBy"
+    | "expenseBy"
+    | "matrix"
+  >;
+  /** Every expense dated in the period, paid or not. */
+  expenses: ExpenseRow[];
+  balances: AccountBalance[];
+};
 
-const text = (value: string): Cell => ({ value, type: String });
-const head = (value: string): Cell => ({ ...bold, value, type: String });
-const amount = (value: number, strong = false): Cell => ({
-  ...(strong ? bold : {}),
+type Style = {
+  fontWeight?: "bold";
+  backgroundColor?: string;
+  textColor?: string;
+  fontSize?: number;
+  align?: "left" | "center" | "right";
+  wrap?: boolean;
+  alignVertical?: "top" | "center" | "bottom";
+  columnSpan?: number;
+  bottomBorderStyle?: "thin";
+  bottomBorderColor?: string;
+};
+
+const INCOME = "#2A78D6";
+const EXPENSE = "#EB6834";
+const INK = "#1F2937";
+const GRAY = "#6B7280";
+
+const MONEY = '#,##0;[Red]-#,##0;"–"';
+const CHANGE = '+#,##0;-#,##0;"–"';
+const PERCENT = "0.0%";
+const CHANGE_PERCENT = "+0.0%;-0.0%;0.0%";
+
+const HEAD: Style = {
+  fontWeight: "bold",
+  backgroundColor: INK,
+  textColor: "#FFFFFF",
+  wrap: true,
+  alignVertical: "center",
+};
+const LINE: Style = {
+  bottomBorderStyle: "thin",
+  bottomBorderColor: "#E5E7EB",
+};
+const TOTAL: Style = { fontWeight: "bold", backgroundColor: "#F3F4F6" };
+const INCOME_GROUP: Style = {
+  fontWeight: "bold",
+  backgroundColor: "#DCE9F9",
+};
+const EXPENSE_GROUP: Style = {
+  fontWeight: "bold",
+  backgroundColor: "#FCE4DA",
+};
+
+// Characters XML does not allow would make Excel refuse the whole file.
+const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
+/** Always text, so that "=1+1" in a description is never run as a formula. */
+const text = (value: string | null | undefined, style: Style = {}): Cell => ({
+  ...style,
+  value: (value ?? "").replace(NOT_XML, ""),
+  type: String,
+});
+const number = (value: number, format: string, style: Style = {}): Cell => ({
+  align: "right",
+  ...style,
   value,
   type: Number,
-  format: MONEY,
+  format,
 });
+const money = (value: number, style?: Style) => number(value, MONEY, style);
+const day = (value: string, style: Style = {}): Cell => ({
+  align: "left",
+  ...style,
+  value: new Date(`${value}T00:00:00Z`),
+  type: Date,
+  format: "dd/mm/yyyy",
+});
+const ratio = (value: number | null, format = PERCENT, style?: Style) =>
+  value === null
+    ? text("–", { align: "right", ...style })
+    : number(value, format, style);
 
-function matrixSheet(label: string, matrix: Matrix): DataSheet {
-  const line = (row: MatrixRow, strong = false): Row => [
-    strong ? head(row.label) : text(row.label),
-    ...row.values.map((value) => amount(value, strong)),
-    amount(row.total, true),
+/** The change in percent; without a base there is none, only something new. */
+const changeRatio = (current: number, previous: number, style?: Style) =>
+  previous === 0 && current !== 0
+    ? text("Mới", { align: "right", ...style })
+    : ratio(percentChange(current, previous), CHANGE_PERCENT, style);
+
+/** One cell across `count` columns. */
+const across = (cell: Cell, count: number): Row => [
+  { ...(cell as object), columnSpan: count } as Cell,
+  ...Array.from({ length: count - 1 }, () => null),
+];
+
+const heading = (title: string, note: string): Row[] => [
+  [text(title, { fontWeight: "bold", fontSize: 14, textColor: INK })],
+  [text(note, { textColor: GRAY })],
+];
+
+/** "!" for names that end in numbers: the columns of amounts sit right. */
+const headRow = (names: string[]): Row =>
+  names.map((name) =>
+    name.startsWith("!")
+      ? text(name.slice(1), { ...HEAD, align: "right" })
+      : text(name, HEAD),
+  );
+
+const widths = (...list: number[]) => list.map((width) => ({ width }));
+const sumOf = (rows: Array<{ amount: number }>) =>
+  rows.reduce((sum, row) => sum + row.amount, 0);
+
+type Bars = NonNullable<ReportSheet["conditionalFormatting"]>;
+const bars = (column: number, from: number, to: number, color: string): Bars =>
+  to > from
+    ? [
+        {
+          cellRange: { from: { row: from, column }, to: { row: to, column } },
+          dataBar: { color },
+        },
+      ]
+    : [];
+
+/** Every sheet of the file, most important first. */
+export function reportSheets(input: WorkbookInput): ReportSheet[] {
+  const { range, report, expenses } = input;
+  const bought = new Map(expenses.map((row) => [row.id, row]));
+  const incomes = report.entries.filter((e) => e.kind === "income");
+  const paid = report.entries.filter((e) => e.kind === "expense");
+  const unpaid = expenses
+    .filter(
+      (row) =>
+        !row.void_reason &&
+        ["draft", "pending_approval", "approved"].includes(row.status),
+    )
+    .sort((a, b) => a.expense_date.localeCompare(b.expense_date));
+  const items = itemsSheet(paid, bought);
+  const months = monthsOf(range);
+
+  const sheets = [
+    overviewSheet(input),
+    matrixSheet(input),
+    daySheet(input),
+    analysisSheet(input, "income", bought),
+    analysisSheet(input, "expense", bought),
+    incomeSheet(range.label, incomes),
+    expenseSheet(range.label, paid, bought),
+    ...(items ? [items] : []),
+    ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
+    ...(months.length > 1
+      ? months.flatMap((month) => {
+          const rows = inRange(report.entries, month.from, month.to);
+          return rows.length > 0 ? [monthSheet(month, rows, bought)] : [];
+        })
+      : []),
   ];
-  const { totals } = matrix;
+  return sheets.map((sheet) => ({ ...sheet, data: sheet.data.map(spaced) }));
+}
+
+/** Text right after a number would touch it: the one ends where the other starts. */
+const spaced = (row: Row): Row =>
+  row.map((cell, i) => {
+    const before = row[i - 1] as Style | null | undefined;
+    const style = cell as Style | null;
+    return style && before?.align === "right" && style.align !== "right"
+      ? ({ ...style, align: "left", indent: 1 } as Cell)
+      : cell;
+  });
+
+/** Rows left free for the chart, a little more than its height. */
+const CHART_ROWS = 19;
+
+function overviewSheet({
+  range,
+  comparison,
+  today,
+  report: r,
+  balances,
+}: WorkbookInput): ReportSheet {
+  const { current, compared } = r;
+  const hasPrevious =
+    compared && (compared.previous.income > 0 || compared.previous.expense > 0);
+  const figure = (
+    label: string,
+    key: "income" | "expense" | "net",
+    style: Style = LINE,
+  ): Row => [
+    text(label, style),
+    money(current[key], style),
+    ...(compared && hasPrevious
+      ? [
+          money(compared.previous[key], style),
+          number(compared.current[key] - compared.previous[key], CHANGE, style),
+          changeRatio(compared.current[key], compared.previous[key], style),
+        ]
+      : [text("", style), text("", style), text("", style)]),
+  ];
+  const only = (label: string, cell: Cell): Row => [
+    text(label, LINE),
+    cell,
+    ...["", "", ""].map((value) => text(value, LINE)),
+  ];
+  const left = (net: number, income: number) =>
+    income > 0 ? net / income : null;
+  const open = balances.filter((a) => a.is_active || a.balance !== 0);
+
+  const data: Row[] = [
+    ...heading(
+      `Báo cáo thu chi ${range.label}`,
+      `Từ ${formatDate(range.from)} đến ${formatDate(range.to)}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
+    ),
+    [],
+    headRow([
+      "Chỉ tiêu",
+      "!Kỳ này",
+      hasPrevious ? `!${sentence(compared.label)}` : "!",
+      hasPrevious ? "!Tăng / giảm" : "!",
+      hasPrevious ? "!%" : "!",
+    ]),
+    figure("Tổng thu", "income"),
+    figure("Tổng chi", "expense"),
+    figure("Còn lại (thu − chi)", "net", TOTAL),
+    [
+      text("Tỷ lệ còn lại / tổng thu", LINE),
+      ratio(left(current.net, current.income), PERCENT, LINE),
+      hasPrevious
+        ? ratio(
+            left(compared.previous.net, compared.previous.income),
+            PERCENT,
+            LINE,
+          )
+        : text("", LINE),
+      text("", LINE),
+      text("", LINE),
+    ],
+    ...(r.capital > 0
+      ? [
+          only(
+            "Còn lại trước đầu tư tài sản",
+            money(current.net + r.capital, LINE),
+          ),
+        ]
+      : []),
+    only("Thu trung bình mỗi ngày", money(Math.round(r.averageIncome), LINE)),
+    only("Số khoản thu chi", number(r.entries.length, "#,##0", LINE)),
+  ];
+  const note = (value: string) =>
+    data.push(across(text(value, { textColor: GRAY, wrap: true }), 5));
+  if (comparison && hasPrevious) {
+    note(
+      `So sánh cùng số ngày: ${formatDate(comparison.from)} – ${formatDate(comparison.to)}.`,
+    );
+  } else if (compared) {
+    note(`Chưa có số liệu ${compared.label} để so sánh.`);
+  }
+  if (r.later > 0) {
+    note(
+      `Kỳ này gồm ${r.later} khoản ghi sau hôm nay; các khoản đó không tính khi so sánh.`,
+    );
+  }
+
+  data.push([], across(text("Điểm cần chú ý", HEAD), 5));
+  for (const insight of r.insights) {
+    data.push(across(text(`${insight.title}. ${insight.detail}`, LINE), 5));
+  }
+
+  // Nothing recorded: an empty chart and a list of zeros say nothing.
+  const series = r.entries.length > 0 ? r.series.slice(0, r.begun) : [];
+  const chartAt = data.length + 2;
+  if (series.length > 1) {
+    data.push(...Array.from({ length: CHART_ROWS }, () => []));
+  }
+
+  data.push(
+    [],
+    headRow([
+      "Số dư quỹ hiện tại",
+      "!Số dư",
+      "!Thu trong kỳ",
+      "!Chi trong kỳ",
+      "!",
+    ]),
+  );
+  const moved = byAccount(r.entries);
+  for (const account of open) {
+    const row = moved.get(account.id);
+    data.push([
+      text(account.name, LINE),
+      money(account.balance, LINE),
+      money(row?.in ?? 0, LINE),
+      money(row?.out ?? 0, LINE),
+      text("", LINE),
+    ]);
+  }
+  data.push([
+    text("Tổng các quỹ", TOTAL),
+    money(
+      open.reduce((sum, a) => sum + a.balance, 0),
+      TOTAL,
+    ),
+    money(current.income, TOTAL),
+    money(current.expense, TOTAL),
+    text("", TOTAL),
+  ]);
+
+  if (series.length > 0) {
+    data.push(
+      [],
+      headRow([`Thu chi theo ${r.unit}`, "!Thu", "!Chi", "!Chênh lệch", "!"]),
+    );
+  }
+  const first = data.length + 1;
+  for (const { label, values } of series) {
+    data.push([
+      text(label, LINE),
+      money(values[0], LINE),
+      money(values[1], LINE),
+      money(values[0] - values[1], LINE),
+      text("", LINE),
+    ]);
+  }
+
+  return {
+    sheet: "Tổng quan",
+    data,
+    columns: widths(34, 20, 22, 20, 12),
+    showGridLines: false,
+    ...(series.length > 1
+      ? {
+          chart: {
+            title: `Thu và chi theo ${r.unit}`,
+            anchor: { row: chartAt, column: 1 },
+            width: 780,
+            height: 310,
+            rows: { from: first, to: first + series.length - 1 },
+            labels: { column: "A", values: series.map((d) => d.label) },
+            series: [
+              {
+                name: "Thu",
+                color: INCOME.slice(1),
+                column: "B",
+                values: series.map((d) => d.values[0]),
+              },
+              {
+                name: "Chi",
+                color: EXPENSE.slice(1),
+                column: "C",
+                values: series.map((d) => d.values[1]),
+              },
+            ],
+          },
+        }
+      : {}),
+  };
+}
+
+const sentence = (value: string) =>
+  value.charAt(0).toUpperCase() + value.slice(1);
+
+function matrixSheet({ range, report }: WorkbookInput): ReportSheet {
+  const { matrix } = report;
+  const { months } = matrix;
+  const line = (row: MatrixRow, style: Style = LINE): Row => [
+    text(row.label, style),
+    ...row.values.map((value) => money(value, style)),
+    money(row.total, { ...style, fontWeight: "bold" }),
+  ];
+  const group = (label: string, style: Style): Row =>
+    [label, ...months, ""].map((value, i) => text(i ? "" : value, style));
+  const left = (net: number, income: number) =>
+    ratio(income > 0 ? net / income : null, PERCENT, LINE);
+  const { income, expense, net } = matrix.totals;
   return {
     sheet: "Theo tháng",
     data: [
-      [head(`Báo cáo thu chi: ${label}`)],
-      [text("Đơn vị: đồng")],
-      [head("Khoản mục"), ...matrix.months.map(head), head("Tổng")],
+      ...heading(
+        "Thu chi theo tháng",
+        range.kind === "month"
+          ? `${months.length} tháng, đến ${range.label.toLowerCase()}. Đơn vị: đồng.`
+          : `${range.label}. Đơn vị: đồng.`,
+      ),
+      headRow(["Khoản mục", ...months.map((month) => `!${month}`), "!Tổng"]),
+      group("Thu", INCOME_GROUP),
       ...matrix.income.map((row) => line(row)),
-      line(totals.income, true),
+      line(income, TOTAL),
+      group("Chi", EXPENSE_GROUP),
       ...matrix.expense.map((row) => line(row)),
-      line(totals.expense, true),
+      line(expense, TOTAL),
       ...(matrix.beforeCapital ? [line(matrix.beforeCapital)] : []),
-      line(totals.net, true),
-    ],
-    columns: [
-      { width: 34 },
-      ...matrix.months.map(() => ({ width: 16 })),
-      { width: 18 },
-    ],
-  };
-}
-
-function entriesSheet(entries: FinanceEntry[]): DataSheet {
-  return {
-    sheet: "Chi tiết",
-    data: [
+      line(net, TOTAL),
       [
-        "Ngày",
-        "Số chứng từ",
-        "Loại",
-        "Hạng mục",
-        "Bộ phận",
-        "Phương thức",
-        "Tài khoản",
-        "Mô tả",
-        "Số tiền",
-      ].map(head),
-      ...entries.map((e): Row => [
-        {
-          value: new Date(`${e.entry_date}T00:00:00Z`),
-          type: Date,
-          format: "dd/mm/yyyy",
-        },
-        text(e.number),
-        text(e.kind === "income" ? "Thu" : "Chi"),
-        text(e.category),
-        text(e.department ?? ""),
-        text(e.payment_method ?? ""),
-        text(e.account),
-        text(e.description),
-        amount(e.amount),
-      ]),
+        text("Tỷ lệ còn lại / tổng thu", LINE),
+        ...net.values.map((value, i) => left(value, income.values[i])),
+        left(net.total, income.total),
+      ],
     ],
-    columns: [12, 16, 8, 24, 16, 16, 24, 60, 16].map((width) => ({ width })),
-    stickyRowsCount: 1,
+    columns: widths(34, ...months.map(() => 16), 18),
+    stickyRowsCount: 3,
+    stickyColumnsCount: 1,
+    orientation: "landscape",
+    showGridLines: false,
   };
 }
 
-export function reportSheets(
+const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+function daySheet({ range, report }: WorkbookInput): ReportSheet {
+  const { entries } = report;
+  const last = [report.lastDay, entries.at(-1)?.entry_date ?? ""].sort()[1];
+  const perDay = new Map<string, FinanceEntry[]>();
+  for (const entry of entries) {
+    const rows = perDay.get(entry.entry_date);
+    if (rows) rows.push(entry);
+    else perDay.set(entry.entry_date, [entry]);
+  }
+
+  const data: Row[] = [
+    ...heading("Thu chi theo ngày", `${range.label}. Đơn vị: đồng.`),
+    headRow([
+      "Ngày",
+      "Thứ",
+      "!Số khoản",
+      "!Thu",
+      "!Chi",
+      "!Chênh lệch",
+      "!Lũy kế",
+    ]),
+  ];
+  const formatting: Bars = [];
+  let sum = 0;
+  for (const month of monthsOf({ from: range.from, to: last })) {
+    const from = month.from < range.from ? range.from : month.from;
+    const to = month.to > last ? last : month.to;
+    const first = data.length + 1;
+    for (let i = 0; i < daysBetween(from, to); i++) {
+      const date = addDays(from, i);
+      const rows = perDay.get(date) ?? [];
+      const t = totals(rows);
+      sum += t.net;
+      data.push([
+        day(date, LINE),
+        text(WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()], LINE),
+        number(rows.length, '0;-0;"–"', LINE),
+        money(t.income, LINE),
+        money(t.expense, LINE),
+        money(t.net, LINE),
+        money(sum, LINE),
+      ]);
+    }
+    formatting.push(
+      ...bars(4, first, data.length, "#9DC3F0"),
+      ...bars(5, first, data.length, "#F5B79E"),
+    );
+    const rows = inRange(entries, from, to);
+    const t = totals(rows);
+    data.push([
+      ...across(text(`Cộng ${month.label.toLowerCase()}`, TOTAL), 2),
+      number(rows.length, "#,##0", TOTAL),
+      money(t.income, TOTAL),
+      money(t.expense, TOTAL),
+      money(t.net, TOTAL),
+      money(sum, TOTAL),
+    ]);
+  }
+  return {
+    sheet: "Theo ngày",
+    data,
+    columns: widths(13, 7, 11, 18, 18, 18, 18),
+    stickyRowsCount: 3,
+    showGridLines: false,
+    // The library refuses an empty list.
+    ...(formatting.length > 0 ? { conditionalFormatting: formatting } : {}),
+  };
+}
+
+function analysisSheet(
+  { range, report }: WorkbookInput,
+  kind: "income" | "expense",
+  bought: Map<string, ExpenseRow>,
+): ReportSheet {
+  const { entries, sides, compared, incomeBy, expenseBy } = report;
+  const by = (label: (e: FinanceEntry) => string | null) =>
+    breakdown(entries, kind, label, sides);
+  const sections: Array<[string, BreakdownRow[]]> =
+    kind === "income"
+      ? [
+          ["Nguồn thu", incomeBy.category],
+          ["Phương thức", incomeBy.method],
+          ["Vào quỹ", by((e) => e.account)],
+        ]
+      : [
+          ["Hạng mục", expenseBy.category],
+          ["Bộ phận", expenseBy.department],
+          [
+            "Nhà cung cấp",
+            // The other period is read without its suppliers: no comparison.
+            breakdown(
+              entries,
+              kind,
+              (e) => bought.get(e.id)?.supplier_name || "Không ghi",
+              null,
+            ),
+          ],
+          ["Phương thức", by((e) => e.payment_method || "Không ghi")],
+          ["Chi từ quỹ", by((e) => e.account)],
+        ];
+
+  const data: Row[] = heading(
+    kind === "income" ? "Tiền thu từ đâu" : "Tiền chi vào đâu",
+    `${range.label}. Đơn vị: đồng.${compared ? ` So với ${compared.label}, cùng số ngày.` : ""}`,
+  );
+  const formatting: Bars = [];
+  for (const [name, rows] of sections) {
+    const compare = rows.some((row) => row.change);
+    data.push(
+      [],
+      headRow([
+        name,
+        "!Số khoản",
+        "!Số tiền",
+        "!Tỷ trọng",
+        "!Trung bình / khoản",
+        compare ? "!Kỳ so sánh" : "!",
+        compare ? "!Tăng / giảm" : "!",
+        compare ? "!%" : "!",
+      ]),
+    );
+    const first = data.length + 1;
+    for (const row of rows) {
+      data.push([
+        text(row.label, LINE),
+        number(row.count, '#,##0;-#,##0;"–"', LINE),
+        money(row.value, LINE),
+        number(row.share, PERCENT, LINE),
+        money(row.count ? Math.round(row.value / row.count) : 0, LINE),
+        ...(row.change
+          ? [
+              money(row.change.previous, LINE),
+              number(row.change.current - row.change.previous, CHANGE, LINE),
+              changeRatio(row.change.current, row.change.previous, LINE),
+            ]
+          : [text("", LINE), text("", LINE), text("", LINE)]),
+      ]);
+    }
+    formatting.push(
+      ...bars(4, first, data.length, kind === "income" ? "#9DC3F0" : "#F5B79E"),
+    );
+    const value = rows.reduce((sum, row) => sum + row.value, 0);
+    const count = rows.reduce((sum, row) => sum + row.count, 0);
+    const side = (key: "current" | "previous") =>
+      rows.reduce((sum, row) => sum + (row.change?.[key] ?? 0), 0);
+    data.push([
+      text("Tổng cộng", TOTAL),
+      number(count, '#,##0;-#,##0;"–"', TOTAL),
+      money(value, TOTAL),
+      number(value > 0 ? 1 : 0, PERCENT, TOTAL),
+      money(count ? Math.round(value / count) : 0, TOTAL),
+      ...(compare
+        ? [
+            money(side("previous"), TOTAL),
+            number(side("current") - side("previous"), CHANGE, TOTAL),
+            changeRatio(side("current"), side("previous"), TOTAL),
+          ]
+        : [text("", TOTAL), text("", TOTAL), text("", TOTAL)]),
+    ]);
+  }
+  return {
+    sheet: kind === "income" ? "Phân tích thu" : "Phân tích chi",
+    data,
+    columns: widths(34, 11, 18, 12, 20, 18, 18, 11),
+    stickyColumnsCount: 1,
+    orientation: "landscape",
+    showGridLines: false,
+    // The library refuses an empty list.
+    ...(formatting.length > 0 ? { conditionalFormatting: formatting } : {}),
+  };
+}
+
+/**
+ * A list that can be filtered. The total stands above it: below, sorting
+ * would mix it with the rows.
+ */
+function listSheet(
+  sheet: string,
+  title: string,
+  columns: Array<[name: string, width: number]>,
+  /** Column of the amount, counted from 1. */
+  amountColumn: number,
+  total: number,
+  rows: Row[],
+): ReportSheet {
+  return {
+    sheet,
+    data: [
+      ...heading(title, `${rows.length} dòng. Đơn vị: đồng.`),
+      columns.map((_, i) =>
+        i === 0
+          ? text("Tổng cộng", TOTAL)
+          : i === amountColumn - 1
+            ? money(total, TOTAL)
+            : text("", TOTAL),
+      ),
+      headRow(columns.map(([name]) => name)),
+      ...rows,
+    ],
+    columns: columns.map(([, width]) => ({ width })),
+    stickyRowsCount: 4,
+    orientation: "landscape",
+    autoFilter: {
+      from: { row: 4, column: 1 },
+      to: { row: 4 + Math.max(rows.length, 1), column: columns.length },
+    },
+  };
+}
+
+const incomeSheet = (label: string, entries: FinanceEntry[]) =>
+  listSheet(
+    "Khoản thu",
+    `Khoản thu ${label}`,
+    [
+      ["Ngày", 13],
+      ["Số phiếu", 16],
+      ["Nội dung", 52],
+      ["Nguồn thu", 24],
+      ["!Số tiền", 18],
+      ["Phương thức", 18],
+      ["Vào quỹ", 26],
+    ],
+    5,
+    sumOf(entries),
+    entries.map((e) => [
+      day(e.entry_date),
+      text(e.number),
+      text(e.description),
+      text(e.category),
+      money(e.amount),
+      text(e.payment_method),
+      text(e.account),
+    ]),
+  );
+
+const expenseSheet = (
   label: string,
-  matrix: Matrix,
   entries: FinanceEntry[],
-): DataSheet[] {
-  return [matrixSheet(label, matrix), entriesSheet(entries)];
+  bought: Map<string, ExpenseRow>,
+) =>
+  listSheet(
+    "Khoản chi",
+    `Khoản chi ${label}`,
+    [
+      ["Ngày", 13],
+      ["Số phiếu", 16],
+      ["Nội dung", 52],
+      ["Hạng mục", 24],
+      ["!Số tiền", 18],
+      ["Bộ phận", 18],
+      ["Nhà cung cấp", 26],
+      ["Phương thức", 18],
+      ["Chi từ quỹ", 26],
+      ["!Số món", 10],
+      ["Người ghi", 22],
+    ],
+    5,
+    sumOf(entries),
+    entries.map((e) => {
+      const row = bought.get(e.id);
+      return [
+        day(e.entry_date),
+        text(e.number),
+        text(e.description),
+        text(e.category),
+        money(e.amount),
+        text(e.department),
+        text(row?.supplier_name),
+        text(e.payment_method),
+        text(e.account),
+        number(row?.items.length ?? 0, '0;-0;"–"'),
+        text(row?.created_by_name),
+      ];
+    }),
+  );
+
+/** Every item bought, with its price; null when no expense lists any. */
+function itemsSheet(
+  entries: FinanceEntry[],
+  bought: Map<string, ExpenseRow>,
+): ReportSheet | null {
+  const lines = entries.flatMap((entry) =>
+    (bought.get(entry.id)?.items ?? []).map((item) => ({
+      entry,
+      item,
+      amount: itemAmount(item),
+      supplier: bought.get(entry.id)?.supplier_name,
+    })),
+  );
+  if (lines.length === 0) return null;
+  return listSheet(
+    "Chi tiết món",
+    "Từng món đã mua",
+    [
+      ["Ngày", 13],
+      ["Số phiếu", 16],
+      ["Tên món", 40],
+      ["!Số lượng", 12],
+      ["Đơn vị", 10],
+      ["!Đơn giá", 16],
+      ["!Thành tiền", 18],
+      ["Nhà cung cấp", 26],
+      ["Hạng mục", 24],
+      ["Nội dung phiếu", 44],
+    ],
+    7,
+    sumOf(lines),
+    lines.map(({ entry, item, amount, supplier }) => [
+      day(entry.entry_date),
+      text(entry.number),
+      text(item.name),
+      number(
+        item.quantity,
+        Number.isInteger(item.quantity) ? "#,##0" : "#,##0.##",
+      ),
+      text(item.unit),
+      money(item.unit_price),
+      money(amount),
+      text(supplier),
+      text(entry.category),
+      text(entry.description),
+    ]),
+  );
+}
+
+const unpaidSheet = (label: string, rows: ExpenseRow[]) =>
+  listSheet(
+    "Chưa chi",
+    `Khoản chưa chi ${label} (không tính vào tổng chi)`,
+    [
+      ["Ngày", 13],
+      ["Số phiếu", 16],
+      ["Nội dung", 52],
+      ["Hạng mục", 24],
+      ["!Số tiền", 18],
+      ["Bộ phận", 18],
+      ["Nhà cung cấp", 26],
+      ["Trạng thái", 14],
+    ],
+    5,
+    sumOf(rows),
+    rows.map((row) => [
+      day(row.expense_date),
+      text(row.number),
+      text(row.description),
+      text(row.category),
+      money(row.amount),
+      text(row.department),
+      text(row.supplier_name),
+      text(EXPENSE_STATUS[row.status].label),
+    ]),
+  );
+
+/** One month on its own: what came in, what went out, and every entry. */
+function monthSheet(
+  month: Period,
+  entries: FinanceEntry[],
+  bought: Map<string, ExpenseRow>,
+): ReportSheet {
+  const t = totals(entries);
+  const group = (kind: "income" | "expense", name: string, style: Style) => {
+    const rows = breakdown(entries, kind, (e) => e.category, null);
+    const place = (value: Cell, share: Cell, rest: Style): Row =>
+      kind === "income"
+        ? [value, text("", rest), share]
+        : [text("", rest), value, share];
+    return [
+      [
+        ...across(text(name, style), 3),
+        number(
+          rows.reduce((sum, row) => sum + row.count, 0),
+          "#,##0",
+          style,
+        ),
+        ...place(money(t[kind], style), text("", style), style),
+      ],
+      ...rows.map((row): Row => [
+        ...across(text(`   ${row.label}`, LINE), 3),
+        number(row.count, "#,##0", LINE),
+        ...place(
+          money(row.value, LINE),
+          number(row.share, PERCENT, LINE),
+          LINE,
+        ),
+      ]),
+    ];
+  };
+
+  const data: Row[] = [
+    ...heading(
+      `Thu chi ${month.label.toLowerCase()}`,
+      `${entries.length} khoản. Đơn vị: đồng.`,
+    ),
+    [],
+    [
+      ...across(text("Khoản mục", HEAD), 3),
+      ...headRow(["!Số khoản", "!Thu", "!Chi", "!Tỷ trọng"]),
+    ],
+    ...group("income", "Tổng thu", INCOME_GROUP),
+    ...group("expense", "Tổng chi", EXPENSE_GROUP),
+    [
+      ...across(text("Còn lại (thu − chi)", TOTAL), 3),
+      number(entries.length, "#,##0", TOTAL),
+      ...across(money(t.net, TOTAL), 2),
+      ratio(t.income > 0 ? t.net / t.income : null, PERCENT, TOTAL),
+    ],
+    [],
+    headRow([
+      "Ngày",
+      "Số phiếu",
+      "Nội dung",
+      "Khoản mục",
+      "!Thu",
+      "!Chi",
+      "!Lũy kế",
+      "Phương thức",
+      "Quỹ",
+      "Bộ phận",
+      "Nhà cung cấp",
+    ]),
+  ];
+  let sum = 0;
+  for (const e of entries) {
+    const income = e.kind === "income";
+    sum += income ? e.amount : -e.amount;
+    data.push([
+      day(e.entry_date, LINE),
+      text(e.number, LINE),
+      text(e.description, LINE),
+      text(e.category, LINE),
+      income ? money(e.amount, LINE) : text("", LINE),
+      income ? text("", LINE) : money(e.amount, LINE),
+      money(sum, LINE),
+      text(e.payment_method, LINE),
+      text(e.account, LINE),
+      text(e.department, LINE),
+      text(bought.get(e.id)?.supplier_name, LINE),
+    ]);
+  }
+  data.push([
+    ...across(text("Tổng cộng", TOTAL), 4),
+    money(t.income, TOTAL),
+    money(t.expense, TOTAL),
+    money(t.net, TOTAL),
+    ...Array.from({ length: 4 }, () => text("", TOTAL)),
+  ]);
+  return {
+    // A sheet name may not contain a slash.
+    sheet: `${month.short}-${month.key.slice(0, 4)}`,
+    data,
+    columns: widths(13, 16, 46, 24, 18, 18, 18, 18, 26, 18, 26),
+    orientation: "landscape",
+    showGridLines: false,
+  };
 }

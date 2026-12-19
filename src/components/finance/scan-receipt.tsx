@@ -23,11 +23,11 @@ const ITEM_STATUS: Record<ScanItem["status"], Labelled> = {
   skipped: { label: "Bỏ qua", tone: "neutral" },
 };
 
-/** "2/3 · HĐ 170008" for a receipt that shares its photo with others. */
+/** "2/3 trong ảnh · HĐ 170008" for a receipt that shares its photo with others. */
 function partLabel({ part, result }: ScanItem): string {
   if (!part) return "";
   const number = result?.document_number;
-  return ` (${part.index + 1}/${part.count}${number ? ` · HĐ ${number}` : ""})`;
+  return `${part.index + 1}/${part.count} trong ảnh${number ? ` · HĐ ${number}` : ""}`;
 }
 
 /**
@@ -65,17 +65,21 @@ export function ScanReceipt({
       className="mx-4 space-y-3 rounded-md border border-dashed p-3"
     >
       <div className="flex items-start gap-2">
-        <ScanText aria-hidden className="mt-0.5 size-4 text-muted-foreground" />
+        <ScanText
+          aria-hidden
+          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        />
         <p className="text-sm text-muted-foreground">
           Chụp hoặc tải ảnh / PDF hóa đơn để tự điền các ô bên dưới. Có thể chọn
           nhiều ảnh cùng lúc (tối đa {MAX_BATCH}); một ảnh có nhiều hóa đơn sẽ
           được tách ra từng hóa đơn. Kiểm tra lại trước khi lưu.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:flex">
         <Button
           type="button"
           variant="outline"
+          className="max-sm:gap-1.5 max-sm:px-2"
           size="sm"
           disabled={busy}
           onClick={() => cameraRef.current?.click()}
@@ -86,6 +90,7 @@ export function ScanReceipt({
         <Button
           type="button"
           variant="outline"
+          className="max-sm:gap-1.5 max-sm:px-2"
           size="sm"
           disabled={busy}
           onClick={() => fileRef.current?.click()}
@@ -116,33 +121,37 @@ export function ScanReceipt({
       {batch ? (
         <ol
           aria-label="Các hóa đơn đã chọn"
-          className="max-h-48 divide-y overflow-y-auto rounded-md border text-sm"
+          className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm"
         >
           {items.map((item, index) => (
             <li
               key={item.id}
               aria-current={item.id === shown?.id ? "step" : undefined}
               className={cn(
-                "flex items-center gap-2 px-2 py-1.5",
+                "flex items-center gap-3 px-3 py-2",
                 item.id === shown?.id && "bg-muted font-medium",
               )}
             >
-              <span className="flex min-w-0 flex-1">
-                <span className="truncate">
+              {/* Two lines on each side: on a phone there is no room for the
+                  name, the number, the amount and the status in one line. */}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">
                   {index + 1}. {item.file.name}
                 </span>
                 {item.part ? (
-                  <span className="shrink-0 whitespace-pre">
+                  <span className="block truncate text-xs font-normal text-muted-foreground">
                     {partLabel(item)}
                   </span>
                 ) : null}
               </span>
-              {item.result?.amount ? (
-                <span className="tabular-nums">
-                  {formatVND(item.result.amount)}
-                </span>
-              ) : null}
-              <StatusBadge {...ITEM_STATUS[item.status]} />
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                {item.result?.amount ? (
+                  <span className="tabular-nums">
+                    {formatVND(item.result.amount)}
+                  </span>
+                ) : null}
+                <StatusBadge {...ITEM_STATUS[item.status]} />
+              </span>
             </li>
           ))}
         </ol>

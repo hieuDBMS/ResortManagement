@@ -9,6 +9,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- "Đổi ngoại tệ": convert between VND and 18 currencies in both directions with
+  Vietcombank's prices, which update by themselves while the screen is open. If
+  the bank does not answer, a daily middle rate is shown and named as such (FR-F21).
+- Excel report with every detail (FR-D08): "Xuất Excel" now asks for a month,
+  quarter or year. The file has an overview with a chart and the comparison,
+  income and expenses by month and by day, where the money came from and went
+  to, every income, expense and item bought, unpaid expenses, and a sheet for
+  each month of a quarter or year.
+- A bar at the bottom of the screen on phones and tablets: overview, report,
+  incomes, expenses and menu in one tap (FR-M05).
+- Every screen reworked for phones (NFR-11): rows of a table become blocks with
+  nothing off-screen, forms and dialogs use the full width with the save button
+  always in reach, charts show their figures under the finger, the period of the
+  report stays at the top and opens a calendar, and controls are larger.
 - Slow networks, on every device: a long wait says "Mạng chậm", data that does
   not arrive within 10 seconds gives a "Thử lại" button, and without a network
   the app shows its own page and opens again by itself. An unsaved new
@@ -131,6 +145,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Screens nobody opens are no longer loaded ahead, which about halves the server
+  time used (NFR-12). The overview, the report and the previous month now load
+  when their link is pointed at or touched; incomes and expenses still load ahead.
 - Expense receipts are read faster and more accurately, also from sideways
   photos: the photo is turned upright first, and a second Gemini model takes
   over when the first is slow or overloaded (FR-F19).
@@ -166,6 +183,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Receipts waiting in the income and expense form no longer overlap on a phone
+  (NFR-11).
 - Reading a receipt can no longer run without end: it stops within a minute
   and says why, and a stuck reading does not block saving (FR-F20).
 - A handwritten "CK 500K" on a receipt is a bank transfer and no longer

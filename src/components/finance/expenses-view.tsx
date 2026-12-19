@@ -125,6 +125,8 @@ export function ExpensesView({
         />
         {canEdit ? (
           <Button
+            // Within reach of the thumb however long the list is.
+            className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg"
             // Starts loading the form before the click.
             onMouseEnter={() => void loadExpenseEditor().catch(() => {})}
             onFocus={() => void loadExpenseEditor().catch(() => {})}
@@ -146,7 +148,7 @@ export function ExpensesView({
         value={filter}
         onValueChange={(value) => setFilter(value as typeof filter)}
       >
-        <TabsList className="h-auto flex-wrap">
+        <TabsList>
           {FILTERS.filter(
             (status) =>
               IN_USE.includes(status) || filter === status || count(status) > 0,
@@ -189,9 +191,12 @@ export function ExpensesView({
           {
             key: "date",
             header: "Ngày",
+            phone: "meta",
             cell: (row) => (
               <span className="whitespace-nowrap">
-                <span className="block">{formatDate(row.expense_date)}</span>
+                <span className="block max-md:mr-2 max-md:inline">
+                  {formatDate(row.expense_date)}
+                </span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {row.number}
                 </span>
@@ -200,6 +205,7 @@ export function ExpensesView({
           },
           {
             key: "description",
+            phone: "title",
             header: "Nội dung",
             cell: (row) => (
               <span className="flex flex-col">
@@ -222,7 +228,7 @@ export function ExpensesView({
                     aria-expanded={openIds.has(row.id)}
                     aria-label={`Giá ${row.items.length} món của ${row.number}`}
                     onClick={() => toggleItems(row.id)}
-                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:max-w-full pointer-coarse:min-h-10"
                   >
                     <ChevronDown
                       aria-hidden
@@ -249,11 +255,12 @@ export function ExpensesView({
           },
           {
             key: "category",
+            phone: "meta",
             header: "Hạng mục · Bộ phận",
             cell: (row) => (
               <span>
-                <span className="block">{row.category}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="block max-md:inline">{row.category}</span>
+                <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
                   {row.department}
                 </span>
               </span>
@@ -261,11 +268,13 @@ export function ExpensesView({
           },
           {
             key: "account",
+            phone: "meta",
             header: "Chi từ quỹ",
             cell: (row) => row.account ?? "—",
           },
           {
             key: "amount",
+            phone: "value",
             header: "Số tiền",
             align: "right",
             cell: (row) => (
@@ -274,11 +283,13 @@ export function ExpensesView({
           },
           {
             key: "status",
+            phone: "meta",
             header: "Trạng thái",
             cell: (row) => <StatusBadge {...EXPENSE_STATUS[row.status]} />,
           },
           {
             key: "actions",
+            phone: "action",
             header: "",
             align: "right",
             className: "w-10",
