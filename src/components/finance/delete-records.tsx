@@ -84,7 +84,16 @@ export function useRowSelection<T extends MoneyRow>(shown: T[]) {
 const total = (rows: MoneyRow[]) =>
   formatVND(rows.reduce((sum, row) => sum + row.amount, 0));
 
-/** Shown above the table while rows are ticked. */
+/**
+ * Room below a list on a phone, so that its last line can be scrolled clear of
+ * the round button and of SelectionBar.
+ */
+export const LIST_ABOVE_BUTTON = "max-md:pb-20";
+
+/**
+ * Shown while rows are ticked: above the table, and on a phone over the round
+ * button at the bottom, so that the rows under the finger stay where they are.
+ */
 export function SelectionBar({
   rows,
   onClear,
@@ -96,14 +105,24 @@ export function SelectionBar({
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
-      <span className="flex-1 tabular-nums">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(var(--tab-bar)+0.75rem)] max-md:z-20 max-md:rounded-xl max-md:bg-popover max-md:shadow-lg">
+      <span className="flex-1 tabular-nums max-sm:basis-full">
         Đã chọn {rows.length} khoản · {total(rows)}
       </span>
-      <Button variant="ghost" size="sm" onClick={onClear}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="max-sm:flex-1"
+        onClick={onClear}
+      >
         Bỏ chọn
       </Button>
-      <Button variant="destructive" size="sm" onClick={onDelete}>
+      <Button
+        variant="destructive"
+        size="sm"
+        className="max-sm:flex-1"
+        onClick={onDelete}
+      >
         <Trash2 aria-hidden />
         Xóa {rows.length} khoản
       </Button>

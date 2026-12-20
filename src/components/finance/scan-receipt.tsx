@@ -91,11 +91,11 @@ export function ScanReceipt({
           Kiểm tra lại trước khi lưu.
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:flex">
+      <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
-          className="max-sm:gap-1.5 max-sm:px-2"
+          className="max-sm:flex-1"
           size="sm"
           disabled={busy}
           onClick={() => cameraRef.current?.click()}
@@ -106,7 +106,7 @@ export function ScanReceipt({
         <Button
           type="button"
           variant="outline"
-          className="max-sm:gap-1.5 max-sm:px-2"
+          className="max-sm:flex-1"
           size="sm"
           disabled={busy}
           onClick={() => fileRef.current?.click()}

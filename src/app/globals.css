@@ -144,17 +144,23 @@
   }
 }
 
-/* Dialogs and sheets slide in from their own side. */
+/* Dialogs and sheets slide in from their own side. Only with "transform" and
+ * "opacity": anything else, such as a margin, lays the page out again for
+ * every frame, which a phone cannot keep up with. "translate" places a dialog. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot="sheet-content"][data-state="open"] {
+  [data-slot="sheet-content"][data-state="open"]:not([data-still]) {
     animation: enter-right 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  [data-slot="sheet-content"][data-side="left"][data-state="open"] {
+    animation-name: enter-left;
   }
 
   [data-slot="dialog-content"][data-state="open"] {
     animation: enter-up 220ms cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  [data-slot="sheet-overlay"][data-state="open"],
+  [data-slot="sheet-overlay"][data-state="open"]:not([data-still]),
   [data-slot="dialog-overlay"][data-state="open"] {
     animation: enter-fade 180ms ease-out;
   }
@@ -163,14 +169,21 @@
 @keyframes enter-right {
   from {
     opacity: 0;
-    margin-right: -2rem;
+    transform: translateX(2rem);
+  }
+}
+
+@keyframes enter-left {
+  from {
+    opacity: 0;
+    transform: translateX(-2rem);
   }
 }
 
 @keyframes enter-up {
   from {
     opacity: 0;
-    margin-bottom: -2rem;
+    transform: translateY(2rem);
   }
 }
 

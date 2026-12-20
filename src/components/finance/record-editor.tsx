@@ -25,7 +25,7 @@ export type EditorProps<Catalogs, Defaults> = {
  * The side sheet that creates or edits one kind of record, with receipt
  * scanning for new ones (FR-F08) and several receipts in a row (FR-F10).
  * What is typed in a new one is kept as a draft until it is saved (NFR-10).
- * Mount it to open it. Load it with next/dynamic: the forms and the scanning
+ * Mount it to open it. Load it with usePart: the forms and the scanning
  * code are large, and the list does not need them to appear.
  */
 export function RecordEditor<Defaults extends { id?: string }>({

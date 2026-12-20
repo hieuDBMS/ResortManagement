@@ -34,7 +34,14 @@ describe("ColumnChart", () => {
   it("shows the column under the finger and keeps it when the finger lifts", () => {
     const plot = chart();
     expect(plot).not.toHaveAccessibleName(/2\/12/);
-    fireEvent.pointerDown(plot, { clientX: 150, pointerType: "touch" });
+    const touch = { pointerType: "touch", clientY: 50 };
+    // Scrolling the page with the finger on the chart picks nothing.
+    fireEvent.pointerDown(plot, { ...touch, clientX: 150 });
+    fireEvent.pointerMove(plot, { ...touch, clientX: 152, clientY: 90 });
+    expect(plot).not.toHaveAccessibleName(/2\/12/);
+    // Sliding sideways does.
+    fireEvent.pointerDown(plot, { ...touch, clientX: 120 });
+    fireEvent.pointerMove(plot, { ...touch, clientX: 150 });
     expect(plot).toHaveAccessibleName(/2\/12: Thu 7\.000\.000/);
     fireEvent.pointerLeave(plot, { pointerType: "touch" });
     expect(plot).toHaveAccessibleName(/2\/12/);

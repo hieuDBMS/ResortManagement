@@ -46,23 +46,23 @@ export async function FinanceOverview() {
     <>
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile
-          label={`Doanh thu ${period.label.toLowerCase()}`}
+          label="Thu tháng này"
           value={formatCompactVND(o.current.income)}
           change={change(o.toDate.income, o.previous.income)}
         />
         <StatTile
-          label={`Chi phí ${period.label.toLowerCase()}`}
+          label="Chi tháng này"
           value={formatCompactVND(o.current.expense)}
           upIsGood={false}
           change={change(o.toDate.expense, o.previous.expense)}
         />
         <StatTile
-          label={`Lợi nhuận ${period.label.toLowerCase()}`}
+          label="Còn lại"
           value={formatCompactVND(o.current.net)}
           change={change(o.toDate.net, o.previous.net)}
         />
         <StatTile
-          label="Tổng số dư các quỹ"
+          label="Số dư các quỹ"
           value={formatCompactVND(totalFunds)}
           hint={`${balances.data!.length} tài khoản: tiền mặt, ngân hàng, ví, OTA`}
         />
@@ -106,10 +106,14 @@ export async function FinanceOverview() {
 export function FinanceOverviewSkeleton() {
   return (
     <Loading className="space-y-4">
-      <StatTilesSkeleton count={4} className="grid-cols-2 xl:grid-cols-4" />
+      <StatTilesSkeleton
+        count={4}
+        className="grid-cols-2 xl:grid-cols-4"
+        hint="h-8 sm:h-4"
+      />
       <div className="grid gap-4 xl:grid-cols-3">
-        <CardSkeleton className="xl:col-span-2" bodyClassName="h-64" />
-        <CardSkeleton bodyClassName="h-64" />
+        <CardSkeleton className="xl:col-span-2" bodyClassName="h-100 sm:h-87" />
+        <CardSkeleton bodyClassName="h-31" />
       </div>
     </Loading>
   );

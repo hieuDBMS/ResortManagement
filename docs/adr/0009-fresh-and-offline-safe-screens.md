@@ -26,7 +26,7 @@ After ADR 0007 and 0008 screens open fast, but an open screen had gaps:
   would turn a readable screen into the browser's error page.
 - `useSubmit` catches a failed save, keeps the form and says that the record may
   have been saved. It does not send the save again.
-- `usePreload` downloads the income and expense forms shortly after the list opens.
+- `usePart` (first `usePreload`) downloads the income and expense forms shortly after the list opens.
 - `RetryButton` is part of every "could not read" message; `ErrorPanel` also
   tries again when the network returns.
 - Placeholders wait 120 ms before they fade in, so a fast screen does not flash.

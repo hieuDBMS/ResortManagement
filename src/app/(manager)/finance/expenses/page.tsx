@@ -10,6 +10,7 @@ import { CardStrip } from "@/components/manager/card-strip";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
+  ListToolsSkeleton,
   Loading,
   StatTilesSkeleton,
   TableSkeleton,
@@ -52,11 +53,12 @@ const sum = (rows: ExpenseRow[]) =>
 function ExpensesSkeleton() {
   return (
     <Loading className="space-y-4">
-      <StatTilesSkeleton count={2} className="grid-cols-2" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
+      <StatTilesSkeleton count={2} className="grid-cols-2" hint="h-8 sm:h-4" />
+      <CardStrip>
+        <CardSkeleton bodyClassName="h-28" />
+        <CardSkeleton bodyClassName="h-28" />
+      </CardStrip>
+      <ListToolsSkeleton className="flex-col" />
       <TableSkeleton />
     </Loading>
   );

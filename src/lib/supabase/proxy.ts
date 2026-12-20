@@ -6,15 +6,7 @@ import { getSupabaseEnv } from "@/lib/env";
 import { supabaseFetch } from "@/lib/supabase/fetch";
 
 /** Routes that need a signed-in user (the manager console). */
-export const PROTECTED_PREFIXES = [
-  "/dashboard",
-  "/rooms",
-  "/bookings",
-  "/finance",
-  "/inventory",
-  "/staff",
-  "/settings",
-];
+export const PROTECTED_PREFIXES = ["/dashboard", "/finance", "/staff"];
 
 /** True when `pathname` is one of the prefixes or a page below it. */
 export function isProtectedPath(pathname: string): boolean {

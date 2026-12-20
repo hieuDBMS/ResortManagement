@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
   Loading,
+  Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
@@ -32,7 +33,8 @@ export default function ExchangePage() {
 function ExchangeSkeleton() {
   return (
     <Loading className="space-y-4">
-      <CardSkeleton bodyClassName="h-44" />
+      <Skeleton className="h-11.5 w-56 sm:h-5.5" />
+      <CardSkeleton bodyClassName="h-87 md:h-46" />
       <TableSkeleton />
     </Loading>
   );

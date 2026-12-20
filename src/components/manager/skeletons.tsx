@@ -54,18 +54,23 @@ const times = (count: number) => Array.from({ length: count }, (_, i) => i);
 export function StatTilesSkeleton({
   count,
   className,
+  hint = "h-4",
 }: {
   count: number;
   /** The grid classes of the real tiles. */
   className?: string;
+  /** Height of the line under the figure: "h-8" for two lines, null for none. */
+  hint?: string | null;
 }) {
   return (
-    <div className={cn("grid gap-4", className)}>
+    <div className={cn("grid gap-3 sm:gap-4", className)}>
       {times(count).map((i) => (
-        <div key={i} className="rounded-lg border bg-card p-4">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="mt-1 h-8 w-36" />
-          <Skeleton className="mt-1 h-4 w-24" />
+        <div key={i} className="rounded-xl border bg-card p-4">
+          <Skeleton className="h-5 w-28 max-w-full" />
+          <Skeleton className="mt-1 h-8 w-36 max-w-full" />
+          {hint ? (
+            <Skeleton className={cn("mt-1 w-24 max-w-full", hint)} />
+          ) : null}
         </div>
       ))}
     </div>
@@ -92,15 +97,26 @@ export function CardSkeleton({
   );
 }
 
+/** Search box, filter and line for messages above a list of records. */
+export function ListToolsSkeleton({ className }: { className?: string }) {
+  return (
+    <div className={cn("flex gap-2", className)}>
+      <Skeleton className="h-9 sm:flex-1 pointer-coarse:h-11" />
+      <Skeleton className="h-9 sm:w-48 pointer-coarse:h-11" />
+    </div>
+  );
+}
+
+/** Same box as DataTable: rows on a wide screen, blocks on a phone. */
 export function TableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <div className="h-10 border-b bg-muted/40" />
+    <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="h-10 border-b bg-muted/40 max-md:h-13" />
       {times(rows).map((i) => (
         <div key={i} className="flex gap-6 border-b p-3 last:border-0">
-          <Skeleton className="h-9 w-20" />
-          <Skeleton className="h-9 flex-1" />
-          <Skeleton className="h-9 w-24" />
+          <Skeleton className="h-9 w-20 max-md:hidden" />
+          <Skeleton className="h-9 flex-1 max-md:h-20" />
+          <Skeleton className="h-9 w-24 max-md:h-5" />
         </div>
       ))}
     </div>

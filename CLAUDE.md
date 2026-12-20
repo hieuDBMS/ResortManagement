@@ -80,7 +80,7 @@ src/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
-                       # LiveStatus (refresh on return, offline), RetryButton, usePreload,
+                       # LiveStatus (refresh on return, offline), RetryButton, usePart,
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone)
     dashboard/         # one file per card of the overview
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
@@ -103,7 +103,6 @@ src/
                        # scan-pages.ts joins the pages of one day),
                        # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
-    sample-data.ts     # sample data used until each module's tables exist
     env.ts             # reads and validates public Supabase env vars
     supabase/
       fetch.ts         # fetch with open connections, for every server-side client
@@ -174,7 +173,8 @@ text label (`StatusBadge`), never colour alone.
 - Never resend a Server Action automatically, and do not enable
   `experimental.useOffline`: the manager must see what happens to money (ADR 0009, 0010). Catch a failed
   call (`useSubmit`) so the form stays. Check `serverReachable()` before a
-  `router.refresh()`. Use `usePreload` for forms loaded with `next/dynamic`.
+  `router.refresh()`. Load large forms with `usePart`, not `next/dynamic`
+  (its placeholder flashes, so a sheet slides in twice).
 
 ## UI
 
@@ -185,6 +185,10 @@ text label (`StatusBadge`), never colour alone.
 - Phones first (NFR-11): check 320, 390 and 768 px. Give every `DataTable` column a
   `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
   form in `FormFooter`, and keep fixed elements above `--tab-bar`.
+- Nothing may jump on a phone (NFR-13): a skeleton has the size of what replaces it
+  (change both together), animate only `transform` and `opacity`, and no
+  `backdrop-blur` on bars that stay while scrolling.
+- No sample data or screens without tables (FR-M06).
 - After a change to `workbook*.ts`, open an exported file in Excel (ADR 0011).
 
 ## Domain rules to respect

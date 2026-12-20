@@ -43,7 +43,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Điều hướng nhanh"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
     >
       <Suspense fallback={<TabLinks />}>
         <ActiveTabLinks />

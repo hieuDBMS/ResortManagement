@@ -95,7 +95,7 @@ export function ReportToolbar({
   return (
     // On a phone only the row with the period stays at the top: "contents"
     // lets it stick for the length of the report, not just of this box.
-    <div className="z-10 -mx-4 space-y-2 border-b bg-background/95 px-4 py-3 backdrop-blur max-sm:contents sm:sticky sm:top-14 lg:-mx-8 lg:px-8 print:hidden">
+    <div className="z-10 -mx-4 space-y-2 border-b bg-background px-4 py-3 max-sm:contents sm:sticky sm:top-14 lg:-mx-8 lg:px-8 print:hidden">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:contents">
         <nav
           aria-label="Loại kỳ"
@@ -121,7 +121,7 @@ export function ReportToolbar({
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 max-sm:sticky max-sm:top-14 max-sm:z-10 max-sm:-mx-4 max-sm:flex-wrap max-sm:border-b max-sm:bg-background/95 max-sm:px-4 max-sm:py-2 max-sm:backdrop-blur sm:contents">
+        <div className="flex items-center gap-2 max-sm:sticky max-sm:top-14 max-sm:z-10 max-sm:-mx-4 max-sm:flex-wrap max-sm:border-b max-sm:bg-background max-sm:px-4 max-sm:py-2 sm:contents">
           <div className="flex items-center gap-1 max-sm:min-w-50 max-sm:flex-1 max-sm:gap-0">
             {range.prev ? (
               <Button

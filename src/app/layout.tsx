@@ -5,20 +5,24 @@ import { OfflinePage } from "@/components/offline-page";
 
 import "./globals.css";
 
+// Text must not change its width once it can be read (NFR-11). Letters with
+// Vietnamese marks are in a file of their own, so it is preloaded too. With
+// "optional" a font that comes late is used from the next page load on.
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
+  display: "optional",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "optional",
 });
 
 export const metadata: Metadata = {
   title: "ResortManagement",
-  description:
-    "Hệ thống quản lý resort: phòng, đặt phòng, khách, dịch vụ, thu chi và kho.",
+  description: "Sổ thu chi của resort: khoản thu, khoản chi, quỹ và báo cáo.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

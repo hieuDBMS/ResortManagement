@@ -123,7 +123,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-D01 | The overview shows month-to-date income, expenses, profit and total fund balance, compared with the same days of last month. | Must | Done | 2026-12-17 |
 | FR-D02 | The overview shows income by payment method. | Must | Done | 2026-12-17 |
 | FR-D03 | The overview shows income and expenses per month for the last 6 months. | Should | Done | 2026-12-17 |
-| FR-D04 | The overview shows room status, today's arrivals and departures, unpaid expenses and items below minimum stock. | Should | Proposed | 2026-12-17 |
+| FR-D04 | The overview shows unpaid expenses and fund balances (done). Room status, today's arrivals and departures and items below minimum stock come with their modules. | Should | Proposed | 2026-12-17 |
 | FR-D05 | A finance report screen for a month, quarter, year or any dates up to a year: what is left after spending, income and expenses, each compared with the previous period, the same period last year or nothing; income and expenses per day, week or month and added up; a 12-month trend; a table of categories by month. A running period is compared with the same number of days. Every figure comes from the same records as the lists and fund balances, however many there are. Changed: it was one month, compared with the previous month only. | Must | Done | 2026-12-17 |
 | FR-D06 | The report breaks income down by source and payment method, and expenses by category and department, with the share and change of each. A row opens to show its largest entries. | Must | Done | 2026-12-18 |
 | FR-D07 | The report points out what stands out (a loss, large changes of an income source or expense category), lists the largest incomes and expenses, and shows the difference before buying assets ("Đầu tư tài sản") when there are any. | Should | Done | 2026-12-18 |
@@ -133,11 +133,12 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-M01 | Managers use one console with a sidebar grouped by Overview, Rooms & bookings, Finance, Inventory, and Staff & settings; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
-| FR-M02 | The console has screens for overview, room board, room types, bookings, incomes, expenses, money accounts, transfers, stock, items, stock documents, suppliers, staff and settings. They show sample data until each module's tables exist (see [database-plan.md](database-plan.md)). | Must | In progress | 2026-12-17 |
+| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance and Staff; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
+| FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates and staff, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
 | FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
 | FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
+| FR-M06 | The console shows real data only, never made-up figures. A screen for rooms, bookings, stock, transfers or settings is added when its module has tables. | Must | Done | 2026-12-20 |
 
 ## Non-functional requirements
 
@@ -155,6 +156,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | NFR-10 | A slow network or server never leaves the user guessing, on phone, tablet or computer: a long wait is explained, loading data ends within about 10 seconds with the data or a "Thử lại" button, a new income or expense saved again after a lost answer is recorded once, what was typed survives a reload or a closed tab, and a page opened without a network shows the app's own page and comes back by itself (ADR 0010). | Done | 2026-12-18 |
 | NFR-11 | Every screen works on a phone from 320 px wide: no sideways scrolling of the page, nothing overlapping or cut off, table rows shown as blocks, charts read by touch, forms and dialogs that fill the width with the save button always in reach, and controls large enough for a finger (about 44 px). | Done | 2026-12-19 |
 | NFR-12 | The app runs within the free plans of Vercel and Supabase: work nobody asked for is not done ahead, answers that are the same for everybody come from a shared copy, and no paid service is needed (ADR 0013). | Done | 2026-12-19 |
+| NFR-13 | Nothing jumps or stutters on a phone: placeholders have the size of what replaces them, text keeps its font once shown, sheets and dialogs slide in once using only transform and opacity, and choosing rows or reading a chart never moves the content under the finger. | Done | 2026-12-20 |
 
 ## Change history
 
@@ -162,6 +164,8 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-20 | FR-M06, FR-M01, FR-M02, FR-D04 | Added FR-M06: remove the made-up data about rooms, housekeeping and the rest, keep only incomes and expenses. The screens that had nothing else (rooms, room types, bookings, stock, items, stock documents, suppliers, transfers, settings) are gone with it. The requirements of those modules stay `Proposed`. | hieuminh |
+| 2026-12-20 | NFR-13 | Added: the phone layout still jerked and did not render properly; check and test every case. | hieuminh |
 | 2026-12-19 | FR-F22, FR-F10 | Added FR-F22, from two photos of 8/12/2026: when two photos are sent and only one date is written, they are the same day, continued on the next page because there was too much to write. Changed FR-F10: photos picked together used to be separate records always. | hieuminh |
 | 2026-12-19 | NFR-12, NFR-08 | Added NFR-12: Vercel and Supabase are on their free plans, so design for them. Changed NFR-08: the dashboard, the report and the previous month no longer load ahead by themselves, only when pointed at or touched, because that used most of the free CPU time. | hieuminh |
 | 2026-12-19 | FR-F21 | Added: convert Vietnamese money to other currencies (US, Japan, Korea, ...) with rates that keep updating. Also asked how to make the app smoother, with caching or Kafka: Kafka was rejected (ADR 0012). | hieuminh |

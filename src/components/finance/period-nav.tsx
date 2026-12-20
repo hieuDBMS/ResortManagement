@@ -49,5 +49,5 @@ export function PeriodNav({ basePath }: { basePath: string }) {
 }
 
 export function PeriodNavSkeleton() {
-  return <Skeleton className="h-9 w-52" />;
+  return <Skeleton className="h-9 w-full sm:w-52 pointer-coarse:h-11" />;
 }

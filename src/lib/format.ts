@@ -8,10 +8,6 @@ const vndFormatter = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 0,
 });
 
-const numberFormatter = new Intl.NumberFormat("vi-VN", {
-  maximumFractionDigits: 3,
-});
-
 const oneDecimal = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 1,
 });
@@ -57,11 +53,6 @@ export function formatMillions(amount: number): string {
   return amount < 0 ? `−${text}` : text;
 }
 
-/** Quantities: 1234.5 → "1.234,5" */
-export function formatNumber(value: number): string {
-  return numberFormatter.format(value);
-}
-
 /** 0.734 → "73,4%" */
 export function formatPercent(ratio: number): string {
   return `${oneDecimal.format(ratio * 100)}%`;
@@ -100,13 +91,6 @@ export function formatDateTime(value: string): string {
       .map((part) => [part.type, part.value]),
   );
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
-}
-
-/** Number of nights between two "YYYY-MM-DD" dates. */
-export function nightsBetween(checkIn: string, checkOut: string): number {
-  const ms =
-    Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
 }
 
 /** Price of one item; keeps up to two decimals: "31.666,67 ₫". */

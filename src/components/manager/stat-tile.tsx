@@ -28,9 +28,14 @@ export function StatTile({
   return (
     <div className="h-full rounded-xl border bg-card p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
-      {/* The number shrinks with its tile, so billions fit half a phone. */}
+      {/* As large as its tile allows, so billions fit half a phone. */}
       <p className="@container mt-1 font-semibold tracking-tight">
-        <span className="block text-[clamp(0.875rem,11cqw,1.5rem)] leading-8">
+        <span
+          className="block leading-8 whitespace-nowrap"
+          style={{
+            fontSize: `clamp(0.75rem, ${(165 / value.length).toFixed(1)}cqw, 1.5rem)`,
+          }}
+        >
           {value}
         </span>
       </p>

@@ -54,8 +54,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   Components are used only for interactive UI.
 - **Manager console** (`src/app/(manager)`): one layout with a sidebar and
   the signed-in user (streamed behind `<Suspense>`, as Cache Components
-  requires); the navigation lives in `src/lib/navigation.ts`. Until a
-  module's tables exist, its screens read `src/lib/sample-data.ts`.
+  requires); the navigation lives in `src/lib/navigation.ts`. A module
+  gets its screens once its tables exist; there is no sample data (FR-M06).
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database

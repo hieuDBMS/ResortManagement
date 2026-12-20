@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
   Loading,
+  Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
@@ -29,9 +30,9 @@ export const metadata: Metadata = { title: "Nhân viên · ResortManagement" };
 
 const ROLE_SCOPE: Record<StaffRole, string> = {
   manager:
-    "Toàn quyền: phòng, giá, dịch vụ, thu chi, duyệt chi, kho, nhân viên, cài đặt và báo cáo.",
-  receptionist: "Đặt phòng, nhận và trả phòng, thu tiền, đề nghị chi.",
-  housekeeping: "Cập nhật trạng thái dọn phòng và bảo trì, đề nghị cấp vật tư.",
+    "Toàn quyền: ghi, sửa và xóa thu chi, xem quỹ và báo cáo, quản lý nhân viên.",
+  receptionist: "Xem khoản thu, khoản chi, quỹ và báo cáo.",
+  housekeeping: "Đăng nhập được, chưa xem được thu chi.",
 };
 
 type StaffRow = {
@@ -51,16 +52,16 @@ export default function StaffPage() {
         title="Nhân viên"
         description="Tài khoản do quản lý tạo, hoặc nhân viên tự đăng ký rồi chờ quản lý duyệt. Mỗi người có đúng một vai trò; vai trò quyết định dữ liệu được xem và sửa."
       >
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={<Skeleton className="h-9 w-40 pointer-coarse:h-11" />}
+        >
           <AddStaffButton />
         </Suspense>
       </PageHeader>
 
-      <Suspense fallback={null}>
-        <PendingSignUps />
-      </Suspense>
-
+      {/* Together: sign-ups that came in later would push the list down. */}
       <Suspense fallback={<StaffSkeleton />}>
+        <PendingSignUps />
         <StaffList />
       </Suspense>
     </>
@@ -76,9 +77,9 @@ function StaffSkeleton() {
   return (
     <Loading className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
-        <CardSkeleton bodyClassName="h-10" />
-        <CardSkeleton bodyClassName="h-10" />
-        <CardSkeleton bodyClassName="h-10" />
+        <CardSkeleton bodyClassName="h-11 md:h-21" />
+        <CardSkeleton bodyClassName="h-11 md:h-21" />
+        <CardSkeleton bodyClassName="h-11 md:h-21" />
       </div>
       <TableSkeleton rows={5} />
     </Loading>

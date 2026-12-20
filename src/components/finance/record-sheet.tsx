@@ -1,7 +1,7 @@
 "use client";
 
 import { MoreHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 import { Loading, Skeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
+/** True for a sheet that takes the place of RecordSheetLoading. */
+export const SheetAlreadyOpen = createContext(false);
+
 /** Side sheet that holds a create / edit form. */
 export function RecordSheet({
   open,
@@ -35,9 +38,17 @@ export function RecordSheet({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const alreadyOpen = useContext(SheetAlreadyOpen);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
+        still={alreadyOpen}
+        onOpenAutoFocus={(event) => {
+          // A field that takes the focus by itself can bring up the keyboard.
+          if (!window.matchMedia?.("(pointer: coarse)").matches) return;
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
         className={
           wide ? "gap-0 sm:w-full sm:max-w-3xl" : "gap-0 sm:w-full sm:max-w-md"
         }
@@ -59,15 +70,37 @@ export function RecordSheet({
 }
 
 /** The sheet while its form is still being downloaded. */
-export function RecordSheetLoading({ wide }: { wide?: boolean }) {
+export function RecordSheetLoading({
+  wide,
+  failed,
+  onRetry,
+  onClose,
+}: {
+  wide?: boolean;
+  failed: boolean;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
   return (
-    <RecordSheet open onOpenChange={() => {}} title="Đang mở..." wide={wide}>
-      <Loading className="space-y-4 px-4">
-        <Skeleton className="h-28" />
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9" />
-        <Skeleton className="h-9" />
-      </Loading>
+    <RecordSheet
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={failed ? "Chưa mở được biểu mẫu" : "Đang mở..."}
+      wide={wide}
+    >
+      {failed ? (
+        <div role="alert" className="space-y-3 px-4 text-sm">
+          <p>Không tải được biểu mẫu. Hãy kiểm tra mạng rồi thử lại.</p>
+          <Button onClick={onRetry}>Thử lại</Button>
+        </div>
+      ) : (
+        <Loading className="space-y-4 px-4">
+          <Skeleton className="h-28" />
+          <Skeleton className="h-9" />
+          <Skeleton className="h-9" />
+          <Skeleton className="h-9" />
+        </Loading>
+      )}
     </RecordSheet>
   );
 }

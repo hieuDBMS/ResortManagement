@@ -16,6 +16,7 @@ import {
   CardSkeleton,
   Loading,
   Skeleton,
+  StatTilesSkeleton,
 } from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
 import { NavLink } from "@/components/manager/nav-link";
@@ -124,7 +125,7 @@ export async function ReportView({
 
       <div className={TILE_GRID}>
         <StatTile
-          label="Thu trung bình mỗi ngày"
+          label="Thu trung bình/ngày"
           value={formatVND(Math.round(r.averageIncome))}
           hint={`${r.entries.length} khoản thu chi trong kỳ`}
         />
@@ -288,19 +289,19 @@ function EmptyPeriod({ label }: { label: string }) {
 
 export function ReportSkeleton() {
   return (
-    <Loading className="space-y-4 pt-4">
+    <Loading className="space-y-3 pt-4 sm:space-y-4">
       <div className={KPI_GRID}>
-        <Skeleton className="col-span-2 h-48 rounded-xl" />
-        <Skeleton className="h-48 rounded-xl" />
-        <Skeleton className="h-48 rounded-xl" />
+        <Skeleton className="col-span-2 h-53 rounded-xl sm:h-55" />
+        <Skeleton className="h-36 rounded-xl xl:h-full" />
+        <Skeleton className="h-36 rounded-xl xl:h-full" />
       </div>
       <div className={TILE_GRID}>
-        <Skeleton className="h-26" />
+        <StatTilesSkeleton count={1} hint="h-8" />
         <FundTilesSkeleton />
       </div>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <CardSkeleton className="xl:col-span-2" bodyClassName="h-64" />
-        <CardSkeleton bodyClassName="h-64" />
+      <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
+        <CardSkeleton className="xl:col-span-2" bodyClassName="h-96 sm:h-86" />
+        <CardSkeleton className="max-xl:order-first" bodyClassName="h-16" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <CardSkeleton bodyClassName="h-72" />

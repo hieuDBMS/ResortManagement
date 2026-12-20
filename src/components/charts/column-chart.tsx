@@ -130,7 +130,7 @@ export function ColumnChart({
                 {datum.values.map((value, i) => (
                   <div
                     key={series[i].name}
-                    className="w-full max-w-6 rounded-t-[3px] transition-[height] duration-500 motion-reduce:transition-none sm:rounded-t"
+                    className="w-full max-w-6 rounded-t-[3px] sm:rounded-t"
                     style={{ height: pct(value), background: series[i].color }}
                   />
                 ))}

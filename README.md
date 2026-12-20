@@ -131,7 +131,7 @@ rollback and troubleshooting.
 ├── src/
 │   ├── app/          # Next.js routes ((manager)/ console, login/)
 │   ├── components/   # UI components (ui/ shadcn, manager/, charts/)
-│   ├── lib/          # Supabase clients, formatting, navigation, sample data
+│   ├── lib/          # Supabase clients, formatting, navigation
 │   ├── types/        # generated database types
 │   └── proxy.ts      # session refresh and route protection
 ├── supabase/         # Supabase CLI config and migrations

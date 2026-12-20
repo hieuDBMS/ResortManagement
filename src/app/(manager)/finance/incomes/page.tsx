@@ -10,6 +10,7 @@ import { CardStrip } from "@/components/manager/card-strip";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
+  ListToolsSkeleton,
   Loading,
   StatTilesSkeleton,
   TableSkeleton,
@@ -49,10 +50,11 @@ function IncomesSkeleton() {
   return (
     <Loading className="space-y-4">
       <StatTilesSkeleton count={1} className="sm:grid-cols-3" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
+      <CardStrip>
+        <CardSkeleton bodyClassName="h-36" />
+        <CardSkeleton bodyClassName="h-36" />
+      </CardStrip>
+      <ListToolsSkeleton className="flex-col sm:flex-row" />
       <TableSkeleton />
     </Loading>
   );

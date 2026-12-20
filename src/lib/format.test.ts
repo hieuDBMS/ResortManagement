@@ -7,7 +7,6 @@ import {
   formatMillions,
   formatPercent,
   formatVND,
-  nightsBetween,
   percentChange,
 } from "./format";
 
@@ -55,11 +54,6 @@ describe("dates", () => {
 
   it("formats timestamps in the resort's time zone", () => {
     expect(formatDateTime("2026-12-17T01:30:00Z")).toBe("17/12/2026 08:30");
-  });
-
-  it("counts nights between check-in and check-out", () => {
-    expect(nightsBetween("2026-12-17", "2026-12-19")).toBe(2);
-    expect(nightsBetween("2026-12-31", "2027-01-02")).toBe(2);
   });
 });
 

@@ -151,6 +151,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Phones no longer jerk (NFR-13): placeholders have the size of the real
+  content, Vietnamese letters no longer change font after the page appears,
+  forms slide in once instead of twice, and ticking a row shows its buttons at
+  the bottom instead of pushing the list down. Scrolling past a chart no longer
+  picks a column; tapping or sliding sideways does. Figures in small tiles are
+  larger. A form that cannot be downloaded says so and can be tried again.
 - Screens nobody opens are no longer loaded ahead, which about halves the server
   time used (NFR-12). The overview, the report and the previous month now load
   when their link is pointed at or touched; incomes and expenses still load ahead.
@@ -209,6 +215,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Removed
 
+- All sample data, and the screens that showed nothing else: rooms, room types,
+  bookings, stock, items, stock documents, suppliers, transfers and settings,
+  with their cards on the overview (FR-M06). Incomes, expenses, funds, reports
+  and staff accounts are untouched.
 - Approval of expenses: no threshold, no "Duyệt chi" screen and no approve or
   reject step. An expense is "Chưa chi" (was "Nháp") or "Đã chi" (FR-E04,
   FR-E05). The dashboard lists unpaid expenses instead.

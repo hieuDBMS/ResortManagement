@@ -3,7 +3,6 @@ import { Suspense, type ReactNode } from "react";
 import { Brand } from "@/components/manager/brand";
 import { LiveStatus } from "@/components/manager/live-status";
 import { MobileTabBar } from "@/components/manager/mobile-nav";
-import { SampleDataBadge } from "@/components/manager/sample-data-badge";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
 import { UserMenu, UserMenuSkeleton } from "@/components/manager/user-menu";
 
@@ -22,9 +21,6 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           <div className="shrink-0 lg:hidden">
             <Brand compact />
           </div>
-          <Suspense fallback={null}>
-            <SampleDataBadge />
-          </Suspense>
           <div className="flex-1" />
           <LiveStatus />
           <Suspense fallback={<UserMenuSkeleton />}>

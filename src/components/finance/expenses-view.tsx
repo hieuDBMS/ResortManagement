@@ -1,27 +1,27 @@
 "use client";
 
 import { ChevronDown, Plus } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useDeferredValue, useState } from "react";
 
 import { deleteExpenses } from "@/app/(manager)/finance/actions";
 import {
   DeleteDialog,
+  LIST_ABOVE_BUTTON,
   SelectionBar,
   useRowSelection,
 } from "@/components/finance/delete-records";
 import type { ExpenseDefaults } from "@/components/finance/expense-form";
 import { ExpenseItemsTable } from "@/components/finance/expense-items";
+import { EditorPart } from "@/components/finance/editor-part";
 import {
   Notice,
-  RecordSheetLoading,
   RowActions,
   type RowAction,
 } from "@/components/finance/record-sheet";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
-import { usePreload } from "@/components/manager/use-preload";
+import { usePart } from "@/components/manager/use-part";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -46,10 +46,6 @@ const IN_USE: Array<"all" | ExpenseStatus> = ["all", "draft", "paid"];
 
 const loadExpenseEditor = () =>
   import("@/components/finance/expense-editor").then((m) => m.ExpenseEditor);
-const ExpenseEditor = dynamic(loadExpenseEditor, {
-  loading: () => <RecordSheetLoading wide />,
-});
-
 const matches = (row: ExpenseRow, query: string) =>
   `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`
     .toLowerCase()
@@ -67,7 +63,7 @@ export function ExpensesView({
   canEdit: boolean;
   defaultDate: string;
 }) {
-  usePreload(loadExpenseEditor, canEdit);
+  const editor = usePart(loadExpenseEditor, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
@@ -92,6 +88,11 @@ export function ExpensesView({
     .filter((row) => row.status === "paid")
     .reduce((sum, row) => sum + row.amount, 0);
 
+  function edit(defaults: ExpenseDefaults) {
+    editor.load();
+    setEditing(defaults);
+  }
+
   function toggleItems(id: string) {
     setOpenIds((current) => {
       const next = new Set(current);
@@ -104,7 +105,7 @@ export function ExpensesView({
     if (!canEdit) return [];
     const actions: RowAction[] = [];
     if (row.status !== "void") {
-      actions.push({ label: "Sửa", onSelect: () => setEditing(row) });
+      actions.push({ label: "Sửa", onSelect: () => edit(row) });
     }
     actions.push({
       label: "Xóa",
@@ -115,7 +116,7 @@ export function ExpensesView({
   }
 
   return (
-    <div className="space-y-3">
+    <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm khoản chi"
@@ -126,12 +127,16 @@ export function ExpensesView({
         {canEdit ? (
           <Button
             // Within reach of the thumb however long the list is.
-            className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg"
+            className={cn(
+              "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg",
+              // SelectionBar takes its place.
+              selection.selected.length > 0 && "max-md:hidden",
+            )}
             // Starts loading the form before the click.
-            onMouseEnter={() => void loadExpenseEditor().catch(() => {})}
-            onFocus={() => void loadExpenseEditor().catch(() => {})}
+            onMouseEnter={editor.load}
+            onFocus={editor.load}
             onClick={() =>
-              setEditing({
+              edit({
                 expense_date: defaultDate,
                 status: "paid",
                 ...cashDefaults(catalogs),
@@ -303,7 +308,9 @@ export function ExpensesView({
       {more}
 
       {editing ? (
-        <ExpenseEditor
+        <EditorPart
+          editor={editor}
+          wide
           catalogs={catalogs}
           defaults={editing}
           onClose={() => setEditing(null)}

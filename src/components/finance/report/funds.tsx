@@ -68,5 +68,14 @@ export async function FundTiles({
 }
 
 export function FundTilesSkeleton() {
-  return <StatTilesSkeleton count={2} className="col-span-2 grid-cols-2" />;
+  return (
+    <>
+      <StatTilesSkeleton count={1} hint="h-8" />
+      <StatTilesSkeleton
+        count={1}
+        className="max-sm:order-last max-sm:col-span-2"
+        hint="h-4 sm:h-8"
+      />
+    </>
+  );
 }

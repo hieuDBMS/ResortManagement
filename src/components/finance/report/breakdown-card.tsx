@@ -153,7 +153,7 @@ function Row({
         <span className="mt-1.5 flex items-center gap-3">
           <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
             <span
-              className="block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+              className="block h-full rounded-full"
               style={{ width: `${width}%`, background: color }}
             />
           </span>

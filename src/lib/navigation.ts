@@ -1,18 +1,9 @@
 import {
   ArrowDownLeft,
-  ArrowLeftRight,
   ArrowUpRight,
   BarChart3,
-  BedDouble,
-  Boxes,
-  CalendarCheck,
   Coins,
-  FileText,
   LayoutDashboard,
-  Package,
-  Settings,
-  Tags,
-  Truck,
   UserCog,
   Wallet,
   type LucideIcon,
@@ -43,14 +34,6 @@ export const MANAGER_NAV: NavGroup[] = [
     ],
   },
   {
-    title: "Phòng & đặt phòng",
-    items: [
-      { title: "Sơ đồ phòng", href: "/rooms", icon: BedDouble },
-      { title: "Loại phòng & giá", href: "/rooms/types", icon: Tags },
-      { title: "Đặt phòng", href: "/bookings", icon: CalendarCheck },
-    ],
-  },
-  {
     title: "Thu chi & quỹ",
     items: [
       {
@@ -72,31 +55,18 @@ export const MANAGER_NAV: NavGroup[] = [
         preload: "data",
       },
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
-      { title: "Chuyển quỹ", href: "/finance/transfers", icon: ArrowLeftRight },
       { title: "Đổi ngoại tệ", href: "/finance/exchange", icon: Coins },
     ],
   },
   {
-    title: "Kho vật tư",
-    items: [
-      { title: "Tồn kho", href: "/inventory/stock", icon: Boxes },
-      { title: "Mặt hàng", href: "/inventory/items", icon: Package },
-      { title: "Phiếu kho", href: "/inventory/documents", icon: FileText },
-      { title: "Nhà cung cấp", href: "/inventory/suppliers", icon: Truck },
-    ],
-  },
-  {
-    title: "Nhân viên & cài đặt",
-    items: [
-      { title: "Nhân viên", href: "/staff", icon: UserCog },
-      { title: "Cài đặt", href: "/settings", icon: Settings },
-    ],
+    title: "Nhân viên",
+    items: [{ title: "Nhân viên", href: "/staff", icon: UserCog }],
   },
 ];
 
 /**
  * The nav href that best matches the current path: the longest href that is
- * the path itself or a parent of it, so "/rooms/types" wins over "/rooms".
+ * the path itself or a parent of it, so "/a/b" wins over "/a".
  */
 export function activeHref(
   pathname: string,

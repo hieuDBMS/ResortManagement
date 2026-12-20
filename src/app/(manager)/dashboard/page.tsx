@@ -6,11 +6,6 @@ import {
   FinanceOverview,
   FinanceOverviewSkeleton,
 } from "@/components/dashboard/finance-overview";
-import {
-  ArrivalsCard,
-  LowStockCard,
-  RoomStatusCard,
-} from "@/components/dashboard/operations-cards";
 import { UnpaidExpensesCard } from "@/components/dashboard/unpaid-expenses-card";
 import { PageHeader } from "@/components/manager/page-header";
 import { CardSkeleton } from "@/components/manager/skeletons";
@@ -23,7 +18,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Tổng quan"
-        description="Tình hình resort hôm nay. Số liệu thu chi lấy từ sổ thu chi, tính từ đầu tháng; phòng, đặt phòng và kho vẫn là dữ liệu mẫu."
+        description="Thu chi từ đầu tháng đến hôm nay, lấy từ sổ thu chi."
       />
 
       <Suspense fallback={<FinanceOverviewSkeleton />}>
@@ -31,17 +26,19 @@ export default function DashboardPage() {
       </Suspense>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <RoomStatusCard />
-        <ArrivalsCard />
-        <Suspense fallback={<CardSkeleton />}>
+        <Suspense fallback={<CardSkeleton bodyClassName="h-12" />}>
           <UnpaidExpensesCard />
         </Suspense>
         <Suspense
-          fallback={<CardSkeleton className="lg:col-span-2 xl:col-span-2" />}
+          fallback={
+            <CardSkeleton
+              className="lg:col-span-2 xl:col-span-2"
+              bodyClassName="h-80"
+            />
+          }
         >
           <BalancesCard />
         </Suspense>
-        <LowStockCard />
       </div>
     </>
   );

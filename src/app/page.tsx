@@ -1,28 +1,28 @@
-import { BedDouble, Boxes, CalendarCheck, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BarChart3, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 
 const modules = [
   {
-    title: "Phòng",
-    description: "Loại phòng, giá và trạng thái từng phòng.",
-    icon: BedDouble,
+    title: "Khoản thu",
+    description: "Tiền phòng, nhà hàng, spa, tour và sự kiện.",
+    icon: ArrowDownLeft,
   },
   {
-    title: "Đặt phòng",
-    description: "Phòng trống, đặt phòng, nhận và trả phòng.",
-    icon: CalendarCheck,
+    title: "Khoản chi",
+    description: "Từng món đã mua, giá và hóa đơn chụp từ điện thoại.",
+    icon: ArrowUpRight,
   },
   {
-    title: "Thu chi & quỹ",
-    description: "Khoản thu, khoản chi và số dư từng quỹ.",
+    title: "Tài khoản quỹ",
+    description: "Số dư tiền mặt, ngân hàng và ví điện tử.",
     icon: Wallet,
   },
   {
-    title: "Kho vật tư",
-    description: "Nhập, xuất, chuyển kho và cảnh báo tồn kho.",
-    icon: Boxes,
+    title: "Báo cáo",
+    description: "Theo tháng, quý, năm; xuất Excel chi tiết.",
+    icon: BarChart3,
   },
 ];
 
@@ -34,12 +34,13 @@ export default function Home() {
           ResortManagement
         </p>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Quản lý resort ở một nơi.
+          Thu chi của resort ở một nơi.
         </h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
-          Phòng, đặt phòng, khách, dịch vụ, thu chi và kho vật tư.
+          Ghi khoản thu, khoản chi, xem quỹ và báo cáo, trên máy tính và điện
+          thoại.
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button asChild>
             <Link href="/dashboard">Vào trang quản lý</Link>
           </Button>

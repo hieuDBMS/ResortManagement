@@ -12,9 +12,8 @@
 
 This is the plan for the tables in Supabase (PostgreSQL). Nothing here exists
 yet: each section becomes one migration in `supabase/migrations`, applied in
-the order of section 3. The manager screens already exist with sample data
-(`src/lib/sample-data.ts`, same field names); each screen switches to the
-database once its migration is in.
+the order of section 3. A screen is built once its migration is in;
+there are no screens with sample data (FR-M06).
 
 ## 1. Conventions
 
@@ -62,7 +61,7 @@ txn_direction      in | out
 | 5 | `finance` | `payment_methods`, `money_accounts`, `cash_transactions`, `account_transfers`, `income_categories`, `incomes`, `expense_categories`, `suppliers`, `expenses`, `expense_attachments` (+ Storage bucket `receipts`), `expense_payments`, `period_locks`, `cashier_shifts`; `approve_expense()`, `pay_expense()`, `transfer_money()` | Incomes, Expenses, Approvals, Accounts, Transfers |
 | 6 | `inventory` | `item_categories`, `items`, `item_units`, `warehouses`, `stock_documents`, `stock_document_lines`, `stock_movements`; view `stock_balances`; `post_stock_document()`, `void_stock_document()` | Stock, Items, Stock documents, Suppliers |
 | 7 | `reports` | views `money_account_balances`, `room_status_summary`; functions `report_cashflow(from, to, group_by)`, `report_income_by_method(from, to)` | Dashboard |
-| — | `seed.sql` | Local sample data matching `src/lib/sample-data.ts` (local DB only, never production) | All |
+| — | `seed.sql` | Local test data (local DB only, never production) | All |
 
 Later phases from [plan.md](plan.md) (budgets, recurring expenses, payables,
 staff advances, purchase orders, stock counts, consumption standards, bank
@@ -318,7 +317,7 @@ erDiagram
 
 ## 9. Open questions
 
-1. How many rooms and zones does the resort really have? (Sample data uses 24 rooms in 4 zones.)
+1. How many rooms and zones does the resort really have?
 2. Is the expense approval threshold 5,000,000 VND?
 3. Can one booking hold several rooms (group bookings)? The plan says yes.
 4. Do guests book online themselves (FR-B01), or does only staff create bookings at first?

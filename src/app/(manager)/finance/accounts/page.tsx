@@ -38,7 +38,7 @@ export default function AccountsPage() {
     <>
       <PageHeader
         title="Tài khoản quỹ"
-        description="Số dư = số dư đầu + các khoản thu − các khoản chi đã chi. Luôn tính từ sổ thu chi, không sửa tay. Phiếu chuyển quỹ chưa được tính (sẽ có cùng màn hình Chuyển quỹ)."
+        description="Số dư = số dư đầu + các khoản thu − các khoản chi đã chi. Luôn tính từ sổ thu chi, không sửa tay."
       />
       <Suspense fallback={<AccountsSkeleton />}>
         <AccountsContent />
@@ -50,11 +50,15 @@ export default function AccountsPage() {
 function AccountsSkeleton() {
   return (
     <Loading className="space-y-4">
-      <StatTilesSkeleton count={4} className="sm:grid-cols-2 xl:grid-cols-4" />
+      <StatTilesSkeleton
+        count={4}
+        className="grid-cols-2 xl:grid-cols-4"
+        hint={null}
+      />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <CardSkeleton bodyClassName="h-24" />
-        <CardSkeleton bodyClassName="h-24" />
-        <CardSkeleton bodyClassName="h-24" />
+        <CardSkeleton bodyClassName="h-28" />
+        <CardSkeleton bodyClassName="h-28" />
+        <CardSkeleton bodyClassName="h-28" />
       </div>
     </Loading>
   );
@@ -79,7 +83,7 @@ async function AccountsContent() {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile
           label="Tổng tất cả quỹ"
           value={formatVND(totalOf(["cash", "bank", "ewallet", "clearing"]))}
@@ -89,7 +93,6 @@ async function AccountsContent() {
         <StatTile
           label="Ví điện tử và OTA"
           value={formatVND(totalOf(["ewallet", "clearing"]))}
-          hint="OTA thu hộ, chờ chuyển về"
         />
       </div>
 

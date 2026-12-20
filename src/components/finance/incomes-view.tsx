@@ -1,26 +1,23 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import dynamic from "next/dynamic";
 import { useDeferredValue, useState } from "react";
 
 import { deleteIncomes } from "@/app/(manager)/finance/actions";
 import {
   DeleteDialog,
+  LIST_ABOVE_BUTTON,
   SelectionBar,
   useRowSelection,
 } from "@/components/finance/delete-records";
 import { NativeSelect } from "@/components/finance/fields";
 import type { IncomeDefaults } from "@/components/finance/income-form";
-import {
-  Notice,
-  RecordSheetLoading,
-  RowActions,
-} from "@/components/finance/record-sheet";
+import { EditorPart } from "@/components/finance/editor-part";
+import { Notice, RowActions } from "@/components/finance/record-sheet";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
-import { usePreload } from "@/components/manager/use-preload";
+import { usePart } from "@/components/manager/use-part";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
@@ -31,10 +28,6 @@ import { cn } from "@/lib/utils";
 
 const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
-const IncomeEditor = dynamic(loadIncomeEditor, {
-  loading: () => <RecordSheetLoading />,
-});
-
 const matches = (row: IncomeRow, query: string) =>
   `${row.number} ${row.description}`
     .toLowerCase()
@@ -53,7 +46,7 @@ export function IncomesView({
   /** Date for a new income: today, or the last day of a past month. */
   defaultDate: string;
 }) {
-  usePreload(loadIncomeEditor, canEdit);
+  const editor = usePart(loadIncomeEditor, canEdit);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
@@ -76,8 +69,13 @@ export function IncomesView({
     .reduce((sum, row) => sum + row.amount, 0);
   const voidCount = rows.filter((row) => row.void_reason).length;
 
+  function edit(defaults: IncomeDefaults) {
+    editor.load();
+    setEditing(defaults);
+  }
+
   return (
-    <div className="space-y-3">
+    <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm khoản thu"
@@ -109,12 +107,16 @@ export function IncomesView({
         {canEdit ? (
           <Button
             // Within reach of the thumb however long the list is.
-            className="max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg"
+            className={cn(
+              "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg",
+              // SelectionBar takes its place.
+              selection.selected.length > 0 && "max-md:hidden",
+            )}
             // Starts loading the form before the click.
-            onMouseEnter={() => void loadIncomeEditor().catch(() => {})}
-            onFocus={() => void loadIncomeEditor().catch(() => {})}
+            onMouseEnter={editor.load}
+            onFocus={editor.load}
             onClick={() =>
-              setEditing({
+              edit({
                 income_date: defaultDate,
                 ...cashDefaults(catalogs),
               })
@@ -226,7 +228,7 @@ export function IncomesView({
                   actions={[
                     ...(row.void_reason
                       ? []
-                      : [{ label: "Sửa", onSelect: () => setEditing(row) }]),
+                      : [{ label: "Sửa", onSelect: () => edit(row) }]),
                     {
                       label: "Xóa",
                       destructive: true,
@@ -242,7 +244,8 @@ export function IncomesView({
       {more}
 
       {editing ? (
-        <IncomeEditor
+        <EditorPart
+          editor={editor}
           catalogs={catalogs}
           defaults={editing}
           onClose={() => setEditing(null)}

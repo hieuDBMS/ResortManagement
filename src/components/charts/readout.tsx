@@ -19,18 +19,24 @@ export function Readout({
 }) {
   return (
     <div aria-live="polite" className="space-y-1 sm:hidden print:hidden">
-      <p className="flex items-baseline justify-between gap-3 text-xs">
+      <p className="flex items-baseline justify-between gap-3 text-xs whitespace-nowrap">
         <span className="font-semibold">{label}</span>
-        <span className="text-right text-muted-foreground tabular-nums">
+        <span className="truncate text-right text-muted-foreground tabular-nums">
           {note}
         </span>
       </p>
-      <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
+      {/* The same height for every amount: the chart must not move under the
+          finger that slides over it. */}
+      <ul className="grid grid-cols-2 gap-x-3 text-xs">
         {items.map((item) => (
-          <li key={item.name} className="flex items-center gap-1.5">
-            {item.mark}
-            <span className="text-muted-foreground">{item.name}</span>
-            <span className="font-medium tabular-nums">{item.value}</span>
+          <li key={item.name} className="min-w-0">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              {item.mark}
+              <span className="truncate">{item.name}</span>
+            </span>
+            <span className="block truncate text-sm font-medium tabular-nums">
+              {item.value}
+            </span>
           </li>
         ))}
       </ul>

@@ -1,11 +1,18 @@
 "use client";
 
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 
 /**
  * Picks one of `count` points by pointing, dragging a finger or with the arrow
  * keys. A finger leaves its point picked, so the figures can be read after the
- * hand is gone; a mouse clears it on the way out.
+ * hand is gone; a mouse clears it on the way out. A finger that scrolls the
+ * page past the chart picks nothing.
  */
 export function useScrub(
   count: number,
@@ -22,7 +29,9 @@ export function useScrub(
   const [active, setActive] = useState<number | null>(null);
   const clamp = (index: number) => Math.min(count - 1, Math.max(0, index));
 
-  const pick = (event: PointerEvent<HTMLElement>) => {
+  const down = useRef<{ x: number; y: number } | null>(null);
+
+  const pick = (event: MouseEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     if (box.width === 0) return;
     const ratio = (event.clientX - box.left) / box.width;
@@ -37,8 +46,22 @@ export function useScrub(
     /** The data may have become shorter since the point was picked. */
     active: active !== null && active < count ? active : null,
     handlers: {
-      onPointerMove: pick,
-      onPointerDown: pick,
+      onPointerDown: (event: PointerEvent<HTMLElement>) => {
+        down.current = { x: event.clientX, y: event.clientY };
+        if (event.pointerType === "mouse") pick(event);
+      },
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        if (event.pointerType !== "mouse" && down.current) {
+          const dx = Math.abs(event.clientX - down.current.x);
+          const dy = Math.abs(event.clientY - down.current.y);
+          if (dx <= dy) return;
+          // Sideways: from here on the finger may also drift up and down.
+          down.current = null;
+        }
+        pick(event);
+      },
+      // A tap; a scroll never ends in a click.
+      onClick: pick,
       onPointerLeave: (event: PointerEvent) => {
         if (event.pointerType === "mouse") setActive(null);
       },

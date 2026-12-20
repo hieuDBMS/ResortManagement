@@ -16,26 +16,38 @@ describe("manager navigation", () => {
     }
   });
 
+  it("only has screens with real data (FR-M06)", () => {
+    expect(hrefs).toEqual([
+      "/dashboard",
+      "/finance/reports",
+      "/finance/incomes",
+      "/finance/expenses",
+      "/finance/accounts",
+      "/finance/exchange",
+      "/staff",
+    ]);
+  });
+
   it("has no duplicate links", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
   it("marks the most specific item as active", () => {
-    expect(activeHref("/rooms", hrefs)).toBe("/rooms");
-    expect(activeHref("/rooms/types", hrefs)).toBe("/rooms/types");
+    expect(activeHref("/a/b/c", ["/a", "/a/b"])).toBe("/a/b");
+    expect(activeHref("/staff", hrefs)).toBe("/staff");
     expect(activeHref("/finance/expenses/new", hrefs)).toBe(
       "/finance/expenses",
     );
-    expect(activeHref("/roomsx", hrefs)).toBeUndefined();
+    expect(activeHref("/staffx", hrefs)).toBeUndefined();
   });
 });
 
 describe("isProtectedPath", () => {
   it("matches a prefix and the pages below it, but not look-alikes", () => {
     expect(isProtectedPath("/dashboard")).toBe(true);
-    expect(isProtectedPath("/inventory/stock")).toBe(true);
+    expect(isProtectedPath("/finance/incomes")).toBe(true);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/")).toBe(false);
-    expect(isProtectedPath("/settingsx")).toBe(false);
+    expect(isProtectedPath("/staffx")).toBe(false);
   });
 });
