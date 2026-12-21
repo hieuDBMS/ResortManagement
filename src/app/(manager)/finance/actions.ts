@@ -13,6 +13,7 @@ import {
   recordIds,
   requestIdOf,
   type FieldErrors,
+  type IncomeInput,
 } from "@/lib/finance/forms";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -58,6 +59,11 @@ function savedOne(
 const SAVED_DIFFERENTLY: FormState = {
   message:
     "Khoản này đã được lưu ở lần bấm trước, với nội dung trước khi bạn sửa. Đóng biểu mẫu, rồi mở khoản đó trong danh sách để sửa.",
+};
+
+const CHANGED_BY_OTHERS: FormState = {
+  message:
+    "Khoản này vừa được sửa ở nơi khác nên chưa lưu, để không ghi đè. Đóng biểu mẫu, rồi mở lại khoản đó để xem nội dung mới.",
 };
 
 /** Same text for equal values; a jsonb column returns its keys in another order. */
@@ -181,13 +187,53 @@ export async function saveIncome(formData: FormData): Promise<FormState> {
       "Đã ghi khoản thu.",
     );
   }
-  const result = await supabase
+  return updateIncome(
+    supabase,
+    id,
+    values,
+    String(formData.get("updated_at") ?? ""),
+  );
+}
+
+/**
+ * Saves an edit, but only over the version that was on screen (FR-F06): a list
+ * can be a minute old, and saving would undo what somebody else changed.
+ */
+async function updateIncome(
+  supabase: Client,
+  id: string,
+  values: Omit<IncomeInput, "id">,
+  seen: string,
+): Promise<FormState> {
+  const message = "Đã lưu khoản thu.";
+  const update = supabase
     .from("incomes")
     .update(values)
     .eq("id", id)
-    .is("voided_at", null)
-    .select("id");
-  return savedOne(result, "Đã lưu khoản thu.");
+    .is("voided_at", null);
+  // A page opened before this check existed does not send the version.
+  const result = await (seen ? update.eq("updated_at", seen) : update).select(
+    "id",
+  );
+  if (result.error || result.data.length > 0 || !seen) {
+    return savedOne(result, message);
+  }
+
+  const found = await supabase
+    .from("incomes")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+  if (found.error) return { message: financeErrorMessage(found.error) };
+  // Whatever happened, the list on screen is out of date.
+  refreshFinanceScreens();
+  const record = found.data;
+  if (!record || record.voided_at) return NOT_FOUND;
+  // The answer to an earlier save of this form was lost (ADR 0010).
+  const names = Object.keys(values) as Array<keyof typeof values>;
+  return names.every((name) => record[name] === values[name])
+    ? { ok: true, id, message }
+    : CHANGED_BY_OTHERS;
 }
 
 /** One INSERT statement, so either every part is saved or none is. */

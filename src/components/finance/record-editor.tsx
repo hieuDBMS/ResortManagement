@@ -87,6 +87,13 @@ export function RecordEditor<Defaults extends { id?: string }>({
         ) {
           return;
         }
+        // An edit is not kept as a draft, so closing would lose it (FR-F06).
+        if (
+          formRef.current?.querySelector("form")?.dataset.changed &&
+          !window.confirm("Thay đổi chưa được lưu. Đóng và bỏ các thay đổi?")
+        ) {
+          return;
+        }
         onClose();
       }}
     >

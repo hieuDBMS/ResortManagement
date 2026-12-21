@@ -136,7 +136,7 @@ export async function loadCatalogs(
 // ---------------------------------------------------------------- Incomes
 
 const INCOME_COLUMNS = `id, number, income_date, amount, description, category_id,
-  payment_method_id, account_id, void_reason,
+  payment_method_id, account_id, void_reason, updated_at,
   income_categories (name), payment_methods (name), money_accounts (name)`;
 
 type RawIncome = Omit<IncomeRow, "category" | "payment_method" | "account"> & {

@@ -39,6 +39,8 @@ export type IncomeRow = {
   payment_method_id: string;
   account_id: string;
   void_reason: string | null;
+  /** Sent back with an edit, so that it never overwrites a newer one (FR-F06). */
+  updated_at: string;
   category: string;
   payment_method: string;
   account: string;

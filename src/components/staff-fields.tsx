@@ -10,16 +10,34 @@ export function Field({
   id,
   label,
   error,
+  was,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** The saved value, once an edit has changed it. */
+  was?: string;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      {was === undefined ? (
+        <Label htmlFor={id}>{label}</Label>
+      ) : (
+        // As high as the label alone, so that the fields stay where they are.
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={id} className="shrink-0">
+            {label}
+          </Label>
+          <span
+            title={was}
+            className="-my-[3px] truncate text-xs leading-5 text-muted-foreground"
+          >
+            Trước: {was}
+          </span>
+        </div>
+      )}
       {children}
       {error ? (
         <p id={`${id}-error`} className="text-sm text-destructive">

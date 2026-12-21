@@ -86,6 +86,46 @@ describe("saveIncome (FR-F03)", () => {
     expect(update.calls).toContainEqual(["is", "voided_at", null]);
   });
 
+  describe("over the version on screen (FR-F06)", () => {
+    const SEEN = "2026-12-17T03:04:05.123456+00:00";
+    const row = { ...income, id: ID, amount: 1_000_000, voided_at: null };
+    async function edit(...found: Array<Record<string, unknown> | null>) {
+      const update = fakeQuery({ data: found.length > 0 ? [] : [{ id: ID }] });
+      const read = fakeQuery({ data: found[0] });
+      server = fakeClient({ isManager: true, queries: [update, read] });
+      const state = await saveIncome(
+        form({ ...income, id: ID, updated_at: SEEN }),
+      );
+      return { state, update };
+    }
+
+    it("saves when nobody changed it", async () => {
+      const { state, update } = await edit();
+      expect(state.ok).toBe(true);
+      expect(update.calls).toContainEqual(["eq", "updated_at", SEEN]);
+      expect(argOf(update, "update")).not.toHaveProperty("updated_at");
+    });
+
+    it("does not overwrite somebody else's change, and refreshes", async () => {
+      const { state } = await edit({ ...row, amount: 900_000 });
+      expect(state.ok).toBeUndefined();
+      expect(state.message).toContain("vừa được sửa ở nơi khác");
+      expect(server.from).toHaveBeenCalledTimes(2);
+      expect(updateTag).toHaveBeenCalledWith("finance");
+    });
+
+    it("counts as saved when an earlier answer was lost", async () => {
+      expect((await edit(row)).state.ok).toBe(true);
+    });
+
+    it("says so when the income is deleted or cancelled", async () => {
+      for (const gone of [null, { ...row, voided_at: SEEN }]) {
+        const { state } = await edit(gone);
+        expect(state.message).toContain("Không tìm thấy chứng từ");
+      }
+    });
+  });
+
   it("shows the database's own message for a business rule", async () => {
     const insert = fakeQuery({
       data: null,

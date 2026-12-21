@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Editing an income is easier (FR-F06): the "⋯" menu stays on the screen next to
+  a long description, and tapping the description edits too. The form shows the old value next to each change, has "Hoàn tác",
+  asks before closing with unsaved changes, and does not overwrite an edit that
+  somebody else made in the meantime.
 - "Đề xuất mua hàng" (FR-P01 to FR-P06), for all staff:
   - Paste product links, a list from a message or cells from Excel, or pick an
     Excel file: "Điền tự động" fills in names, quantities, prices, pictures and

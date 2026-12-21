@@ -50,6 +50,8 @@ export function IncomesView({
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
+  /** The income edited last: its row says so, where the person is looking. */
+  const [editedId, setEditedId] = useState<string>();
   const [query, setQuery] = useState("");
   // Typing stays smooth: the list catches up once the browser is free.
   const search = useDeferredValue(query);
@@ -162,6 +164,11 @@ export function IncomesView({
                 <span className="font-mono text-xs text-muted-foreground">
                   {row.number}
                 </span>
+                {row.id === editedId ? (
+                  <span className="text-xs font-medium max-md:ml-2 md:block">
+                    Vừa sửa
+                  </span>
+                ) : null}
               </span>
             ),
           },
@@ -175,11 +182,26 @@ export function IncomesView({
             key: "description",
             phone: "title",
             header: "Diễn giải",
+            // A long text on one line would push the actions off the screen.
+            className: "md:min-w-48 md:whitespace-normal",
             cell: (row) => (
               <span className="flex flex-col gap-1">
-                <span className={cn(row.void_reason && "line-through")}>
-                  {row.description}
-                </span>
+                {canEdit && !row.void_reason ? (
+                  <button
+                    type="button"
+                    aria-label={`Sửa ${row.number}: ${row.description}`}
+                    onMouseEnter={editor.load}
+                    onClick={() => edit(row)}
+                    // Room for a finger without a higher row.
+                    className="rounded-sm text-left break-words underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:-my-3 pointer-coarse:py-3"
+                  >
+                    {row.description}
+                  </button>
+                ) : (
+                  <span className={cn(row.void_reason && "line-through")}>
+                    {row.description}
+                  </span>
+                )}
                 {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">
                     Lý do hủy: {row.void_reason}
@@ -250,6 +272,7 @@ export function IncomesView({
           defaults={editing}
           onClose={() => setEditing(null)}
           onDone={(message) => {
+            setEditedId(editing.id);
             setEditing(null);
             setNotice(message);
           }}

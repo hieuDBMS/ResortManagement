@@ -17,14 +17,19 @@ export function IncomeEditor({
   catalogs,
   ...props
 }: EditorProps<FinanceCatalogs, IncomeDefaults>) {
+  const { id, number } = props.defaults;
   return (
     <RecordEditor
       {...props}
       kind="income"
       fieldsFromScan={incomeFieldsFromScan}
       fieldsFromDraft={incomeFieldsFromDraft}
-      title={props.defaults.id ? "Sửa khoản thu" : "Ghi khoản thu"}
-      description="Tiền phòng, nhà hàng, spa, tour, sự kiện..."
+      title={id ? `Sửa khoản thu ${number ?? ""}`.trim() : "Ghi khoản thu"}
+      description={
+        id
+          ? "Số phiếu giữ nguyên. Tổng thu và số dư quỹ được tính lại khi lưu."
+          : "Tiền phòng, nhà hàng, spa, tour, sự kiện..."
+      }
     >
       {({ key, ...form }) => (
         <IncomeForm key={key} catalogs={catalogs} {...form} />

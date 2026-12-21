@@ -217,6 +217,8 @@ text label (`StatusBadge`), never colour alone.
   never the model, and never into a record that may be saved. Unclear pages stay apart.
 - A receipt with several income sources (FR-F09) is one income per source,
   inserted in one statement; the parts add up to the amount paid.
+- An edit of an income sends the `updated_at` that was on screen and saves only over that
+  version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
 - An expense with `items` (FR-E06, ADR 0006) has `amount` = their total, checked
   by the database; compute it with `src/lib/finance/items.ts`. No items = total only.
