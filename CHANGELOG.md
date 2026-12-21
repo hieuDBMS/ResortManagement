@@ -9,6 +9,33 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- "Đề xuất mua hàng" (FR-P01 to FR-P06), for all staff:
+  - Paste product links, a list from a message or cells from Excel, or pick an
+    Excel file: "Điền tự động" fills in names, quantities, prices, pictures and
+    links. Some shops, such as Shopee, do not give a price; type it then.
+  - The manager approves with one tap, or rejects with a reason, and can take
+    it back. What waits for approval is on the overview.
+  - "Gửi link", "Xuất Excel" and "In / PDF" on every request. Whoever opens the
+    link without being signed in lands on the request after signing in.
+- Inventory (FR-I01 to FR-I10), a new group "Kho" in the menu:
+  - "Tồn kho": what is in each warehouse and its value, what has to be bought
+    and what is about to expire. Opening an item shows its lots and stock card.
+  - "Phiếu kho": goods in, goods out, transfers and stock counts. Find an item
+    by typing its name without accents, press Enter, type the quantity, Enter
+    again. More than there is cannot go out. A purchase can record its expense
+    at the same time, owed or paid. A wrong document is edited in one step or
+    deleted; old versions stay readable under "Đã xóa" (FR-I11).
+  - A photo or PDF of the supplier's receipt fills the goods receipt; names that
+    are not in the catalogue are matched with one tap or added (FR-I13).
+  - Many items at once, with the goods that are there, from an Excel file (FR-I14).
+  - Items, suppliers, warehouses and categories that nothing uses can be deleted;
+    the others can be taken out of use (FR-I12).
+  - On a phone the round button "Lập phiếu" is on the stock screen too.
+  - "Nhập xuất tồn": opening stock, in, out and closing stock per month, for one
+    warehouse or all, with an Excel file of every line.
+  - "Mặt hàng" and "Nhà cung cấp": purchase units such as "1 thùng = 24 lon",
+    minimum stock, expiry dates, and what is owed to each supplier.
+- The overview shows items to buy and goods about to expire (FR-D04).
 - A day of the purchase book written over several pages becomes one expense:
   photos with only one date among them are put together, with every item and a
   check against the written total. "Tách lại từng trang" undoes it. A date on a
@@ -195,6 +222,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The month buttons no longer stick out of a 320 px screen when another month
+  than this one is open (NFR-11).
 - Receipts waiting in the income and expense form no longer overlap on a phone
   (NFR-11).
 - Reading a receipt can no longer run without end: it stops within a minute

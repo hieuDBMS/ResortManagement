@@ -11,6 +11,7 @@ import { isUnanswered } from "@/lib/supabase/unanswered";
 import { createClient } from "@/lib/supabase/server";
 
 export type CurrentUser = {
+  id: string;
   name: string;
   role: UserRole;
   isManager: boolean;
@@ -50,6 +51,7 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   const email = typeof claims.email === "string" ? claims.email : "Người dùng";
   const role = profile.role as UserRole;
   return {
+    id: claims.sub,
     name: profile.full_name || email,
     role,
     isManager: role === "manager",

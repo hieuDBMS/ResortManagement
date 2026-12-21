@@ -13,11 +13,24 @@ import { parsePeriod, todayInResort } from "@/lib/finance/period";
  * browser, so it is there at once when the user changes screen or month. The
  * first load still needs a <Suspense> around it, as useSearchParams() does.
  */
-export function PeriodNav({ basePath }: { basePath: string }) {
-  const month = useSearchParams().get("month") ?? undefined;
+export function PeriodNav({
+  basePath,
+  keep = [],
+}: {
+  basePath: string;
+  /** Other search params that stay when the month changes. */
+  keep?: string[];
+}) {
+  const params = useSearchParams();
+  const month = params.get("month") ?? undefined;
+  const kept = keep.flatMap((name) => {
+    const value = params.get(name);
+    return value ? [`${name}=${encodeURIComponent(value)}`] : [];
+  });
   const today = todayInResort();
   const period = parsePeriod(month, today);
-  const href = (key: string) => `${basePath}?month=${key}`;
+  const href = (key: string) =>
+    `${basePath}?${[`month=${key}`, ...kept].join("&")}`;
   return (
     <nav aria-label="Chọn tháng" className="flex items-center gap-1">
       <Button asChild variant="outline" size="icon">
@@ -26,7 +39,7 @@ export function PeriodNav({ basePath }: { basePath: string }) {
         </NavLink>
       </Button>
       <span
-        className="min-w-32 text-center text-sm font-medium max-sm:flex-1"
+        className="min-w-32 text-center text-sm font-medium max-sm:min-w-0 max-sm:flex-1"
         aria-live="polite"
       >
         {period.label}
@@ -37,8 +50,10 @@ export function PeriodNav({ basePath }: { basePath: string }) {
         </NavLink>
       </Button>
       {period.key !== today.slice(0, 7) ? (
-        <Button asChild variant="ghost" size="sm">
-          <NavLink href={basePath}>
+        <Button asChild variant="ghost" size="sm" className="max-sm:px-2">
+          <NavLink
+            href={kept.length > 0 ? `${basePath}?${kept.join("&")}` : basePath}
+          >
             Tháng này
             <NavPending />
           </NavLink>

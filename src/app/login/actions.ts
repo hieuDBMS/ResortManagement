@@ -12,6 +12,7 @@ import {
   type SignUpErrors,
 } from "@/lib/staff";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isProtectedPath } from "@/lib/supabase/proxy";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignInState = { error?: string; email?: string };
@@ -69,7 +70,9 @@ export async function signIn(
     return { error: REFUSED[status], email };
   }
 
-  redirect("/dashboard");
+  // Only paths of the console itself, never another site.
+  const next = String(formData.get("next") ?? "");
+  redirect(isProtectedPath(next) ? next : "/dashboard");
 }
 
 const REFUSED: Record<Exclude<AccountStatus, "active">, string> = {

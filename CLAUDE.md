@@ -83,6 +83,8 @@ src/
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone)
     dashboard/         # one file per card of the overview
+    inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
+    purchasing/        # purchase requests: list, detail, editor, quick fill, decision
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
@@ -103,6 +105,11 @@ src/
                        # scan-pages.ts joins the pages of one day),
                        # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
+    inventory/         # stock: queries, cached reads (data), form checks, levels and units (stock.ts),
+                       # a document being filled in (document-draft.ts), from a photo (receipt-scan.ts),
+                       # items from Excel (import.ts, import-template.ts), report and Excel (report.ts, workbook.ts)
+    purchasing/        # purchase requests: pasted text (paste.ts), product links (link-client.ts asks,
+                       # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts)
     env.ts             # reads and validates public Supabase env vars
     supabase/
       fetch.ts         # fetch with open connections, for every server-side client
@@ -117,7 +124,7 @@ src/
   types/database.ts    # generated Supabase types (npm run db:types)
 public/                # sw.js and offline.html: the page shown without a network
 scripts/               # admin scripts (create-user.mjs)
-supabase/              # Supabase CLI config, migrations, seed
+supabase/              # Supabase CLI config, migrations, seed; tests/ runs the migrations in PGlite (npm test)
 docs/                  # requirements, architecture, deployment, plans (plan.md, database-plan.md), ADRs
 ```
 
@@ -213,6 +220,20 @@ text label (`StatusBadge`), never colour alone.
   by the database; compute it with `src/lib/finance/items.ts`. No items = total only.
 - "Xóa" deletes incomes and expenses for good, one or many (FR-F12, ADR 0005);
   never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
+- Stock changes only through `post_stock_document()` and `void_stock_document()`
+  (ADR 0014): never write `stock_movements` or a balance from the app. Stock is never
+  negative on any day. A rule of theirs that changes needs a test in `supabase/tests`.
+- Posted stock documents never change in place: "Sửa" posts a new version with `replaces`
+  in one transaction (FR-I11, not for counts), "Xóa" voids; both stay under "Đã xóa".
+  Items, suppliers, warehouses and categories are deleted only while unused (FR-I12).
+- A photo or Excel file only fills a goods receipt (FR-I13, FR-I14). Match an item by itself
+  only on the same name with accents; never guess a unit or its factor.
+- An inventory write calls `updateTag(INVENTORY_TAG)`, and `FINANCE_TAG` if it touches an expense.
+- A purchase request (FR-P01–P06, ADR 0015) is decided only by a manager, for the `version` on
+  screen, and is locked once approved. It writes no expense or stock. An unknown price is
+  `null` ("Chưa có giá"), never 0. A write calls `updateTag(PURCHASING_TAG)`.
+- Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
+- What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`
   through `src/lib/finance/report.ts` (ADR 0003).
 - A list query must read every page (`readAll` in `queries.ts`): Supabase cuts

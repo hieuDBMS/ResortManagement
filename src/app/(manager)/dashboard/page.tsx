@@ -6,6 +6,8 @@ import {
   FinanceOverview,
   FinanceOverviewSkeleton,
 } from "@/components/dashboard/finance-overview";
+import { LowStockCard } from "@/components/dashboard/low-stock-card";
+import { PendingRequestsCard } from "@/components/dashboard/pending-requests-card";
 import { UnpaidExpensesCard } from "@/components/dashboard/unpaid-expenses-card";
 import { PageHeader } from "@/components/manager/page-header";
 import { CardSkeleton } from "@/components/manager/skeletons";
@@ -18,7 +20,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Tổng quan"
-        description="Thu chi từ đầu tháng đến hôm nay, lấy từ sổ thu chi."
+        description="Thu chi từ đầu tháng đến hôm nay và hàng trong kho cần chú ý."
       />
 
       <Suspense fallback={<FinanceOverviewSkeleton />}>
@@ -38,6 +40,26 @@ export default function DashboardPage() {
           }
         >
           <BalancesCard />
+        </Suspense>
+        <Suspense
+          fallback={
+            <CardSkeleton
+              className="lg:col-span-2 xl:col-span-3"
+              bodyClassName="h-24"
+            />
+          }
+        >
+          <LowStockCard />
+        </Suspense>
+        <Suspense
+          fallback={
+            <CardSkeleton
+              className="lg:col-span-2 xl:col-span-3"
+              bodyClassName="h-12"
+            />
+          }
+        >
+          <PendingRequestsCard />
         </Suspense>
       </div>
     </>

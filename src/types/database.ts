@@ -182,6 +182,8 @@ export type Database = {
           payment_method_id: string | null;
           reject_reason: string | null;
           status: Database["public"]["Enums"]["expense_status"];
+          stock_document_id: string | null;
+          supplier_id: string | null;
           supplier_name: string | null;
           updated_at: string;
           void_reason: string | null;
@@ -206,6 +208,8 @@ export type Database = {
           payment_method_id?: string | null;
           reject_reason?: string | null;
           status?: Database["public"]["Enums"]["expense_status"];
+          stock_document_id?: string | null;
+          supplier_id?: string | null;
           supplier_name?: string | null;
           updated_at?: string;
           void_reason?: string | null;
@@ -229,6 +233,8 @@ export type Database = {
           payment_method_id?: string | null;
           reject_reason?: string | null;
           status?: Database["public"]["Enums"]["expense_status"];
+          stock_document_id?: string | null;
+          supplier_id?: string | null;
           supplier_name?: string | null;
           updated_at?: string;
           void_reason?: string | null;
@@ -283,6 +289,27 @@ export type Database = {
             columns: ["payment_method_id"];
             isOneToOne: false;
             referencedRelation: "payment_methods";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expenses_stock_document_id_fkey";
+            columns: ["stock_document_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey";
+            columns: ["supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "supplier_totals";
+            referencedColumns: ["supplier_id"];
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey";
+            columns: ["supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
             referencedColumns: ["id"];
           },
           {
@@ -408,6 +435,106 @@ export type Database = {
           {
             foreignKeyName: "incomes_voided_by_fkey";
             columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      item_categories: {
+        Row: {
+          created_at: string;
+          expense_category_id: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          sort_order: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          expense_category_id?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          sort_order?: number;
+        };
+        Update: {
+          created_at?: string;
+          expense_category_id?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          sort_order?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "item_categories_expense_category_id_fkey";
+            columns: ["expense_category_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      items: {
+        Row: {
+          base_unit: string;
+          category_id: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          is_active: boolean;
+          min_stock: number;
+          name: string;
+          note: string | null;
+          sku: string;
+          track_expiry: boolean;
+          units: NonNullable<Json>;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          base_unit: string;
+          category_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          min_stock?: number;
+          name: string;
+          note?: string | null;
+          sku?: string;
+          track_expiry?: boolean;
+          units?: NonNullable<Json>;
+          updated_at?: string;
+        };
+        Update: {
+          base_unit?: string;
+          category_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          is_active?: boolean;
+          min_stock?: number;
+          name?: string;
+          note?: string | null;
+          sku?: string;
+          track_expiry?: boolean;
+          units?: NonNullable<Json>;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "item_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "items_created_by_fkey";
+            columns: ["created_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -540,6 +667,437 @@ export type Database = {
         };
         Relationships: [];
       };
+      purchase_requests: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          created_by_name: string | null;
+          decided_at: string | null;
+          decided_by: string | null;
+          decided_by_name: string | null;
+          decision_note: string | null;
+          department_id: string | null;
+          id: string;
+          items: NonNullable<Json>;
+          needed_by: string | null;
+          number: string;
+          reason: string | null;
+          request_date: string;
+          status: Database["public"]["Enums"]["purchase_request_status"];
+          title: string;
+          total_amount: number;
+          updated_at: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          created_by_name?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decided_by_name?: string | null;
+          decision_note?: string | null;
+          department_id?: string | null;
+          id?: string;
+          items: NonNullable<Json>;
+          needed_by?: string | null;
+          number?: string;
+          reason?: string | null;
+          request_date?: string;
+          status?: Database["public"]["Enums"]["purchase_request_status"];
+          title: string;
+          total_amount?: number;
+          updated_at?: string;
+          version?: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          created_by_name?: string | null;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decided_by_name?: string | null;
+          decision_note?: string | null;
+          department_id?: string | null;
+          id?: string;
+          items?: NonNullable<Json>;
+          needed_by?: string | null;
+          number?: string;
+          reason?: string | null;
+          request_date?: string;
+          status?: Database["public"]["Enums"]["purchase_request_status"];
+          title?: string;
+          total_amount?: number;
+          updated_at?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "purchase_requests_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_decided_by_fkey";
+            columns: ["decided_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "purchase_requests_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_document_lines: {
+        Row: {
+          base_quantity: number;
+          booked_quantity: number | null;
+          document_id: string;
+          expiry_date: string | null;
+          factor: number;
+          id: string;
+          item_id: string;
+          lot_no: string | null;
+          position: number;
+          quantity: number;
+          unit: string;
+          value: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          base_quantity: number;
+          booked_quantity?: number | null;
+          document_id: string;
+          expiry_date?: string | null;
+          factor: number;
+          id?: string;
+          item_id: string;
+          lot_no?: string | null;
+          position: number;
+          quantity: number;
+          unit: string;
+          value?: number;
+        };
+        Update: {
+          base_quantity?: number;
+          booked_quantity?: number | null;
+          document_id?: string;
+          expiry_date?: string | null;
+          factor?: number;
+          id?: string;
+          item_id?: string;
+          lot_no?: string | null;
+          position?: number;
+          quantity?: number;
+          unit?: string;
+          value?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_document_lines_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_document_lines_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_documents: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          department_id: string | null;
+          doc_date: string;
+          id: string;
+          note: string | null;
+          number: string;
+          reason: string | null;
+          replaces: string | null;
+          request_hash: string;
+          supplier_id: string | null;
+          to_warehouse_id: string | null;
+          total_value: number;
+          type: Database["public"]["Enums"]["stock_document_type"];
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          department_id?: string | null;
+          doc_date: string;
+          id?: string;
+          note?: string | null;
+          number: string;
+          reason?: string | null;
+          replaces?: string | null;
+          request_hash: string;
+          supplier_id?: string | null;
+          to_warehouse_id?: string | null;
+          total_value?: number;
+          type: Database["public"]["Enums"]["stock_document_type"];
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+          warehouse_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          department_id?: string | null;
+          doc_date?: string;
+          id?: string;
+          note?: string | null;
+          number?: string;
+          reason?: string | null;
+          replaces?: string | null;
+          request_hash?: string;
+          supplier_id?: string | null;
+          to_warehouse_id?: string | null;
+          total_value?: number;
+          type?: Database["public"]["Enums"]["stock_document_type"];
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_documents_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_replaces_fkey";
+            columns: ["replaces"];
+            isOneToOne: true;
+            referencedRelation: "stock_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_supplier_id_fkey";
+            columns: ["supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "supplier_totals";
+            referencedColumns: ["supplier_id"];
+          },
+          {
+            foreignKeyName: "stock_documents_supplier_id_fkey";
+            columns: ["supplier_id"];
+            isOneToOne: false;
+            referencedRelation: "suppliers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_to_warehouse_id_fkey";
+            columns: ["to_warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_voided_by_fkey";
+            columns: ["voided_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_warehouse_id_fkey";
+            columns: ["warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_movements: {
+        Row: {
+          created_at: string;
+          direction: string;
+          document_id: string;
+          expiry_date: string | null;
+          id: number;
+          is_reversal: boolean;
+          item_id: string;
+          line_id: string;
+          lot_no: string | null;
+          movement_date: string;
+          quantity: number;
+          value: number;
+          warehouse_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          direction: string;
+          document_id: string;
+          expiry_date?: string | null;
+          id?: never;
+          is_reversal?: boolean;
+          item_id: string;
+          line_id: string;
+          lot_no?: string | null;
+          movement_date: string;
+          quantity: number;
+          value: number;
+          warehouse_id: string;
+        };
+        Update: {
+          created_at?: string;
+          direction?: string;
+          document_id?: string;
+          expiry_date?: string | null;
+          id?: never;
+          is_reversal?: boolean;
+          item_id?: string;
+          line_id?: string;
+          lot_no?: string | null;
+          movement_date?: string;
+          quantity?: number;
+          value?: number;
+          warehouse_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_line_id_fkey";
+            columns: ["line_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_document_lines";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_warehouse_id_fkey";
+            columns: ["warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      suppliers: {
+        Row: {
+          address: string | null;
+          contact_name: string | null;
+          created_at: string;
+          created_by: string | null;
+          email: string | null;
+          id: string;
+          is_active: boolean;
+          name: string;
+          note: string | null;
+          payment_terms_days: number | null;
+          phone: string | null;
+          tax_code: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          address?: string | null;
+          contact_name?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          note?: string | null;
+          payment_terms_days?: number | null;
+          phone?: string | null;
+          tax_code?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          address?: string | null;
+          contact_name?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          email?: string | null;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          note?: string | null;
+          payment_terms_days?: number | null;
+          phone?: string | null;
+          tax_code?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      warehouses: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          sort_order: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          sort_order?: number;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       finance_entries: {
@@ -576,8 +1134,82 @@ export type Database = {
         ComputedFields: never;
         Relationships: [];
       };
+      stock_balances: {
+        Row: {
+          item_id: string | null;
+          quantity: number | null;
+          value: number | null;
+          warehouse_id: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_warehouse_id_fkey";
+            columns: ["warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      stock_lots: {
+        Row: {
+          expiry_date: string | null;
+          item_id: string | null;
+          lot_no: string | null;
+          quantity: number | null;
+          warehouse_id: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_movements_warehouse_id_fkey";
+            columns: ["warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      supplier_totals: {
+        Row: {
+          oldest_unpaid: string | null;
+          owed: number | null;
+          purchased: number | null;
+          supplier_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          oldest_unpaid?: never;
+          owed?: never;
+          purchased?: never;
+          supplier_id?: string | null;
+        };
+        Update: {
+          oldest_unpaid?: never;
+          owed?: never;
+          purchased?: never;
+          supplier_id?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Functions: {
+      assert_stock: { Args: { p_items: string[] }; Returns: undefined };
       can_read_finance: { Args: Record<PropertyKey, never>; Returns: boolean };
       current_user_role: {
         Args: Record<PropertyKey, never>;
@@ -589,9 +1221,72 @@ export type Database = {
       };
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
+      item_units_valid: {
+        Args: { p_base_unit: string; p_units: Json };
+        Returns: boolean;
+      };
       next_doc_number: {
         Args: { p_date: string; p_prefix: string };
         Returns: string;
+      };
+      post_stock_document: { Args: { p: Json }; Returns: Json };
+      purchase_items_total: { Args: { p_items: Json }; Returns: number };
+      reverse_stock_document: {
+        Args: {
+          p_doc: Omit<
+            Database["public"]["Tables"]["stock_documents"]["Row"],
+            Database["public"]["Tables"]["stock_documents"]["ComputedFields"]
+          >;
+          p_full: boolean;
+        };
+        Returns: undefined;
+      };
+      settle_replaced_receipt: {
+        Args: { p_new: string; p_old: string };
+        Returns: undefined;
+      };
+      stock_quantity_text: {
+        Args: { p_quantity: number; p_unit: string };
+        Returns: string;
+      };
+      stock_report: {
+        Args: { p_from: string; p_to: string; p_warehouse?: string };
+        Returns: {
+          closing_quantity: number;
+          closing_value: number;
+          in_quantity: number;
+          in_value: number;
+          item_id: string;
+          opening_quantity: number;
+          opening_value: number;
+          out_quantity: number;
+          out_value: number;
+        }[];
+      };
+      stock_usage: {
+        Args: { p_from: string; p_to: string; p_warehouse?: string };
+        Returns: {
+          department: string;
+          reason: string;
+          value: number;
+        }[];
+      };
+      take_stock: {
+        Args: {
+          p_date: string;
+          p_exact_lot: boolean;
+          p_line: Omit<
+            Database["public"]["Tables"]["stock_document_lines"]["Row"],
+            Database["public"]["Tables"]["stock_document_lines"]["ComputedFields"]
+          >;
+          p_quantity: number;
+          p_warehouse: string;
+        };
+        Returns: number;
+      };
+      void_stock_document: {
+        Args: { p_delete_expense?: boolean; p_id: string; p_reason: string };
+        Returns: undefined;
       };
     };
     Enums: {
@@ -604,6 +1299,8 @@ export type Database = {
         | "rejected"
         | "void";
       payment_kind: "cash" | "bank" | "card" | "ewallet" | "ota" | "credit";
+      purchase_request_status: "pending" | "approved" | "rejected";
+      stock_document_type: "receipt" | "issue" | "transfer" | "count";
       user_role: "guest" | "receptionist" | "housekeeping" | "manager";
     };
     CompositeTypes: {
@@ -745,6 +1442,8 @@ export const Constants = {
         "void",
       ],
       payment_kind: ["cash", "bank", "card", "ewallet", "ota", "credit"],
+      purchase_request_status: ["pending", "approved", "rejected"],
+      stock_document_type: ["receipt", "issue", "transfer", "count"],
       user_role: ["guest", "receptionist", "housekeeping", "manager"],
     },
   },

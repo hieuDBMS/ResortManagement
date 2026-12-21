@@ -105,6 +105,38 @@ addresses such as `ten.thu@example.com`, and delete the accounts on
 | 12 | **Đăng xuất**, then browser Back and reload | Stays on `/login` |
 | 13 | Phone width (375 px): `/login`, `/dashboard`, `/staff` | No sideways scrolling; menu and **Đăng xuất** reachable |
 
+### Inventory (Kho)
+
+Apply the `inventory` migration (`npm run db:push`) **before** deploying the
+code that needs it. Until then the inventory screens say that the tables are missing.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Mặt hàng** → add an item with "1 thùng = 24" | Numbered `VT-...` |
+| 2 | **Tồn kho** → **Nhập kho**, 2 thùng, owed to a supplier | Stock 48; an unpaid expense in **Khoản chi**; the supplier is owed the total |
+| 3 | **Xuất kho** more than there is | "Không đủ hàng", the save button is off |
+| 4 | **Phiếu kho** → **Sửa** the receipt to 3 thùng | Stock 72; the same expense has the new total; the old version is under "Đã xóa" |
+| 5 | On a phone: **Lập phiếu** → **Nhập kho** → **Chụp hóa đơn** | The lines are filled in; unknown names ask which item they are |
+| 6 | **Phiếu kho** → **Xóa** the receipt and its expense | Stock 0, the document is only under "Đã xóa" |
+| 7 | **Mặt hàng** → **Nhập từ Excel** with the filled template | Every row is shown first; then the receipt opens with the quantities |
+| 8 | **Mặt hàng** → **Xóa** the item used above | Refused, offers **Ngừng dùng** |
+| 9 | **Nhập xuất tồn** → **Xuất Excel** | The file opens in Excel; totals match the screen |
+
+### Purchase requests (Đề xuất mua hàng)
+
+Apply the `purchase_requests` migration (`npm run db:push`) **before** deploying
+the code that needs it.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | As a receptionist: **Đề xuất mua hàng** → **Tạo đề xuất**, paste a product link and "10 khăn tắm - 85k", **Điền tự động** | Two items; the link gives name, picture and, from most shops, the price |
+| 2 | **Gửi đề xuất** | Numbered `DX-...`, "Chờ duyệt", no **Duyệt** button for the receptionist |
+| 3 | **Gửi link**, open it signed out, sign in as manager | Lands on that request |
+| 4 | **Từ chối** without a reason, then with one | Refused; then "Từ chối" with the reason |
+| 5 | As the receptionist: **Sửa**, change a quantity, save | "Chờ duyệt" again; it is on the manager's overview |
+| 6 | As the manager: **Duyệt** | "Đã duyệt" with name and time; the receptionist can no longer edit or delete it |
+| 7 | **Xuất Excel**, **In / PDF** | Links work in the file; the print is one upright form |
+
 ## 2. Supabase production project (once)
 
 1. Create a project at [supabase.com](https://supabase.com). Pick a region

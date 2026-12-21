@@ -42,6 +42,7 @@ invoice_status     unpaid | partial | paid | void
 expense_status     draft | pending_approval | approved | paid | rejected | void
 doc_status         draft | posted | void
 stock_doc_type     receipt | issue | transfer | adjustment
+purchase_request_status  pending | approved | rejected
 payment_kind       cash | bank | card | ewallet | ota | credit
 account_kind       cash | bank | ewallet | clearing
 txn_direction      in | out
@@ -59,7 +60,8 @@ txn_direction      in | out
 | 4+5a | `finance_core` (done and applied to the hosted project on 2026-12-17: `20261217020000_finance_core.sql`, `20261217030000_invoice_computed_columns.sql`, `20261217040000_doc_number_default.sql`) | Manual-entry subset of 4 and 5, see section 5.7: `app_settings`, `departments`, `money_accounts`, `payment_methods`, `income_categories`, `expense_categories` (with defaults), `invoices`, `invoice_lines`, `incomes`, `expenses`, `doc_counters`, `audit_log`; `save_invoice()`; views `finance_entries`, `money_account_balances` | Invoices, Incomes, Expenses, Approvals, Accounts, Finance report, Dashboard finance |
 | 4 | `services_billing` | `services`, `stay_services`, `invoices`, `invoice_lines`, `invoice_payments`; `create_invoice()`, `record_payment()` | Services, Invoices |
 | 5 | `finance` | `payment_methods`, `money_accounts`, `cash_transactions`, `account_transfers`, `income_categories`, `incomes`, `expense_categories`, `suppliers`, `expenses`, `expense_attachments` (+ Storage bucket `receipts`), `expense_payments`, `period_locks`, `cashier_shifts`; `approve_expense()`, `pay_expense()`, `transfer_money()` | Incomes, Expenses, Approvals, Accounts, Transfers |
-| 6 | `inventory` | `item_categories`, `items`, `item_units`, `warehouses`, `stock_documents`, `stock_document_lines`, `stock_movements`; view `stock_balances`; `post_stock_document()`, `void_stock_document()` | Stock, Items, Stock documents, Suppliers |
+| 6 | `inventory` (written 2026-12-21: `20261221000000_inventory.sql`), see section 5.8 | `warehouses`, `item_categories`, `items`, `suppliers`, `stock_documents`, `stock_document_lines`, `stock_movements`; views `stock_balances`, `stock_lots`, `supplier_totals`; `post_stock_document()`, `void_stock_document()`, `stock_report()`, `stock_usage()` | Stock, Stock documents, Stock report, Items, Suppliers |
+| 6+ | `purchase_requests` (written 2026-12-21: `20261221010000_purchase_requests.sql`), see section 5.9 | `purchase_requests`; `purchase_items_total()`, trigger `guard_purchase_request()` | Purchase requests |
 | 7 | `reports` | views `money_account_balances`, `room_status_summary`; functions `report_cashflow(from, to, group_by)`, `report_income_by_method(from, to)` | Dashboard |
 | — | `seed.sql` | Local test data (local DB only, never production) | All |
 
@@ -86,6 +88,7 @@ Four roles (FR-A01). Accountant and storekeeper roles are **not** added
 | Expenses | — | Create `draft`/`pending_approval`; read own | Create `draft`; read own | Read, write, approve, pay |
 | Suppliers, items, warehouses | — | — | Read items | Read, write |
 | Stock documents | — | — | Create draft issue (supply request); read own | Read, write, post, void |
+| Purchase requests | — | Read all; create; edit and delete own until approved | Same as receptionist | Read, write, approve, reject |
 | Audit log, period locks | — | — | — | Read (audit), write (locks) |
 
 Policy helpers (all `stable`, `security definer`, `search_path = ''`):
@@ -251,12 +254,41 @@ Invoices and money are entered by hand for now ([ADR 0003](adr/0003-manual-finan
 - `expenses.items` (migration `expense_items`, applied to the hosted project on
   2026-12-18, ADR 0006) holds the items bought
   with their prices as JSON; empty, or adding up to `amount`.
-- `expenses.supplier_name` is text until the inventory `suppliers` table exists.
+- `expenses.supplier_name` is text for expenses typed by hand; those written from a
+  goods receipt also have `supplier_id` (section 5.8).
 - No `cash_transactions` or `account_transfers` yet: balances come from
   the `finance_entries` view (non-cancelled incomes + paid expenses).
 - Cancelling sets `void_reason`; `voided_at` / `voided_by` are stamped by a
   trigger. No delete policy on money documents.
 - Writes: managers only (receptionists read). `audit_log`: managers read.
+
+### 5.8 What `inventory` built (differences from 5.6)
+
+See [ADR 0014](adr/0014-stock-ledger.md):
+
+- `items.units` is a JSON list of purchase units instead of an `item_units` table;
+  a check keeps names unique and factors above 0.
+- Warehouses have no code, department or manager; `suppliers` is created here, not
+  in `finance`.
+- A document is posted when it is saved, there is no draft in the database. Stock
+  counts are documents too (`stock_document_type`: receipt, issue, transfer, count).
+- `stock_movements` stores the value of each movement, not a unit cost, and the
+  `direction` of its document, so a cancelled document cancels out in reports.
+- `stock_documents.replaces` points to the older version of an edited document (FR-I11).
+- `expenses` gained `supplier_id` and `stock_document_id`.
+- Access: active staff read items, stock and documents; receptionists and managers
+  read suppliers; only managers write, and documents only through the functions.
+
+### 5.9 What `purchase_requests` built
+
+See [ADR 0015](adr/0015-purchase-requests.md):
+
+- One table, items as JSON: name, quantity, unit, unit price (or null), link, picture, note.
+  `purchase_items_total()` checks them and gives the total.
+- `guard_purchase_request()` sets total, `version`, names and decision itself; only a
+  manager may change `status`, except that a changed or resent request is `pending` again.
+- Names of the requester and the decider are copied: staff cannot read each other's profiles.
+- Numbers `DX-yymm-0001`; every write is in `audit_log`.
 
 ## 6. Diagram (core tables)
 
@@ -300,16 +332,19 @@ erDiagram
 | Khoản chi `/finance/expenses` | `expenses`, `expense_attachments` | `expenses` |
 | Tài khoản quỹ `/finance/accounts` | `money_account_balances` | `money_accounts` |
 | Chuyển quỹ `/finance/transfers` | `account_transfers` | via `transfer_money()` |
-| Tồn kho `/inventory/stock` | `stock_balances`, `items` | — |
-| Mặt hàng `/inventory/items` | `items`, `item_units` | `items`, `item_units` |
-| Phiếu kho `/inventory/documents` | `stock_documents` | `stock_documents`, lines, via `post_stock_document()` |
-| Nhà cung cấp `/inventory/suppliers` | `suppliers`, open `expenses` | `suppliers` |
+| Tồn kho `/inventory/stock` | `stock_balances`, `stock_lots`, `items`, `stock_movements` of the open item | via `post_stock_document()` |
+| Mặt hàng `/inventory/items` | `items` | `items`, `warehouses`, `item_categories` |
+| Phiếu kho `/inventory/documents` | `stock_documents`, lines | via `post_stock_document()`, `void_stock_document()` |
+| Nhập xuất tồn `/inventory/report` | `stock_report()`, `stock_usage()` | — |
+| Nhà cung cấp `/inventory/suppliers` | `suppliers`, `supplier_totals` | `suppliers` |
+| Đề xuất mua hàng `/purchasing`, `/purchasing/[id]` | `purchase_requests`, `departments` | `purchase_requests` |
 | Nhân viên `/staff` | `profiles` | `profiles` (role, active) |
 | Cài đặt `/settings` | `app_settings`, `payment_methods`, `departments`, `warehouses`, `expense_categories` | same |
 
 ## 8. Testing
 
-- SQL tests (pgTAP via `supabase test db`) for: the no-overlap constraint,
+- `supabase/tests` runs the migrations in PGlite as part of `npm test` and checks the
+  inventory rules and policies (ADR 0014) and those of purchase requests (ADR 0015). Still to be written, the same way: the no-overlap constraint,
   check-in rules, negative stock, approval threshold, locked months, and the
   RLS policies of each role.
 - After each migration: `npm run db:types` and replace the matching types in

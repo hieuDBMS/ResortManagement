@@ -1,9 +1,15 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Boxes,
+  ClipboardList,
+  FileText,
+  Tags,
+  Truck,
   BarChart3,
   Coins,
   LayoutDashboard,
+  ShoppingCart,
   UserCog,
   Wallet,
   type LucideIcon,
@@ -56,6 +62,26 @@ export const MANAGER_NAV: NavGroup[] = [
       },
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
       { title: "Đổi ngoại tệ", href: "/finance/exchange", icon: Coins },
+    ],
+  },
+  {
+    title: "Kho",
+    items: [
+      { title: "Tồn kho", href: "/inventory/stock", icon: Boxes },
+      { title: "Phiếu kho", href: "/inventory/documents", icon: FileText },
+      {
+        title: "Nhập xuất tồn",
+        href: "/inventory/report",
+        icon: ClipboardList,
+      },
+      { title: "Mặt hàng", href: "/inventory/items", icon: Tags },
+      { title: "Nhà cung cấp", href: "/inventory/suppliers", icon: Truck },
+    ],
+  },
+  {
+    title: "Mua hàng",
+    items: [
+      { title: "Đề xuất mua hàng", href: "/purchasing", icon: ShoppingCart },
     ],
   },
   {

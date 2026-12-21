@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearAllDrafts } from "@/lib/finance/drafts";
+import { clearInventoryDrafts } from "@/lib/inventory/document-draft";
+import { clearPurchaseDraft } from "@/lib/purchasing/draft";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<SignInState, FormData>(
@@ -17,10 +19,23 @@ export function LoginForm() {
 
   const { guard, offlineMessage } = useOfflineGuard();
   const error = offlineMessage ?? state.error;
-  useEffect(clearAllDrafts, []);
+  useEffect(() => {
+    clearAllDrafts();
+    clearInventoryDrafts();
+    clearPurchaseDraft();
+  }, []);
 
   return (
-    <form action={action} onSubmit={guard} className="space-y-4">
+    <form
+      action={(formData) => {
+        // The screen that a link sent by a colleague was about.
+        const next = new URLSearchParams(window.location.search).get("next");
+        if (next) formData.set("next", next);
+        action(formData);
+      }}
+      onSubmit={guard}
+      className="space-y-4"
+    >
       <div className="space-y-2">
         <Label htmlFor="email">Email</Label>
         <Input

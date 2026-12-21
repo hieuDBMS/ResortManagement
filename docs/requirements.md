@@ -107,14 +107,31 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-I01 | Managers keep an item catalogue with SKU, category, base unit and purchase-unit conversions. | Must | Proposed | 2026-12-17 |
-| FR-I02 | Stock is kept per warehouse (main store, kitchen, bar, housekeeping, maintenance). | Must | Proposed | 2026-12-17 |
-| FR-I03 | Goods receipts from suppliers record quantity, unit cost and, for tracked items, lot and expiry date. | Must | Proposed | 2026-12-17 |
-| FR-I04 | Goods issues to departments and write-offs record a reason. | Must | Proposed | 2026-12-17 |
-| FR-I05 | Stock can be transferred between warehouses. | Should | Proposed | 2026-12-17 |
-| FR-I06 | Stock counts compare counted and booked quantities and post adjustments after manager approval. | Should | Proposed | 2026-12-17 |
-| FR-I07 | Each item has a minimum stock level; items below it and lots near expiry are flagged. | Must | Proposed | 2026-12-17 |
-| FR-I08 | Managers keep suppliers with tax code, contact details, payment terms and amount owed. | Must | Proposed | 2026-12-17 |
+| FR-I01 | Managers keep an item catalogue with SKU (numbered by itself when left empty), category, base unit and purchase-unit conversions. The base unit stays fixed once goods have moved. An item can be put out of use, or deleted while nothing uses it (FR-I12). | Must | Done | 2026-12-21 |
+| FR-I02 | Stock is kept per warehouse (main store, kitchen, bar, housekeeping, maintenance at first). Managers add, rename and hide warehouses and item categories. | Must | Done | 2026-12-21 |
+| FR-I03 | Goods receipts from suppliers record quantity, price and, for tracked items, lot and expiry date. Other kinds of receipt: opening stock, returned by a department, other. | Must | Done | 2026-12-21 |
+| FR-I04 | Goods issues to departments and write-offs (damaged, expired, lost, returned to the supplier, other) record a reason. Goods leave at the weighted average cost of their warehouse; what expires first goes first, unless a lot is chosen. | Must | Done | 2026-12-21 |
+| FR-I05 | Stock can be transferred between warehouses, with its value and lots. | Should | Done | 2026-12-21 |
+| FR-I06 | Stock counts compare counted and booked quantities and post the differences when the manager approves. A count is refused when the stock changed after the sheet was opened. | Should | Done | 2026-12-21 |
+| FR-I07 | Each item has a minimum stock level, for all warehouses together; items below it and lots that expired or expire within 30 days are flagged. | Must | Done | 2026-12-21 |
+| FR-I08 | Managers keep suppliers with tax code, contact details, payment terms and amount owed. Owed are the unpaid expenses written from goods receipts; those older than the payment terms are marked overdue. | Must | Done | 2026-12-21 |
+| FR-I09 | A stock report per month, for one warehouse or all: opening stock, in, out and closing stock of every item in quantity and value, where the goods went, and an Excel file with every line of every document. | Must | Done | 2026-12-21 |
+| FR-I10 | Stock changes only through numbered documents (receipt, issue, transfer, count). A manager can edit a posted document (FR-I11), copy it into a new one, or delete it, which puts the goods back. A deleted document leaves the lists and stays readable under "Đã xóa"; a reason is optional. Stock is never below zero, today or on any past day. A purchase can write its expense in the same save, owed or paid; deleting the document asks whether to delete it. Managers write, all active staff read stock; suppliers and what is owed are for managers and receptionists. | Must | Done | 2026-12-21 |
+| FR-I11 | Managers edit a receipt, issue or transfer in one step. The new version gets its own number and takes the place of the old one, which is kept under "Đã xóa" and says by what it was replaced. The expense of a purchase stays the same record and is brought up to date, or is deleted when the manager chooses "Không ghi". An edit that would make stock negative on any day is refused. A stock count is not edited: it is deleted and done again. | Must | Done | 2026-12-21 |
+| FR-I12 | Managers delete items, suppliers, warehouses and item categories that nothing uses. One that is in use cannot be deleted; the app offers to take it out of use instead. | Must | Done | 2026-12-21 |
+| FR-I13 | A goods receipt can be filled from photos or a PDF of the supplier's receipt, then corrected by hand and saved by the manager. An item is taken by itself only when its name is the same; otherwise similar items are proposed, or a new one is created. A unit the item does not have must be described first. Delivery and tax can be shared among the prices; a printed discount is taken off them. The form shows when its total differs from the receipt. Several receipts are checked and saved one by one. | Must | Done | 2026-12-21 |
+| FR-I14 | Managers add up to 500 items at once from an Excel file, with a template to download. Every row is checked and shown before saving; rows with a mistake are left out. Quantities in the file open a goods receipt (up to 300 lines) that the manager checks and saves. | Should | Done | 2026-12-21 |
+
+### Purchase requests
+
+| ID | Requirement | Priority | Status | Added |
+|----|-------------|----------|--------|-------|
+| FR-P01 | Active staff write a purchase request ("đề xuất mua hàng"): title, reason, department, date needed, and up to 100 items with quantity, unit, price, product link, picture and note. A price may be unknown and is shown as such, never as 0. Whoever wrote it, or a manager, can edit or delete it until it is approved. What is being typed is kept while the browser tab is open. | Must | Done | 2026-12-21 |
+| FR-P02 | A request fills itself in from pasted product links, a list as written in a message, cells copied from Excel, or an Excel file. For a link the app looks up name, price and picture; when a shop does not give them (Shopee gives no price), it says so and the person types them. Only empty fields are filled, and everything can be corrected before sending. | Must | Done | 2026-12-21 |
+| FR-P03 | A manager approves a request with one button, or rejects it with a reason; both can be taken back. Only managers can. An approved request can no longer change; changing a rejected one sends it again. A decision counts only for the version on the manager's screen. | Must | Done | 2026-12-21 |
+| FR-P04 | A list of all requests by status, with search. The overview shows managers what waits for approval. | Must | Done | 2026-12-21 |
+| FR-P05 | A request can be viewed, saved as an Excel file with working links, and printed or saved as PDF on one upright form with places to sign. | Must | Done | 2026-12-21 |
+| FR-P06 | The address of a request can be sent to the manager. Who is not signed in signs in first and then lands on that request. | Should | Done | 2026-12-21 |
 
 ### Dashboard
 
@@ -123,7 +140,7 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-D01 | The overview shows month-to-date income, expenses, profit and total fund balance, compared with the same days of last month. | Must | Done | 2026-12-17 |
 | FR-D02 | The overview shows income by payment method. | Must | Done | 2026-12-17 |
 | FR-D03 | The overview shows income and expenses per month for the last 6 months. | Should | Done | 2026-12-17 |
-| FR-D04 | The overview shows unpaid expenses and fund balances (done). Room status, today's arrivals and departures and items below minimum stock come with their modules. | Should | Proposed | 2026-12-17 |
+| FR-D04 | The overview shows unpaid expenses, fund balances and items to buy or about to expire (done). Room status and today's arrivals and departures come with their modules. | Should | Proposed | 2026-12-21 |
 | FR-D05 | A finance report screen for a month, quarter, year or any dates up to a year: what is left after spending, income and expenses, each compared with the previous period, the same period last year or nothing; income and expenses per day, week or month and added up; a 12-month trend; a table of categories by month. A running period is compared with the same number of days. Every figure comes from the same records as the lists and fund balances, however many there are. Changed: it was one month, compared with the previous month only. | Must | Done | 2026-12-17 |
 | FR-D06 | The report breaks income down by source and payment method, and expenses by category and department, with the share and change of each. A row opens to show its largest entries. | Must | Done | 2026-12-18 |
 | FR-D07 | The report points out what stands out (a loss, large changes of an income source or expense category), lists the largest incomes and expenses, and shows the difference before buying assets ("Đầu tư tài sản") when there are any. | Should | Done | 2026-12-18 |
@@ -133,8 +150,8 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance and Staff; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
-| FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates and staff, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
+| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance, Inventory, Purchasing and Staff; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
+| FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates, inventory (stock, stock documents, stock report, items, suppliers), purchase requests and staff, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
 | FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
 | FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
@@ -164,6 +181,9 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-21 | FR-P01–P06, FR-M01, FR-M02 | Added purchase requests: staff send product links and lists that fill in the request, it can be viewed and exported, and the boss approves it with a button. "The boss" is anyone with the manager role, who may approve their own request too. FR-E04 stays removed: this approves buying, not expenses. | hieuminh |
+| 2026-12-21 | FR-I01, FR-I10, FR-I11–I14 | Asked for editing, deleting and entering goods in the inventory, easy on every device and above all on a phone: by hand, by photo, and corrected by hand. Changed FR-I10 (posted documents could not be edited, and cancelling needed a reason) and FR-I01 (items were never deleted). Added FR-I11 (edit in one step, history kept), FR-I12 (delete unused entries), FR-I13 (photo of a receipt) and FR-I14 (Excel file). | hieuminh |
+| 2026-12-21 | FR-I01–I10, FR-D04, FR-M01, FR-M02 | Asked to go on with the inventory: receipts, issues, stock on hand, with a modern and easy design and careful tests. FR-I01 to FR-I08 are implemented and made precise; added FR-I09 (stock report and Excel) and FR-I10 (documents, cancelling, expense from a receipt). Not included: consumption standards, purchase orders, supply requests by housekeeping. | hieuminh |
 | 2026-12-20 | FR-M06, FR-M01, FR-M02, FR-D04 | Added FR-M06: remove the made-up data about rooms, housekeeping and the rest, keep only incomes and expenses. The screens that had nothing else (rooms, room types, bookings, stock, items, stock documents, suppliers, transfers, settings) are gone with it. The requirements of those modules stay `Proposed`. | hieuminh |
 | 2026-12-20 | NFR-13 | Added: the phone layout still jerked and did not render properly; check and test every case. | hieuminh |
 | 2026-12-19 | FR-F22, FR-F10 | Added FR-F22, from two photos of 8/12/2026: when two photos are sent and only one date is written, they are the same day, continued on the next page because there was too much to write. Changed FR-F10: photos picked together used to be separate records always. | hieuminh |

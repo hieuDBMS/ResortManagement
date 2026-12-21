@@ -31,12 +31,16 @@ export type Loaded<T> =
 const NO_ANSWER =
   "Máy chủ dữ liệu trả lời quá chậm hoặc đang mất kết nối. Dữ liệu đã lưu không bị ảnh hưởng.";
 
-function failed(error: NonNullable<DbError>): { data: null; error: string } {
+/** A failed read in words; `setup` is for tables that do not exist yet. */
+export function failed(
+  error: NonNullable<DbError>,
+  setup = FINANCE_SETUP_MESSAGE,
+): { data: null; error: string } {
   if (isUnanswered(error)) return { data: null, error: NO_ANSWER };
   return {
     data: null,
     error: isMissingSchema(error)
-      ? FINANCE_SETUP_MESSAGE
+      ? setup
       : `Không đọc được dữ liệu: ${error.message}`,
   };
 }
@@ -50,7 +54,7 @@ const PAGE_SIZE = 1000;
  * and says nothing about the rest, which would make totals silently wrong.
  * `page` must select with `count: "exact"` and sort by a unique column last.
  */
-async function readAll(
+export async function readAll(
   page: (from: number, to: number) => PromiseLike<Page>,
 ): Promise<{ data: unknown[]; error: DbError }> {
   const first = await page(0, PAGE_SIZE - 1);

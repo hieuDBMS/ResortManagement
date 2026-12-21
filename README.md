@@ -16,6 +16,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Check-in and check-out for reception staff
 - Housekeeping status updates
 - Incomes and expenses, with receipts read from a photo
+- Purchase requests filled in from product links and lists, approved by the manager
 - Role-based access for guests, receptionists, housekeeping and managers
 
 ## Tech stack
@@ -109,7 +110,7 @@ rollback and troubleshooting.
 | `npm run lint`                  | ESLint                                        |
 | `npm run typecheck`             | TypeScript check                              |
 | `npm run format`                | Format with Prettier                          |
-| `npm test`                      | Run tests                                     |
+| `npm test`                      | Run tests, including the SQL rules (PGlite)   |
 | `npm run db:start` / `db:stop`  | Start / stop local Supabase                   |
 | `npm run db:migration -- <name>`| Create a new SQL migration                    |
 | `npm run db:reset`              | Rebuild the local DB from migrations and seed |

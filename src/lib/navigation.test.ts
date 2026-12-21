@@ -24,6 +24,12 @@ describe("manager navigation", () => {
       "/finance/expenses",
       "/finance/accounts",
       "/finance/exchange",
+      "/inventory/stock",
+      "/inventory/documents",
+      "/inventory/report",
+      "/inventory/items",
+      "/inventory/suppliers",
+      "/purchasing",
       "/staff",
     ]);
   });

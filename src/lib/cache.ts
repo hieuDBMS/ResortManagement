@@ -9,6 +9,15 @@
 export const FINANCE_TAG = "finance";
 
 /**
+ * Items, stock, documents and suppliers. What also depends on an expense (money
+ * owed to a supplier) carries FINANCE_TAG as well.
+ */
+export const INVENTORY_TAG = "inventory";
+
+/** Purchase requests (FR-P01). */
+export const PURCHASING_TAG = "purchasing";
+
+/**
  * Data a screen shows. Going back to a screen within a minute is instant;
  * changes made by other people appear after a minute at the latest.
  */

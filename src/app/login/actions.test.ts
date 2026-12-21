@@ -12,6 +12,7 @@ let server: FakeClient;
 let admin: FakeClient;
 let hasSecretKey = true;
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => server }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => (hasSecretKey ? admin : null),
@@ -152,6 +153,21 @@ describe("signIn (FR-A07, FR-A08)", () => {
       error: null,
     });
   }
+
+  it.each([
+    ["/purchasing/abc", "REDIRECT /purchasing/abc"],
+    ["https://evil.example/purchasing", "REDIRECT /dashboard"],
+    ["//evil.example", "REDIRECT /dashboard"],
+  ])("opens the screen that a link was about: %s", async (next, target) => {
+    signedInWith({
+      role: "manager",
+      is_active: true,
+      requested_role: null,
+    });
+    await expect(signIn({}, form({ ...credentials, next }))).rejects.toThrow(
+      new Error(target),
+    );
+  });
 
   it("sends active staff to the dashboard", async () => {
     signedInWith({

@@ -26,6 +26,7 @@ and billing, and lets guests view and manage their reservations.
 | Bookings | Reservations, availability, check-in and check-out           |
 | Auth     | Staff and guest accounts, roles and permissions              |
 | Inventory | Items, warehouses, suppliers, stock documents and the stock ledger |
+| Purchasing | Purchase requests and their approval                       |
 | Expenses | Expense categories, expenses, budgets, payables              |
 | Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
 | Reports  | Dashboards and exports by period, payment method and category |
@@ -37,10 +38,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - A room cannot have two bookings with overlapping dates.
 - Check-in is only possible on or after the booking start date, for a confirmed booking.
 - A room must be marked clean before it can be assigned to a new guest.
-- Stock on hand can never go negative; stock changes only through posted stock documents.
+- Stock on hand can never go negative; stock changes only through posted stock documents (ADR 0014).
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
+- A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - Managers may delete incomes and expenses for good; the audit log keeps the
-  deleted row (ADR 0005). Posted stock documents are never deleted, only
+  deleted row (ADR 0005). Posted stock documents are never erased, only
   voided with a reason.
 - Only paid expenses count as spending and reduce a fund; non-cancelled
   incomes count as income. All reports read this one set of rows.
@@ -70,6 +72,25 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   ADR 0011, served by `finance/reports/export/route.ts` for any period picked in
   `export-dialog.tsx`). `queries.ts` reads page by page,
   because Supabase returns at most 1000 rows per request.
+- **Inventory** (FR-I01 to FR-I10, ADR 0014): the rules live in the database
+  functions `post_stock_document()` and `void_stock_document()`; the movements
+  they write are the only source of stock and value. `src/lib/inventory`:
+  `queries.ts` reads, `data.ts` caches (`INVENTORY_TAG`), `forms.ts` checks the
+  forms, `stock.ts` works out levels, expiry and units, `document-draft.ts` is a
+  document while it is filled in, `report.ts` and `workbook.ts` make the report.
+  `useDocumentEditor` opens the one form for all four kinds of document from any
+  screen, loaded on demand. The stock card is read when it is opened.
+  Editing posts a new version that `replaces` the old one, in one transaction
+  (FR-I11). `receipt-scan.ts` turns a receipt read by the expense scanner into
+  lines of a goods receipt (FR-I13). `import.ts` checks an Excel file in the
+  browser, read with `read-excel-file`; `import-template.ts` writes its template (FR-I14).
+- **Purchase requests** (FR-P01 to FR-P06, ADR 0015): `purchase_requests` and its
+  trigger keep the rules (who decides, total, `version`). `src/lib/purchasing`:
+  `paste.ts` reads pasted text in the browser; `link-client.ts` asks
+  `/purchasing/links`, where `fetch-page.ts` opens a product page safely and
+  `product-page.ts` finds name, price and picture; `forms.ts` checks a request on
+  both sides; `draft.ts` is a request while it is typed; `workbook.ts` makes the
+  Excel file. Screens read through `data.ts` (`PURCHASING_TAG`).
 - **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks below 48rem, each
   column with its `phone` place; `MobileTabBar` is the bottom bar; `Sheet` fills the
   width and `Dialog` rises from the bottom; charts are read with `useScrub` and show

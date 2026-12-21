@@ -38,6 +38,7 @@ describe("getCurrentUser (FR-A07, FR-A08)", () => {
   it("returns an active staff member", async () => {
     signIn({ data: active });
     expect(await getCurrentUser()).toEqual({
+      id: "u1",
       name: "Lan",
       role: "manager",
       isManager: true,

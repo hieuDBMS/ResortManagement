@@ -6,14 +6,19 @@ const LIMIT_MS = 60_000;
  * what went wrong in words, or undefined. A plain link would show the
  * server's error as a page, or save it as a broken file.
  */
-export async function downloadReport(
-  query: string,
+export const downloadReport = (query: string) =>
+  downloadFile(`/finance/reports/export?${query}`, "bao-cao-thu-chi.xlsx");
+
+/** Downloads an Excel file; `fallback` is its name if the server gives none. */
+export async function downloadFile(
+  url: string,
+  fallback: string,
 ): Promise<string | undefined> {
   if (!navigator.onLine) return "Đang mất mạng. Hãy thử lại khi có mạng.";
   let response: Response;
   let file: Blob;
   try {
-    response = await fetch(`/finance/reports/export?${query}`, {
+    response = await fetch(url, {
       signal: AbortSignal.timeout(LIMIT_MS),
     });
     file = await response.blob();
@@ -32,14 +37,14 @@ export async function downloadReport(
   const name = response.headers
     .get("Content-Disposition")
     ?.match(/filename="([^"]+)"/)?.[1];
-  const url = URL.createObjectURL(file);
+  const blobUrl = URL.createObjectURL(file);
   const link = document.createElement("a");
-  link.href = url;
-  link.download = name ?? "bao-cao-thu-chi.xlsx";
+  link.href = blobUrl;
+  link.download = name ?? fallback;
   document.body.append(link);
   link.click();
   link.remove();
   // Safari reads the file after the click.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   return undefined;
 }

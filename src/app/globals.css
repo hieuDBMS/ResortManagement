@@ -225,6 +225,12 @@
     margin: 12mm;
   }
 
+  /* A purchase request is a form to sign (FR-P05): upright. */
+  @page request {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
   * {
     print-color-adjust: exact;
   }
