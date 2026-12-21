@@ -68,6 +68,8 @@ Server Actions are unit-tested with the fake client in `src/test/fake-supabase.t
 
 Before saying a task is done, run `npm run format:check`, `npm run lint`,
 `npm run typecheck` and `npm test`. CI runs the same checks plus `npm run build`.
+CI also checks `.editorconfig` (`npx editorconfig-checker`): indent SQL inside strings by an even
+number of spaces too.
 
 ## Repository layout
 

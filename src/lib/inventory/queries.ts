@@ -244,7 +244,7 @@ export async function loadHistory(
     .from("stock_movements")
     .select(
       `id, movement_date, quantity, value, expiry_date, warehouses (name),
-       stock_documents!inner (number, type, reason, voided_at, departments (name), suppliers (name))`,
+      stock_documents!inner (number, type, reason, voided_at, departments (name), suppliers (name))`,
     )
     .eq("item_id", itemId)
     .is("stock_documents.voided_at", null)

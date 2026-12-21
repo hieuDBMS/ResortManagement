@@ -66,9 +66,9 @@ async function newItem(fields: Fields = {}) {
   const [saved] = await database.as<{ id: string; sku: string }>(
     manager,
     `insert into public.items (name, base_unit, units, track_expiry, category_id)
-     values ($1, $2, $3, $4,
-       (select id from public.item_categories where name = 'Đồ uống'))
-     returning id, sku`,
+    values ($1, $2, $3, $4,
+      (select id from public.item_categories where name = 'Đồ uống'))
+    returning id, sku`,
     [row.name, row.base_unit, row.units, row.track_expiry],
   );
   return saved;
@@ -723,7 +723,7 @@ describe("the expense of a purchase", () => {
       (
         await database.db.query<Record<string, unknown>>(
           `select amount, status, stock_document_id, description
-             from public.expenses where number = $1`,
+            from public.expenses where number = $1`,
           [old.expense_number],
         )
       ).rows;

@@ -79,8 +79,8 @@ describe("writing a request", () => {
     const [row] = await database.as<Row>(
       staff,
       `insert into public.purchase_requests
-         (title, items, status, total_amount, created_by_name, decided_by_name)
-       values ('Mua', $1, 'approved', 1, 'Sếp', 'Sếp') returning *`,
+        (title, items, status, total_amount, created_by_name, decided_by_name)
+      values ('Mua', $1, 'approved', 1, 'Sếp', 'Sếp') returning *`,
       [JSON.stringify([ITEM])],
     );
     expect(row).toMatchObject({
