@@ -41,6 +41,7 @@ export type PurchaseRequest = {
   version: number;
   decision_note: string | null;
   decided_at: string | null;
+  decided_by: string | null;
   decided_by_name: string | null;
   created_at: string;
   created_by: string | null;

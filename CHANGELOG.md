@@ -9,9 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Approvers are told about new purchase requests (FR-P07): a bell with the number waiting on
+- The director is told about new purchase requests (FR-P07): a bell with the number waiting on
   every screen, a card with "Xem và duyệt" for a new one, a panel with all of them, and
   "Xem đề xuất tiếp theo" after a decision.
+- Managers are told in the same way when a purchase request is approved (FR-P08).
 - New role "Giám đốc" (FR-A09): sees every screen and approves or rejects purchase
   requests, and can change nothing else. Managers create the account under "Tài khoản".
 - An account can have a sign-in name instead of an email (FR-A10).

@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { NavLink, NavPending } from "@/components/manager/nav-link";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { ProductImage } from "@/components/purchasing/product-image";
-import { useWaitingRequests } from "@/components/purchasing/use-waiting-requests";
+import { useRequestAlerts } from "@/components/purchasing/use-request-alerts";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -17,31 +17,63 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { formatDate, formatVND } from "@/lib/format";
+import { formatDate, formatDateTime, formatVND } from "@/lib/format";
 import { markSeen, useSeen } from "@/lib/purchasing/seen";
-import { waitingKey, type WaitingRequest } from "@/lib/purchasing/waiting";
+import {
+  alertKey,
+  APPROVED_DAYS,
+  type AlertKind,
+  type RequestAlert,
+} from "@/lib/purchasing/alerts";
 
 const LIST = "/purchasing";
-const pathOf = (row: WaitingRequest) => `${LIST}/${row.id}`;
+const pathOf = (row: RequestAlert) => `${LIST}/${row.id}`;
 
 /** Screens that show the same list: they must not differ from the bell. */
 const SHOWS_LIST = ["/dashboard", LIST];
 
+const WORDS = {
+  pending: {
+    title: "Đề xuất chờ duyệt",
+    count: (n: number) => `${n} đề xuất mua hàng chờ duyệt`,
+    none: "Không có đề xuất nào đang chờ.",
+    hint: "Đề xuất mới sẽ hiện ở đây.",
+    news: (n: number) =>
+      n === 1 ? "Đề xuất mới chờ duyệt" : `${n} đề xuất mới chờ duyệt`,
+    open: "Xem và duyệt",
+    later: "Để sau",
+  },
+  approved: {
+    title: "Đề xuất đã duyệt",
+    count: (n: number) => `${n} đề xuất mua hàng vừa được duyệt`,
+    none: `Không có đề xuất nào được duyệt trong ${APPROVED_DAYS} ngày qua.`,
+    hint: "Đề xuất vừa được duyệt sẽ hiện ở đây.",
+    news: (n: number) =>
+      n === 1 ? "Đề xuất đã được duyệt" : `${n} đề xuất đã được duyệt`,
+    open: "Xem đề xuất",
+    later: "Đã biết",
+  },
+} satisfies Record<AlertKind, object>;
+
 /**
- * Tells an approver what waits (FR-P07): a bell with the number on every screen,
- * a card for what is new, and a panel with all of it. One tap leads to the
- * request, so that its items are read before it is approved.
+ * Tells the director what waits (FR-P07) and managers what was approved (FR-P08): a
+ * bell with the number on every screen, a card for what is new, and a panel with
+ * all of it. One tap leads to the request, so that its items are read before it is
+ * approved.
  */
 export function RequestBell({
+  kind,
   userId,
   initial,
 }: {
+  kind: AlertKind;
   userId: string;
-  initial: WaitingRequest[] | null;
+  initial: RequestAlert[] | null;
 }) {
+  const words = WORDS[kind];
   const router = useRouter();
   const pathname = usePathname();
-  const rows = useWaitingRequests(initial, () => {
+  const rows = useRequestAlerts(initial, () => {
     if (!SHOWS_LIST.includes(pathname)) return;
     // Not behind an open form or dialog.
     if (document.querySelector('[role="dialog"]')) return;
@@ -54,19 +86,19 @@ export function RequestBell({
   if (panel && panel.at !== pathname) setPanel(undefined);
 
   const fresh = seen
-    ? rows.filter((row) => !row.own && !seen.has(waitingKey(row)))
+    ? rows.filter((row) => !row.own && !seen.has(alertKey(row)))
     : [];
   // Next to the "Duyệt" of another request the card would invite a wrong tap:
   // there only the number goes up, and the card comes on the next screen.
   const announce =
     fresh.length > 0 && !panel && !pathname.startsWith(`${LIST}/`);
-  const freshKeys = fresh.map(waitingKey);
-  const see = () => markSeen(userId, freshKeys, rows.map(waitingKey));
+  const freshKeys = fresh.map(alertKey);
+  const see = () => markSeen(userId, freshKeys, rows.map(alertKey));
 
   // Whoever opens a request, by whatever way, need not hear about it.
   useEffect(() => {
     const open = rows.find((row) => pathOf(row) === pathname);
-    if (open) markSeen(userId, [waitingKey(open)], rows.map(waitingKey));
+    if (open) markSeen(userId, [alertKey(open)], rows.map(alertKey));
   }, [pathname, rows, userId]);
 
   function openPanel() {
@@ -75,10 +107,9 @@ export function RequestBell({
   }
   const closePanel = () => setPanel(undefined);
 
-  const label =
-    rows.length > 0
-      ? `${rows.length} đề xuất mua hàng chờ duyệt`
-      : "Không có đề xuất chờ duyệt";
+  // What waits is counted until it is decided; an approval only until it is seen.
+  const count = kind === "pending" ? rows.length : fresh.length;
+  const label = count > 0 ? words.count(count) : words.title;
   return (
     <>
       <Button
@@ -91,24 +122,25 @@ export function RequestBell({
         onClick={openPanel}
       >
         <Bell aria-hidden />
-        {rows.length > 0 ? (
+        {count > 0 ? (
           <span
             aria-hidden
             className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-status-critical px-1 text-[0.6875rem] leading-none font-semibold text-white tabular-nums"
           >
-            {rows.length > 99 ? "99+" : rows.length}
+            {count > 99 ? "99+" : count}
           </span>
         ) : null}
       </Button>
 
       <span role="status" className="sr-only">
-        {announce ? `Có ${fresh.length} đề xuất mua hàng mới chờ duyệt` : ""}
+        {announce ? words.news(fresh.length) : ""}
       </span>
       {/* Outside the header, where a holiday theme changes the colours. */}
       {announce
         ? createPortal(
             <NewRequests
               key={freshKeys.join(" ")}
+              kind={kind}
               rows={fresh}
               onLater={see}
               onShowAll={openPanel}
@@ -123,11 +155,11 @@ export function RequestBell({
       >
         <SheetContent className="gap-0 sm:max-w-md">
           <SheetHeader className="border-b">
-            <SheetTitle>Đề xuất chờ duyệt</SheetTitle>
+            <SheetTitle>{words.title}</SheetTitle>
             <SheetDescription>
               {rows.length > 0
                 ? `${rows.length} đề xuất, ${formatVND(rows.reduce((sum, row) => sum + row.total, 0))}`
-                : "Đề xuất mới sẽ hiện ở đây."}
+                : words.hint}
             </SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -135,9 +167,10 @@ export function RequestBell({
               <ul className="divide-y">
                 {rows.map((row) => (
                   <li key={row.id}>
-                    <WaitingLink
+                    <AlertLink
+                      kind={kind}
                       row={row}
-                      fresh={panel?.fresh.includes(waitingKey(row)) ?? false}
+                      fresh={panel?.fresh.includes(alertKey(row)) ?? false}
                       onClick={
                         pathOf(row) === pathname ? closePanel : undefined
                       }
@@ -148,7 +181,7 @@ export function RequestBell({
             ) : (
               <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
                 <CircleCheck aria-hidden className="size-8" />
-                <p>Không có đề xuất nào đang chờ.</p>
+                <p>{words.none}</p>
               </div>
             )}
           </div>
@@ -169,7 +202,7 @@ export function RequestBell({
   );
 }
 
-/** Same box as the button, while it is not known what waits. */
+/** Same box as the button, while it is not known what there is to tell. */
 export function BellPlaceholder() {
   return (
     <Button
@@ -177,7 +210,7 @@ export function BellPlaceholder() {
       variant="outline"
       size="sm"
       disabled
-      aria-label="Đề xuất chờ duyệt"
+      aria-label="Thông báo đề xuất mua hàng"
     >
       <Bell aria-hidden />
     </Button>
@@ -185,7 +218,7 @@ export function BellPlaceholder() {
 }
 
 /** What to know about a request before opening it. */
-function Summary({ row }: { row: WaitingRequest }) {
+function Summary({ kind, row }: { kind: AlertKind; row: RequestAlert }) {
   return (
     <>
       <span className="line-clamp-2 font-medium wrap-anywhere">
@@ -206,6 +239,12 @@ function Summary({ row }: { row: WaitingRequest }) {
           </span>
         ) : null}
       </span>
+      {kind === "approved" && row.decided_at ? (
+        <span className="block text-xs text-muted-foreground">
+          {row.decided_by_name ?? "Người duyệt"} duyệt{" "}
+          {formatDateTime(row.decided_at)}
+        </span>
+      ) : null}
       {row.needed_by ? (
         <span className="block text-xs text-muted-foreground">
           Cần trước ngày {formatDate(row.needed_by)}
@@ -215,12 +254,14 @@ function Summary({ row }: { row: WaitingRequest }) {
   );
 }
 
-function WaitingLink({
+function AlertLink({
+  kind,
   row,
   fresh,
   onClick,
 }: {
-  row: WaitingRequest;
+  kind: AlertKind;
+  row: RequestAlert;
   fresh: boolean;
   onClick?: () => void;
 }) {
@@ -233,7 +274,7 @@ function WaitingLink({
       <ProductImage src={row.image_url} className="self-start" />
       <span className="min-w-0 flex-1 space-y-0.5 text-sm">
         {fresh ? <StatusBadge label="Mới" tone="info" /> : null}
-        <Summary row={row} />
+        <Summary kind={kind} row={row} />
       </span>
       <NavPending />
       <ChevronRight
@@ -249,14 +290,17 @@ function WaitingLink({
  * goes away by itself is missed by whoever looks up too late.
  */
 function NewRequests({
+  kind,
   rows,
   onLater,
   onShowAll,
 }: {
-  rows: WaitingRequest[];
+  kind: AlertKind;
+  rows: RequestAlert[];
   onLater: () => void;
   onShowAll: () => void;
 }) {
+  const words = WORDS[kind];
   const [first] = rows;
   const single = rows.length === 1;
   return (
@@ -268,15 +312,13 @@ function NewRequests({
         <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">
           <BellRing aria-hidden className="size-3.5" />
         </span>
-        {single
-          ? "Đề xuất mới chờ duyệt"
-          : `${rows.length} đề xuất mới chờ duyệt`}
+        {words.news(rows.length)}
       </p>
       {single ? (
         <div className="flex gap-3">
           <ProductImage src={first.image_url} className="size-14" />
           <div className="min-w-0 space-y-0.5 text-sm">
-            <Summary row={first} />
+            <Summary kind={kind} row={first} />
           </div>
         </div>
       ) : (
@@ -298,12 +340,12 @@ function NewRequests({
       )}
       <div className="grid grid-cols-[1fr_2fr] gap-2">
         <Button type="button" variant="outline" onClick={onLater}>
-          Để sau
+          {words.later}
         </Button>
         {single ? (
           <Button asChild className="relative">
             <NavLink href={pathOf(first)}>
-              Xem và duyệt
+              {words.open}
               <NavPending className="absolute right-3" />
             </NavLink>
           </Button>

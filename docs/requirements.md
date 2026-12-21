@@ -134,7 +134,8 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 | FR-P04 | A list of all requests by status, with search. The overview shows managers what waits for approval. | Must | Done | 2026-12-21 |
 | FR-P05 | A request can be viewed, saved as an Excel file with working links, and printed or saved as PDF on one upright form with places to sign. | Must | Done | 2026-12-21 |
 | FR-P06 | The address of a request can be sent to the manager. Who is not signed in signs in first and then lands on that request. | Should | Done | 2026-12-21 |
-| FR-P07 | Who may approve purchase requests (the director, FR-A09, and managers) is told in the app when one waits: a bell with the number on every screen, and a card with the title, who asks and the amount that leads to the request in one tap. It stays until opened or put off, and comes again only when the request is changed and sent again. An open screen notices a new request within about a minute. After a decision one button leads to the next request. | Must | Done | 2026-12-21 |
+| FR-P07 | The director (FR-A09), and nobody else, is told in the app when a purchase request waits for approval: a bell with the number on every screen, and a card with the title, who asks and the amount that leads to the request in one tap. It stays until opened or put off, and comes again only when the request is changed and sent again. An open screen notices a new request within about a minute. After a decision one button leads to the next request. | Must | Done | 2026-12-21 |
+| FR-P08 | A manager is told in the app, in the same way, when somebody else approved a purchase request: who, when, and one tap to open it. The bell counts approvals not seen yet and lists those of the last 7 days. Managers may still approve (FR-P03) and see what waits on the overview (FR-P04), but get no alert for it. | Must | Done | 2026-12-21 |
 
 ### Attendance
 
@@ -207,6 +208,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-21 | FR-P07, FR-P08 | Changed FR-P07: only the director is told what waits for approval; managers were told as well. Added FR-P08: managers are told when a request is approved. | hieuminh |
 | 2026-12-21 | FR-P07 | Added: when a purchase request comes in, the account "dunghoa" gets a notification, and opening, reading and approving it is easy. It follows the right to approve, so managers get it too. Not included: a notification while the app is closed. | hieuminh |
 | 2026-12-21 | FR-M07 | Changed: real recordings, free or licensed, instead of the music box sound. Four carols of the United States Air Force Band of Mid-America, in the public domain. | hieuminh |
 | 2026-12-21 | FR-M07 | Added "Last Christmas" to the Christmas music. It is under copyright, so YouTube plays the official video instead of the app having a copy. | hieuminh |

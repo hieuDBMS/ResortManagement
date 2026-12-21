@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequestBell } from "@/components/purchasing/request-bell";
-import { toWaiting, type WaitingRequest } from "@/lib/purchasing/waiting";
+import { toAlert, type RequestAlert } from "@/lib/purchasing/alerts";
 import { REQUEST } from "@/test/purchasing-fixtures";
 
 let pathname = "/finance/reports";
@@ -13,17 +13,17 @@ vi.mock("next/navigation", () => ({
 }));
 
 const BOSS = "boss";
-const TOWELS = toWaiting(REQUEST, BOSS);
-const PILLOWS: WaitingRequest = { ...TOWELS, id: "2", title: "Mua gối" };
-const bell = (initial: WaitingRequest[] | null) => (
-  <RequestBell userId={BOSS} initial={initial} />
+const TOWELS = toAlert(REQUEST, "pending", BOSS);
+const PILLOWS: RequestAlert = { ...TOWELS, id: "2", title: "Mua gối" };
+const bell = (initial: RequestAlert[] | null) => (
+  <RequestBell kind="pending" userId={BOSS} initial={initial} />
 );
 const card = () => screen.queryByRole("region", { name: "Đề xuất mới" });
 const tap = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
 const fetchMock = vi.fn();
-const answer = (requests: WaitingRequest[]) =>
+const answer = (requests: RequestAlert[]) =>
   fetchMock.mockImplementation(async () => Response.json({ requests }));
 const minute = () => act(() => vi.advanceTimersByTimeAsync(60_000));
 
@@ -106,6 +106,49 @@ describe("telling an approver what waits (FR-P07)", () => {
     expect(card()).toBeNull();
     pathname = "/dashboard";
     rerender(bell([PILLOWS]));
+    expect(card()).toBeNull();
+  });
+});
+
+describe("telling a manager what was approved (FR-P08)", () => {
+  const approval = (decided_by: string) =>
+    toAlert(
+      {
+        ...REQUEST,
+        status: "approved",
+        decided_by,
+        decided_by_name: "Dung Hòa",
+        decided_at: "2026-12-21T03:00:00Z",
+      },
+      "approved",
+      "manager",
+    );
+  const managerBell = (row: RequestAlert) => (
+    <RequestBell kind="approved" userId="manager" initial={[row]} />
+  );
+
+  it("says who approved it, and counts it until it is seen", () => {
+    render(managerBell(approval(BOSS)));
+    expect(card()).toHaveTextContent("Đề xuất đã được duyệt");
+    expect(card()).toHaveTextContent("Dung Hòa duyệt 21/12/2026 10:00");
+    expect(screen.getByRole("link", { name: "Xem đề xuất" })).toHaveAttribute(
+      "href",
+      `/purchasing/${REQUEST.id}`,
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "1 đề xuất mua hàng vừa được duyệt",
+      }),
+    ).toBeInTheDocument();
+    tap("Đã biết");
+    expect(card()).toBeNull();
+    // Still in the panel, without a number on the bell.
+    tap("Đề xuất đã duyệt");
+    expect(screen.getByRole("dialog")).toHaveTextContent(REQUEST.title);
+  });
+
+  it("does not report the manager's own approval", () => {
+    render(managerBell(approval("manager")));
     expect(card()).toBeNull();
   });
 });

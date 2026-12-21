@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 
 /**
- * Which waiting requests this person has seen (FR-P07), in this browser only. On
+ * Which requests of the bell this person has seen (FR-P07, FR-P08), in this browser only. On
  * another device they are announced once more, which is better than never.
  */
 
@@ -46,13 +46,13 @@ export function useSeen(userId: string): ReadonlySet<string> | null {
 }
 
 /**
- * Adds `keys` (waitingKey) to what was seen. Only keys in `waiting` are kept, so
+ * Adds `keys` (alertKey) to what was seen. Only keys in `current` are kept, so
  * the list does not grow for ever.
  */
-export function markSeen(userId: string, keys: string[], waiting: string[]) {
+export function markSeen(userId: string, keys: string[], current: string[]) {
   const before = read(userId);
   const seen = new Set([...before.split(" "), ...keys]);
-  const next = waiting.filter((key) => seen.has(key)).join(" ");
+  const next = current.filter((key) => seen.has(key)).join(" ");
   if (next === before) return;
   try {
     localStorage.setItem(PREFIX + userId, next);

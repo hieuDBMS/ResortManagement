@@ -148,6 +148,7 @@ deploying: without them nobody can approve a purchase request.
 | 2 | Open a pending purchase request | **Duyệt** and **Từ chối**, but no **Sửa** or **Xóa** |
 | 3 | Stay on the overview while a receptionist sends a request | Within a minute a card with **Xem và duyệt**, and a number on the bell |
 | 4 | **Xem và duyệt**, then **Duyệt** | The number goes down; **Xem đề xuất tiếp theo** if another one waits |
+| 5 | Stay on the overview as a manager meanwhile | No card for the new request; within a minute after the approval a card **Đề xuất đã được duyệt** |
 
 ### Attendance (Chấm công)
 

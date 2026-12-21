@@ -1,4 +1,4 @@
-# 0020. Tell approvers about new purchase requests
+# 0020. Tell about purchase requests that wait or were approved
 
 - Status: accepted
 - Date: 2026-12-21
@@ -8,13 +8,15 @@
 ## Context
 
 The director should notice a new purchase request without looking for it, and approve it
-easily (FR-P07). The app stays within the free plans (NFR-12).
+easily (FR-P07). Managers should hear when one was approved (FR-P08). The app stays within the free plans (NFR-12).
 
 ## Decision
 
-- **An open screen asks once a minute** (`/purchasing/waiting`), only for who may approve
+- **An open screen asks once a minute** (`/purchasing/alerts`), only for the director and managers
   and only while the screen is in view; also on coming back to it. The first list comes
   with the page.
+- **The role decides what is told** (`alertKindFor`), not the right to approve: a manager may approve
+  too, but hears only of approvals by others, for a week.
 - **A new request is one whose id and version were not seen.** What was seen is kept in the
   browser, not in a table: nothing else needs it, and a second device announces once more.
 - **The card never approves.** It leads to the request, where the items are read and the

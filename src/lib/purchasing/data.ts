@@ -4,7 +4,9 @@ import { cacheLife, cacheTag } from "next/cache";
 
 import { NOT_KEPT, PURCHASING_TAG, SCREEN_LIFE } from "@/lib/cache";
 import type { Loaded } from "@/lib/finance/queries";
+import type { AlertKind } from "@/lib/purchasing/alerts";
 import {
+  listForAlerts,
   listPending,
   listRequests,
   loadRequest,
@@ -28,6 +30,15 @@ export async function getPendingRequests() {
   "use cache: private";
   cacheTag(PURCHASING_TAG);
   const result = await listPending(await createClient());
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** What the bell of the console header tells about (FR-P07, FR-P08). */
+export async function getAlertRequests(kind: AlertKind) {
+  "use cache: private";
+  cacheTag(PURCHASING_TAG);
+  const result = await listForAlerts(await createClient(), kind);
   cacheLife(lifeOf(result));
   return result;
 }

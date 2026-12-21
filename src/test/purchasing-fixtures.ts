@@ -36,6 +36,7 @@ export const REQUEST: PurchaseRequest = {
   version: 4,
   decision_note: null,
   decided_at: null,
+  decided_by: null,
   decided_by_name: null,
   created_at: "2026-12-21T02:00:00Z",
   created_by: uuid(73),

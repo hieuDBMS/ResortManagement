@@ -97,8 +97,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `product-page.ts` finds name, price and picture; `forms.ts` checks a request on
   both sides; `draft.ts` is a request while it is typed; `workbook.ts` makes the
   Excel file. Screens read through `data.ts` (`PURCHASING_TAG`).
-  `RequestAlerts` in the console header tells approvers what waits (FR-P07, ADR 0020): an
-  open screen asks `/purchasing/waiting` every minute, `seen.ts` remembers per
+  `RequestAlerts` in the console header tells the director what waits (FR-P07) and managers what was approved (FR-P08, ADR 0020): an
+  open screen asks `/purchasing/alerts` every minute, `seen.ts` remembers per
   browser what was shown.
 - **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks below 48rem, each
   column with its `phone` place; `MobileTabBar` is the bottom bar; `Sheet` fills the

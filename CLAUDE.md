@@ -87,7 +87,7 @@ src/
     dashboard/         # one file per card of the overview
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
-                       # RequestAlerts (header bell and card for approvers, FR-P07)
+                       # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
     attendance/        # day list, month grid, phone calendar, closing; useMarks holds unsaved changes;
                        # payroll-*: overview, salaries and rules
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
@@ -118,7 +118,7 @@ src/
                        # items from Excel (import.ts, import-template.ts), report and Excel (report.ts, workbook.ts)
     purchasing/        # purchase requests: pasted text (paste.ts), product links (link-client.ts asks,
                        # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts),
-                       # what waits for approval (waiting.ts, seen.ts)
+                       # what the bell tells (alerts.ts, seen.ts)
     attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
                        # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts)
     env.ts             # reads and validates public Supabase env vars
