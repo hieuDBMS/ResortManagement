@@ -25,6 +25,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
   for (const method of [
     "select",
     "insert",
+    "upsert",
     "update",
     "delete",
     "eq",
@@ -54,7 +55,8 @@ export function argOf(query: FakeQuery, method: string): unknown {
 
 /**
  * A fake Supabase client. `queries` are handed out in order, one per
- * `from()` call; `rpc` answers is_manager, and any function named in `rpc`.
+ * `from()` call; `rpc` answers is_manager and
+ * can_approve_purchases with `isManager`, and any function named in `rpc`.
  */
 export function fakeClient({
   queries = [],
@@ -69,11 +71,13 @@ export function fakeClient({
   return {
     from: vi.fn(() => pending.shift() ?? fakeQuery()),
     rpc: vi.fn((name: string) =>
-      Promise.resolve(
-        name === "is_manager"
-          ? { data: isManager, error: null }
-          : { data: null, error: null, ...rpc[name] },
-      ),
+      Promise.resolve({
+        data: ["is_manager", "can_approve_purchases"].includes(name)
+          ? isManager
+          : null,
+        error: null,
+        ...rpc[name],
+      }),
     ),
     auth: {
       signInWithPassword: vi.fn(),

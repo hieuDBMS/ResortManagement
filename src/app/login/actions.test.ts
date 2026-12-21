@@ -182,6 +182,17 @@ describe("signIn (FR-A07, FR-A08)", () => {
     expect(server.auth.signOut).not.toHaveBeenCalled();
   });
 
+  it("signs a director in with a name instead of an email (FR-A10)", async () => {
+    signedInWith({ role: "director", is_active: true, requested_role: null });
+    await expect(
+      signIn({}, form({ ...credentials, email: "DungHoa" })),
+    ).rejects.toThrow("REDIRECT /dashboard");
+    expect(server.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "dunghoa@resort.internal",
+      password: credentials.password,
+    });
+  });
+
   it("refuses a sign-up that is still waiting for approval", async () => {
     signedInWith({ role: "guest", is_active: true, requested_role: "manager" });
 
@@ -247,7 +258,7 @@ describe("signIn (FR-A07, FR-A08)", () => {
 
     const state = await signIn({}, form(credentials));
 
-    expect(state.error).toBe("Email hoặc mật khẩu không đúng.");
+    expect(state.error).toBe("Tên đăng nhập hoặc mật khẩu không đúng.");
     expect(state.email).toBe("nv@resort.vn");
   });
 });

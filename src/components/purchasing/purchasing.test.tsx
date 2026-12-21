@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RequestDetail } from "@/components/purchasing/request-detail";
 import { RequestEditor } from "@/components/purchasing/request-editor";
 import { RequestsView } from "@/components/purchasing/requests-view";
+import type { UserRole } from "@/lib/domain";
 import { readStoredDraft } from "@/lib/purchasing/draft";
 import type { ProductInfo } from "@/lib/purchasing/product-page";
 import { REQUEST } from "@/test/purchasing-fixtures";
@@ -145,24 +146,24 @@ describe("filling in a request from pasted text (FR-P02)", () => {
 });
 
 describe("deciding (FR-P03)", () => {
-  const open = (isManager: boolean, patch: Partial<typeof REQUEST> = {}) =>
+  const open = (role: UserRole, patch: Partial<typeof REQUEST> = {}) =>
     render(
       <RequestDetail
         request={{ ...REQUEST, ...patch }}
         catalogs={CATALOGS}
-        user={{ id: "somebody", isManager }}
+        user={{ id: "somebody", role }}
       />,
     );
 
   it("takes one tap to approve what is on screen", async () => {
-    open(true);
+    open("manager");
     fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
     await screen.findByText("Xong rồi");
     expect(decideRequest).toHaveBeenCalledWith(REQUEST.id, 4, "approved");
   });
 
   it("asks why when rejecting", async () => {
-    open(true);
+    open("manager");
     fireEvent.click(screen.getByRole("button", { name: "Từ chối" }));
     const confirm = screen.getByRole("button", { name: "Từ chối đề xuất" });
     expect(confirm).toBeDisabled();
@@ -180,7 +181,7 @@ describe("deciding (FR-P03)", () => {
   });
 
   it("offers staff nothing to decide or change on another's request", () => {
-    open(false);
+    open("housekeeping");
     for (const name of ["Duyệt", "Từ chối", "Sửa", "Xóa"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
@@ -190,8 +191,36 @@ describe("deciding (FR-P03)", () => {
     expect(screen.getByText(/Chưa gồm 1 món chưa có giá/)).toBeInTheDocument();
   });
 
+  it("lets a director decide, but not change or delete (FR-A09)", async () => {
+    open("director");
+    for (const name of ["Sửa", "Xóa"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Duyệt" }));
+    await screen.findByText("Xong rồi");
+    expect(decideRequest).toHaveBeenCalledWith(REQUEST.id, 4, "approved");
+  });
+
+  it("leads on to the next request after a decision, not before (FR-P07)", () => {
+    const detail = (status: "pending" | "approved") => (
+      <RequestDetail
+        request={{ ...REQUEST, status }}
+        catalogs={CATALOGS}
+        user={{ id: "boss", role: "director" }}
+        next={{ id: "2", title: "Mua gối", count: 3 }}
+      />
+    );
+    const { rerender } = render(detail("pending"));
+    expect(screen.queryByText(/tiếp theo/)).toBeNull();
+    rerender(detail("approved"));
+    expect(screen.getByText("Còn 3 chờ duyệt: Mua gối")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Xem đề xuất tiếp theo" }),
+    ).toHaveAttribute("href", "/purchasing/2");
+  });
+
   it("shows who decided, and lets a manager take it back", () => {
-    open(true, {
+    open("manager", {
       status: "approved",
       decided_at: "2026-12-21T03:00:00Z",
       decided_by_name: "Sếp",
@@ -208,6 +237,7 @@ it("opens the list on what waits, and finds without accents", () => {
     <RequestsView
       rows={[REQUEST, { ...other, status: "approved" }]}
       catalogs={CATALOGS}
+      canRequest
     />,
   );
   expect(screen.getByText("Mua khăn cho phòng mới")).toBeInTheDocument();
@@ -219,4 +249,10 @@ it("opens the list on what waits, and finds without accents", () => {
   expect(
     screen.getByRole("tab", { name: "Chờ duyệt (0)" }),
   ).toBeInTheDocument();
+});
+
+it("does not offer a director to write a request (FR-A09)", () => {
+  render(<RequestsView rows={[]} catalogs={CATALOGS} canRequest={false} />);
+  expect(screen.queryByRole("button", { name: "Tạo đề xuất" })).toBeNull();
+  expect(screen.getByText("Chưa có đề xuất nào.")).toBeInTheDocument();
 });

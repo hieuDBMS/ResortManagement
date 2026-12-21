@@ -14,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs } from "@/lib/finance/data";
 import { parseIds } from "@/lib/finance/forms";
-import { getRequest } from "@/lib/purchasing/data";
+import { can } from "@/lib/permissions";
+import { getPendingRequests, getRequest } from "@/lib/purchasing/data";
 
 export const metadata: Metadata = {
   title: "Đề xuất mua hàng · ResortManagement",
@@ -49,10 +50,11 @@ async function RequestContent({ params }: Props) {
   await prefetch();
   const [id] = parseIds([(await params).id]) ?? [];
   if (!id) return <Missing />;
-  const [request, catalogs, user] = await Promise.all([
+  const [request, catalogs, user, next] = await Promise.all([
     getRequest(id),
     getCatalogs(),
     getCurrentUser(),
+    nextAfter(id),
   ]);
   if (request.error !== null || catalogs.error !== null) {
     return (
@@ -67,9 +69,24 @@ async function RequestContent({ params }: Props) {
     <RequestDetail
       request={request.data}
       catalogs={{ departments: catalogs.data.departments }}
-      user={{ id: user.id, isManager: user.isManager }}
+      user={{ id: user.id, role: user.role }}
+      next={next}
     />
   );
+}
+
+/** The oldest other request that waits, for who may decide (FR-P07). */
+async function nextAfter(id: string) {
+  const user = await getCurrentUser();
+  if (!can(user.role, "approvePurchases")) return null;
+  // Only a shortcut: without an answer it is left out.
+  const others = ((await getPendingRequests()).data ?? []).filter(
+    (request) => request.id !== id,
+  );
+  const [first] = others;
+  return first
+    ? { id: first.id, title: first.title, count: others.length }
+    : null;
 }
 
 function Missing() {

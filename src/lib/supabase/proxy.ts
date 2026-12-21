@@ -7,6 +7,7 @@ import { supabaseFetch } from "@/lib/supabase/fetch";
 
 /** Routes that need a signed-in user (the manager console). */
 export const PROTECTED_PREFIXES = [
+  "/attendance",
   "/dashboard",
   "/finance",
   "/inventory",

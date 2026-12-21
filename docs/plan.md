@@ -203,7 +203,7 @@ Ordered by value (IDs `FR-X`, all `Proposed`):
 | 6 | **Assets and small tools**: linen par levels, furniture, equipment, depreciation | Linen and small tools are a major source of loss at resorts. |
 | 7 | **Cash flow forecast** for 30 / 60 / 90 days from payables, recurring costs and deposits | Plan payroll and high-season purchasing ahead. |
 | 8 | **Receivables** (OTAs, companies, tour agents) with reminders | OTAs often pay late; commission reconciliation is easy to forget. |
-| 9 | **Basic HR**: staff list, shifts, attendance, payroll, advances | Payroll is the largest cost and should flow into expenses. |
+| 9 | **Basic HR**: staff list, shifts, attendance, payroll, advances | Payroll is the largest cost and should flow into expenses. Attendance: see [attendance-plan.md](attendance-plan.md). |
 | 10 | **E-invoices** under current Vietnamese rules (via an e-invoice provider) | Required for tax; avoids double entry. |
 | 11 | **Receipt scanning (OCR / AI)** to pre-fill expenses | Cuts the accountant's data entry time. |
 | 12 | **Mobile web app (PWA)** for storekeepers and housekeeping: barcode scanning, receipt photos | Entry on the spot, fewer mistakes. |

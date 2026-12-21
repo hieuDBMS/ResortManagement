@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   accountStatus,
   isMissingSchema,
+  loginEmail,
   parseStaffSignUp,
   SETUP_MESSAGES,
   type AccountStatus,
@@ -21,18 +22,17 @@ export async function signIn(
   _previous: SignInState,
   formData: FormData,
 ): Promise<SignInState> {
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase();
+  // Shown again after an error the way it was typed.
+  const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
   if (!email || !password) {
-    return { error: "Vui lòng nhập email và mật khẩu.", email };
+    return { error: "Vui lòng nhập tên đăng nhập và mật khẩu.", email };
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email,
+    email: loginEmail(email),
     password,
   });
 
@@ -40,14 +40,14 @@ export async function signIn(
     if (error.code === "email_not_confirmed") {
       return {
         error:
-          "Tài khoản chưa được xác nhận email. Hãy nhờ quản lý tạo lại tài khoản trong màn hình Nhân viên (tài khoản tạo ở đó không cần xác nhận).",
+          "Tài khoản chưa được xác nhận email. Hãy nhờ quản lý tạo lại tài khoản trong màn hình Tài khoản (tài khoản tạo ở đó không cần xác nhận).",
         email,
       };
     }
-    return { error: "Email hoặc mật khẩu không đúng.", email };
+    return { error: "Tên đăng nhập hoặc mật khẩu không đúng.", email };
   }
 
-  // Only active staff (receptionist, housekeeping, manager) may use the console.
+  // Only active staff (every role but guest) may use the console.
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("role, is_active, requested_role")

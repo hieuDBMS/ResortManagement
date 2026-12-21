@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, Undo2, X } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
@@ -9,6 +9,7 @@ import {
   deleteRequest,
 } from "@/app/(manager)/purchasing/actions";
 import { Field, FormMessage, SlowNote } from "@/components/finance/fields";
+import { NavLink, NavPending } from "@/components/manager/nav-link";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { formatVND } from "@/lib/format";
 import type { PurchaseRequest } from "@/lib/purchasing/types";
+import { cn } from "@/lib/utils";
 
 const OFFLINE = "Đang mất mạng nên chưa làm được. Hãy thử lại khi có mạng.";
 /** Deciding names the version on screen, so a second try cannot decide twice. */
@@ -47,6 +49,31 @@ function useAction(onDone: (message?: string) => void) {
     });
   }
   return { error, pending, run };
+}
+
+/** On a phone: always in reach, above the tab bar. */
+const BOTTOM_BAR =
+  "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--tab-bar)] max-lg:z-20 max-lg:mb-0 max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:py-3 print:hidden";
+
+/** Another request that waits, and how many there are. */
+export type NextRequest = { id: string; title: string; count: number };
+
+/** After a decision, in the place of its buttons: on to the next one (FR-P07). */
+export function NextRequestLink({ next }: { next: NextRequest }) {
+  return (
+    <div className={cn("space-y-2", BOTTOM_BAR)}>
+      <p className="truncate text-sm text-muted-foreground">
+        Còn {next.count} chờ duyệt: {next.title}
+      </p>
+      <Button asChild size="lg" className="relative w-full">
+        <NavLink href={`/purchasing/${next.id}`}>
+          Xem đề xuất tiếp theo
+          <ArrowRight aria-hidden />
+          <NavPending className="absolute right-3" />
+        </NavLink>
+      </Button>
+    </div>
+  );
 }
 
 /**
@@ -81,7 +108,7 @@ export function DecisionBar({
     );
   }
   return (
-    <div className="space-y-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--tab-bar)] max-lg:z-20 max-lg:mb-0 max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:py-3 print:hidden">
+    <div className={cn("space-y-2", BOTTOM_BAR)}>
       <FormMessage message={error} />
       <SlowNote pending={pending} />
       <div className="grid grid-cols-[1fr_2fr] gap-2">

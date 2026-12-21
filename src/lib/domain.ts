@@ -1,6 +1,7 @@
 /** Domain types shared by the manager console, with their Vietnamese labels. */
 
-export type UserRole = "guest" | "receptionist" | "housekeeping" | "manager";
+export type UserRole =
+  "guest" | "receptionist" | "housekeeping" | "manager" | "director";
 
 /** The form only uses draft and paid; the database still knows the others. */
 export type ExpenseStatus =
@@ -22,6 +23,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   receptionist: "Lễ tân",
   housekeeping: "Buồng phòng",
   manager: "Quản lý",
+  director: "Giám đốc",
 };
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, Labelled> = {

@@ -4,6 +4,8 @@ import {
   accountStatus,
   canUseConsole,
   isStaffRole,
+  loginEmail,
+  loginName,
   parseNewStaff,
   parseStaffSignUp,
 } from "@/lib/staff";
@@ -52,9 +54,31 @@ describe("parseNewStaff", () => {
   });
 });
 
+describe("sign-in names (FR-A10)", () => {
+  it("turns a name into the address of its account, and back", () => {
+    expect(loginEmail(" DungHoa ")).toBe("dunghoa@resort.internal");
+    expect(loginName("dunghoa@resort.internal")).toBe("dunghoa");
+    expect(loginEmail(" Ha@Resort.vn ")).toBe("ha@resort.vn");
+    expect(loginName("ha@resort.vn")).toBe("ha@resort.vn");
+  });
+
+  it("can be given by a manager, but signing up needs an email", () => {
+    const named = { ...valid, email: "dunghoa", role: "director" };
+    expect(parseNewStaff(form(named)).data).toMatchObject({
+      email: "dunghoa@resort.internal",
+      role: "director",
+    });
+    expect(
+      parseStaffSignUp(form({ ...named, password_confirm: valid.password }))
+        .errors,
+    ).toEqual({ email: expect.any(String), role: expect.any(String) });
+  });
+});
+
 describe("roles", () => {
   it("only staff roles may use the console", () => {
     expect(canUseConsole("manager")).toBe(true);
+    expect(canUseConsole("director")).toBe(true);
     expect(canUseConsole("receptionist")).toBe(true);
     expect(canUseConsole("housekeeping")).toBe(true);
     expect(canUseConsole("guest")).toBe(false);

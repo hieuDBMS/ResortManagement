@@ -61,6 +61,156 @@ export type Database = {
         };
         Relationships: [];
       };
+      attendance_codes: {
+        Row: {
+          category: Database["public"]["Enums"]["attendance_category"];
+          code: string;
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          paid_days: number;
+          sort_order: number;
+          work_days: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: Database["public"]["Enums"]["attendance_category"];
+          code: string;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          paid_days: number;
+          sort_order?: number;
+          work_days: number;
+        };
+        Update: {
+          category?: Database["public"]["Enums"]["attendance_category"];
+          code?: string;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          paid_days?: number;
+          sort_order?: number;
+          work_days?: number;
+        };
+        Relationships: [];
+      };
+      attendance_days: {
+        Row: {
+          code_id: string;
+          employee_id: string;
+          id: string;
+          note: string | null;
+          overtime_kind: Database["public"]["Enums"]["overtime_kind"] | null;
+          overtime_minutes: number;
+          time_in: string | null;
+          time_out: string | null;
+          updated_at: string;
+          updated_by: string | null;
+          version: number;
+          work_date: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          code_id: string;
+          employee_id: string;
+          id?: string;
+          note?: string | null;
+          overtime_kind?: Database["public"]["Enums"]["overtime_kind"] | null;
+          overtime_minutes?: number;
+          time_in?: string | null;
+          time_out?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+          work_date: string;
+        };
+        Update: {
+          code_id?: string;
+          employee_id?: string;
+          id?: string;
+          note?: string | null;
+          overtime_kind?: Database["public"]["Enums"]["overtime_kind"] | null;
+          overtime_minutes?: number;
+          time_in?: string | null;
+          time_out?: string | null;
+          updated_at?: string;
+          updated_by?: string | null;
+          version?: number;
+          work_date?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_days_code_id_fkey";
+            columns: ["code_id"];
+            isOneToOne: false;
+            referencedRelation: "attendance_codes";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendance_days_employee_id_fkey";
+            columns: ["employee_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "attendance_days_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      attendance_periods: {
+        Row: {
+          closed_at: string | null;
+          closed_by: string | null;
+          closed_by_name: string | null;
+          id: string;
+          month: string;
+          payroll: Json | null;
+          people: Json | null;
+          reopen_reason: string | null;
+          reopened_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          closed_by_name?: string | null;
+          id?: string;
+          month: string;
+          payroll?: Json | null;
+          people?: Json | null;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+        };
+        Update: {
+          closed_at?: string | null;
+          closed_by?: string | null;
+          closed_by_name?: string | null;
+          id?: string;
+          month?: string;
+          payroll?: Json | null;
+          people?: Json | null;
+          reopen_reason?: string | null;
+          reopened_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "attendance_periods_closed_by_fkey";
+            columns: ["closed_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       audit_log: {
         Row: {
           action: string;
@@ -138,6 +288,93 @@ export type Database = {
           prefix?: string;
         };
         Relationships: [];
+      };
+      employee_pay: {
+        Row: {
+          created_at: string;
+          days_off: number | null;
+          employee_id: string;
+          from_month: string;
+          id: string;
+          monthly_salary: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          days_off?: number | null;
+          employee_id: string;
+          from_month: string;
+          id?: string;
+          monthly_salary: number;
+        };
+        Update: {
+          created_at?: string;
+          days_off?: number | null;
+          employee_id?: string;
+          from_month?: string;
+          id?: string;
+          monthly_salary?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employee_pay_employee_id_fkey";
+            columns: ["employee_id"];
+            isOneToOne: false;
+            referencedRelation: "employees";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      employees: {
+        Row: {
+          code: string;
+          created_at: string;
+          department_id: string;
+          end_date: string | null;
+          full_name: string;
+          id: string;
+          job_title: string | null;
+          phone: string | null;
+          start_date: string;
+          updated_at: string;
+          usual_day_off: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code?: string;
+          created_at?: string;
+          department_id: string;
+          end_date?: string | null;
+          full_name: string;
+          id?: string;
+          job_title?: string | null;
+          phone?: string | null;
+          start_date: string;
+          updated_at?: string;
+          usual_day_off?: number | null;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          department_id?: string;
+          end_date?: string | null;
+          full_name?: string;
+          id?: string;
+          job_title?: string | null;
+          phone?: string | null;
+          start_date?: string;
+          updated_at?: string;
+          usual_day_off?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "employees_department_id_fkey";
+            columns: ["department_id"];
+            isOneToOne: false;
+            referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       expense_categories: {
         Row: {
@@ -320,6 +557,28 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      holidays: {
+        Row: {
+          created_at: string;
+          day: string;
+          id: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          day: string;
+          id?: string;
+          name: string;
+        };
+        Update: {
+          created_at?: string;
+          day?: string;
+          id?: string;
+          name?: string;
+        };
+        Relationships: [];
       };
       income_categories: {
         Row: {
@@ -626,6 +885,43 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      payroll_rules: {
+        Row: {
+          created_at: string;
+          days_off: number;
+          from_month: string;
+          hours_per_day: number;
+          id: string;
+          ot_holiday: number;
+          ot_normal: number;
+          ot_rest_day: number;
+          unused_day_off_rate: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          days_off: number;
+          from_month: string;
+          hours_per_day: number;
+          id?: string;
+          ot_holiday: number;
+          ot_normal: number;
+          ot_rest_day: number;
+          unused_day_off_rate: number;
+        };
+        Update: {
+          created_at?: string;
+          days_off?: number;
+          from_month?: string;
+          hours_per_day?: number;
+          id?: string;
+          ot_holiday?: number;
+          ot_normal?: number;
+          ot_rest_day?: number;
+          unused_day_off_rate?: number;
+        };
+        Relationships: [];
       };
       profiles: {
         Row: {
@@ -1210,7 +1506,18 @@ export type Database = {
     };
     Functions: {
       assert_stock: { Args: { p_items: string[] }; Returns: undefined };
+      attendance_month: { Args: { p_month: string }; Returns: Json };
+      can_approve_purchases: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       can_read_finance: { Args: Record<PropertyKey, never>; Returns: boolean };
+      can_read_people: { Args: Record<PropertyKey, never>; Returns: boolean };
+      can_request_purchases: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      close_attendance: { Args: { p_month: string }; Returns: undefined };
       current_user_role: {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["user_role"];
@@ -1225,12 +1532,38 @@ export type Database = {
         Args: { p_base_unit: string; p_units: Json };
         Returns: boolean;
       };
+      lock_attendance_month: {
+        Args: { p_month: string };
+        Returns: {
+          closed_at: string | null;
+          closed_by: string | null;
+          closed_by_name: string | null;
+          id: string;
+          month: string;
+          payroll: Json | null;
+          people: Json | null;
+          reopen_reason: string | null;
+          reopened_at: string | null;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "attendance_periods";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       next_doc_number: {
         Args: { p_date: string; p_prefix: string };
         Returns: string;
       };
+      payroll_month: { Args: { p_month: string }; Returns: Json };
+      payroll_terms: { Args: { p_month: string }; Returns: Json };
       post_stock_document: { Args: { p: Json }; Returns: Json };
       purchase_items_total: { Args: { p_items: Json }; Returns: number };
+      reopen_attendance: {
+        Args: { p_month: string; p_reason: string };
+        Returns: undefined;
+      };
       reverse_stock_document: {
         Args: {
           p_doc: Omit<
@@ -1240,6 +1573,10 @@ export type Database = {
           p_full: boolean;
         };
         Returns: undefined;
+      };
+      save_attendance: {
+        Args: { p_changes: Json; p_month: string };
+        Returns: Json;
       };
       settle_replaced_receipt: {
         Args: { p_new: string; p_old: string };
@@ -1291,6 +1628,14 @@ export type Database = {
     };
     Enums: {
       account_kind: "cash" | "bank" | "ewallet" | "clearing";
+      attendance_category:
+        | "work"
+        | "paid_leave"
+        | "holiday"
+        | "rest"
+        | "sick"
+        | "unpaid"
+        | "absent";
       expense_status:
         | "draft"
         | "pending_approval"
@@ -1298,10 +1643,12 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
+      overtime_kind: "normal" | "rest_day" | "holiday";
       payment_kind: "cash" | "bank" | "card" | "ewallet" | "ota" | "credit";
       purchase_request_status: "pending" | "approved" | "rejected";
       stock_document_type: "receipt" | "issue" | "transfer" | "count";
-      user_role: "guest" | "receptionist" | "housekeeping" | "manager";
+      user_role:
+        "guest" | "receptionist" | "housekeeping" | "manager" | "director";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -1433,6 +1780,15 @@ export const Constants = {
   public: {
     Enums: {
       account_kind: ["cash", "bank", "ewallet", "clearing"],
+      attendance_category: [
+        "work",
+        "paid_leave",
+        "holiday",
+        "rest",
+        "sick",
+        "unpaid",
+        "absent",
+      ],
       expense_status: [
         "draft",
         "pending_approval",
@@ -1441,10 +1797,17 @@ export const Constants = {
         "rejected",
         "void",
       ],
+      overtime_kind: ["normal", "rest_day", "holiday"],
       payment_kind: ["cash", "bank", "card", "ewallet", "ota", "credit"],
       purchase_request_status: ["pending", "approved", "rejected"],
       stock_document_type: ["receipt", "issue", "transfer", "count"],
-      user_role: ["guest", "receptionist", "housekeeping", "manager"],
+      user_role: [
+        "guest",
+        "receptionist",
+        "housekeeping",
+        "manager",
+        "director",
+      ],
     },
   },
 } as const;

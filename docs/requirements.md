@@ -55,14 +55,16 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID     | Requirement                                                                                  | Priority | Status   | Added      |
 |--------|----------------------------------------------------------------------------------------------|----------|----------|------------|
-| FR-A01 | Users have one role: guest, receptionist, housekeeping or manager.                           | Must     | Proposed | 2026-12-17 |
+| FR-A01 | Users have one role: guest, receptionist, housekeeping, manager or director.                 | Must     | Proposed | 2026-12-17 |
 | FR-A02 | Each role only sees and changes the data it needs (enforced by row level security).          | Must     | Proposed | 2026-12-17 |
 | FR-A03 | Signed-out users are redirected to the login page from protected pages.                      | Must     | Done     | 2026-12-17 |
 | FR-A04 | Add Accountant and Storekeeper roles. Dropped: the four roles of FR-A01 stay; managers do accounting and stock work. | Could | Removed | 2026-12-17 |
 | FR-A05 | Staff sign in with email and password at `/login` and can sign out. Staff accounts are created by a manager, or by the staff member through sign-up with manager approval (FR-A08). | Must | Done | 2026-12-17 |
 | FR-A06 | Managers create staff accounts (name, email, phone, role, initial password) on the Staff screen. Accounts are confirmed on creation: no confirmation email. | Must | Done | 2026-12-17 |
 | FR-A08 | Staff can sign up on the `/login` page ("Đăng ký" tab) with name, email, phone, password and a role chosen from a fixed list (manager, receptionist, housekeeping). No confirmation email. The account cannot sign in until a manager approves it on the Staff screen; a manager can also reject it, which deletes it. | Must | Done | 2026-12-17 |
-| FR-A07 | Only active staff (receptionist, housekeeping, manager) can sign in to the console; guests, pending sign-ups and locked accounts are refused with a clear message, and such a session is signed out if it opens a console page. The first manager is created with `npm run user:create`. | Must | Done | 2026-12-17 |
+| FR-A07 | Only active staff (receptionist, housekeeping, manager, director) can sign in to the console; guests, pending sign-ups and locked accounts are refused with a clear message, and such a session is signed out if it opens a console page. The first manager is created with `npm run user:create`. | Must | Done | 2026-12-17 |
+| FR-A09 | The director ("Giám đốc") sees everything the console shows, including attendance, pay and staff accounts, and may approve or reject purchase requests. Nothing else can be written: no create, edit, delete, close or import, enforced by the database. A manager creates the account; the role cannot be asked for at sign-up. | Must | Done | 2026-12-21 |
+| FR-A10 | A manager can give an account a plain sign-in name (4 to 30 letters, digits, ".", "_", "-") instead of an email. Self sign-up still needs an email. | Should | Done | 2026-12-21 |
 
 ### Finance: income and money accounts
 
@@ -128,10 +130,33 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 |----|-------------|----------|--------|-------|
 | FR-P01 | Active staff write a purchase request ("đề xuất mua hàng"): title, reason, department, date needed, and up to 100 items with quantity, unit, price, product link, picture and note. A price may be unknown and is shown as such, never as 0. Whoever wrote it, or a manager, can edit or delete it until it is approved. What is being typed is kept while the browser tab is open. | Must | Done | 2026-12-21 |
 | FR-P02 | A request fills itself in from pasted product links, a list as written in a message, cells copied from Excel, or an Excel file. For a link the app looks up name, price and picture; when a shop does not give them (Shopee gives no price), it says so and the person types them. Only empty fields are filled, and everything can be corrected before sending. | Must | Done | 2026-12-21 |
-| FR-P03 | A manager approves a request with one button, or rejects it with a reason; both can be taken back. Only managers can. An approved request can no longer change; changing a rejected one sends it again. A decision counts only for the version on the manager's screen. | Must | Done | 2026-12-21 |
+| FR-P03 | A manager or director (FR-A09) approves a request with one button, or rejects it with a reason; both can be taken back. Nobody else can. An approved request can no longer change; changing a rejected one sends it again. A decision counts only for the version on the manager's screen. | Must | Done | 2026-12-21 |
 | FR-P04 | A list of all requests by status, with search. The overview shows managers what waits for approval. | Must | Done | 2026-12-21 |
 | FR-P05 | A request can be viewed, saved as an Excel file with working links, and printed or saved as PDF on one upright form with places to sign. | Must | Done | 2026-12-21 |
 | FR-P06 | The address of a request can be sent to the manager. Who is not signed in signs in first and then lands on that request. | Should | Done | 2026-12-21 |
+| FR-P07 | Who may approve purchase requests (the director, FR-A09, and managers) is told in the app when one waits: a bell with the number on every screen, and a card with the title, who asks and the amount that leads to the request in one tap. It stays until opened or put off, and comes again only when the request is changed and sent again. An open screen notices a new request within about a minute. After a decision one button leads to the next request. | Must | Done | 2026-12-21 |
+
+### Attendance
+
+Plan: [attendance-plan.md](attendance-plan.md).
+
+| ID | Requirement | Priority | Status | Added |
+|----|-------------|----------|--------|-------|
+| FR-H01 | Managers keep employee records: code, name, department, job title, phone, start date, last day and usual day off. Employees need no account to sign in; records and accounts are separate. A record with attendance is not deleted, it gets a last day. | Must | Done | 2026-12-21 |
+| FR-H02 | Attendance uses symbols for a day (full, half, annual leave, day off, sick...), each with its work days and paid days. Managers add symbols; the values of a used one are fixed. Managers keep the list of public holidays. | Must | Done | 2026-12-21 |
+| FR-H03 | Managers mark a day by hand: one tap per person, one button for everybody not marked yet, with search and a filter by department. A day that is not marked is shown as such, never as absent. | Must | Done | 2026-12-21 |
+| FR-H04 | Managers mark a whole month in a grid with keyboard, selection of several cells, copy and paste (also from Excel) and undo; on a phone, in a calendar per person. Changes are saved together, and never overwrite what somebody else changed meanwhile. | Must | Done | 2026-12-21 |
+| FR-H05 | A day can have overtime hours (ordinary day, day off, holiday), times in and out, and a note. | Should | Done | 2026-12-21 |
+| FR-H06 | Attendance of a month can be filled in from an Excel file, with a template that already lists the employees. Every cell is checked and shown before saving; an empty cell never deletes, and existing days are only replaced when the manager chooses so. | Must | Proposed | 2026-12-21 |
+| FR-H07 | Names and symbols of a file that the app does not know are asked about, never guessed. A symbol can be remembered, and an unknown person added as an employee. | Should | Proposed | 2026-12-21 |
+| FR-H08 | Managers close a month once every day is marked. A closed month cannot change until a manager opens it again with a reason. | Must | Done | 2026-12-21 |
+| FR-H09 | A monthly summary per person (work days, leave, sick, absent, overtime) as an Excel file and on a printed form with places to sign. | Must | Done | 2026-12-21 |
+| FR-H10 | The overview shows managers today's attendance: marked, absent, not marked yet. | Should | Done | 2026-12-21 |
+| FR-H11 | Managers set how pay is worked out: paid days off per month (2 by default; the employee chooses the days), hours per day, and what overtime is worth as a multiple of the basic pay, for ordinary days, days off and holidays. Unused days off can pay extra. Rules hold from a month on. | Must | Done | 2026-12-21 |
+| FR-H12 | Managers enter the fixed monthly salary of everybody in one list, from a month on, and if needed an own number of days off per person. Earlier months keep their salary. | Must | Done | 2026-12-21 |
+| FR-H13 | While marking a day, each person shows the days off taken this month out of those allowed. | Should | Done | 2026-12-21 |
+| FR-H14 | Pay is worked out from attendance, salary, overtime and days off. The screen starts with an overview (total, what it is made of, each department), then every person with the steps of the calculation. A missing salary or rule is shown as such, never as 0. A closed month keeps its rules and salaries. | Must | Done | 2026-12-21 |
+| FR-H15 | The payroll of a month as an Excel file, by department with subtotals and a place to sign. | Should | Done | 2026-12-21 |
 
 ### Dashboard
 
@@ -150,12 +175,13 @@ Status values: `Proposed` · `Accepted` · `In progress` · `Done` · `Changed` 
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance, Inventory, Purchasing and Staff; on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
-| FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates, inventory (stock, stock documents, stock report, items, suppliers), purchase requests and staff, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
+| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance, Inventory, Purchasing and Staff (attendance, payroll, employee records, accounts); on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
+| FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates, inventory (stock, stock documents, stock report, items, suppliers), purchase requests, attendance, payroll, employee records and accounts, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
 | FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
 | FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
 | FR-M06 | The console shows real data only, never made-up figures. A screen for rooms, bookings, stock, transfers or settings is added when its module has tables. | Must | Done | 2026-12-20 |
+| FR-M07 | The console and the sign-in page wear a holiday theme on holidays: colours, pictures, movement and music, in a module of its own (`src/festive`) where a theme is easy to add or change. Christmas is the first, with pictures of Tây Ninh, where the resort is. The calendar picks the theme; each user can pick another or none, remembered in their browser. Music plays only after a tap; a song under copyright, such as "Last Christmas", plays from its official YouTube video in a small window. Figures, status colours, charts and printed pages stay as they are. | Should | Done | 2026-12-21 |
 
 ## Non-functional requirements
 
@@ -181,6 +207,15 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-21 | FR-P07 | Added: when a purchase request comes in, the account "dunghoa" gets a notification, and opening, reading and approving it is easy. It follows the right to approve, so managers get it too. Not included: a notification while the app is closed. | hieuminh |
+| 2026-12-21 | FR-M07 | Changed: real recordings, free or licensed, instead of the music box sound. Four carols of the United States Air Force Band of Mid-America, in the public domain. | hieuminh |
+| 2026-12-21 | FR-M07 | Added "Last Christmas" to the Christmas music. It is under copyright, so YouTube plays the official video instead of the app having a copy. | hieuminh |
+| 2026-12-21 | FR-A09, FR-A10, FR-A01, FR-A07, FR-P03 | Added: an account for the boss that may only approve purchase requests and otherwise only looks. Managers can still approve too. The boss signs in with a name ("dunghoa") instead of an email. | hieuminh |
+| 2026-12-21 | FR-M07 | Added: a separate module for holiday designs (Christmas, New Year, ...), with music if possible, easy to change and extend; Christmas first, to a modern UI/UX standard. The resort is a retreat in Tây Ninh, not at the sea, so the pictures show núi Bà Đen, sugar palms and a garden. | hieuminh |
+| 2026-12-21 | FR-H11 | Changed: the standard is 2 paid days off per employee and month; before, the number had to be entered first. | hieuminh |
+| 2026-12-21 | FR-H11 to FR-H15 | Added: pay is worked out by itself from the fixed salary, with adjustable overtime rates; days off are a number per month and the employee chooses the days. The overview must be modern and easy to read. Attendance of November 2026 (23 people, 3 departments) was entered from two pictures of the resort's Excel file; FR-H06 stays open. | hieuminh |
+| 2026-12-21 | FR-H01–H05, FR-H08–H10, FR-M01, FR-M02 | Implemented by request, without the Excel import: the resort's own file will be sent later, so FR-H06 and FR-H07 wait for it. The screen "Nhân viên" (`/staff`) is now called "Tài khoản", because employee records are a screen of their own. | hieuminh |
+| 2026-12-21 | FR-H01 to FR-H10 | Added as a plan, to be approved before building: attendance of the resort's employees, easy to use and manage, filled in by hand or from an Excel file. Confirmed: employees need no account. | hieuminh |
 | 2026-12-21 | FR-F06 | Changed: asked for a way to edit incomes, with a modern design and careful tests that leave the real data alone. Editing existed, but only in the "⋯" menu, which a long description pushed off the screen. A pencil button was tried and dropped the same day: the menu is enough. | hieuminh |
 | 2026-12-21 | FR-P01–P06, FR-M01, FR-M02 | Added purchase requests: staff send product links and lists that fill in the request, it can be viewed and exported, and the boss approves it with a button. "The boss" is anyone with the manager role, who may approve their own request too. FR-E04 stays removed: this approves buying, not expenses. | hieuminh |
 | 2026-12-21 | FR-I01, FR-I10, FR-I11–I14 | Asked for editing, deleting and entering goods in the inventory, easy on every device and above all on a phone: by hand, by photo, and corrected by hand. Changed FR-I10 (posted documents could not be edited, and cancelling needed a reason) and FR-I01 (items were never deleted). Added FR-I11 (edit in one step, history kept), FR-I12 (delete unused entries), FR-I13 (photo of a receipt) and FR-I14 (Excel file). | hieuminh |

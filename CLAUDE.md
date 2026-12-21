@@ -86,16 +86,22 @@ src/
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone)
     dashboard/         # one file per card of the overview
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
-    purchasing/        # purchase requests: list, detail, editor, quick fill, decision
+    purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
+                       # RequestAlerts (header bell and card for approvers, FR-P07)
+    attendance/        # day list, month grid, phone calendar, closing; useMarks holds unsaved changes;
+                       # payroll-*: overview, salaries and rules
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
       exchange/        # currency converter, rates refreshed while open
+  festive/             # holiday themes (FR-M07, ADR 0018): core/ picks the theme, components/ has the places
+                       # it decorates, music/ is the player, themes/<id>/ is one theme; see its README.md
   lib/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
     cache.ts           # cache tags and lifetimes (ADR 0007, 0008)
     exchange/          # exchange rates: sources and shared copy (data), parsing and converting (rates)
     connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
+    permissions.ts     # what a role may do besides the manager's writes
     request-id.ts      # id a form chooses for a new record (ADR 0010)
     domain.ts          # domain types and Vietnamese status labels
     format.ts          # VND, date and percent formatting
@@ -111,7 +117,10 @@ src/
                        # a document being filled in (document-draft.ts), from a photo (receipt-scan.ts),
                        # items from Excel (import.ts, import-template.ts), report and Excel (report.ts, workbook.ts)
     purchasing/        # purchase requests: pasted text (paste.ts), product links (link-client.ts asks,
-                       # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts)
+                       # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts),
+                       # what waits for approval (waiting.ts, seen.ts)
+    attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
+                       # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts)
     env.ts             # reads and validates public Supabase env vars
     supabase/
       fetch.ts         # fetch with open connections, for every server-side client
@@ -124,7 +133,7 @@ src/
     utils.ts           # cn() class-name helper
   proxy.ts             # Next.js proxy (formerly "middleware")
   types/database.ts    # generated Supabase types (npm run db:types)
-public/                # sw.js and offline.html: the page shown without a network
+public/                # sw.js and offline.html: the page shown without a network; festive/: music
 scripts/               # admin scripts (create-user.mjs)
 supabase/              # Supabase CLI config, migrations, seed; tests/ runs the migrations in PGlite (npm test)
 docs/                  # requirements, architecture, deployment, plans (plan.md, database-plan.md), ADRs
@@ -153,7 +162,9 @@ text label (`StatusBadge`), never colour alone.
 - Roles live in `public.profiles` (`is_manager()`, `is_staff()` in SQL). Only
   active staff may sign in to the console. Create staff accounts with the
   Admin API and `email_confirm: true` (never a confirmation email), and only
-  after checking `is_manager()`. Self sign-ups stay `guest` with
+  after checking `is_manager()`. A director (FR-A09, ADR 0019) reads everything and only decides on
+  purchase requests: a new write must ask `is_manager()`, never `is_staff()`. A new screen shows its
+  buttons with `user.isManager`; the few other rights are in `src/lib/permissions.ts`. Self sign-ups stay `guest` with
   `requested_role` set until a manager approves them (FR-A08); never grant
   a role at sign-up.
 
@@ -162,6 +173,8 @@ text label (`StatusBadge`), never colour alone.
 - This is Next.js 16: `middleware.ts` is now `src/proxy.ts`, and
   `cacheComponents` is enabled. Read the docs in `node_modules/next/dist/docs/`
   before using an API you are unsure about.
+- `next dev` uses threads instead of child processes (`next.config.ts`): keep it, or screens such as
+  `/purchasing/[id]` fail on Windows when the server's terminal is closed.
 - Prefer Server Components; add `"use client"` only where interactivity needs it.
 - Use Server Actions for mutations. Slow reads such as receipt scanning go through a
   route handler with a time limit (`sendScan`, FR-F20): Server Actions run one by one.
@@ -198,6 +211,10 @@ text label (`StatusBadge`), never colour alone.
   (change both together), animate only `transform` and `opacity`, and no
   `backdrop-blur` on bars that stay while scrolling.
 - No sample data or screens without tables (FR-M06).
+- Holiday decoration stays in `src/festive`; a theme is one folder and one entry in `registry.ts`.
+  It never touches status or chart colours, covers figures, or shows on paper. The resort is in
+  Tây Ninh: no sea in the pictures. Only recordings in the public domain
+  or licensed (say where they are from); other songs through `videos` (official YouTube video).
 - After a change to `workbook*.ts`, open an exported file in Excel (ADR 0011).
 
 ## Domain rules to respect
@@ -233,9 +250,16 @@ text label (`StatusBadge`), never colour alone.
 - A photo or Excel file only fills a goods receipt (FR-I13, FR-I14). Match an item by itself
   only on the same name with accents; never guess a unit or its factor.
 - An inventory write calls `updateTag(INVENTORY_TAG)`, and `FINANCE_TAG` if it touches an expense.
-- A purchase request (FR-P01–P06, ADR 0015) is decided only by a manager, for the `version` on
+- A purchase request (FR-P01–P06, ADR 0015) is decided only by a manager or director, for the `version` on
   screen, and is locked once approved. It writes no expense or stock. An unknown price is
   `null` ("Chưa có giá"), never 0. A write calls `updateTag(PURCHASING_TAG)`.
+- Attendance (FR-H01–H10, ADR 0016): managers write, directors read. An employee is not an account. No row = "Chưa chấm",
+  never absent. Days change only through `save_attendance()`, with the `version` on screen, never in a
+  closed month. A symbol's values are fixed once used. A write calls `updateTag(ATTENDANCE_TAG)`.
+- Payroll (FR-H11–H15, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
+  hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
+  is "Chưa tính", never 0. Payroll writes no expense.
+  Paid days off: 2 a month unless rules or the person say otherwise (`allowanceOf`).
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`

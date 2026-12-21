@@ -35,7 +35,7 @@ there are no screens with sample data (FR-M06).
 ## 2. Enum types
 
 ```text
-user_role          guest | receptionist | housekeeping | manager
+user_role          guest | receptionist | housekeeping | manager | director
 room_status        available | occupied | cleaning | maintenance
 booking_status     pending | confirmed | checked_in | checked_out | cancelled | no_show
 invoice_status     unpaid | partial | paid | void
@@ -43,6 +43,8 @@ expense_status     draft | pending_approval | approved | paid | rejected | void
 doc_status         draft | posted | void
 stock_doc_type     receipt | issue | transfer | adjustment
 purchase_request_status  pending | approved | rejected
+attendance_category  work | paid_leave | holiday | rest | sick | unpaid | absent
+overtime_kind      normal | rest_day | holiday
 payment_kind       cash | bank | card | ewallet | ota | credit
 account_kind       cash | bank | ewallet | clearing
 txn_direction      in | out
@@ -62,6 +64,7 @@ txn_direction      in | out
 | 5 | `finance` | `payment_methods`, `money_accounts`, `cash_transactions`, `account_transfers`, `income_categories`, `incomes`, `expense_categories`, `suppliers`, `expenses`, `expense_attachments` (+ Storage bucket `receipts`), `expense_payments`, `period_locks`, `cashier_shifts`; `approve_expense()`, `pay_expense()`, `transfer_money()` | Incomes, Expenses, Approvals, Accounts, Transfers |
 | 6 | `inventory` (written 2026-12-21: `20261221000000_inventory.sql`), see section 5.8 | `warehouses`, `item_categories`, `items`, `suppliers`, `stock_documents`, `stock_document_lines`, `stock_movements`; views `stock_balances`, `stock_lots`, `supplier_totals`; `post_stock_document()`, `void_stock_document()`, `stock_report()`, `stock_usage()` | Stock, Stock documents, Stock report, Items, Suppliers |
 | 6+ | `purchase_requests` (written 2026-12-21: `20261221010000_purchase_requests.sql`), see section 5.9 | `purchase_requests`; `purchase_items_total()`, trigger `guard_purchase_request()` | Purchase requests |
+| 6++ | `attendance` (applied to the hosted project on 2026-12-21: `20261221020000_attendance.sql`), see section 5.10 | `employees`, `attendance_codes` (with first symbols), `holidays`, `attendance_days`, `attendance_periods`; `attendance_month()`, `save_attendance()`, `close_attendance()`, `reopen_attendance()` | Attendance, Employees |
 | 7 | `reports` | views `money_account_balances`, `room_status_summary`; functions `report_cashflow(from, to, group_by)`, `report_income_by_method(from, to)` | Dashboard |
 | — | `seed.sql` | Local test data (local DB only, never production) | All |
 
@@ -71,7 +74,9 @@ reconciliation, month close UI) add their own migrations after these seven.
 
 ## 4. Roles and access (row level security)
 
-Four roles (FR-A01). Accountant and storekeeper roles are **not** added
+Five roles (FR-A01). The **director** (FR-A09, ADR 0019) is not in the table: reads all that
+a manager reads except the audit log, approves and rejects purchase requests, and writes nothing
+else. Accountant and storekeeper roles are **not** added
 (FR-A04 removed on 2026-12-17): the manager does that work.
 
 | Data | Guest | Receptionist | Housekeeping | Manager |
@@ -96,7 +101,10 @@ Policy helpers (all `stable`, `security definer`, `search_path = ''`):
 ```sql
 public.current_user_role() returns user_role   -- role of auth.uid() from profiles; null if inactive
 public.is_manager()   returns boolean
-public.is_staff()     returns boolean     -- receptionist, housekeeping or manager
+public.is_staff()     returns boolean     -- every role but guest; for reading only
+public.can_read_people()       returns boolean  -- manager, director
+public.can_request_purchases() returns boolean  -- receptionist, housekeeping, manager
+public.can_approve_purchases() returns boolean  -- manager, director
 ```
 
 The role is read from `profiles`, not from the JWT, so a role change takes
@@ -290,6 +298,28 @@ See [ADR 0015](adr/0015-purchase-requests.md):
 - Names of the requester and the decider are copied: staff cannot read each other's profiles.
 - Numbers `DX-yymm-0001`; every write is in `audit_log`.
 
+### 5.10 What `attendance` built
+
+See [ADR 0016](adr/0016-attendance.md) and [attendance-plan.md](attendance-plan.md):
+
+- `employees` has no link to `profiles`; numbers `NV001` when the code is left empty.
+- `attendance_days` has one row per employee and day. Triggers refuse days outside the
+  employment, and work or overtime on a day that is still to come.
+- `attendance_periods` is the lock of a month, with a copy of the employees when it was closed.
+- Access: managers only. `attendance_days` and `attendance_periods` are written by the
+  functions alone; every write is in `audit_log`.
+
+### 5.11 What `payroll` built
+
+See [ADR 0017](adr/0017-payroll.md). Migration `20261221030000_payroll.sql`, applied to the
+hosted project on 2026-12-21:
+
+- `payroll_rules`: one row per month in which the rules change; the latest one holds.
+- `employee_pay`: the same per employee, with the monthly salary and own days off.
+- `payroll_month()` reads both; `attendance_periods.payroll` is the copy of a closed month,
+  written by a trigger.
+- Departments "Vườn" and "Ao tôm". Access: managers only; every write is in `audit_log`.
+
 ## 6. Diagram (core tables)
 
 ```mermaid
@@ -338,7 +368,10 @@ erDiagram
 | Nhập xuất tồn `/inventory/report` | `stock_report()`, `stock_usage()` | — |
 | Nhà cung cấp `/inventory/suppliers` | `suppliers`, `supplier_totals` | `suppliers` |
 | Đề xuất mua hàng `/purchasing`, `/purchasing/[id]` | `purchase_requests`, `departments` | `purchase_requests` |
-| Nhân viên `/staff` | `profiles` | `profiles` (role, active) |
+| Chấm công `/attendance` | `attendance_month()`, `employees`, `attendance_codes`, `holidays` | via `save_attendance()`, `close_attendance()`, `reopen_attendance()`; `attendance_codes`, `holidays` |
+| Hồ sơ nhân viên `/attendance/employees` | `employees`, `departments` | `employees` |
+| Bảng lương `/attendance/payroll` | as `/attendance`, `payroll_month()` | `payroll_rules`, `employee_pay` |
+| Tài khoản `/staff` | `profiles` | `profiles` (role, active) |
 | Cài đặt `/settings` | `app_settings`, `payment_methods`, `departments`, `warehouses`, `expense_categories` | same |
 
 ## 8. Testing

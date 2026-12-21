@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { SCREEN_LIFE } from "@/lib/cache";
 import type { UserRole } from "@/lib/domain";
-import { accountStatus } from "@/lib/staff";
+import { accountStatus, loginName } from "@/lib/staff";
 import { isUnanswered } from "@/lib/supabase/unanswered";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,7 +22,7 @@ export type CurrentUser = {
  * else away: the console is for active staff only (FR-A07, FR-A08), so a
  * pending, locked or guest session is signed out, even if it got a cookie
  * elsewhere. Row level security still guards the data; a Server Action must
- * check again with managerClient().
+ * check again with managerClient() or approverClient().
  */
 export async function getCurrentUser(): Promise<CurrentUser> {
   "use cache: private";
@@ -48,7 +48,8 @@ export async function getCurrentUser(): Promise<CurrentUser> {
     redirect("/auth/denied");
   }
 
-  const email = typeof claims.email === "string" ? claims.email : "Người dùng";
+  const email =
+    typeof claims.email === "string" ? loginName(claims.email) : "Người dùng";
   const role = profile.role as UserRole;
   return {
     id: claims.sub,
@@ -59,14 +60,14 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 }
 
 /**
- * For Server Actions: the caller's client, or null if not a manager. Never
- * cached. Throws when the database does not answer, so that a bad network is
- * not reported as a missing permission.
+ * The caller's client, or null if the database says no. Never cached. Throws
+ * when the database does not answer, so that a bad network is not reported as
+ * a missing permission.
  */
-export async function managerClient() {
+async function clientIf(check: "is_manager" | "can_approve_purchases") {
   const supabase = await createClient();
   // GET, not the default POST, so that a stalled check is sent again (ADR 0008).
-  const { data, error } = await supabase.rpc("is_manager", undefined, {
+  const { data, error } = await supabase.rpc(check, undefined, {
     get: true,
   });
   if (isUnanswered(error)) {
@@ -74,3 +75,9 @@ export async function managerClient() {
   }
   return data === true ? supabase : null;
 }
+
+/** For Server Actions: null if the caller is not a manager. */
+export const managerClient = () => clientIf("is_manager");
+
+/** For deciding on purchase requests: a manager or a director (FR-A09). */
+export const approverClient = () => clientIf("can_approve_purchases");

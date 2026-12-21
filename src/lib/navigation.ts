@@ -1,7 +1,9 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
   Boxes,
+  CalendarCheck,
   ClipboardList,
   FileText,
   Tags,
@@ -11,6 +13,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   UserCog,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -86,7 +89,16 @@ export const MANAGER_NAV: NavGroup[] = [
   },
   {
     title: "Nhân viên",
-    items: [{ title: "Nhân viên", href: "/staff", icon: UserCog }],
+    items: [
+      { title: "Chấm công", href: "/attendance", icon: CalendarCheck },
+      { title: "Bảng lương", href: "/attendance/payroll", icon: Banknote },
+      {
+        title: "Hồ sơ nhân viên",
+        href: "/attendance/employees",
+        icon: Users,
+      },
+      { title: "Tài khoản", href: "/staff", icon: UserCog },
+    ],
   },
 ];
 

@@ -1,0 +1,119 @@
+/* Holiday themes. One line per theme; its colours are needed before the first
+ * paint, so they are here and not loaded with its art. */
+@import "./themes/christmas/christmas.css";
+
+/* The places a theme may decorate (components/festive-parts.tsx). Sizes are the
+ * same for every theme and do not wait for the art. */
+html:not([data-festive]) [data-festive-part] {
+  display: none;
+}
+
+[data-festive-part="page"] {
+  position: fixed;
+  inset: 0;
+  /* Above the page's colour, below everything on it: figures stay readable. */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-festive-part="trim"] {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 0.875rem;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-festive-part="brand"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-festive-part="hero"] {
+  position: relative;
+  height: 8.5rem;
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+}
+
+@media (width >= 64rem) {
+  [data-festive-part="hero"] {
+    height: 11rem;
+    margin-bottom: 1.5rem;
+  }
+}
+
+[data-festive-part="backdrop"] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-festive-part="land"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-festive-part="backdrop"] > [data-festive-part="land"] {
+  top: auto;
+  height: min(45%, 20rem);
+}
+
+.festive-falling {
+  position: absolute;
+  inset: calc(var(--tile-h) * -1) 0 0 calc(var(--tile-w) * -1);
+  background-size: var(--tile-w) var(--tile-h);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-festive-part] > * {
+    animation: festive-in 400ms ease-out;
+  }
+
+  .festive-falling {
+    animation: festive-falling var(--seconds) linear infinite;
+  }
+
+  /* Lights: put half of them in one element and half in the other. */
+  .festive-twinkle {
+    animation: festive-twinkle 2.4s ease-in-out infinite alternate;
+  }
+
+  .festive-twinkle-late {
+    animation-delay: -2.4s;
+  }
+}
+
+@keyframes festive-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes festive-falling {
+  to {
+    transform: translate(var(--drift), var(--tile-h));
+  }
+}
+
+@keyframes festive-twinkle {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.15;
+  }
+}
+
+@media print {
+  [data-festive-part] {
+    display: none !important;
+  }
+}

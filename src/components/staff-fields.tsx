@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS } from "@/lib/domain";
-import { STAFF_ROLES } from "@/lib/staff";
+import { STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { cn } from "@/lib/utils";
 
 /** Label, control and error message for one form field. */
@@ -56,11 +56,14 @@ export function errorProps(id: string, error?: string) {
   };
 }
 
-/** Drop-down of the fixed staff roles: Quản lý, Lễ tân, Buồng phòng. */
+/** Drop-down of the fixed staff roles. */
 export function RoleSelect({
+  roles = STAFF_ROLES,
   className,
   ...props
-}: Omit<ComponentProps<"select">, "children">) {
+}: Omit<ComponentProps<"select">, "children"> & {
+  roles?: readonly StaffRole[];
+}) {
   return (
     <select
       className={cn(
@@ -69,7 +72,7 @@ export function RoleSelect({
       )}
       {...props}
     >
-      {STAFF_ROLES.map((role) => (
+      {roles.map((role) => (
         <option key={role} value={role}>
           {ROLE_LABELS[role]}
         </option>

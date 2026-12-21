@@ -7,7 +7,7 @@ import { useOfflineGuard } from "@/components/offline-guard";
 import { errorProps, Field, RoleSelect } from "@/components/staff-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { MIN_PASSWORD_LENGTH } from "@/lib/staff";
+import { MIN_PASSWORD_LENGTH, SIGN_UP_ROLES } from "@/lib/staff";
 
 /** Staff self sign-up; the account waits for a manager's approval (FR-A08). */
 export function SignUpForm() {
@@ -68,6 +68,7 @@ export function SignUpForm() {
       <Field id="su-role" label="Vai trò" error={errors.role}>
         <RoleSelect
           id="su-role"
+          roles={SIGN_UP_ROLES}
           name="role"
           defaultValue={values.role ?? "receptionist"}
           {...errorProps("su-role", errors.role)}

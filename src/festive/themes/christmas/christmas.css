@@ -1,0 +1,61 @@
+/* Christmas at the retreat: pine green, warm lights, a cold night over núi Bà Đen.
+ * Red is only in the pictures: in the console it means "delete" or "overdue". Status
+ * and chart colours stay as they are. On paper nothing changes. */
+@media screen {
+  html[data-festive="christmas"] {
+    --background: oklch(0.977 0.007 220);
+    --foreground: oklch(0.2 0.025 190);
+    --card-foreground: oklch(0.2 0.025 190);
+    --popover-foreground: oklch(0.2 0.025 190);
+    --primary: oklch(0.39 0.08 163);
+    --primary-foreground: oklch(0.985 0.01 160);
+    --secondary: oklch(0.95 0.018 165);
+    --secondary-foreground: oklch(0.29 0.06 163);
+    --muted: oklch(0.953 0.01 205);
+    --muted-foreground: oklch(0.48 0.025 200);
+    --accent: oklch(0.945 0.024 165);
+    --accent-foreground: oklch(0.29 0.06 163);
+    --border: oklch(0.9 0.014 205);
+    --input: oklch(0.88 0.016 205);
+    --ring: oklch(0.6 0.09 163);
+  }
+
+  /* Dark places: everything on them follows through the same tokens. */
+  html[data-festive="christmas"] [data-festive-surface] {
+    --foreground: oklch(0.985 0.008 90);
+    --muted-foreground: oklch(0.85 0.03 165);
+    --primary: oklch(0.975 0.015 90);
+    --primary-foreground: oklch(0.36 0.08 163);
+    --accent: oklch(0.42 0.07 165);
+    --accent-foreground: oklch(0.985 0.008 90);
+    --border: oklch(1 0 0 / 22%);
+    --ring: oklch(0.85 0.13 85);
+    color: var(--foreground);
+  }
+
+  html[data-festive="christmas"] [data-festive-surface="header"] {
+    --background: oklch(0.285 0.055 167);
+    background-color: var(--background);
+  }
+
+  html[data-festive="christmas"] [data-festive-surface="scene"] {
+    --background: oklch(0.3 0.05 215);
+  }
+
+  html[data-festive="christmas"] [data-festive-part="hero"],
+  html[data-festive="christmas"] [data-festive-part="backdrop"] {
+    background: linear-gradient(#0c1a35, #17375a 55%, #35597a);
+  }
+
+  /* The glow behind the mountain, then the fields. The horizon is at 69% here and
+   * in scene.tsx, so the picture goes on to the left on a wide screen. */
+  html[data-festive="christmas"] [data-festive-part="land"] {
+    background: linear-gradient(
+      transparent,
+      rgb(233 160 116 / 0.14) 35%,
+      rgb(233 160 116 / 0.75) 69%,
+      #17403c 69%,
+      #0c2526
+    );
+  }
+}

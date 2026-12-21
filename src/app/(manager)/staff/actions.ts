@@ -71,7 +71,10 @@ export async function createStaffAccount(
       createError?.code === "email_exists" ||
       createError?.code === "user_already_exists";
     return exists
-      ? { errors: { email: "Email này đã có tài khoản." }, values }
+      ? {
+          errors: { email: "Email hoặc tên đăng nhập này đã có tài khoản." },
+          values,
+        }
       : {
           message: `Không tạo được tài khoản: ${createError?.message ?? "lỗi không rõ"}.`,
           values,

@@ -39,9 +39,11 @@ const matches = (request: PurchaseRequest, query: string) =>
 export function RequestsView({
   rows,
   catalogs,
+  canRequest,
 }: {
   rows: PurchaseRequest[];
   catalogs: RequestCatalogs;
+  canRequest: boolean;
 }) {
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<Filter>(() =>
@@ -58,7 +60,7 @@ export function RequestsView({
   const { visible, more } = useRowLimit(shown);
 
   return (
-    <div className={cn("space-y-3", LIST_ABOVE_BUTTON)}>
+    <div className={cn("space-y-3", canRequest && LIST_ABOVE_BUTTON)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm đề xuất"
@@ -66,14 +68,16 @@ export function RequestsView({
           value={query}
           onValueChange={setQuery}
         />
-        <Button
-          className={FLOATING_BUTTON}
-          onPointerEnter={requests.load}
-          onClick={() => requests.open()}
-        >
-          <Plus aria-hidden />
-          Tạo đề xuất
-        </Button>
+        {canRequest ? (
+          <Button
+            className={FLOATING_BUTTON}
+            onPointerEnter={requests.load}
+            onClick={() => requests.open()}
+          >
+            <Plus aria-hidden />
+            Tạo đề xuất
+          </Button>
+        ) : null}
       </div>
 
       <Tabs value={filter} onValueChange={(next) => setFilter(next as Filter)}>
@@ -95,7 +99,9 @@ export function RequestsView({
         rowKey={(row) => row.id}
         empty={
           rows.length === 0
-            ? "Chưa có đề xuất nào. Bấm “Tạo đề xuất” rồi dán link hoặc danh sách cần mua."
+            ? !canRequest
+              ? "Chưa có đề xuất nào."
+              : "Chưa có đề xuất nào. Bấm “Tạo đề xuất” rồi dán link hoặc danh sách cần mua."
             : "Không có đề xuất nào ở mục này."
         }
         footer={

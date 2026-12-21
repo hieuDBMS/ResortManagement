@@ -51,4 +51,7 @@ it("links each product to its page and keeps the parts in order", async () => {
   expect(at).toBeGreaterThan(sheet.indexOf("</sheetData>"));
   expect(at).toBeGreaterThan(sheet.indexOf("</mergeCells>"));
   expect(at).toBeLessThan(sheet.indexOf("<pageSetup"));
+  // A4, as wide as the paper.
+  expect(sheet).toContain('<pageSetUpPr fitToPage="1"/>');
+  expect(sheet).toMatch(/<pageSetup [^>]*paperSize="9"[^>]*fitToHeight="0"/);
 });

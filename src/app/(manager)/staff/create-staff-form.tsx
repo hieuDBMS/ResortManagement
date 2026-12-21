@@ -35,8 +35,8 @@ export function CreateStaffSheet() {
         <SheetHeader className="border-b">
           <SheetTitle>Thêm nhân viên</SheetTitle>
           <SheetDescription>
-            Tài khoản được kích hoạt ngay, không cần xác nhận email. Gửi email
-            và mật khẩu cho nhân viên; họ có thể đổi mật khẩu sau.
+            Tài khoản được kích hoạt ngay, không cần xác nhận email. Gửi tên
+            đăng nhập và mật khẩu cho nhân viên.
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4">
@@ -77,12 +77,16 @@ function CreateStaffForm() {
         />
       </Field>
 
-      <Field id="email" label="Email đăng nhập" error={errors.email}>
+      <Field id="email" label="Email hoặc tên đăng nhập" error={errors.email}>
         <Input
           id="email"
           name="email"
-          type="email"
+          type="text"
+          inputMode="email"
           autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="Ví dụ: lan.nguyen"
           defaultValue={values.email}
           {...errorProps("email", errors.email)}
           required

@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
-import { managerClient } from "@/lib/auth";
+import { approverClient } from "@/lib/auth";
 import { PURCHASING_TAG } from "@/lib/cache";
 import { requestIdOf } from "@/lib/finance/forms";
 import {
@@ -17,7 +17,7 @@ import { createClient } from "@/lib/supabase/server";
 /**
  * Writes of purchase requests (FR-P01, FR-P03), with the caller's own session.
  * Row level security lets staff write their own requests and managers all of
- * them; a trigger lets only managers decide (ADR 0015).
+ * them; a trigger lets only managers and directors decide (ADR 0015, ADR 0019).
  */
 
 /** Somebody else, or an earlier try of the same save, was first. */
@@ -75,7 +75,7 @@ const DECIDED: Record<PurchaseStatus, string> = {
 
 /**
  * Approves, rejects, or takes a decision back. `version` is the one on the
- * manager's screen: a request that changed meanwhile is not decided.
+ * approver's screen: a request that changed meanwhile is not decided.
  */
 export async function decideRequest(
   id: string,
@@ -88,7 +88,7 @@ export async function decideRequest(
   if (status === "rejected" && !decision_note) {
     return { message: "Ghi lý do từ chối." };
   }
-  const supabase = await managerClient();
+  const supabase = await approverClient();
   if (!supabase) return { message: PURCHASING_NO_PERMISSION };
   const { data, error } = await supabase
     .from("purchase_requests")

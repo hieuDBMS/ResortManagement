@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../festive/festive.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -43,6 +44,16 @@
 
   /* "Mạng chậm": only after the placeholders have been there for a while. */
   --animate-slow-note: slow-note-in 200ms ease-out 5s backwards;
+
+  /* A card that drops in from under the header (FR-P07). */
+  --animate-notice: notice-in 260ms cubic-bezier(0.32, 0.72, 0, 1);
+
+  @keyframes notice-in {
+    from {
+      opacity: 0;
+      transform: translateY(-1rem);
+    }
+  }
 
   @keyframes slow-note-in {
     from {

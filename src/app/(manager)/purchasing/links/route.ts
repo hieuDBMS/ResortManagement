@@ -14,10 +14,12 @@ export const maxDuration = 20;
 export async function POST(request: Request) {
   // Not open to everybody: it opens web pages for the caller.
   const supabase = await createClient();
-  const { data: isStaff } = await supabase.rpc("is_staff", undefined, {
-    get: true,
-  });
-  if (isStaff !== true) return new Response(null, { status: 403 });
+  const { data: mayRequest } = await supabase.rpc(
+    "can_request_purchases",
+    undefined,
+    { get: true },
+  );
+  if (mayRequest !== true) return new Response(null, { status: 403 });
 
   let sent: unknown;
   try {

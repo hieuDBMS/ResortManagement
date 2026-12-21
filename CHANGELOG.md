@@ -9,6 +9,39 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Approvers are told about new purchase requests (FR-P07): a bell with the number waiting on
+  every screen, a card with "Xem và duyệt" for a new one, a panel with all of them, and
+  "Xem đề xuất tiếp theo" after a decision.
+- New role "Giám đốc" (FR-A09): sees every screen and approves or rejects purchase
+  requests, and can change nothing else. Managers create the account under "Tài khoản".
+- An account can have a sign-in name instead of an email (FR-A10).
+- Holiday decoration (FR-M07), starting with Christmas: a string of lights under the
+  header, snow behind the cards, and a night over núi Bà Đen on the overview and the
+  sign-in page. It comes and goes with the calendar (1 to 26 December). The new
+  button in the header picks a theme, turns it off, and plays four carols,
+  or "Last Christmas" from YouTube in a small window.
+- Attendance (FR-H01 to FR-H05, FR-H08 to FR-H10), for managers:
+  - "Chấm công", by day: one tap per person, and one button for everybody who
+    is not marked yet. By month: a grid with keyboard, copy and paste (also from Excel)
+    and undo; on a phone, a calendar per person.
+  - Symbols such as X, X/2, P and OFF, with overtime ("X+2"), times in and out and
+    a note. Own symbols and public holidays are under "Ký hiệu, ngày lễ".
+  - Changes are saved together, survive a reload, and never overwrite what somebody
+    else changed meanwhile.
+  - "Chốt công" locks a month; opening it again needs a reason. "Xuất Excel" and a
+    printed form with places to sign.
+  - "Hồ sơ nhân viên": employees need no account to sign in.
+  - The overview shows who is marked, absent or not marked yet today.
+  - Filling in from an Excel file is not there yet.
+- Payroll (FR-H11 to FR-H15), for managers: "Bảng lương" works out the pay of a month from
+  attendance.
+  - "Lương cứng": the monthly salary of everybody in one list. "Quy tắc": paid days
+    off per month (2 by default) and overtime rates. Both hold from a month on.
+  - An overview with the total, what it is made of and each department; then every
+    person, with the steps of the calculation. "Xuất Excel" has a place to sign.
+  - Marking a day shows the days off each person has taken this month.
+  - Closing a month keeps its salaries and rules.
+  - New departments "Vườn" and "Ao tôm".
 - Editing an income is easier (FR-F06): the "⋯" menu stays on the screen next to
   a long description, and tapping the description edits too. The form shows the old value next to each change, has "Hoàn tác",
   asks before closing with unsaved changes, and does not overwrite an edit that

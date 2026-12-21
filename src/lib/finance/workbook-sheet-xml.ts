@@ -21,7 +21,10 @@ export const sheetXmlFeature: Feature<FileContent | string> = {
             )
             .replaceAll('<cfvo type="min"/>', '<cfvo type="num" val="0"/>');
           if (fitted.includes("<pageSetup ")) {
-            return fitted.replace("<pageSetup ", '<pageSetup fitToHeight="0" ');
+            return fitted.replace(
+              "<pageSetup ",
+              '<pageSetup paperSize="9" fitToHeight="0" ',
+            );
           }
           // The page comes right before the drawing, or last.
           return fitted.includes("<drawing")

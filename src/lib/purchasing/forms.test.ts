@@ -71,8 +71,8 @@ it("accepts only web addresses", () => {
 });
 
 it("lets the requester change what is open, and a manager decide", () => {
-  const staff = { id: "u", isManager: false };
-  const boss = { id: "b", isManager: true };
+  const staff = { id: "u", role: "receptionist" } as const;
+  const boss = { id: "b", role: "manager" } as const;
   expect(
     permissionsFor({ created_by: "u", status: "rejected" }, staff),
   ).toEqual({ edit: true, remove: true, decide: false });
@@ -85,4 +85,11 @@ it("lets the requester change what is open, and a manager decide", () => {
   expect(permissionsFor({ created_by: "x", status: "approved" }, boss)).toEqual(
     { edit: false, remove: true, decide: true },
   );
+  // A director decides only, also on what they wrote in an earlier role.
+  expect(
+    permissionsFor(
+      { created_by: "d", status: "pending" },
+      { id: "d", role: "director" },
+    ),
+  ).toEqual({ edit: false, remove: false, decide: true });
 });

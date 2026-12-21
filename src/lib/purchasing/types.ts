@@ -1,5 +1,6 @@
-import type { Labelled } from "@/lib/domain";
+import type { Labelled, UserRole } from "@/lib/domain";
 import { itemAmount } from "@/lib/finance/items";
+import { can } from "@/lib/permissions";
 
 /** Purchase requests (FR-P01 to FR-P06, ADR 0015). */
 
@@ -49,14 +50,17 @@ export type PurchaseRequest = {
 /** What the signed-in person may do; the database checks the same. */
 export function permissionsFor(
   request: Pick<PurchaseRequest, "status" | "created_by">,
-  user: { id: string; isManager: boolean },
+  user: { id: string; role: UserRole },
 ) {
-  const own = user.isManager || request.created_by === user.id;
+  const isManager = user.role === "manager";
+  const own =
+    isManager ||
+    (request.created_by === user.id && can(user.role, "requestPurchases"));
   const open = request.status !== "approved";
   return {
     edit: own && open,
-    remove: user.isManager || (own && open),
-    decide: user.isManager,
+    remove: isManager || (own && open),
+    decide: can(user.role, "approvePurchases"),
   };
 }
 

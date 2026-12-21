@@ -1,0 +1,143 @@
+import type { Labelled } from "@/lib/domain";
+
+/** Attendance (FR-H01 to FR-H10, ADR 0016). */
+
+export type AttendanceCategory =
+  "work" | "paid_leave" | "holiday" | "rest" | "sick" | "unpaid" | "absent";
+export type OvertimeKind = "normal" | "rest_day" | "holiday";
+
+export const CATEGORY: Record<AttendanceCategory, Labelled> = {
+  work: { label: "Đi làm", tone: "good" },
+  paid_leave: { label: "Nghỉ có lương", tone: "info" },
+  holiday: { label: "Nghỉ lễ", tone: "info" },
+  rest: { label: "Ngày nghỉ, nghỉ bù", tone: "neutral" },
+  sick: { label: "Nghỉ ốm", tone: "warning" },
+  unpaid: { label: "Nghỉ không lương", tone: "serious" },
+  absent: { label: "Vắng không phép", tone: "critical" },
+};
+
+export const OVERTIME_KIND: Record<OvertimeKind, string> = {
+  normal: "Ngày thường",
+  rest_day: "Ngày nghỉ tuần",
+  holiday: "Ngày lễ",
+};
+
+/** Index = `usual_day_off`, as Date.getUTCDay() counts. */
+export const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+export const WEEKDAY_NAMES = [
+  "Chủ Nhật",
+  "Thứ Hai",
+  "Thứ Ba",
+  "Thứ Tư",
+  "Thứ Năm",
+  "Thứ Sáu",
+  "Thứ Bảy",
+];
+
+export type Employee = {
+  id: string;
+  code: string;
+  full_name: string;
+  department_id: string;
+  department: string;
+  job_title: string | null;
+  phone: string | null;
+  start_date: string;
+  /** The last day at work; null while employed. */
+  end_date: string | null;
+  usual_day_off: number | null;
+};
+
+export type AttendanceCode = {
+  id: string;
+  code: string;
+  name: string;
+  category: AttendanceCategory;
+  work_days: number;
+  /** Days that are paid, work included. */
+  paid_days: number;
+  sort_order: number;
+  is_active: boolean;
+};
+
+export type Holiday = { id: string; day: string; name: string };
+
+/** What is recorded for one person on one day. */
+export type DayValue = {
+  code_id: string;
+  overtime_minutes: number;
+  overtime_kind: OvertimeKind | null;
+  /** "07:30" */
+  time_in: string | null;
+  /** Earlier than `time_in`: on the next day. */
+  time_out: string | null;
+  note: string | null;
+};
+export type SavedDay = DayValue & { version: number };
+
+/** By day of the month, 1 to 31. No entry: not marked yet. */
+export type PersonDays = Record<number, SavedDay>;
+
+export type AttendanceMonth = {
+  closed_at: string | null;
+  closed_by_name: string | null;
+  reopened_at: string | null;
+  reopen_reason: string | null;
+  /** By employee. */
+  days: Record<string, PersonDays>;
+};
+
+/** How pay is worked out (FR-H11). They hold from a month on. */
+export type PayrollRules = {
+  /** "2026-11-01" */
+  from_month: string;
+  /** Paid days off per month; the employee chooses which. */
+  days_off: number;
+  hours_per_day: number;
+  /** Overtime pay per hour = hourly pay times this. */
+  ot_normal: number;
+  ot_rest_day: number;
+  ot_holiday: number;
+  /** Extra pay for a paid day off not taken = daily pay times this; 0 is none. */
+  unused_day_off_rate: number;
+};
+
+export type PayrollTerms = {
+  /** Null until the manager has set them: the app does not guess. */
+  rules: PayrollRules | null;
+  /** By employee. No entry: the salary is not known yet. */
+  pay: Record<
+    string,
+    { salary: number; days_off: number | null; from_month: string }
+  >;
+};
+
+/** Everything the screens need to show and mark a month. */
+export type AttendanceSheet = AttendanceMonth & {
+  /** "2026-12" */
+  month: string;
+  today: string;
+  /** Who worked here in this month; as they were at closing for a closed one. */
+  people: Employee[];
+  codes: AttendanceCode[];
+  holidays: Holiday[];
+  /** Of a closed month: as they were at closing. */
+  payroll: PayrollTerms;
+};
+
+export type EmployeeStatus = "working" | "coming" | "left";
+export const EMPLOYEE_STATUS: Record<EmployeeStatus, Labelled> = {
+  working: { label: "Đang làm", tone: "good" },
+  coming: { label: "Chưa vào làm", tone: "info" },
+  left: { label: "Đã nghỉ việc", tone: "neutral" },
+};
+
+export function employeeStatus(
+  person: Pick<Employee, "start_date" | "end_date">,
+  today: string,
+): EmployeeStatus {
+  if (person.start_date > today) return "coming";
+  return person.end_date !== null && person.end_date < today
+    ? "left"
+    : "working";
+}

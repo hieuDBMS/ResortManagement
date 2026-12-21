@@ -1,0 +1,156 @@
+import type { Row } from "write-excel-file/node";
+
+import { formatDays } from "@/lib/attendance/days";
+import type { Payroll, PayRow, PaySum } from "@/lib/attendance/payroll";
+import type { PayrollRules } from "@/lib/attendance/types";
+import { monthPeriod } from "@/lib/finance/period";
+import { formatDateTime } from "@/lib/format";
+
+/** The payroll of a month in Excel, with a place to sign (FR-H15). Amounts are values (ADR 0011). */
+
+const BORDER = { borderStyle: "thin", borderColor: "#D1D5DB" } as const;
+const HEAD = {
+  type: String,
+  fontWeight: "bold",
+  backgroundColor: "#1F2937",
+  textColor: "#FFFFFF",
+  align: "center",
+  alignVertical: "center",
+  wrap: true,
+} as const;
+const SUM = { fontWeight: "bold", backgroundColor: "#F3F4F6" } as const;
+
+const text = (value: string, style = {}) => ({
+  value,
+  type: String,
+  ...BORDER,
+  ...style,
+});
+const money = (value: number, style = {}) => ({
+  value,
+  type: Number,
+  format: "#,##0",
+  ...BORDER,
+  ...style,
+});
+const days = (value: number, style = {}) => ({
+  value,
+  type: Number,
+  format: Number.isInteger(value) ? "0" : "0.0#",
+  align: "center" as const,
+  ...BORDER,
+  ...style,
+});
+const hours = (minutes: number) => days(Math.round(minutes / 0.6) / 100);
+
+const COLUMNS: Array<[title: string, width: number]> = [
+  ["STT", 5],
+  ["Mã NV", 9],
+  ["Họ và tên", 22],
+  ["Lương cứng", 14],
+  ["Ngày công", 8],
+  ["Nghỉ hưởng lương", 9],
+  ["Nghỉ quá mức", 8],
+  ["Ngày tính lương", 9],
+  ["Tăng ca ngày thường (giờ)", 11],
+  ["Tăng ca ngày nghỉ (giờ)", 11],
+  ["Tăng ca ngày lễ (giờ)", 11],
+  ["Lương ngày công", 14],
+  ["Tiền tăng ca", 13],
+  ["Ngày nghỉ không dùng", 13],
+  ["Tổng lương", 15],
+  ["Ký nhận", 16],
+];
+/** Columns before the amounts: the title of a sum spans them. */
+const BEFORE_AMOUNTS = 11;
+
+/** The rules of the month in one sentence, for whoever checks the file. */
+export const rulesText = (rules: PayrollRules, monthDays: number): string =>
+  [
+    `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
+    `nghỉ hưởng lương ${formatDays(rules.days_off)} ngày/tháng`,
+    `1 ngày = ${formatDays(rules.hours_per_day)} giờ`,
+    `tăng ca ngày thường ×${formatDays(rules.ot_normal)}, ngày nghỉ ×${formatDays(rules.ot_rest_day)}, ngày lễ ×${formatDays(rules.ot_holiday)}`,
+    `ngày nghỉ không dùng ${rules.unused_day_off_rate > 0 ? `trả thêm ×${formatDays(rules.unused_day_off_rate)}` : "không trả thêm"}`,
+  ].join("; ");
+
+const blanks = (count: number) => Array.from({ length: count }, () => null);
+
+function personRow(row: PayRow, index: number): Row {
+  const { person, totals, pay } = row;
+  return [
+    days(index),
+    text(person.code),
+    text(person.full_name),
+    row.salary === null
+      ? text("Chưa nhập", { align: "right" })
+      : money(row.salary),
+    days(totals.work),
+    days(row.paidDays - totals.work),
+    days(row.over),
+    days(row.paidDays, { fontWeight: "bold" }),
+    hours(totals.overtime.normal),
+    hours(totals.overtime.rest_day),
+    hours(totals.overtime.holiday),
+    ...(pay
+      ? [
+          money(pay.days),
+          money(pay.overtime),
+          money(pay.unused),
+          money(pay.total, { fontWeight: "bold" }),
+        ]
+      : [text(""), text(""), text(""), text("Chưa tính được")]),
+    text(""),
+  ];
+}
+
+const sumRow = (title: string, sum: PaySum): Row => [
+  text(title, { columnSpan: BEFORE_AMOUNTS, ...SUM }),
+  ...blanks(BEFORE_AMOUNTS - 1),
+  money(sum.days, SUM),
+  money(sum.overtime, SUM),
+  money(sum.unused, SUM),
+  money(sum.total, SUM),
+  text("", SUM),
+];
+
+export function payrollSheet(payroll: Payroll) {
+  const { rules } = payroll.terms;
+  const line = (value: string, style = {}): Row => [
+    { value, type: String, columnSpan: COLUMNS.length, ...style },
+    ...blanks(COLUMNS.length - 1),
+  ];
+  let index = 0;
+  const data: Row[] = [
+    line(`BẢNG LƯƠNG ${monthPeriod(payroll.month).label.toUpperCase()}`, {
+      fontWeight: "bold",
+      fontSize: 14,
+      align: "center",
+    }),
+    line(
+      payroll.closed_at
+        ? `Đã chốt bởi ${payroll.closed_by_name}, ${formatDateTime(payroll.closed_at)}`
+        : "TẠM TÍNH, tháng chưa chốt công",
+      { align: "center" },
+    ),
+    line(
+      rules ? rulesText(rules, payroll.days) : "Chưa đặt quy tắc tính lương",
+      { align: "center" },
+    ),
+    COLUMNS.map(([value]) => ({ value, height: 58, ...HEAD })),
+    ...payroll.groups.flatMap((group): Row[] => [
+      line(`${group.name} (${group.rows.length} người)`, SUM),
+      ...group.rows.map((row) => personRow(row, (index += 1))),
+      sumRow(`Cộng ${group.name}`, group.sum),
+    ]),
+    sumRow("TỔNG CỘNG", payroll.sum),
+  ];
+  return {
+    sheet: "Bảng lương",
+    data,
+    columns: COLUMNS.map(([, width]) => ({ width })),
+    stickyRowsCount: 4,
+    stickyColumnsCount: 3,
+    orientation: "landscape" as const,
+  };
+}

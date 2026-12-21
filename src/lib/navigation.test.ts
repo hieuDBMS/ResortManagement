@@ -30,6 +30,9 @@ describe("manager navigation", () => {
       "/inventory/items",
       "/inventory/suppliers",
       "/purchasing",
+      "/attendance",
+      "/attendance/payroll",
+      "/attendance/employees",
       "/staff",
     ]);
   });

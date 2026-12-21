@@ -12,6 +12,8 @@ and billing, and lets guests view and manage their reservations.
 - **Guest**: searches availability, books, views and cancels bookings.
 - **Receptionist**: checks guests in and out, manages bookings and room status.
 - **Housekeeping**: updates room cleaning and maintenance status.
+- **Director** ("Giám đốc", FR-A09): reads everything and approves or rejects purchase
+  requests; writes nothing else (ADR 0019).
 - **Manager / Admin**: manages rooms, rates, services, staff accounts and
   reports; also does the accounting (income, expenses, funds) and
   stock work (receipts, issues, transfers, counts). Accountant and
@@ -27,6 +29,8 @@ and billing, and lets guests view and manage their reservations.
 | Auth     | Staff and guest accounts, roles and permissions              |
 | Inventory | Items, warehouses, suppliers, stock documents and the stock ledger |
 | Purchasing | Purchase requests and their approval                       |
+| Attendance | Employee records, attendance symbols, holidays, days worked, closing a month |
+| Payroll | Fixed salaries, days off per month, overtime rates, pay worked out per month |
 | Expenses | Expense categories, expenses, budgets, payables              |
 | Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
 | Reports  | Dashboards and exports by period, payment method and category |
@@ -41,6 +45,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - Stock on hand can never go negative; stock changes only through posted stock documents (ADR 0014).
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
+- An employee is not an account. A day without a symbol is "not marked yet", never absent.
+  A closed month of attendance cannot change until a manager opens it again with a reason (ADR 0016).
 - Managers may delete incomes and expenses for good; the audit log keeps the
   deleted row (ADR 0005). Posted stock documents are never erased, only
   voided with a reason.
@@ -91,6 +97,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `product-page.ts` finds name, price and picture; `forms.ts` checks a request on
   both sides; `draft.ts` is a request while it is typed; `workbook.ts` makes the
   Excel file. Screens read through `data.ts` (`PURCHASING_TAG`).
+  `RequestAlerts` in the console header tells approvers what waits (FR-P07, ADR 0020): an
+  open screen asks `/purchasing/waiting` every minute, `seen.ts` remembers per
+  browser what was shown.
 - **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks below 48rem, each
   column with its `phone` place; `MobileTabBar` is the bottom bar; `Sheet` fills the
   width and `Dialog` rises from the bottom; charts are read with `useScrub` and show
@@ -179,11 +188,26 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   they add up to the amount paid; `IncomeParts` edits them, and `saveIncome`
   inserts them in one statement (all or nothing). The incomes are not linked
   in the database; they share the receipt number in the description.
+- **Attendance** (FR-H01 to FR-H10, ADR 0016): `useMarks` holds the unsaved changes of
+  a month with undo and a copy in `sessionStorage`; the day list, the grid and the phone
+  calendar all write to it. `saveMarks` sends them to `save_attendance()` with the
+  version of each day. `days.ts` reads and writes "X+2" and has the totals, also for the
+  Excel file and the printed form. Reads use `ATTENDANCE_TAG`.
+- **Payroll** (FR-H11 to FR-H15, ADR 0017): `payroll_month()` gives the rules and salaries
+  that hold in a month, for a closed one those of its closing. `payrollOf()` in
+  `payroll.ts` works out the pay from them and the marked days, for the screen and the Excel
+  file. Amounts are never stored.
+- **Holiday themes** (FR-M07, ADR 0018): `src/festive`. A script in `<head>` sets
+  `data-festive` on `<html>` before the first paint, from the date and the user's
+  choice; the theme's CSS changes the colour tokens and reserves the room for its
+  pictures. The art is loaded only while the theme is on and fills the places in
+  `festive-parts.tsx`. Music is public domain MP3 files in
+  `public/festive`, played only after a tap.
 - **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
   request and redirects signed-out users away from protected routes.
 - **Supabase**: PostgreSQL holds all data, with row level security on every
   table. Supabase Auth manages users; each user's role (guest, receptionist,
-  housekeeping, manager) is stored in `profiles`, created by a trigger on
+  housekeeping, manager, director) is stored in `profiles`, created by a trigger on
   `auth.users`. Staff accounts are created already confirmed through the
   Auth Admin API (`src/lib/supabase/admin.ts`, secret key, server only), by a
   manager on `/staff`, with `npm run user:create`, or by the staff member on

@@ -17,6 +17,9 @@ export const INVENTORY_TAG = "inventory";
 /** Purchase requests (FR-P01). */
 export const PURCHASING_TAG = "purchasing";
 
+/** Employees, attendance, its symbols and the public holidays (FR-H01). */
+export const ATTENDANCE_TAG = "attendance";
+
 /**
  * Data a screen shows. Going back to a screen within a minute is instant;
  * changes made by other people appear after a minute at the latest.

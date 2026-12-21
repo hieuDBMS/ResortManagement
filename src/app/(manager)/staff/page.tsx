@@ -23,14 +23,15 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
-import { STAFF_ROLES, type StaffRole } from "@/lib/staff";
+import { loginName, STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Nhân viên · ResortManagement" };
+export const metadata: Metadata = { title: "Tài khoản · ResortManagement" };
 
 const ROLE_SCOPE: Record<StaffRole, string> = {
   manager:
     "Toàn quyền: ghi, sửa và xóa thu chi, xem quỹ và báo cáo, quản lý nhân viên.",
+  director: "Xem mọi số liệu và duyệt đề xuất mua hàng, không sửa phần khác.",
   receptionist: "Xem khoản thu, khoản chi, quỹ và báo cáo.",
   housekeeping: "Đăng nhập được, chưa xem được thu chi.",
 };
@@ -49,8 +50,8 @@ export default function StaffPage() {
   return (
     <>
       <PageHeader
-        title="Nhân viên"
-        description="Tài khoản do quản lý tạo, hoặc nhân viên tự đăng ký rồi chờ quản lý duyệt. Mỗi người có đúng một vai trò; vai trò quyết định dữ liệu được xem và sửa."
+        title="Tài khoản"
+        description="Tài khoản đăng nhập do quản lý tạo, hoặc nhân viên tự đăng ký rồi chờ quản lý duyệt. Mỗi người có đúng một vai trò; vai trò quyết định dữ liệu được xem và sửa."
       >
         <Suspense
           fallback={<Skeleton className="h-9 w-40 pointer-coarse:h-11" />}
@@ -76,10 +77,11 @@ async function AddStaffButton() {
 function StaffSkeleton() {
   return (
     <Loading className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-3">
-        <CardSkeleton bodyClassName="h-11 md:h-21" />
-        <CardSkeleton bodyClassName="h-11 md:h-21" />
-        <CardSkeleton bodyClassName="h-11 md:h-21" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <CardSkeleton bodyClassName="h-11" />
+        <CardSkeleton bodyClassName="h-11" />
+        <CardSkeleton bodyClassName="h-11" />
+        <CardSkeleton bodyClassName="h-11" />
       </div>
       <TableSkeleton rows={5} />
     </Loading>
@@ -132,7 +134,7 @@ async function PendingSignUps() {
                   {row.full_name || "—"}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {row.email}
+                  {loginName(row.email)}
                 </span>
               </span>
             ),
@@ -194,7 +196,7 @@ async function StaffList() {
 
   return (
     <>
-      <div className="mb-6 grid gap-4 md:grid-cols-3">
+      <div className="mb-6 grid gap-4 md:grid-cols-2">
         {STAFF_ROLES.map((role) => (
           <Card key={role}>
             <CardHeader>
@@ -226,7 +228,7 @@ async function StaffList() {
                   {row.full_name || "—"}
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  {row.email}
+                  {loginName(row.email)}
                 </span>
               </span>
             ),

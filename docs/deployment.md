@@ -97,7 +97,7 @@ addresses such as `ten.thu@example.com`, and delete the accounts on
 | 4  | **Đăng ký** with valid data | "Đăng ký thành công…" |
 | 5  | Same email again | "Email này đã được đăng ký." |
 | 6  | Sign in with the new account | "Tài khoản đang chờ quản lý duyệt…" |
-| 7  | Sign in as manager → **Nhân viên** | The request is under **Chờ duyệt** with the requested role |
+| 7  | Sign in as manager → **Tài khoản** | The request is under **Chờ duyệt** with the requested role |
 | 8  | **Duyệt** | Row moves to the staff list; the new account can sign in |
 | 9  | Another sign-up → **Từ chối** → Cancel, then OK | Cancel keeps it; OK deletes it, and it can no longer sign in |
 | 10 | **Thêm nhân viên** | "Đã tạo tài khoản…"; that account signs in at once |
@@ -136,6 +136,37 @@ the code that needs it.
 | 5 | As the receptionist: **Sửa**, change a quantity, save | "Chờ duyệt" again; it is on the manager's overview |
 | 6 | As the manager: **Duyệt** | "Đã duyệt" with name and time; the receptionist can no longer edit or delete it |
 | 7 | **Xuất Excel**, **In / PDF** | Links work in the file; the print is one upright form |
+
+### Director (Giám đốc)
+
+Apply the `director_role` and `director_access` migrations (`npm run db:push`) **before**
+deploying: without them nobody can approve a purchase request.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Sign in as the director, open every screen | All figures, also **Chấm công** and **Bảng lương**; no button to add, edit, delete or close |
+| 2 | Open a pending purchase request | **Duyệt** and **Từ chối**, but no **Sửa** or **Xóa** |
+| 3 | Stay on the overview while a receptionist sends a request | Within a minute a card with **Xem và duyệt**, and a number on the bell |
+| 4 | **Xem và duyệt**, then **Duyệt** | The number goes down; **Xem đề xuất tiếp theo** if another one waits |
+
+### Attendance (Chấm công)
+
+Apply the `attendance` and `payroll` migrations (`npm run db:push`) **before** deploying the code that
+needs it. Check the values of the symbols, `NB` and `O` above all, before the first month is
+closed: they are fixed once used.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | As a manager: **Hồ sơ nhân viên** → add two people | Numbered `NV...` |
+| 2 | **Chấm công** → **Ngày**: mark one, then everybody else with one button, **Lưu** | All marked; the overview shows the same numbers |
+| 3 | **Tháng**: type `X+2`, copy cells from Excel, Ctrl+Z, **Lưu** | Totals follow; reload keeps what was saved |
+| 4 | Change the same day in two tabs, save both | The second save shows both values and overwrites nothing |
+| 5 | Phone width (390 px): **Tháng** → tap a person | A calendar to mark days; no sideways scrolling |
+| 6 | **Chốt công** a finished month with empty days | Refused, with the days that are missing |
+| 7 | **Xuất Excel**, **In** | Opens in Excel; A4 landscape on a printer that has A4 |
+| 8 | As a receptionist | No **Chấm công** in the menu; `/attendance` shows no data |
+| 9 | **Bảng lương**: **Quy tắc**, then **Lương cứng** for two people | The total follows; the arrow of a person shows the calculation |
+| 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Lương cứng** are locked for that month |
 
 ## 2. Supabase production project (once)
 
@@ -221,7 +252,7 @@ npm run user:create -- --email quanly@resort.vn --password "<at least 8 characte
 ```
 
 Then point `.env.local` back at the test project. Other staff can then sign
-up on `/login`, or the manager adds them on **Nhân viên → Thêm nhân viên**.
+up on `/login`, or the manager adds them on **Tài khoản → Thêm nhân viên**.
 
 ## 5. After the deploy
 

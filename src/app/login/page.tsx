@@ -10,15 +10,21 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FestiveMenu } from "@/festive/components/festive-menu";
+import { FestiveBackdrop } from "@/festive/components/festive-parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export const metadata: Metadata = { title: "Đăng nhập · ResortManagement" };
 
 export default function LoginPage() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-muted/40 px-4 py-16">
+    <main className="relative isolate flex flex-1 items-center justify-center bg-muted/40 px-4 py-16">
+      <FestiveBackdrop />
+      <div data-festive-surface="scene" className="absolute top-3 right-3">
+        <FestiveMenu />
+      </div>
       <div className="w-full max-w-sm space-y-6">
-        <div className="flex justify-center">
+        <div data-festive-surface="scene" className="flex justify-center">
           <Brand />
         </div>
         <Tabs defaultValue="sign-in" className="gap-4">

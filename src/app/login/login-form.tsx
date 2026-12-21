@@ -7,6 +7,7 @@ import { useOfflineGuard } from "@/components/offline-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { clearAttendanceDrafts } from "@/lib/attendance/draft";
 import { clearAllDrafts } from "@/lib/finance/drafts";
 import { clearInventoryDrafts } from "@/lib/inventory/document-draft";
 import { clearPurchaseDraft } from "@/lib/purchasing/draft";
@@ -21,6 +22,7 @@ export function LoginForm() {
   const error = offlineMessage ?? state.error;
   useEffect(() => {
     clearAllDrafts();
+    clearAttendanceDrafts();
     clearInventoryDrafts();
     clearPurchaseDraft();
   }, []);
@@ -37,12 +39,16 @@ export function LoginForm() {
       className="space-y-4"
     >
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">Email hoặc tên đăng nhập</Label>
         <Input
           id="email"
           name="email"
-          type="email"
-          autoComplete="email"
+          type="text"
+          inputMode="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           defaultValue={state.email}
           required
         />

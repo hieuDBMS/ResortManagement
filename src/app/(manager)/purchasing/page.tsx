@@ -12,6 +12,7 @@ import {
 import { RequestsView } from "@/components/purchasing/requests-view";
 import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs } from "@/lib/finance/data";
+import { can } from "@/lib/permissions";
 import { getRequests } from "@/lib/purchasing/data";
 
 export const metadata: Metadata = {
@@ -23,7 +24,7 @@ export default function PurchasingPage() {
     <>
       <PageHeader
         title="Đề xuất mua hàng"
-        description="Dán link hoặc danh sách cần mua, gửi quản lý duyệt."
+        description="Những món cần mua, đang chờ duyệt và đã duyệt."
       />
       <Suspense
         fallback={
@@ -43,7 +44,7 @@ export default function PurchasingPage() {
 
 async function PurchasingContent() {
   await prefetch();
-  const [requests, catalogs] = await Promise.all([
+  const [requests, catalogs, user] = await Promise.all([
     getRequests(),
     getCatalogs(),
     getCurrentUser(),
@@ -60,6 +61,7 @@ async function PurchasingContent() {
     <RequestsView
       rows={requests.data}
       catalogs={{ departments: catalogs.data.departments }}
+      canRequest={can(user.role, "requestPurchases")}
     />
   );
 }

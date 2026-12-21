@@ -20,11 +20,14 @@ import { StatusBadge } from "@/components/manager/status-badge";
 import {
   DecisionBar,
   DeleteRequestDialog,
+  NextRequestLink,
+  type NextRequest,
 } from "@/components/purchasing/decision";
 import { ProductImage } from "@/components/purchasing/product-image";
 import type { RequestCatalogs } from "@/components/purchasing/request-editor";
 import { useRequestEditor } from "@/components/purchasing/use-request-editor";
 import { Button } from "@/components/ui/button";
+import type { UserRole } from "@/lib/domain";
 import { downloadFile } from "@/lib/finance/export-client";
 import { formatQuantity } from "@/lib/finance/items";
 import { formatDate, formatDateTime, formatVND } from "@/lib/format";
@@ -44,10 +47,13 @@ export function RequestDetail({
   request,
   catalogs,
   user,
+  next = null,
 }: {
   request: PurchaseRequest;
   catalogs: RequestCatalogs;
-  user: { id: string; isManager: boolean };
+  user: { id: string; role: UserRole };
+  /** Another request that waits, for who may decide. */
+  next?: NextRequest | null;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string>();
@@ -56,6 +62,7 @@ export function RequestDetail({
   const may = permissionsFor(request, user);
   const unknown = withoutPrice(request.items);
   const pending = request.status === "pending";
+  const goOn = may.decide && !pending ? next : null;
 
   return (
     // Room for the bar with the two buttons on a phone.
@@ -63,6 +70,7 @@ export function RequestDetail({
       className={cn(
         "space-y-4 print:[page:request]",
         may.decide && pending && "max-lg:pb-20",
+        goOn && "max-lg:pb-28",
       )}
     >
       <NavLink
@@ -135,7 +143,7 @@ export function RequestDetail({
                 <span className="font-medium">
                   {PURCHASE_STATUS[request.status].label}
                 </span>{" "}
-                bởi {request.decided_by_name ?? "quản lý"},{" "}
+                bởi {request.decided_by_name ?? "người duyệt"},{" "}
                 {formatDateTime(request.decided_at)}
               </p>
               {request.decision_note ? (
@@ -154,9 +162,10 @@ export function RequestDetail({
             />
           ) : pending ? (
             <p className="text-sm text-muted-foreground print:hidden">
-              Đang chờ quản lý duyệt. Gửi link này để quản lý mở nhanh.
+              Đang chờ duyệt. Gửi link này để người duyệt mở nhanh.
             </p>
           ) : null}
+          {goOn ? <NextRequestLink next={goOn} /> : null}
           <dl className="grid gap-3 border-t pt-4 text-sm max-lg:grid-cols-2">
             <Fact label="Người đề xuất">{request.created_by_name}</Fact>
             <Fact label="Ngày đề xuất">{formatDate(request.request_date)}</Fact>

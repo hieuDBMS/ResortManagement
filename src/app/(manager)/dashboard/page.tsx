@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AttendanceCard } from "@/components/dashboard/attendance-card";
 import { BalancesCard } from "@/components/dashboard/balances-card";
 import {
   FinanceOverview,
@@ -11,6 +12,7 @@ import { PendingRequestsCard } from "@/components/dashboard/pending-requests-car
 import { UnpaidExpensesCard } from "@/components/dashboard/unpaid-expenses-card";
 import { PageHeader } from "@/components/manager/page-header";
 import { CardSkeleton } from "@/components/manager/skeletons";
+import { FestiveHero } from "@/festive/components/festive-parts";
 
 export const metadata: Metadata = { title: "Tổng quan · ResortManagement" };
 
@@ -18,9 +20,10 @@ export const metadata: Metadata = { title: "Tổng quan · ResortManagement" };
 export default function DashboardPage() {
   return (
     <>
+      <FestiveHero />
       <PageHeader
         title="Tổng quan"
-        description="Thu chi từ đầu tháng đến hôm nay và hàng trong kho cần chú ý."
+        description="Thu chi từ đầu tháng đến hôm nay, hàng trong kho và công việc cần chú ý."
       />
 
       <Suspense fallback={<FinanceOverviewSkeleton />}>
@@ -60,6 +63,16 @@ export default function DashboardPage() {
           }
         >
           <PendingRequestsCard />
+        </Suspense>
+        <Suspense
+          fallback={
+            <CardSkeleton
+              className="lg:col-span-2 xl:col-span-3"
+              bodyClassName="h-6"
+            />
+          }
+        >
+          <AttendanceCard />
         </Suspense>
       </div>
     </>

@@ -17,7 +17,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 - Housekeeping status updates
 - Incomes and expenses, with receipts read from a photo
 - Purchase requests filled in from product links and lists, approved by the manager
-- Role-based access for guests, receptionists, housekeeping and managers
+- Role-based access for guests, receptionists, housekeeping, managers and the director
 
 ## Tech stack
 
@@ -59,7 +59,7 @@ Open <http://localhost:3000>.
 
 ## Staff accounts (Tài khoản nhân viên)
 
-Only staff (manager, receptionist, housekeeping) can sign in at `/login`.
+Only staff (manager, director, receptionist, housekeeping) can sign in at `/login`.
 There is never a confirmation email: accounts are created already confirmed.
 Staff can also sign up on the **Đăng ký** tab of `/login`, choosing their
 role; they can sign in once a manager approves them under **Chờ duyệt** on
@@ -81,9 +81,11 @@ role; they can sign in once a manager approves them under **Chờ duyệt** on
    Or create a user in the dashboard (**Authentication → Users → Add user**,
    tick "Auto Confirm User") and run in the SQL Editor:
    `update public.profiles set role = 'manager' where email = 'quanly@resort.vn';`
-4. **Add other staff**: sign in as a manager, open **Nhân viên** (`/staff`)
+4. **Add other staff**: sign in as a manager, open **Tài khoản** (`/staff`)
    and click **Thêm nhân viên**. `npm run user:create` with
-   `--role receptionist` or `--role housekeeping` also works.
+   `--role director`, `--role receptionist` or `--role housekeeping` also works.
+   A director ("Giám đốc") sees everything and only approves purchase requests.
+   Instead of an email, an account can have a plain sign-in name such as `dunghoa`.
 
 To stop Supabase sending confirmation emails for any other sign-up, turn off
 **Authentication → Sign In / Providers → Email → Confirm email** in the
@@ -132,6 +134,7 @@ rollback and troubleshooting.
 ├── src/
 │   ├── app/          # Next.js routes ((manager)/ console, login/)
 │   ├── components/   # UI components (ui/ shadcn, manager/, charts/)
+│   ├── festive/      # holiday themes and music, see its README
 │   ├── lib/          # Supabase clients, formatting, navigation
 │   ├── types/        # generated database types
 │   └── proxy.ts      # session refresh and route protection

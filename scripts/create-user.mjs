@@ -3,14 +3,18 @@
 //
 //   npm run user:create -- --email quanly@resort.vn --password "MatKhau123" --role manager --name "Nguyễn Văn A"
 //
+// --email also takes a plain sign-in name, e.g. "dunghoa".
 // Reads NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY from .env.local.
 
 import { parseArgs } from "node:util";
 
 import { createClient } from "@supabase/supabase-js";
 
-const ROLES = ["manager", "receptionist", "housekeeping"];
+const ROLES = ["manager", "director", "receptionist", "housekeeping"];
 const MIN_PASSWORD_LENGTH = 8;
+/** The same as loginEmail() in src/lib/staff.ts. */
+const NAME_DOMAIN = "@resort.internal";
+const LOGIN_NAME = /^[a-z0-9][a-z0-9._-]{3,29}$/;
 
 function fail(message) {
   console.error(`Lỗi: ${message}`);
@@ -27,8 +31,9 @@ const { values } = parseArgs({
   },
 });
 
-const email = values.email?.trim().toLowerCase();
-if (!email) fail("thiếu --email");
+const typed = values.email?.trim().toLowerCase();
+if (!typed) fail("thiếu --email");
+const email = LOGIN_NAME.test(typed) ? typed + NAME_DOMAIN : typed;
 if (!values.password || values.password.length < MIN_PASSWORD_LENGTH) {
   fail(`--password cần ít nhất ${MIN_PASSWORD_LENGTH} ký tự`);
 }
@@ -71,5 +76,5 @@ if (profileError) {
 }
 
 console.log(
-  `Đã tạo tài khoản ${email} với vai trò ${values.role}. Có thể đăng nhập ngay.`,
+  `Đã tạo tài khoản ${typed} với vai trò ${values.role}. Có thể đăng nhập ngay.`,
 );
