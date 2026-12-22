@@ -12,6 +12,8 @@ const ALLOWED = {
   requestPurchases: ["manager", "receptionist", "housekeeping"],
   /** Approve or reject one: `can_approve_purchases()`. */
   approvePurchases: ["manager", "director"],
+  /** Print and serve orders, mark a dish sold out, pause ordering: `can_handle_orders()`. */
+  handleOrders: ["manager", "receptionist"],
 } satisfies Record<string, UserRole[]>;
 
 export type Permission = keyof typeof ALLOWED;

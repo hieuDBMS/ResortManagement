@@ -800,6 +800,223 @@ export type Database = {
           },
         ];
       };
+      menu_categories: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          name: NonNullable<Json>;
+          sort_order: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name: NonNullable<Json>;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: NonNullable<Json>;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      menu_items: {
+        Row: {
+          category_id: string;
+          created_at: string;
+          description: NonNullable<Json>;
+          id: string;
+          image_path: string | null;
+          is_active: boolean;
+          is_available: boolean;
+          name: NonNullable<Json>;
+          price: number;
+          sort_order: number;
+          tags: string[];
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          created_at?: string;
+          description?: NonNullable<Json>;
+          id?: string;
+          image_path?: string | null;
+          is_active?: boolean;
+          is_available?: boolean;
+          name: NonNullable<Json>;
+          price: number;
+          sort_order?: number;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          category_id?: string;
+          created_at?: string;
+          description?: NonNullable<Json>;
+          id?: string;
+          image_path?: string | null;
+          is_active?: boolean;
+          is_available?: boolean;
+          name?: NonNullable<Json>;
+          price?: number;
+          sort_order?: number;
+          tags?: string[];
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "menu_items_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "menu_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      menu_orders: {
+        Row: {
+          cancel_reason: string | null;
+          created_at: string;
+          currency: string | null;
+          done_at: string | null;
+          guest_name: string | null;
+          handled_by: string | null;
+          id: string;
+          language: string;
+          lines: NonNullable<Json>;
+          note: string | null;
+          number: number;
+          order_day: string;
+          place_id: string;
+          place_kind: Database["public"]["Enums"]["menu_place_kind"];
+          place_label: string;
+          printed_at: string | null;
+          request_id: string;
+          status: Database["public"]["Enums"]["menu_order_status"];
+          total: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          cancel_reason?: string | null;
+          created_at?: string;
+          currency?: string | null;
+          done_at?: string | null;
+          guest_name?: string | null;
+          handled_by?: string | null;
+          id?: string;
+          language?: string;
+          lines: NonNullable<Json>;
+          note?: string | null;
+          number: number;
+          order_day?: string;
+          place_id: string;
+          place_kind: Database["public"]["Enums"]["menu_place_kind"];
+          place_label: string;
+          printed_at?: string | null;
+          request_id: string;
+          status?: Database["public"]["Enums"]["menu_order_status"];
+          total: number;
+          updated_at?: string;
+        };
+        Update: {
+          cancel_reason?: string | null;
+          created_at?: string;
+          currency?: string | null;
+          done_at?: string | null;
+          guest_name?: string | null;
+          handled_by?: string | null;
+          id?: string;
+          language?: string;
+          lines?: NonNullable<Json>;
+          note?: string | null;
+          number?: number;
+          order_day?: string;
+          place_id?: string;
+          place_kind?: Database["public"]["Enums"]["menu_place_kind"];
+          place_label?: string;
+          printed_at?: string | null;
+          request_id?: string;
+          status?: Database["public"]["Enums"]["menu_order_status"];
+          total?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "menu_orders_handled_by_fkey";
+            columns: ["handled_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "menu_orders_place_id_fkey";
+            columns: ["place_id"];
+            isOneToOne: false;
+            referencedRelation: "menu_places";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      menu_places: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          kind: Database["public"]["Enums"]["menu_place_kind"];
+          label: string;
+          sort_order: number;
+          token: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          kind: Database["public"]["Enums"]["menu_place_kind"];
+          label: string;
+          sort_order?: number;
+          token?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          kind?: Database["public"]["Enums"]["menu_place_kind"];
+          label?: string;
+          sort_order?: number;
+          token?: string;
+        };
+        Relationships: [];
+      };
+      menu_settings: {
+        Row: {
+          id: number;
+          ordering_open: boolean;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: number;
+          ordering_open?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          ordering_open?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       money_accounts: {
         Row: {
           account_no: string | null;
@@ -1511,12 +1728,14 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      can_handle_orders: { Args: Record<PropertyKey, never>; Returns: boolean };
       can_read_finance: { Args: Record<PropertyKey, never>; Returns: boolean };
       can_read_people: { Args: Record<PropertyKey, never>; Returns: boolean };
       can_request_purchases: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
       };
+      claim_menu_order: { Args: { p_id: string }; Returns: boolean };
       close_attendance: { Args: { p_month: string }; Returns: undefined };
       current_user_role: {
         Args: Record<PropertyKey, never>;
@@ -1527,6 +1746,10 @@ export type Database = {
         Returns: boolean;
       };
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_menu_text: {
+        Args: { p_required: boolean; p_text: Json };
+        Returns: boolean;
+      };
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean };
       item_units_valid: {
         Args: { p_base_unit: string; p_units: Json };
@@ -1552,12 +1775,46 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      menu_order_status: {
+        Args: { p_ids: string[]; p_token: string };
+        Returns: {
+          created_at: string;
+          id: string;
+          number: number;
+          status: Database["public"]["Enums"]["menu_order_status"];
+        }[];
+      };
+      menu_place: {
+        Args: { p_token: string };
+        Returns: {
+          kind: Database["public"]["Enums"]["menu_place_kind"];
+          label: string;
+          ordering_open: boolean;
+        }[];
+      };
       next_doc_number: {
         Args: { p_date: string; p_prefix: string };
         Returns: string;
       };
       payroll_month: { Args: { p_month: string }; Returns: Json };
       payroll_terms: { Args: { p_month: string }; Returns: Json };
+      place_menu_order: {
+        Args: {
+          p_currency?: string;
+          p_guest_name?: string;
+          p_language?: string;
+          p_lines: Json;
+          p_note?: string;
+          p_request_id: string;
+          p_token: string;
+        };
+        Returns: {
+          id: string;
+          number: number;
+          status: Database["public"]["Enums"]["menu_order_status"];
+          total: number;
+        }[];
+      };
       post_stock_document: { Args: { p: Json }; Returns: Json };
       purchase_items_total: { Args: { p_items: Json }; Returns: number };
       reopen_attendance: {
@@ -1578,6 +1835,46 @@ export type Database = {
         Args: { p_changes: Json; p_month: string };
         Returns: Json;
       };
+      set_menu_item_available: {
+        Args: { p_available: boolean; p_id: string };
+        Returns: undefined;
+      };
+      set_menu_order_status: {
+        Args: {
+          p_id: string;
+          p_reason?: string;
+          p_status: Database["public"]["Enums"]["menu_order_status"];
+        };
+        Returns: {
+          cancel_reason: string | null;
+          created_at: string;
+          currency: string | null;
+          done_at: string | null;
+          guest_name: string | null;
+          handled_by: string | null;
+          id: string;
+          language: string;
+          lines: NonNullable<Json>;
+          note: string | null;
+          number: number;
+          order_day: string;
+          place_id: string;
+          place_kind: Database["public"]["Enums"]["menu_place_kind"];
+          place_label: string;
+          printed_at: string | null;
+          request_id: string;
+          status: Database["public"]["Enums"]["menu_order_status"];
+          total: number;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "menu_orders";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      set_menu_ordering_open: { Args: { p_open: boolean }; Returns: undefined };
       settle_replaced_receipt: {
         Args: { p_new: string; p_old: string };
         Returns: undefined;
@@ -1643,6 +1940,8 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
+      menu_order_status: "new" | "printed" | "done" | "cancelled";
+      menu_place_kind: "table" | "room";
       overtime_kind: "normal" | "rest_day" | "holiday";
       payment_kind: "cash" | "bank" | "card" | "ewallet" | "ota" | "credit";
       purchase_request_status: "pending" | "approved" | "rejected";
@@ -1797,6 +2096,8 @@ export const Constants = {
         "rejected",
         "void",
       ],
+      menu_order_status: ["new", "printed", "done", "cancelled"],
+      menu_place_kind: ["table", "room"],
       overtime_kind: ["normal", "rest_day", "holiday"],
       payment_kind: ["cash", "bank", "card", "ewallet", "ota", "credit"],
       purchase_request_status: ["pending", "approved", "rejected"],

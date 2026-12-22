@@ -8,7 +8,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Run on every path except static files, images, music and the public rates.
-    "/((?!_next/static|_next/image|api/exchange-rates|favicon.ico|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3)$).*)",
+    // Run on every path except static files, images, music, the public rates and
+    // the guests' menu (/m/<code>, FR-Q01): guests have no session to refresh.
+    "/((?!_next/static|_next/image|api/exchange-rates|m/|favicon.ico|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3)$).*)",
   ],
 };

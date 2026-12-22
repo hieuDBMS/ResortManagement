@@ -76,6 +76,22 @@ deletes every test document, its audit rows, the `0101` number counters and
 the accounts, and checks that nothing is left. Every check must print
 `PASS`.
 
+Then check the QR menu (FR-Q01–Q14):
+
+```bash
+npm run test:e2e:menu
+```
+
+As a guest without an account and as throw-away staff it reads the menu in every
+language, sends orders (also the same order twice, wrong ones, a sold-out dish and a
+paused kitchen), moves them through the kitchen, listens on Realtime, uploads a dish
+picture, and sends 150 orders at once from 10 tables. At the end it deletes its
+tables, orders, picture and accounts and checks that ordering is open and every dish
+available. Every check must print `PASS`.
+
+Set `NEXT_PUBLIC_SITE_URL` to the public address before printing QR codes: they lead
+there.
+
 To use "Chụp hóa đơn" (FR-F08) in production, set `GEMINI_API_KEY` in the
 Vercel project's environment variables (server only).
 

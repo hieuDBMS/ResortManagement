@@ -4,6 +4,7 @@ import {
   Banknote,
   Boxes,
   CalendarCheck,
+  ChefHat,
   ClipboardList,
   FileText,
   Tags,
@@ -11,8 +12,10 @@ import {
   BarChart3,
   Coins,
   LayoutDashboard,
+  QrCode,
   ShoppingCart,
   UserCog,
+  UtensilsCrossed,
   Users,
   Wallet,
   type LucideIcon,
@@ -79,6 +82,14 @@ export const MANAGER_NAV: NavGroup[] = [
       },
       { title: "Mặt hàng", href: "/inventory/items", icon: Tags },
       { title: "Nhà cung cấp", href: "/inventory/suppliers", icon: Truck },
+    ],
+  },
+  {
+    title: "Nhà hàng",
+    items: [
+      { title: "Đơn gọi món", href: "/orders", icon: ChefHat },
+      { title: "Thực đơn", href: "/menu", icon: UtensilsCrossed },
+      { title: "Bàn, phòng & mã QR", href: "/menu/places", icon: QrCode },
     ],
   },
   {

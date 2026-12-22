@@ -153,11 +153,12 @@ Plan: [attendance-plan.md](attendance-plan.md).
 | FR-H08 | Managers close a month once every day is marked. A closed month cannot change until a manager opens it again with a reason. | Must | Done | 2026-12-21 |
 | FR-H09 | A monthly summary per person (work days, leave, sick, absent, overtime) as an Excel file and on a printed form with places to sign. | Must | Done | 2026-12-21 |
 | FR-H10 | The overview shows managers today's attendance: marked, absent, not marked yet. | Should | Done | 2026-12-21 |
-| FR-H11 | Managers set how pay is worked out: paid days off per month (2 by default; the employee chooses the days), hours per day, and what overtime is worth as a multiple of the basic pay, for ordinary days, days off and holidays. Unused days off can pay extra. Rules hold from a month on. | Must | Done | 2026-12-21 |
+| FR-H11 | Managers set how pay is worked out: days off allowed per month (2 by default; the employee chooses the days; a day off is not paid, so a full month of work earns the salary), hours per day, and what overtime is worth as a multiple of the basic pay, for ordinary days, days off and holidays. Unused days off can pay extra. Rules hold from a month on. | Must | Done | 2026-12-22 |
 | FR-H12 | Managers enter the fixed monthly salary of everybody in one list, from a month on, and if needed an own number of days off per person. Earlier months keep their salary. | Must | Done | 2026-12-21 |
 | FR-H13 | While marking a day, each person shows the days off taken this month out of those allowed. | Should | Done | 2026-12-21 |
 | FR-H14 | Pay is worked out from attendance, salary, overtime and days off. The screen starts with an overview (total, what it is made of, each department), then every person with the steps of the calculation. A missing salary or rule is shown as such, never as 0. A closed month keeps its rules and salaries. | Must | Done | 2026-12-21 |
 | FR-H15 | The payroll of a month as an Excel file, by department with subtotals and a place to sign. | Should | Done | 2026-12-21 |
+| FR-H16 | The pay of a person opens into steps a director can follow without the timesheet: one sentence with what was counted and the pay; the days of each symbol with what they count for; the days off allowed, taken (half days included) and over; then the daily pay, the pay for work and for overtime, and the total. Days not marked yet are named. | Should | Done | 2026-12-22 |
 
 ### Dashboard
 
@@ -172,17 +173,39 @@ Plan: [attendance-plan.md](attendance-plan.md).
 | FR-D07 | The report points out what stands out (a loss, large changes of an income source or expense category), lists the largest incomes and expenses, and shows the difference before buying assets ("Đầu tư tài sản") when there are any. | Should | Done | 2026-12-18 |
 | FR-D08 | The finance report can be saved as a detailed Excel file for any month, quarter or year, picked when exporting, or for the dates on screen: overview with comparison and chart, by month, by day, by source / category / department / supplier / payment method / fund, every income and expense, every item bought with its price, unpaid expenses, and one sheet per month for a longer period. Numbers and dates are real ones. The report can also be printed or saved as PDF. Anyone who can open the report can export it (ADR 0011). | Must | Done | 2026-12-18 |
 
+### Restaurant (QR menu)
+
+The guest menu records orders for the kitchen only: no payment, income, stock or guest record, so
+FR-M04 still holds (ADR 0021).
+
+| ID | Requirement | Priority | Status | Added |
+|----|-------------|----------|--------|-------|
+| FR-Q01 | Every restaurant table and every room has its own QR code. A guest scans it with the phone camera and opens the menu without an app or an account; the order says which table or room it came from. A manager adds tables and rooms ("1-12", "A1-A4" at once), turns a code off, or gives it a new code when a printed one has to stop working. | Must | Done | 2026-12-22 |
+| FR-Q02 | The menu shows dishes by category with sharp pictures that load fast on a phone: a manager uploads a photo, the browser cuts it to 4:3 and stores three sizes (400, 800 and 1600 px), and the phone takes the size it needs. Dishes carry tags (signature, spicy, vegetarian, vegan, seafood, nuts). | Must | Done | 2026-12-22 |
+| FR-Q03 | A guest puts dishes in a cart with a quantity, options (not spicy, no onion, no ice, …) and a note, and sends the order. Prices and names come from the menu in the database, never from the phone. An order sent again after a lost answer is recorded once. The cart survives a reload for 6 hours. | Must | Done | 2026-12-22 |
+| FR-Q04 | The guest menu is in 20 languages (English, Vietnamese, Korean, Japanese, Chinese, Khmer, Thai, French, German, Spanish, Italian, Russian, Indonesian, Malay, Lao, Hindi, Portuguese, Dutch, Filipino, Turkish). Scanning a QR code opens the menu with a choice of language: every language in its own words and in English, the phone's own first; one tap opens the menu in it. The choice is remembered on that phone and can be changed at the top of the menu. A manager writes a dish in Vietnamese; the other languages are translated by Gemini on saving and can be corrected. | Must | Done | 2026-12-22 |
+| FR-Q05 | A guest sees what happened to the orders sent from this phone: new, being cooked, served or cancelled with the reason, refreshed while any is open. | Should | Done | 2026-12-22 |
+| FR-Q06 | Prices are shown in VND and, about, in the guest's currency (guessed from the phone, changeable), at the Vietcombank transfer rate, which the open menu loads again every 5 minutes. The rate and its time are shown. | Must | Done | 2026-12-22 |
+| FR-Q07 | A manager prints the QR codes as cards on A4 or downloads one as a picture, with the table or room on it. | Must | Done | 2026-12-22 |
+| FR-Q08 | A kitchen device prints each new order on a Bluetooth receipt printer (58 or 80 mm, ESC/POS) by itself: the place in large letters, number, time, guest name, dishes, options and notes in Vietnamese. A picture mode prints every alphabet; a fast text mode prints without Vietnamese marks. With several printers each order is printed once. Without Bluetooth the order prints through the browser. | Must | Done | 2026-12-22 |
+| FR-Q09 | Managers and receptionists have a kitchen screen with the orders as they come in (with a sound), and mark them being cooked, served or cancelled with a reason. | Must | Done | 2026-12-22 |
+| FR-Q10 | The guest menu wears the holiday theme of the day (FR-M07) with a greeting in the guest's language. | Should | Done | 2026-12-22 |
+| FR-Q11 | Managers and receptionists mark a dish sold out, and pause or open ordering, at once for every guest. A guest who orders a dish that just sold out is told which. | Must | Done | 2026-12-22 |
+| FR-Q12 | A note a guest writes in another language is shown and printed for the kitchen with a Vietnamese translation. | Should | Done | 2026-12-22 |
+| FR-Q13 | The menu serves 100–150 guests ordering at the same time: everybody orders from their own phone with their own cart and an optional name printed on the ticket, the menu is one shared copy for all, orders go straight to the database, and one code takes at most 60 orders in 10 minutes. | Must | Done | 2026-12-22 |
+| FR-Q14 | The menu starts with the restaurant's printed menu: 14 categories and 81 dishes and drinks with their prices, named in all 20 languages. A dish in two sizes, and beer by the can or the case of 24, are separate dishes. Managers change it and add pictures afterwards. | Must | Done | 2026-12-22 |
+
 ### Manager console
 
 | ID | Requirement | Priority | Status | Added |
 |----|-------------|----------|--------|-------|
-| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance, Inventory, Purchasing and Staff (attendance, payroll, employee records, accounts); on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
+| FR-M01 | Managers use one console with a sidebar grouped by Overview, Finance, Inventory, Purchasing, Restaurant (orders, menu, tables and rooms) and Staff (attendance, payroll, employee records, accounts); on mobile the sidebar opens as a drawer (see FR-M05). | Must | Done | 2026-12-17 |
 | FR-M02 | The console has screens for overview, incomes, expenses, money accounts, the finance report, exchange rates, inventory (stock, stock documents, stock report, items, suppliers), purchase requests, attendance, payroll, employee records and accounts, all with real data. Changed by FR-M06: it also had sample screens for modules without tables. | Must | Done | 2026-12-17 |
 | FR-M03 | The UI is in Vietnamese; money is shown in VND and dates as dd/mm/yyyy in the Asia/Ho_Chi_Minh time zone. | Must | Done | 2026-12-17 |
-| FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. | Must | Done | 2026-12-18 |
+| FR-M04 | The console has no guests, services or invoices screens, so managers focus on incomes and expenses. The restaurant orders (FR-Q01–Q14) record dishes for the kitchen only, without payment or income. | Must | Done | 2026-12-18 |
 | FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
 | FR-M06 | The console shows real data only, never made-up figures. A screen for rooms, bookings, stock, transfers or settings is added when its module has tables. | Must | Done | 2026-12-20 |
-| FR-M07 | The console and the sign-in page wear a holiday theme on holidays: colours, pictures, movement and music, in a module of its own (`src/festive`) where a theme is easy to add or change. Christmas is the first, with pictures of Tây Ninh, where the resort is. The calendar picks the theme; each user can pick another or none, remembered in their browser. Music plays only after a tap; a song under copyright, such as "Last Christmas", plays from its official YouTube video in a small window. Figures, status colours, charts and printed pages stay as they are. | Should | Done | 2026-12-21 |
+| FR-M07 | The console and the sign-in page wear a holiday theme on holidays: colours, pictures, movement and music, in a module of its own (`src/festive`) where a theme is easy to add or change. Christmas is the first, then New Year and Tết, with pictures of Tây Ninh, where the resort is. The calendar picks the theme; each user can pick another or none, remembered in their browser. Music plays only after a tap; a song under copyright, such as "Last Christmas", plays from its official YouTube video in a small window. Figures, status colours, charts and printed pages stay as they are. | Should | Done | 2026-12-21 |
 | FR-M08 | The app wears the resort's own identity, Retreat Tây Ninh: a logo with núi Bà Đen, the sun and a sugar palm (also the browser icon), the name in a serif face, warm ivory and forest green colours, and a landscape of Tây Ninh (no sea) on the home and sign-in pages and under the menu, and thin rounded scroll bars in the theme's colours. Page titles in the browser read "… · Retreat Tây Ninh". Status and chart colours, figures and printed pages stay as they are, and a holiday theme (FR-M07) still replaces the colours and the landscape on its days. | Should | Done | 2026-12-22 |
 
 ## Non-functional requirements
@@ -209,6 +232,12 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-22 | FR-Q04 | Changed: scanning a QR code must open the menu, and the guest must be able to choose the language (a choice on opening, remembered). | hieuminh |
+| 2026-12-22 | FR-Q04, FR-Q14 | Changed FR-Q04 from 12 to 20 languages (as many as possible); added FR-Q14: put the restaurant's printed menu into the system. | hieuminh |
+| 2026-12-22 | FR-Q13 | Added: 100–150 guests order at the same time, each from their own phone. | hieuminh |
+| 2026-12-22 | FR-Q01–Q12, FR-M04, FR-M07 | Added: a QR menu for guests at tables and in rooms, in many languages, with prices in their currency, printed for the kitchen on a Bluetooth printer, with holiday themes (New Year and Tết added to FR-M07). FR-M04 notes that orders are not income. | hieuminh |
+| 2026-12-22 | FR-H11 | Changed: the 2 days off a month are allowed leave, not paid: a full month of work earns the salary, and each day off is a day's pay less. Before, days off within the allowance were paid. | hieuminh |
+| 2026-12-22 | FR-H16 | Added: the details of a person's pay, more detailed so that the director understands them easily. | hieuminh |
 | 2026-12-22 | FR-M08 | Changed: the scroll bars too, thin and rounded instead of the browser's white bar with arrows. | hieuminh |
 | 2026-12-22 | FR-M08 | Added: redesign the interface and logo to suit the resort (its Booking.com page, Retreat Tây Ninh), attractive and smooth, to a 2026 standard. | hieuminh |
 | 2026-12-21 | FR-P07, FR-P08 | Changed FR-P07: only the director is told what waits for approval; managers were told as well. Added FR-P08: managers are told when a request is approved. | hieuminh |

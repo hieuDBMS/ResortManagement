@@ -64,7 +64,9 @@ export async function getCurrentUser(): Promise<CurrentUser> {
  * when the database does not answer, so that a bad network is not reported as
  * a missing permission.
  */
-async function clientIf(check: "is_manager" | "can_approve_purchases") {
+async function clientIf(
+  check: "is_manager" | "can_approve_purchases" | "can_handle_orders",
+) {
   const supabase = await createClient();
   // GET, not the default POST, so that a stalled check is sent again (ADR 0008).
   const { data, error } = await supabase.rpc(check, undefined, {
@@ -81,3 +83,6 @@ export const managerClient = () => clientIf("is_manager");
 
 /** For deciding on purchase requests: a manager or a director (FR-A09). */
 export const approverClient = () => clientIf("can_approve_purchases");
+
+/** For the kitchen: a manager or a receptionist (FR-Q09). */
+export const orderHandlerClient = () => clientIf("can_handle_orders");

@@ -30,6 +30,7 @@ and billing, and lets guests view and manage their reservations.
 | Inventory | Items, warehouses, suppliers, stock documents and the stock ledger |
 | Purchasing | Purchase requests and their approval                       |
 | Attendance | Employee records, attendance symbols, holidays, days worked, closing a month |
+| Restaurant | QR menu, dishes, tables and rooms, guest orders, kitchen tickets (ADR 0021) |
 | Payroll | Fixed salaries, days off per month, overtime rates, pay worked out per month |
 | Expenses | Expense categories, expenses, budgets, payables              |
 | Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
@@ -43,6 +44,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - Check-in is only possible on or after the booking start date, for a confirmed booking.
 - A room must be marked clean before it can be assigned to a new guest.
 - Stock on hand can never go negative; stock changes only through posted stock documents (ADR 0014).
+- A guest order records dishes for the kitchen only: no payment, income or stock. Its prices
+  and names are copied from the menu when it is placed, and it changes only through the
+  kitchen's status (ADR 0021).
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -203,6 +207,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   pictures. The art is loaded only while the theme is on and fills the places in
   `festive-parts.tsx`. Music is public domain MP3 files in
   `public/festive`, played only after a tap.
+- **QR menu** (FR-Q01–Q14, ADR 0021): the guest page `/m/<code>` is outside the console and the
+  proxy. The menu and the place are one shared cached copy (`"use cache"`, `MENU_TAG`) read with
+  the publishable key; the phone sends its order straight to `place_menu_order()`, which checks
+  the code, prices and limits. The kitchen screen (`/orders`) follows `menu_orders` through
+  Supabase Realtime, with a poll every 30 s as a fallback, and prints on a Bluetooth printer from
+  the browser (Web Bluetooth, ESC/POS, `src/lib/menu/printer.ts`). Dish photos are in the
+  public Storage bucket `menu-images` in three sizes.
 - **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
   request and redirects signed-out users away from protected routes.
 - **Supabase**: PostgreSQL holds all data, with row level security on every

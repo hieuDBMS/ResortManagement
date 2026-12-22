@@ -1,0 +1,68 @@
+import "server-only";
+
+import { cacheLife, cacheTag } from "next/cache";
+
+import { MENU_LIFE, MENU_TAG, NOT_KEPT, SCREEN_LIFE } from "@/lib/cache";
+import type { Loaded } from "@/lib/finance/queries";
+import {
+  loadMenu,
+  loadOrderingOpen,
+  loadPlace,
+  loadPlaces,
+} from "@/lib/menu/queries";
+import { createPublicClient } from "@/lib/supabase/public";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * What the menu's pages read (ADR 0021). The guests' page reads public data with no
+ * session, so one copy serves every guest ("use cache", NFR-12). Staff screens read
+ * with their own session ("use cache: private", ADR 0007).
+ */
+
+const guestLife = (result: Loaded<unknown>) =>
+  result.error === null ? MENU_LIFE : NOT_KEPT;
+const staffLife = (result: Loaded<unknown>) =>
+  result.error === null ? SCREEN_LIFE : NOT_KEPT;
+
+/** The menu as every guest sees it. */
+export async function getGuestMenu() {
+  "use cache";
+  cacheTag(MENU_TAG);
+  const result = await loadMenu(createPublicClient(), true);
+  cacheLife(guestLife(result));
+  return result;
+}
+
+/** The table or room of a QR code, and whether the kitchen takes orders. */
+export async function getGuestPlace(token: string) {
+  "use cache";
+  cacheTag(MENU_TAG);
+  const result = await loadPlace(createPublicClient(), token);
+  cacheLife(guestLife(result));
+  return result;
+}
+
+/** Everything on the menu, also what is taken off, for the manager's screen. */
+export async function getMenuForStaff() {
+  "use cache: private";
+  cacheTag(MENU_TAG);
+  const result = await loadMenu(await createClient(), false);
+  cacheLife(staffLife(result));
+  return result;
+}
+
+export async function getPlaces() {
+  "use cache: private";
+  cacheTag(MENU_TAG);
+  const result = await loadPlaces(await createClient());
+  cacheLife(staffLife(result));
+  return result;
+}
+
+export async function getOrderingOpen() {
+  "use cache: private";
+  cacheTag(MENU_TAG);
+  const result = await loadOrderingOpen(await createClient());
+  cacheLife(staffLife(result));
+  return result;
+}

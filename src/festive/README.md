@@ -10,13 +10,18 @@ festive/
 ├── components/     # places in the app, the menu, and Falling (snow, petals, ...)
 ├── music/          # the player
 └── themes/
-    └── christmas/  # one theme: christmas.css and its art
+    ├── christmas/  # one theme: christmas.css and its art
+    ├── new-year/   # 27 December to 4 January: fireworks
+    └── tet/        # Tết: mai blossoms and lanterns; TET_DAYS has the first day of each year
 ```
 
 ## Change the dates
 
 Edit `seasons` in `registry.ts`. `12-01` holds every year. Lunar holidays need the year:
-`{ from: "2027-01-30", to: "2027-02-12" }`, one entry per year.
+`{ from: "2027-01-30", to: "2027-02-14" }`, one entry per year. For Tết also add the first day
+to `TET_DAYS` in `themes/tet/index.ts`, which counts the days in the greeting. The guest QR menu
+(FR-Q10) shows the theme too, with a greeting in the guest's language from `src/lib/menu/i18n.ts`
+(`festive_<id>`): add one for a new theme.
 
 ## Add a theme
 

@@ -1,0 +1,59 @@
+/* New Year's Eve at the retreat: a midnight sky over núi Bà Đen, gold and fireworks.
+ * Gold and blue only: red means "delete" or "overdue" in the console. Status and
+ * chart colours stay as they are. On paper nothing changes. */
+@media screen {
+  html[data-festive="new-year"] {
+    --background: oklch(0.978 0.006 260);
+    --foreground: oklch(0.2 0.03 265);
+    --card-foreground: oklch(0.2 0.03 265);
+    --popover-foreground: oklch(0.2 0.03 265);
+    --primary: oklch(0.32 0.07 265);
+    --primary-foreground: oklch(0.97 0.03 90);
+    --secondary: oklch(0.95 0.015 265);
+    --secondary-foreground: oklch(0.3 0.06 265);
+    --muted: oklch(0.955 0.008 265);
+    --muted-foreground: oklch(0.48 0.03 265);
+    --accent: oklch(0.95 0.03 90);
+    --accent-foreground: oklch(0.32 0.07 265);
+    --border: oklch(0.9 0.014 265);
+    --input: oklch(0.88 0.016 265);
+    --ring: oklch(0.72 0.13 85);
+  }
+
+  html[data-festive="new-year"] [data-festive-surface] {
+    --foreground: oklch(0.985 0.01 90);
+    --muted-foreground: oklch(0.86 0.04 90);
+    --primary: oklch(0.86 0.13 88);
+    --primary-foreground: oklch(0.25 0.06 265);
+    --accent: oklch(0.38 0.07 265);
+    --accent-foreground: oklch(0.985 0.01 90);
+    --border: oklch(1 0 0 / 22%);
+    --ring: oklch(0.86 0.13 88);
+    color: var(--foreground);
+  }
+
+  html[data-festive="new-year"] [data-festive-surface="header"] {
+    --background: oklch(0.25 0.06 265);
+    background-color: var(--background);
+  }
+
+  html[data-festive="new-year"] [data-festive-surface="scene"] {
+    --background: oklch(0.24 0.06 265);
+  }
+
+  html[data-festive="new-year"] [data-festive-part="hero"],
+  html[data-festive="new-year"] [data-festive-part="backdrop"] {
+    background: linear-gradient(#070b24, #141d4a 55%, #2a2f66);
+  }
+
+  /* The town's glow under the horizon (69%, as in scene.tsx), then the dark fields. */
+  html[data-festive="new-year"] [data-festive-part="land"] {
+    background: linear-gradient(
+      transparent,
+      rgb(255 196 107 / 0.12) 40%,
+      rgb(255 196 107 / 0.55) 69%,
+      #10183a 69%,
+      #080d24
+    );
+  }
+}

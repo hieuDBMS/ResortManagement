@@ -26,6 +26,16 @@ export const ATTENDANCE_TAG = "attendance";
  */
 export const SCREEN_LIFE = { stale: 60, revalidate: 60, expire: 600 };
 
+/** The guests' menu, tables and rooms (FR-Q01). Orders are read live, not cached. */
+export const MENU_TAG = "menu";
+
+/**
+ * The menu as guests see it: one copy for everybody (ADR 0021). A manager's change
+ * clears it at once with updateTag(MENU_TAG); a dish sold out on another server
+ * shows within five minutes, and place_menu_order() refuses it before that.
+ */
+export const MENU_LIFE = { stale: 60, revalidate: 300, expire: 86_400 };
+
 /** The finance catalogues: categories, departments, payment methods, accounts. */
 export const CATALOG_TAG = "finance-catalogs";
 

@@ -2,6 +2,7 @@ import { openSync, readFileSync, readSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
+import { activeThemeId } from "@/festive/core/season";
 import { FESTIVE_THEMES } from "@/festive/registry";
 
 /** Holds for every theme, also the ones added later. */
@@ -50,6 +51,48 @@ describe("christmas greeting", () => {
     ["2026-07-01", "Chúc cả nhà vui khỏe và ấm áp"],
   ])("on %s says %s", async (day, note) => {
     const theme = FESTIVE_THEMES.find(({ id }) => id === "christmas");
+    expect((await theme!.load()).greeting(day).note).toBe(note);
+  });
+});
+
+describe("the calendar picks the theme (FR-M07, FR-Q10)", () => {
+  it.each([
+    ["2026-12-24", "christmas"],
+    ["2026-12-27", "new-year"],
+    ["2026-12-31", "new-year"],
+    ["2027-01-04", "new-year"],
+    ["2027-01-10", null],
+    ["2027-02-06", "tet"],
+    ["2028-02-06", null],
+  ])("on %s shows %s", (day, id) => {
+    expect(activeThemeId(FESTIVE_THEMES, "auto", day)).toBe(id);
+  });
+});
+
+describe("new year greeting", () => {
+  it.each([
+    ["2026-12-27", "Chúc mừng năm mới 2027", "Còn 5 ngày đến năm mới"],
+    ["2026-12-31", "Chúc mừng năm mới 2027", "Đêm nay giao thừa"],
+    [
+      "2027-01-02",
+      "Chúc mừng năm mới 2027",
+      "An khang, thịnh vượng và nhiều niềm vui",
+    ],
+  ])("on %s says %s, %s", async (day, title, note) => {
+    const theme = FESTIVE_THEMES.find(({ id }) => id === "new-year");
+    expect((await theme!.load()).greeting(day)).toEqual({ title, note });
+  });
+});
+
+describe("tết greeting", () => {
+  it.each([
+    ["2027-01-30", "Còn 7 ngày đến Tết"],
+    ["2027-02-05", "Đêm nay giao thừa"],
+    ["2027-02-06", "Mùng 1 Tết: an khang thịnh vượng"],
+    ["2027-02-08", "Mùng 3 Tết: an khang thịnh vượng"],
+    ["2027-02-12", "An khang thịnh vượng, vạn sự như ý"],
+  ])("on %s says %s", async (day, note) => {
+    const theme = FESTIVE_THEMES.find(({ id }) => id === "tet");
     expect((await theme!.load()).greeting(day).note).toBe(note);
   });
 });

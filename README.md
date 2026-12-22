@@ -122,6 +122,7 @@ rollback and troubleshooting.
 | `npm run user:create -- ...`    | Create a confirmed staff account with a role  |
 | `npm run test:e2e`              | Check sign-up, approval and RLS on Supabase   |
 | `npm run test:e2e:finance`      | Check finance rules on Supabase, then clean up |
+| `npm run test:e2e:menu`         | Check the QR menu on Supabase, then clean up  |
 
 ## Project structure
 

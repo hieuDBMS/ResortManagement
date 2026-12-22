@@ -9,6 +9,24 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A QR menu for guests (FR-Q01–Q14): every table and room has a code; guests scan it, read the
+  menu with pictures in 20 languages, see prices in VND and about in their own currency at the
+  current rate, and send orders from their own phones, with a name if they like. They see what
+  happened to their orders. Several people at a table or in a room order at the same time.
+- "Nhà hàng" in the console: the kitchen screen ("Đơn gọi món") shows new orders with a sound and
+  prints them by itself on a Bluetooth receipt printer, or through the browser; dishes can be
+  marked sold out and ordering paused. "Thực đơn" edits dishes and categories with photos and
+  translations by Gemini; "Bàn, phòng & mã QR" adds places and prints their QR cards.
+- Scanning a QR code opens the menu with a choice of 20 languages, the phone's own first;
+  the choice is remembered and the next visit opens straight in it (FR-Q04).
+- The restaurant's printed menu is in the system (FR-Q14): 14 categories and 81 dishes and drinks,
+  each named in 20 languages, ready for pictures.
+- New Year and Tết themes (FR-M07), also on the guest menu with a greeting in the guest's language.
+
+- The pay of a person opens into steps the director can follow (FR-H16): a sentence with the
+  result, the days of each symbol, the days off allowed, taken and over, and the pay for
+  work and overtime.
+
 - The resort's own look (FR-M08): a Retreat Tây Ninh logo with núi Bà Đen, the sun and a
   sugar palm, also as the browser icon; warm ivory and forest green colours; titles in a
   serif face; a landscape of Tây Ninh on the home and sign-in pages and under the menu. Scroll bars are
@@ -221,6 +239,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Days off are no longer paid (FR-H11): the 2 days a month are allowed leave, a full month of
+  work earns the salary and each day off is a day's pay less, as in the resort's own file.
 - Phones no longer jerk (NFR-13): placeholders have the size of the real
   content, Vietnamese letters no longer change font after the page appears,
   forms slide in once instead of twice, and ticking a row shows its buttons at

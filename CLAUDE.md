@@ -61,6 +61,7 @@ npm run db:push        # apply migrations to the linked hosted project
 npm run db:types:remote  # regenerate src/types/database.ts from the hosted project
 npm run test:e2e       # sign-up / approval / RLS check against the Supabase in .env.local
 npm run test:e2e:finance  # incomes, expenses, reports, RLS on that Supabase; deletes its data
+npm run test:e2e:menu  # QR menu: orders, kitchen, Realtime, pictures, 150 guests at once; deletes its data
 npm run user:create -- --email a@b.vn --password "..." --role manager --name "..."
 ```
 
@@ -78,6 +79,7 @@ src/
   app/                 # routes (App Router): pages, layouts, route handlers
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
+    m/[token]/         # the guest's QR menu (FR-Q01–Q14): outside the console and the proxy
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
@@ -91,6 +93,7 @@ src/
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
     attendance/        # day list, month grid, phone calendar, closing; useMarks holds unsaved changes;
                        # payroll-*: overview, salaries and rules
+    menu/              # guest menu (guest-*, dish and cart sheets), kitchen screen, menu editor, QR places
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
@@ -122,12 +125,17 @@ src/
                        # what the bell tells (alerts.ts, seen.ts)
     attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
                        # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts)
+    menu/              # QR menu: languages and guest copy (languages.ts, i18n.ts), cart, prices (money.ts),
+                       # pictures (images.ts, image-upload.ts), queries and cached reads (data), form checks,
+                       # translation (translate.ts), ticket and printing (ticket*.ts, escpos.ts, printer.ts)
+    stored.ts          # a value in localStorage read with useSyncExternalStore
     env.ts             # reads and validates public Supabase env vars
     supabase/
       fetch.ts         # fetch with open connections, for every server-side client
       hedge.ts         # sends a stalled GET a second time (ADR 0008)
       client.ts        # Supabase client for Client Components
       server.ts        # Supabase client for Server Components / Actions / Route Handlers
+      public.ts        # Supabase client without a session, for data shared by everybody ("use cache")
       admin.ts         # secret-key client (server only): create auth users after a role check
       proxy.ts         # session refresh + route protection, used by src/proxy.ts
     staff.ts           # staff roles and the new-account form check
@@ -262,7 +270,13 @@ text label (`StatusBadge`), never colour alone.
 - Payroll (FR-H11–H15, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
   hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
   is "Chưa tính", never 0. Payroll writes no expense.
-  Paid days off: 2 a month unless rules or the person say otherwise (`allowanceOf`).
+  Days off: 2 a month allowed unless rules or the person say otherwise (`allowanceOf`); they are not paid.
+- QR menu (FR-Q01–Q14, ADR 0021): an order records dishes for the kitchen only, never income, payment or
+  stock. Guests act only through `place_menu_order()`, `menu_place()` and `menu_order_status()` with the
+  place's code; prices and names come from the database, never the phone. Orders change only through
+  `set_menu_order_status()` and `claim_menu_order()` (managers and receptionists, `can_handle_orders()`);
+  cancelling needs a reason. A dish is written in Vietnamese; other languages may be missing (`textIn`).
+  A menu write calls `updateTag(MENU_TAG)`. Every guest text has every language of `languages.ts` in `i18n.ts`.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`

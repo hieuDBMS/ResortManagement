@@ -1,6 +1,8 @@
 /* Holiday themes. One line per theme; its colours are needed before the first
  * paint, so they are here and not loaded with its art. */
 @import "./themes/christmas/christmas.css";
+@import "./themes/new-year/new-year.css";
+@import "./themes/tet/tet.css";
 
 /* The places a theme may decorate (components/festive-parts.tsx). Sizes are the
  * same for every theme and do not wait for the art. */

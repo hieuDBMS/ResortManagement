@@ -325,6 +325,12 @@ html[data-festive]
     margin: 12mm;
   }
 
+  /* A kitchen ticket from the browser (FR-Q08): a receipt roll, or the top of a page. */
+  @page ticket {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+
   * {
     print-color-adjust: exact;
   }

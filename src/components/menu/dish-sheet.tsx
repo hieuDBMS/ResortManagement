@@ -1,0 +1,176 @@
+"use client";
+
+import { Check } from "lucide-react";
+import { useState } from "react";
+
+import {
+  DishImage,
+  Price,
+  Stepper,
+  TagList,
+  useGuest,
+} from "@/components/menu/guest-parts";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_QUANTITY, type CartLine } from "@/lib/menu/cart";
+import { formatDong } from "@/lib/menu/money";
+import { textIn } from "@/lib/menu/languages";
+import { LINE_OPTIONS, type LineOption, type MenuItem } from "@/lib/menu/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * One dish, large (FR-Q02): the sharp picture, what it is, the guest's requests in one
+ * tap each, a note and how many. Mount it to open it.
+ */
+export function DishSheet({
+  item,
+  canOrder,
+  onAdd,
+  onClose,
+}: {
+  item: MenuItem;
+  canOrder: boolean;
+  onAdd: (line: CartLine) => void;
+  onClose: () => void;
+}) {
+  const { strings, language } = useGuest();
+  const [quantity, setQuantity] = useState(1);
+  const [options, setOptions] = useState<LineOption[]>([]);
+  const [note, setNote] = useState("");
+  const name = textIn(item.name, language);
+  const description = textIn(item.description, language);
+  const orderable = canOrder && item.is_available;
+
+  const toggle = (option: LineOption) =>
+    setOptions((current) =>
+      current.includes(option)
+        ? current.filter((o) => o !== option)
+        : [...current, option],
+    );
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="bottom"
+        className="mx-auto max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg"
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <DishImage
+            item={item}
+            sizes="(min-width: 640px) 512px, 100vw"
+            priority
+            large
+          />
+          <div className="space-y-4 p-4">
+            <div className="space-y-2">
+              <SheetTitle className="font-display text-2xl leading-tight font-semibold text-balance">
+                {name}
+              </SheetTitle>
+              {language !== "vi" && item.name.vi !== name ? (
+                <p lang="vi" className="text-sm text-muted-foreground">
+                  {item.name.vi}
+                </p>
+              ) : null}
+              <TagList tags={item.tags} />
+              <SheetDescription className="text-base text-pretty text-foreground/80">
+                {description}
+              </SheetDescription>
+              <Price vnd={item.price} inline className="text-lg" />
+            </div>
+
+            {orderable ? (
+              <>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">
+                    {strings.requests}
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {LINE_OPTIONS.map((option) => {
+                      const on = options.includes(option);
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggle(option)}
+                          className={cn(
+                            "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors pointer-coarse:min-h-11",
+                            on
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "bg-background hover:bg-accent",
+                          )}
+                        >
+                          {on ? (
+                            <Check className="size-3.5" aria-hidden />
+                          ) : null}
+                          {strings[`option_${option}`]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <div className="space-y-2">
+                  <label htmlFor="dish-note" className="text-sm font-medium">
+                    {strings.note}
+                  </label>
+                  <Textarea
+                    id="dish-note"
+                    rows={2}
+                    maxLength={200}
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder={strings.notePlaceholder}
+                  />
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {orderable ? (
+            <>
+              <Stepper
+                value={quantity}
+                onChange={setQuantity}
+                min={1}
+                max={MAX_QUANTITY}
+                label={strings.quantity}
+                size="lg"
+              />
+              <Button
+                size="lg"
+                className="h-12 flex-1 text-base"
+                onClick={() => {
+                  onAdd({ itemId: item.id, quantity, options, note });
+                  onClose();
+                }}
+              >
+                <span className="truncate">{strings.addToOrder}</span>
+                <span className="tabular-nums">
+                  {formatDong(item.price * quantity, language)}
+                </span>
+              </Button>
+            </>
+          ) : (
+            <Button
+              size="lg"
+              variant="secondary"
+              className="h-12 flex-1"
+              onClick={onClose}
+            >
+              {item.is_available ? strings.close : strings.soldOut}
+            </Button>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
