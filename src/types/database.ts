@@ -838,7 +838,7 @@ export type Database = {
           is_active: boolean;
           is_available: boolean;
           name: NonNullable<Json>;
-          options: Json;
+          options: NonNullable<Json>;
           price: number;
           sort_order: number;
           tags: string[];
@@ -854,7 +854,7 @@ export type Database = {
           is_active?: boolean;
           is_available?: boolean;
           name: NonNullable<Json>;
-          options?: Json;
+          options?: NonNullable<Json>;
           price: number;
           sort_order?: number;
           tags?: string[];
@@ -869,7 +869,7 @@ export type Database = {
           is_active?: boolean;
           is_available?: boolean;
           name?: NonNullable<Json>;
-          options?: Json;
+          options?: NonNullable<Json>;
           price?: number;
           sort_order?: number;
           tags?: string[];
