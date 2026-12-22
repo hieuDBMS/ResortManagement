@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
 
 import { OfflinePage } from "@/components/offline-page";
 import { FestivePage } from "@/festive/components/festive-parts";
@@ -17,6 +17,13 @@ const geistSans = Geist({
   display: "optional",
 });
 
+// The resort's name and page titles: a soft serif with Vietnamese marks.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin", "vietnamese"],
+  display: "optional",
+});
+
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -24,8 +31,18 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ResortManagement",
-  description: "Sổ thu chi của resort: khoản thu, khoản chi, quỹ và báo cáo.",
+  title: "Retreat Tây Ninh",
+  description:
+    "Bảng quản lý của Retreat Tây Ninh: thu chi, kho, mua hàng, chấm công và báo cáo.",
+  applicationName: "Retreat Tây Ninh",
+};
+
+/** The colour of the phone's browser bar: the page's own ivory and night green. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#fbfaf5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1a16" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -34,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       // festiveScript adds an attribute before React arrives.
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <head>
         <script

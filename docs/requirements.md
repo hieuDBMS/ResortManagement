@@ -183,6 +183,7 @@ Plan: [attendance-plan.md](attendance-plan.md).
 | FR-M05 | On a phone or tablet a bar at the bottom opens the overview, the report, incomes, expenses and the menu with all screens in one tap. | Should | Done | 2026-12-19 |
 | FR-M06 | The console shows real data only, never made-up figures. A screen for rooms, bookings, stock, transfers or settings is added when its module has tables. | Must | Done | 2026-12-20 |
 | FR-M07 | The console and the sign-in page wear a holiday theme on holidays: colours, pictures, movement and music, in a module of its own (`src/festive`) where a theme is easy to add or change. Christmas is the first, with pictures of Tây Ninh, where the resort is. The calendar picks the theme; each user can pick another or none, remembered in their browser. Music plays only after a tap; a song under copyright, such as "Last Christmas", plays from its official YouTube video in a small window. Figures, status colours, charts and printed pages stay as they are. | Should | Done | 2026-12-21 |
+| FR-M08 | The app wears the resort's own identity, Retreat Tây Ninh: a logo with núi Bà Đen, the sun and a sugar palm (also the browser icon), the name in a serif face, warm ivory and forest green colours, and a landscape of Tây Ninh (no sea) on the home and sign-in pages and under the menu, and thin rounded scroll bars in the theme's colours. Page titles in the browser read "… · Retreat Tây Ninh". Status and chart colours, figures and printed pages stay as they are, and a holiday theme (FR-M07) still replaces the colours and the landscape on its days. | Should | Done | 2026-12-22 |
 
 ## Non-functional requirements
 
@@ -208,6 +209,8 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-22 | FR-M08 | Changed: the scroll bars too, thin and rounded instead of the browser's white bar with arrows. | hieuminh |
+| 2026-12-22 | FR-M08 | Added: redesign the interface and logo to suit the resort (its Booking.com page, Retreat Tây Ninh), attractive and smooth, to a 2026 standard. | hieuminh |
 | 2026-12-21 | FR-P07, FR-P08 | Changed FR-P07: only the director is told what waits for approval; managers were told as well. Added FR-P08: managers are told when a request is approved. | hieuminh |
 | 2026-12-21 | FR-P07 | Added: when a purchase request comes in, the account "dunghoa" gets a notification, and opening, reading and approving it is easy. It follows the right to approve, so managers get it too. Not included: a notification while the app is closed. | hieuminh |
 | 2026-12-21 | FR-M07 | Changed: real recordings, free or licensed, instead of the music box sound. Four carols of the United States Air Force Band of Mid-America, in the public domain. | hieuminh |

@@ -18,7 +18,7 @@ import { can } from "@/lib/permissions";
 import { getPendingRequests, getRequest } from "@/lib/purchasing/data";
 
 export const metadata: Metadata = {
-  title: "Đề xuất mua hàng · ResortManagement",
+  title: "Đề xuất mua hàng · Retreat Tây Ninh",
 };
 
 type Props = { params: Promise<{ id: string }> };

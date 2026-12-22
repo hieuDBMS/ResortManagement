@@ -14,7 +14,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getDocumentCatalogs } from "@/lib/inventory/screen";
 
-export const metadata: Metadata = { title: "Mặt hàng · ResortManagement" };
+export const metadata: Metadata = { title: "Mặt hàng · Retreat Tây Ninh" };
 
 export default function ItemsPage() {
   return (

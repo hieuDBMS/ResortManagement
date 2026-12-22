@@ -16,7 +16,7 @@ import { can } from "@/lib/permissions";
 import { getRequests } from "@/lib/purchasing/data";
 
 export const metadata: Metadata = {
-  title: "Đề xuất mua hàng · ResortManagement",
+  title: "Đề xuất mua hàng · Retreat Tây Ninh",
 };
 
 export default function PurchasingPage() {

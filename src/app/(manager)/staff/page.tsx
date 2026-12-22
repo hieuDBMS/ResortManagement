@@ -26,7 +26,7 @@ import { formatDateTime } from "@/lib/format";
 import { loginName, STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Tài khoản · ResortManagement" };
+export const metadata: Metadata = { title: "Tài khoản · Retreat Tây Ninh" };
 
 const ROLE_SCOPE: Record<StaffRole, string> = {
   manager:

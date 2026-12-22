@@ -43,7 +43,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Điều hướng nhanh"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.08)] lg:hidden print:hidden"
     >
       <Suspense fallback={<TabLinks />}>
         <ActiveTabLinks />
@@ -55,7 +55,10 @@ export function MobileTabBar() {
           </span>
           Menu
         </SheetTrigger>
-        <SheetContent side="left" className="w-72 gap-0 p-0">
+        <SheetContent
+          side="left"
+          className="w-72 gap-0 bg-[color-mix(in_oklch,var(--secondary)_50%,var(--background))] p-0"
+        >
           <SheetHeader className="border-b">
             <SheetTitle asChild>
               <div>
@@ -92,7 +95,7 @@ function TabLinks({ current }: { current?: string }) {
         href={href}
         preload="frame"
         aria-current={active ? "page" : undefined}
-        className={cn(ITEM, active && "text-foreground")}
+        className={cn(ITEM, active && "text-primary")}
       >
         <TabIcon icon={icon} active={active} />
         {title}
@@ -113,7 +116,7 @@ function TabIcon({
     <span
       className={cn(
         "flex h-6 w-12 items-center justify-center rounded-full transition-colors [&_svg]:size-5",
-        (active || pending) && "bg-foreground/10",
+        (active || pending) && "bg-primary/12",
       )}
     >
       <NavIcon icon={icon} />

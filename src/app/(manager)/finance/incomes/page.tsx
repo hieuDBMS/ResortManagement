@@ -23,7 +23,7 @@ import { defaultDateFor } from "@/lib/finance/period";
 import { sumBy } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Khoản thu · ResortManagement" };
+export const metadata: Metadata = { title: "Khoản thu · Retreat Tây Ninh" };
 
 type Props = { searchParams: MonthSearchParams };
 

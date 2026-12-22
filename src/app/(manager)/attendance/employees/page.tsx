@@ -17,7 +17,7 @@ import { getCatalogs, getToday } from "@/lib/finance/data";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = {
-  title: "Hồ sơ nhân viên · ResortManagement",
+  title: "Hồ sơ nhân viên · Retreat Tây Ninh",
 };
 
 export default function EmployeesPage() {

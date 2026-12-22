@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The resort's own look (FR-M08): a Retreat Tây Ninh logo with núi Bà Đen, the sun and a
+  sugar palm, also as the browser icon; warm ivory and forest green colours; titles in a
+  serif face; a landscape of Tây Ninh on the home and sign-in pages and under the menu. Scroll bars are
+  thin and rounded, without arrows. The open screen in the menu is marked with a bar, and the home page lists every part of the console.
+
 - The director is told about new purchase requests (FR-P07): a bell with the number waiting on
   every screen, a card with "Xem và duyệt" for a new one, a panel with all of them, and
   "Xem đề xuất tiếp theo" after a decision.

@@ -50,7 +50,7 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
       {MANAGER_NAV.map((group) => (
         <div key={group.title} className="space-y-1">
           {group.items.length > 1 ? (
-            <p className="px-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <p className="px-2 pb-1 text-[0.6875rem] font-semibold tracking-[0.14em] text-muted-foreground/90 uppercase">
               {group.title}
             </p>
           ) : null}
@@ -64,13 +64,23 @@ function NavLinks({ onNavigate, current }: Props & { current?: string }) {
                 onClick={isActive ? onNavigate : undefined}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors pointer-coarse:py-2.5",
+                  "group relative flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors duration-150 pointer-coarse:py-2.5",
+                  // A bar at the edge marks the screen that is open.
+                  "before:absolute before:inset-y-1.5 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity",
                   isActive
-                    ? "bg-primary font-medium text-primary-foreground"
-                    : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
+                    ? "bg-primary/10 font-medium text-primary before:opacity-100"
+                    : "text-foreground/75 hover:bg-accent hover:text-accent-foreground",
                 )}
               >
-                <Icon className="size-4" aria-hidden />
+                <Icon
+                  className={cn(
+                    "size-4 transition-colors",
+                    isActive
+                      ? "text-primary"
+                      : "text-muted-foreground group-hover:text-accent-foreground",
+                  )}
+                  aria-hidden
+                />
                 <span className="flex-1">{title}</span>
                 <NavPending />
               </NavLink>

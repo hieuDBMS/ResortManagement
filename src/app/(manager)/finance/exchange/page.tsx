@@ -14,7 +14,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getExchangeRates } from "@/lib/exchange/data";
 
-export const metadata: Metadata = { title: "Đổi ngoại tệ · ResortManagement" };
+export const metadata: Metadata = { title: "Đổi ngoại tệ · Retreat Tây Ninh" };
 
 export default function ExchangePage() {
   return (

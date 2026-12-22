@@ -16,7 +16,7 @@ import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { getDocuments } from "@/lib/inventory/data";
 import { getDocumentCatalogs } from "@/lib/inventory/screen";
 
-export const metadata: Metadata = { title: "Phiếu kho · ResortManagement" };
+export const metadata: Metadata = { title: "Phiếu kho · Retreat Tây Ninh" };
 
 type Props = { searchParams: MonthSearchParams };
 

@@ -31,7 +31,7 @@ import {
 } from "@/lib/inventory/report";
 
 export const metadata: Metadata = {
-  title: "Nhập xuất tồn · ResortManagement",
+  title: "Nhập xuất tồn · Retreat Tây Ninh",
 };
 
 type Props = { searchParams: MonthSearchParams };

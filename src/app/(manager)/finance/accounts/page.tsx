@@ -24,7 +24,7 @@ import { monthPeriod } from "@/lib/finance/period";
 import { byAccount } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Tài khoản quỹ · ResortManagement" };
+export const metadata: Metadata = { title: "Tài khoản quỹ · Retreat Tây Ninh" };
 
 const KIND_ICON: Record<MoneyAccountKind, typeof Wallet> = {
   cash: Banknote,

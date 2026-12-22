@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- Retreat Tây Ninh: núi Bà Đen, the sun and a sugar palm (brand.tsx). -->
+  <clipPath id="c"><rect width="48" height="48" rx="14"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="48" height="48" fill="#1f5742"/>
+    <circle cx="32" cy="15.5" r="5.5" fill="#ebb43c"/>
+    <path d="M-1 41C6 39 10 33 14 28.5 16 26.5 17.5 24 19.5 21.5 21.4 19.1 23.6 19 25.5 21.4 29.5 26.6 33 30.5 37.5 33 41 35 45 36 49 36.5V49H-1Z" fill="#fbfaf5" opacity=".94"/>
+    <path d="M-1 44C12 40.5 30 40 49 42.5V49H-1Z" fill="#1f5742" opacity=".28"/>
+    <g stroke="#1f5742" stroke-linecap="round" fill="none">
+      <path d="M14.6 46C14.9 40 14.6 34.5 13.9 29.5" stroke-width="2"/>
+      <path d="M13.9 29 8 27.4M13.9 29 8.9 23.6M13.9 29 12.6 22M13.9 29 16.4 22.3M13.9 29 19.2 24.6M13.9 29 19.9 28.6M13.9 29 9 31.4M13.9 29 18.6 32" stroke-width="1.9"/>
+    </g>
+  </g>
+</svg>

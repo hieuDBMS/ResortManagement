@@ -83,7 +83,8 @@ src/
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
-                       # MobileTabBar, CardStrip (cards swiped sideways on a phone)
+                       # MobileTabBar, CardStrip (cards swiped sideways on a phone),
+                       # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # one file per card of the overview
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
@@ -202,7 +203,9 @@ text label (`StatusBadge`), never colour alone.
 
 - Add shadcn/ui components with `npx shadcn@latest add <component>`.
 - Use the theme tokens (`bg-background`, `text-muted-foreground`, ...) from
-  `src/app/globals.css` instead of raw colours.
+  `src/app/globals.css` instead of raw colours. The `brand-*` colours (sun, clay, mist, hill,
+  deep) are for the logo and pictures only, never for figures or status. Titles use `font-display`
+  (Fraunces); write the resort's name as `RESORT_NAME` ("Retreat Tây Ninh").
 - Combine classes with `cn()` from `@/lib/utils`.
 - Phones first (NFR-11): check 320, 390 and 768 px. Give every `DataTable` column a
   `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a

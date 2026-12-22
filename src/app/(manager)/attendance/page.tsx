@@ -19,7 +19,7 @@ import { parsePeriod } from "@/lib/finance/period";
 import type { MonthSearchParams } from "@/lib/finance/read-period";
 import { can } from "@/lib/permissions";
 
-export const metadata: Metadata = { title: "Chấm công · ResortManagement" };
+export const metadata: Metadata = { title: "Chấm công · Retreat Tây Ninh" };
 
 type Props = { searchParams: MonthSearchParams };
 

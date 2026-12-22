@@ -1,12 +1,23 @@
-import { ArrowDownLeft, ArrowUpRight, BarChart3, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Boxes,
+  CalendarCheck,
+  ShoppingCart,
+} from "lucide-react";
 import Link from "next/link";
 
+import { Brand } from "@/components/manager/brand";
+import { BrandBackdrop } from "@/components/manager/brand-scene";
 import { Button } from "@/components/ui/button";
 
 const modules = [
   {
     title: "Khoản thu",
-    description: "Tiền phòng, nhà hàng, spa, tour và sự kiện.",
+    description:
+      "Tiền phòng, nhà hàng, hồ bơi và sự kiện, kể cả từ ảnh hóa đơn.",
     icon: ArrowDownLeft,
   },
   {
@@ -15,9 +26,19 @@ const modules = [
     icon: ArrowUpRight,
   },
   {
-    title: "Tài khoản quỹ",
-    description: "Số dư tiền mặt, ngân hàng và ví điện tử.",
-    icon: Wallet,
+    title: "Kho",
+    description: "Nhập, xuất và tồn của từng mặt hàng, theo từng ngày.",
+    icon: Boxes,
+  },
+  {
+    title: "Mua hàng",
+    description: "Đề xuất mua, giám đốc duyệt ngay trên điện thoại.",
+    icon: ShoppingCart,
+  },
+  {
+    title: "Chấm công",
+    description: "Ngày công, tăng ca và bảng lương của nhân viên.",
+    icon: CalendarCheck,
   },
   {
     title: "Báo cáo",
@@ -28,42 +49,54 @@ const modules = [
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 py-16">
-      <section className="flex flex-col gap-4">
-        <p className="text-sm font-medium text-muted-foreground">
-          ResortManagement
-        </p>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          Thu chi của resort ở một nơi.
-        </h1>
-        <p className="max-w-2xl text-lg text-muted-foreground">
-          Ghi khoản thu, khoản chi, xem quỹ và báo cáo, trên máy tính và điện
-          thoại.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/dashboard">Vào trang quản lý</Link>
+    <main className="relative isolate flex flex-1 flex-col">
+      <BrandBackdrop />
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-12 px-6 pt-10 pb-56 sm:pt-16 sm:pb-72">
+        <header className="flex items-center justify-between gap-4">
+          <Brand />
+          <Button variant="ghost" asChild>
+            <Link href="/login">Đăng nhập</Link>
           </Button>
-          <Button variant="outline" asChild>
-            <a href="https://github.com/hieuDBMS/ResortManagement">
-              Xem trên GitHub
-            </a>
-          </Button>
-        </div>
-      </section>
+        </header>
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        {modules.map(({ title, description, icon: Icon }) => (
-          <div
-            key={title}
-            className="rounded-lg border bg-card p-6 text-card-foreground"
-          >
-            <Icon className="mb-3 size-6 text-muted-foreground" aria-hidden />
-            <h2 className="font-semibold">{title}</h2>
-            <p className="text-sm text-muted-foreground">{description}</p>
+        <section className="flex animate-rise flex-col gap-5 motion-reduce:animate-none">
+          <p className="text-xs font-semibold tracking-[0.22em] text-brand-clay uppercase">
+            Bảng quản lý resort
+          </p>
+          <h1 className="max-w-3xl font-display text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+            Mọi việc của Retreat Tây&nbsp;Ninh, gọn trong một nơi.
+          </h1>
+          <p className="max-w-2xl text-lg text-pretty text-muted-foreground">
+            Thu chi, kho, mua hàng, chấm công và báo cáo, trên máy tính và điện
+            thoại.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button size="lg" asChild>
+              <Link href="/dashboard">
+                Vào trang quản lý
+                <ArrowRight aria-hidden />
+              </Link>
+            </Button>
           </div>
-        ))}
-      </section>
+        </section>
+
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {modules.map(({ title, description, icon: Icon }) => (
+            <div
+              key={title}
+              className="rounded-xl border bg-card/80 p-5 text-card-foreground shadow-sm"
+            >
+              <span className="mb-3 flex size-9 items-center justify-center rounded-lg bg-accent text-primary">
+                <Icon className="size-4.5" aria-hidden />
+              </span>
+              <h2 className="font-semibold">{title}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {description}
+              </p>
+            </div>
+          ))}
+        </section>
+      </div>
     </main>
   );
 }

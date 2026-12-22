@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/manager/page-header";
 import { CardSkeleton } from "@/components/manager/skeletons";
 import { FestiveHero } from "@/festive/components/festive-parts";
 
-export const metadata: Metadata = { title: "Tổng quan · ResortManagement" };
+export const metadata: Metadata = { title: "Tổng quan · Retreat Tây Ninh" };
 
 /** Each card loads on its own, so a slow one never holds up the others. */
 export default function DashboardPage() {

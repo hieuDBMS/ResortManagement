@@ -15,7 +15,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getToday } from "@/lib/finance/data";
 import { getSuppliers } from "@/lib/inventory/data";
 
-export const metadata: Metadata = { title: "Nhà cung cấp · ResortManagement" };
+export const metadata: Metadata = { title: "Nhà cung cấp · Retreat Tây Ninh" };
 
 export default function SuppliersPage() {
   return (

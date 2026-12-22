@@ -24,7 +24,7 @@ import { sumBy } from "@/lib/finance/report";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Khoản chi · ResortManagement" };
+export const metadata: Metadata = { title: "Khoản chi · Retreat Tây Ninh" };
 
 type Props = { searchParams: MonthSearchParams };
 

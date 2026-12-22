@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/manager/skeletons";
 import type { MonthSearchParams } from "@/lib/finance/read-period";
 
 export const metadata: Metadata = {
-  title: "Báo cáo thu chi · ResortManagement",
+  title: "Báo cáo thu chi · Retreat Tây Ninh",
 };
 
 export default function ReportsPage({
