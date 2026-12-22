@@ -1,6 +1,13 @@
 "use client";
 
-import { CheckCircle2, Plus, ShoppingBag } from "lucide-react";
+import {
+  CheckCircle2,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  X,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -30,6 +37,7 @@ import {
   cartKey,
   orderLines,
   parseCart,
+  removeOne,
   serializeCart,
   type Cart,
   type CartLine,
@@ -50,6 +58,7 @@ import {
   rateOf,
 } from "@/lib/menu/money";
 import type { GuestPlace, MenuItem, PublicMenu } from "@/lib/menu/types";
+import { matches, searchText, searchWords } from "@/lib/menu/search";
 import { newRequestId } from "@/lib/request-id";
 import { createClient } from "@/lib/supabase/client";
 import { isUnanswered } from "@/lib/supabase/unanswered";
@@ -121,6 +130,8 @@ export function GuestMenu({
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [sent, setSent] = useState<number | null>(null);
+  /** What the guest is looking for; null when not searching. */
+  const [query, setQuery] = useState<string | null>(null);
   const { orders, add: addOrder } = useGuestOrders(token);
 
   const strings = MENU_STRINGS[language];
@@ -235,6 +246,37 @@ export function GuestMenu({
       }))
       .filter((section) => section.items.length > 0);
   }, [menu]);
+  // Each dish's words, once per language, not on every key the guest types.
+  const index = useMemo(
+    () =>
+      new Map(
+        menu.items.map((item) => [
+          item.id,
+          searchText(
+            [
+              textIn(item.name, language),
+              item.name.vi,
+              // English helps a tourist; a Vietnamese reader would only get noise ("ga" → garlic).
+              language === "vi" ? "" : item.name.en,
+              textIn(item.description, language),
+            ].join(" "),
+          ),
+        ]),
+      ),
+    [menu.items, language],
+  );
+  const shown = useMemo(() => {
+    const words = searchWords(query ?? "");
+    if (words.length === 0) return sections;
+    return sections
+      .map(({ category, items: dishes }) => ({
+        category,
+        items: dishes.filter((item) =>
+          matches(index.get(item.id) ?? "", words),
+        ),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [sections, query, index]);
   const quote = currency
     ? rates?.rates.find((r) => r.code === currency)
     : undefined;
@@ -305,10 +347,21 @@ export function GuestMenu({
                 id: category.id,
                 name: textIn(category.name, language),
               }))}
+              query={query}
+              onQuery={setQuery}
             />
           )}
 
-          {sections.map(({ category, items: dishes }, index) => (
+          {query?.trim() && shown.length === 0 ? (
+            <p
+              role="status"
+              className="mt-10 text-center text-muted-foreground"
+            >
+              {fill(strings.noResults, { q: query.trim() })}
+            </p>
+          ) : null}
+
+          {shown.map(({ category, items: dishes }, index) => (
             <section
               key={category.id}
               id={`c-${category.id}`}
@@ -344,6 +397,7 @@ export function GuestMenu({
                           note: "",
                         })
                       }
+                      onRemove={() => setCart(removeOne(cart, item.id))}
                     />
                   </li>
                 ))}
@@ -362,7 +416,7 @@ export function GuestMenu({
                   {
                     code: quote.code,
                     rate: formatRate(quote.transfer, language),
-                    time: formatRateTime(rates.quotedAt, language),
+                    time: formatRateTime(rates.quotedAt),
                   },
                 )}
               </p>
@@ -407,8 +461,8 @@ export function GuestMenu({
 
 /**
  * One dish as a row of the list: its whole name (a "regular" and a "large" differ only
- * at the end), a line of what it is, the price, and its picture on the right when it
- * has one. A phone shows six or more dishes at once instead of two empty pictures.
+ * at the end), a line of what it is, the price, and its picture when it has one. The
+ * row opens the dish; + adds one plate, and once there is one it becomes − n + (FR-Q03).
  */
 function DishRow({
   item,
@@ -417,6 +471,7 @@ function DishRow({
   priority,
   onOpen,
   onAdd,
+  onRemove,
 }: {
   item: MenuItem;
   count: number;
@@ -424,81 +479,137 @@ function DishRow({
   priority: boolean;
   onOpen: () => void;
   onAdd: () => void;
+  onRemove: () => void;
 }) {
   const { strings, language } = useGuest();
   const name = textIn(item.name, language);
   const description = textIn(item.description, language);
   const orderable = canOrder && item.is_available;
   return (
-    <article className="relative">
+    <article
+      data-dish={item.id}
+      className={cn(
+        "flex gap-3 py-3.5",
+        // A dish in the order is marked by a bar at its edge, never by colour alone.
+        count > 0 &&
+          "relative before:absolute before:inset-y-3 before:-left-4 before:w-1 before:rounded-r-full before:bg-primary",
+      )}
+    >
       <button
         type="button"
         onClick={onOpen}
-        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-xl px-2 py-3.5 text-left outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
+        className="-mx-2 -my-1.5 flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg px-2 py-1.5 text-left outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            className={cn(
-              "leading-snug font-medium text-pretty",
-              !item.is_available && "text-muted-foreground",
-            )}
-          >
-            {count > 0 ? (
-              <span className="mr-1 font-semibold text-primary tabular-nums">
-                {count}×
-              </span>
-            ) : null}
-            {name}
-          </span>
-          {description ? (
-            <span className="line-clamp-2 text-sm text-pretty text-muted-foreground">
-              {description}
-            </span>
-          ) : null}
-          <TagList
-            tags={item.tags.filter((tag) => tag !== "nuts")}
-            className="mt-0.5"
-          />
-          <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <Price vnd={item.price} inline />
-            {!item.is_available ? (
-              <span className="text-sm font-semibold text-muted-foreground">
-                · {strings.soldOut}
-              </span>
-            ) : null}
-          </span>
-        </span>
-        {item.image_path ? (
-          <DishImage
-            item={item}
-            priority={priority}
-            sizes="112px"
-            className="aspect-square size-24 shrink-0 rounded-xl sm:size-28"
-          />
-        ) : (
-          // Room for the + button, so a long name never runs under it.
-          <span aria-hidden className="w-11 shrink-0" />
-        )}
-      </button>
-      {orderable ? (
-        <button
-          type="button"
-          onClick={onAdd}
-          aria-label={`${strings.add}: ${name}`}
+        <span
           className={cn(
-            "absolute flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-90",
-            // On the picture's lower corner, or at the foot of the row.
-            item.image_path
-              ? "top-19 -right-1.5 ring-4 ring-card sm:top-23"
-              : "right-0 bottom-3.5",
+            "leading-snug font-medium text-pretty",
+            !item.is_available && "text-muted-foreground line-through",
           )}
         >
-          <Plus className="size-5" strokeWidth={2.5} aria-hidden />
-        </button>
-      ) : null}
+          {name}
+        </span>
+        {description ? (
+          <span className="line-clamp-2 text-sm text-pretty text-muted-foreground">
+            {description}
+          </span>
+        ) : null}
+        <TagList
+          tags={item.tags.filter((tag) => tag !== "nuts")}
+          className="mt-0.5"
+        />
+        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
+          <Price vnd={item.price} inline />
+          {!item.is_available ? (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+              {strings.soldOut}
+            </span>
+          ) : null}
+        </span>
+      </button>
+
+      <div
+        className={cn(
+          "flex shrink-0 flex-col items-end",
+          item.image_path ? "gap-0" : "justify-end",
+        )}
+      >
+        {item.image_path ? (
+          // The picture opens the dish too; the row's button already says so.
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={onOpen}
+            className="overflow-hidden rounded-xl [-webkit-tap-highlight-color:transparent]"
+          >
+            <DishImage
+              item={item}
+              priority={priority}
+              sizes="112px"
+              className="aspect-square size-24 sm:size-28"
+            />
+          </button>
+        ) : null}
+        {orderable ? (
+          count > 0 ? (
+            <span
+              role="group"
+              aria-label={`${strings.quantity}: ${name}`}
+              className={cn(
+                "mt-auto inline-flex items-center rounded-full bg-primary text-primary-foreground shadow-sm",
+                item.image_path && OVER_PHOTO,
+              )}
+            >
+              <button
+                type="button"
+                onClick={onRemove}
+                aria-label={`${strings.less}: ${name}`}
+                className={cn(STEP, "rounded-l-full")}
+              >
+                <Minus className="size-4" strokeWidth={2.5} aria-hidden />
+              </button>
+              <span
+                aria-live="polite"
+                className="min-w-6 text-center text-sm font-semibold tabular-nums"
+              >
+                {count}
+              </span>
+              <button
+                type="button"
+                onClick={onAdd}
+                aria-label={`${strings.add}: ${name}`}
+                className={cn(STEP, "rounded-r-full")}
+              >
+                <Plus className="size-4" strokeWidth={2.5} aria-hidden />
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={onAdd}
+              aria-label={`${strings.add}: ${name}`}
+              className={cn(
+                "mt-auto flex size-10 items-center justify-center rounded-full text-primary ring-1 ring-primary/25 transition-[transform,background-color] outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:scale-90 pointer-coarse:size-11",
+                item.image_path
+                  ? cn(OVER_PHOTO, "bg-card shadow-md")
+                  : "bg-primary/10 active:bg-primary/20 pointer-fine:hover:bg-primary/15",
+              )}
+            >
+              <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+            </button>
+          )
+        ) : null}
+      </div>
     </article>
   );
 }
+
+/** A control on a dish's photo sits over its lower edge, as delivery apps do. */
+const OVER_PHOTO = "relative -mt-8 mr-1.5";
+
+/** A button of the − n + in a row: 44 px under a finger. */
+const STEP =
+  "flex size-10 items-center justify-center outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-black/15 pointer-coarse:size-11";
 
 /** The bar at the foot: how many dishes and the total, opens the order. */
 function CartBar({
@@ -554,34 +665,67 @@ function CartBar({
   );
 }
 
-/** Category names in a row that sticks under the top while scrolling. */
+/**
+ * The row that sticks under the top while scrolling: a search button, then the
+ * category names. Searching, the row is a search box (81 dishes is a long list).
+ */
 function CategoryNav({
   sections,
+  query,
+  onQuery,
 }: {
   sections: { id: string; name: string }[];
+  query: string | null;
+  /** null closes the search. */
+  onQuery: (query: string | null) => void;
 }) {
+  const { strings } = useGuest();
   const [active, setActive] = useState(sections[0]?.id);
   const list = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const chosenUntil = useRef(0);
   const ids = sections.map((s) => s.id).join(",");
+  const searching = query !== null;
 
+  // The category whose heading has passed under the row is the one being read. Worked
+  // out from the scroll position once a frame: an observer only reports the sections
+  // that changed, and missed a category reached with a jump.
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const top = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort(
-            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top,
-          )[0];
-        if (top) setActive(top.target.id.slice(2));
-      },
-      { rootMargin: "-64px 0px -60% 0px" },
-    );
-    for (const id of ids.split(",")) {
-      const section = document.getElementById(`c-${id}`);
-      if (section) observer.observe(section);
-    }
-    return () => observer.disconnect();
-  }, [ids]);
+    if (searching) return;
+    const headings = ids
+      .split(",")
+      .map((id) => document.getElementById(`c-${id}`))
+      .filter((el): el is HTMLElement => el !== null);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      // A name just tapped stays marked while the page scrolls to it.
+      if (Date.now() < chosenUntil.current) return;
+      const line =
+        (top.current?.nextElementSibling?.getBoundingClientRect().bottom ?? 0) +
+        8;
+      let current = headings[0];
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top <= line) current = heading;
+        else break;
+      }
+      // At the foot of the page the last categories never reach the top.
+      const end = document.documentElement;
+      if (window.scrollY + window.innerHeight >= end.scrollHeight - 2) {
+        current = headings[headings.length - 1];
+      }
+      if (current) setActive(current.id.slice(2));
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [ids, searching]);
 
   // Keeps the chosen name in view in the row.
   useEffect(() => {
@@ -592,30 +736,89 @@ function CategoryNav({
     });
   }, [active]);
 
+  function startSearch() {
+    onQuery("");
+    // The results start under the row: bring the row to the top of the screen.
+    const y = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+    if (window.scrollY > y) window.scrollTo({ top: y });
+  }
+
   return (
-    <nav className="sticky top-0 z-20 -mx-4 mt-4 border-b bg-background">
-      {/* The edges fade, so a guest sees there are more categories to swipe to. */}
-      <div
-        ref={list}
-        className="flex scroll-px-4 [scrollbar-width:none] gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-2rem),transparent)] px-4 py-2"
-      >
-        {sections.map(({ id, name }) => (
-          <a
-            key={id}
-            data-id={id}
-            href={`#c-${id}`}
-            aria-current={active === id ? "true" : undefined}
-            className={cn(
-              "flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors",
-              active === id
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent",
-            )}
-          >
-            {name}
-          </a>
-        ))}
-      </div>
-    </nav>
+    <>
+      <div ref={top} aria-hidden className="mt-4" />
+      <nav className="sticky top-0 z-20 -mx-4 border-b bg-background">
+        {searching ? (
+          <div className="flex items-center gap-2 px-4 py-2">
+            <label className="relative flex min-w-0 flex-1 items-center">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+              />
+              <input
+                type="search"
+                autoFocus
+                enterKeyHint="search"
+                aria-label={strings.search}
+                placeholder={strings.search}
+                value={query}
+                onChange={(event) => onQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") onQuery(null);
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+                // 16 px text: an iPhone zooms into anything smaller.
+                className="h-10 w-full min-w-0 rounded-full border bg-card pr-3 pl-9 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => onQuery(null)}
+              aria-label={strings.close}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-accent pointer-coarse:size-11"
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={startSearch}
+              aria-label={strings.search}
+              className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent pointer-coarse:size-11"
+            >
+              <Search className="size-5" aria-hidden />
+            </button>
+            {/* The edges fade, so a guest sees there are more categories to swipe to. */}
+            <div
+              ref={list}
+              className="flex min-w-0 flex-1 scroll-px-3 [scrollbar-width:none] gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-2rem),transparent)] px-2 py-2"
+            >
+              {sections.map(({ id, name }) => (
+                <a
+                  key={id}
+                  data-id={id}
+                  href={`#c-${id}`}
+                  aria-current={active === id ? "true" : undefined}
+                  onClick={() => {
+                    setActive(id);
+                    chosenUntil.current = Date.now() + 1000;
+                  }}
+                  className={cn(
+                    "flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11",
+                    active === id
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  {name}
+                </a>
+              ))}
+              <span aria-hidden className="w-4 shrink-0" />
+            </div>
+          </div>
+        )}
+      </nav>
+    </>
   );
 }

@@ -70,6 +70,29 @@ export function setQuantity(cart: Cart, key: string, quantity: number): Cart {
   );
 }
 
+/**
+ * One less of a dish, from the list's − button: the line added last loses one, so a
+ * plate with its own requests (asked in the dish's sheet) stays when a plain one is there.
+ */
+export function removeOne(cart: Cart, itemId: string): Cart {
+  // A plain loop backwards: findLast is missing on older iPhones.
+  const lines = cart.lines.filter((line) => line.itemId === itemId);
+  let last = lines[lines.length - 1];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i].options.length === 0 && !lines[i].note) {
+      last = lines[i];
+      break;
+    }
+  }
+  if (!last) return cart;
+  return withLines(
+    cart,
+    cart.lines.map((line) =>
+      line === last ? { ...line, quantity: line.quantity - 1 } : line,
+    ),
+  );
+}
+
 /** How many of a dish are in the cart, whatever was asked of it. */
 export const countOf = (cart: Cart, itemId: string) =>
   cart.lines

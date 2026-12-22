@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -60,7 +61,17 @@ export function DishSheet({
         side="bottom"
         className="mx-auto max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        showCloseButton={!item.image_path}
       >
+        {item.image_path ? (
+          // On a photo the plain X can vanish: a round white button shows on any picture.
+          <SheetClose
+            aria-label={strings.close}
+            className="absolute top-3 right-3 z-20 flex size-10 items-center justify-center rounded-full bg-background/95 text-foreground shadow-md outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+          >
+            <X className="size-5" aria-hidden />
+          </SheetClose>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* No picture yet: no empty frame, the name comes first. */}
           {item.image_path ? (

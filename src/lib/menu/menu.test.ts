@@ -10,6 +10,7 @@ import {
   lineKey,
   orderLines,
   parseCart,
+  removeOne,
   serializeCart,
   setQuantity,
 } from "@/lib/menu/cart";
@@ -29,7 +30,12 @@ import {
   pickLanguage,
   textIn,
 } from "@/lib/menu/languages";
-import { approximate, formatDong } from "@/lib/menu/money";
+import {
+  approximate,
+  formatDong,
+  formatRate,
+  formatRateTime,
+} from "@/lib/menu/money";
 import { ticketLines } from "@/lib/menu/ticket";
 import type { OrderLine } from "@/lib/menu/types";
 
@@ -55,6 +61,28 @@ describe("the guest's cart (FR-Q03)", () => {
     expect(cart.lines[0].quantity).toBe(3);
     expect(cartCount(cart)).toBe(4);
     expect(cartTotal(cart, () => 65_000)).toBe(260_000);
+  });
+
+  it("takes one plate off with the list's − button, a plain one first", () => {
+    let cart = addLine(EMPTY_CART, {
+      itemId: PHO,
+      quantity: 1,
+      options: ["no_onion"],
+      note: "",
+    });
+    cart = addLine(cart, { itemId: PHO, quantity: 2, options: [], note: "" });
+    cart = { ...cart, requestId: "pinned" };
+
+    cart = removeOne(cart, PHO);
+    expect(cart.lines.map((l) => l.quantity)).toEqual([1, 1]);
+    // A changed order is a new order.
+    expect(cart.requestId).toBeNull();
+    cart = removeOne(cart, PHO);
+    expect(cart.lines).toHaveLength(1);
+    expect(cart.lines[0].options).toEqual(["no_onion"]);
+    cart = removeOne(cart, PHO);
+    expect(cart.lines).toHaveLength(0);
+    expect(removeOne(cart, PHO)).toBe(cart);
   });
 
   it("keeps quantities between 1 and the most a line takes", () => {
@@ -174,10 +202,24 @@ describe("languages (FR-Q04)", () => {
 
 describe("prices (FR-Q06)", () => {
   it("shows dong and about as much in the guest's money", () => {
-    expect(formatDong(65_000, "vi")).toMatch(/65\.000\s?₫/);
+    expect(formatDong(65_000, "vi")).toBe("65.000\u00a0₫");
+    expect(formatDong(1_250_000, "en")).toBe("1,250,000\u00a0₫");
+    expect(formatDong(150_000, "fr")).toBe("150\u00a0000\u00a0₫");
     expect(approximate(65_000, 25_800, "USD", "en")).toBe("≈ $2.52");
+    expect(approximate(65_000, 25_800, "USD", "de")).toBe("≈ $2,52");
     expect(approximate(65_000, 18.5, "KRW", "ko")).toBe("≈ ₩3,514");
+    expect(approximate(65_000, 3_000, "SEK", "en")).toBe("≈ 21.67\u00a0SEK");
     expect(approximate(65_000, null, "USD", "en")).toBeNull();
+    expect(formatRate(25_840.5, "en")).toBe("25,840.5");
+    expect(formatRate(26_000, "vi")).toBe("26.000");
+    expect(formatRateTime("2026-12-22T03:04:00Z")).toBe("10:04 · 22/12");
+  });
+
+  it("writes every price the same on the server and on any phone", () => {
+    // Our own rules, not the device's Intl data: no hydration error in any language.
+    for (const { code } of LANGUAGES) {
+      expect(formatDong(150_000, code)).toMatch(/^150[.,\u00a0]000\u00a0₫$/);
+    }
   });
 });
 

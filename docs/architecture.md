@@ -207,10 +207,12 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   pictures. The art is loaded only while the theme is on and fills the places in
   `festive-parts.tsx`. Music is public domain MP3 files in
   `public/festive`, played only after a tap.
-- **QR menu** (FR-Q01–Q14, ADR 0021): the guest page `/m/<code>` is outside the console and the
+- **QR menu** (FR-Q01–Q15, ADR 0021): the guest page `/m/<code>` is outside the console and the
   proxy. The menu and the place are one shared cached copy (`"use cache"`, `MENU_TAG`) read with
   the publishable key; the phone sends its order straight to `place_menu_order()`, which checks
-  the code, prices and limits. The kitchen screen (`/orders`) follows `menu_orders` through
+  the code, prices and limits. The guest's list (`guest-menu.tsx`) groups and searches dishes in
+  the browser (`search.ts`); prices are written by `money.ts` with fixed rules, so the server and
+  every phone render the same text and React never redraws the page. The kitchen screen (`/orders`) follows `menu_orders` through
   Supabase Realtime, with a poll every 30 s as a fallback, and prints on a Bluetooth printer from
   the browser (Web Bluetooth, ESC/POS, `src/lib/menu/printer.ts`). Dish photos are in the
   public Storage bucket `menu-images` in three sizes.

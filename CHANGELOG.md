@@ -9,6 +9,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A search box on the guest menu (FR-Q15): a guest finds a dish typed without accents,
+  in their language, in Vietnamese or in English; "ga" finds "Gà".
 - A QR menu for guests (FR-Q01–Q14): every table and room has a code; guests scan it, read the
   menu with pictures in 20 languages, see prices in VND and about in their own currency at the
   current rate, and send orders from their own phones, with a name if they like. They see what
@@ -285,6 +287,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The guest menu no longer throws its page away and draws it again in some languages
+  (Khmer, and others on iPhones): prices and the rate's time were written by each device's
+  own number rules, which differ between the server and phones; they are now written the
+  same everywhere (FR-Q06, FR-Q15).
+- Choosing dishes on a phone (FR-Q15): + turns into − n + in the list, so a plate is taken
+  off without opening the order; a dish's picture sits beside it with + on its corner; the
+  header is shorter, so the dishes start higher; tapping a category marks it at once; the
+  close button shows on any dish photo; language names in the language list are no longer
+  cut.
 - The guest menu on a phone (FR-Q02, NFR-11): dishes are a list with their whole name, so
   "(regular)" and "(large)" no longer look the same, and a phone shows six or more dishes
   instead of two empty picture frames; a picture shows small beside the dish when it has one.

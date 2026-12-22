@@ -48,7 +48,7 @@ export function GuestHeader({
       <FestiveBackdrop />
       <div
         data-festive-surface="scene"
-        className="mx-auto flex min-h-74 w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 sm:min-h-85 sm:pb-36"
+        className="mx-auto flex min-h-62 w-full max-w-5xl flex-col gap-5 px-4 pt-4 pb-16 sm:min-h-85 sm:gap-6 sm:pb-36"
       >
         {/* One row even at 320 px: a phone shows the language's code, a wider screen its name. */}
         <div className="flex items-center justify-between gap-2">

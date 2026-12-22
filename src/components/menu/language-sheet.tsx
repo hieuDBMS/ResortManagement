@@ -67,12 +67,14 @@ export function LanguageSheet({
                   )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{name}</span>
+                    <span className="block leading-tight font-medium text-pretty">
+                      {name}
+                    </span>
                     {english !== name ? (
                       <span
                         lang="en"
                         className={cn(
-                          "block truncate text-xs",
+                          "mt-0.5 block text-xs",
                           current
                             ? "text-primary-foreground/80"
                             : "text-muted-foreground",

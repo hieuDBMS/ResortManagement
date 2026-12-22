@@ -49,6 +49,8 @@ const en = {
   closed:
     "The kitchen is not taking orders right now. Please ask our staff for help.",
   emptyMenu: "Our menu is being prepared. Please ask our staff.",
+  search: "Search dishes",
+  noResults: "Nothing matches “{q}”.",
   unknownPlace: "This QR code is no longer in use. Please ask our staff.",
   error_place_unknown:
     "This QR code is no longer in use. Please ask our staff.",
@@ -123,6 +125,8 @@ const vi: MenuStrings = {
   allergy: "Bạn dị ứng món gì? Ghi vào ghi chú hoặc báo nhân viên.",
   closed: "Bếp đang tạm ngưng nhận đơn. Vui lòng hỏi nhân viên.",
   emptyMenu: "Thực đơn đang được cập nhật. Vui lòng hỏi nhân viên.",
+  search: "Tìm món",
+  noResults: "Không có món nào khớp với “{q}”.",
   unknownPlace: "Mã QR này không còn dùng. Vui lòng hỏi nhân viên.",
   error_place_unknown: "Mã QR này không còn dùng. Vui lòng hỏi nhân viên.",
   error_ordering_closed: "Bếp vừa tạm ngưng nhận đơn.",
@@ -192,6 +196,8 @@ const ko: MenuStrings = {
   allergy: "알레르기가 있으신가요? 메모에 적거나 직원에게 알려 주세요.",
   closed: "지금은 주문을 받지 않습니다. 직원에게 문의해 주세요.",
   emptyMenu: "메뉴를 준비 중입니다. 직원에게 문의해 주세요.",
+  search: "메뉴 검색",
+  noResults: "“{q}”에 맞는 메뉴가 없습니다.",
   unknownPlace: "더 이상 사용하지 않는 QR 코드입니다. 직원에게 문의해 주세요.",
   error_place_unknown:
     "더 이상 사용하지 않는 QR 코드입니다. 직원에게 문의해 주세요.",
@@ -264,6 +270,8 @@ const ja: MenuStrings = {
   allergy: "アレルギーはありますか？メモに書くかスタッフにお伝えください。",
   closed: "ただいま注文を受け付けていません。スタッフにお尋ねください。",
   emptyMenu: "メニューを準備中です。スタッフにお尋ねください。",
+  search: "料理を検索",
+  noResults: "「{q}」に一致する料理はありません。",
   unknownPlace: "このQRコードは使用されていません。スタッフにお尋ねください。",
   error_place_unknown:
     "このQRコードは使用されていません。スタッフにお尋ねください。",
@@ -336,6 +344,8 @@ const zh: MenuStrings = {
   allergy: "有过敏吗？请写在备注里或告诉服务员。",
   closed: "厨房暂不接单，请咨询服务员。",
   emptyMenu: "菜单正在准备中，请咨询服务员。",
+  search: "搜索菜品",
+  noResults: "没有与“{q}”匹配的菜品。",
   unknownPlace: "此二维码已停用，请咨询服务员。",
   error_place_unknown: "此二维码已停用，请咨询服务员。",
   error_ordering_closed: "厨房刚刚停止接单。",
@@ -403,6 +413,8 @@ const km: MenuStrings = {
   allergy: "មានអាឡែហ្ស៊ីទេ? សរសេរក្នុងកំណត់ចំណាំ ឬប្រាប់បុគ្គលិក។",
   closed: "ផ្ទះបាយមិនទទួលការកុម្ម៉ង់ពេលនេះទេ។ សូមសួរបុគ្គលិក។",
   emptyMenu: "មុខម្ហូបកំពុងរៀបចំ។ សូមសួរបុគ្គលិក។",
+  search: "ស្វែងរកម្ហូប",
+  noResults: "គ្មានម្ហូបត្រូវនឹង “{q}” ទេ។",
   unknownPlace: "កូដ QR នេះលែងប្រើហើយ។ សូមសួរបុគ្គលិក។",
   error_place_unknown: "កូដ QR នេះលែងប្រើហើយ។ សូមសួរបុគ្គលិក។",
   error_ordering_closed: "ផ្ទះបាយទើបតែឈប់ទទួលការកុម្ម៉ង់។",
@@ -471,6 +483,8 @@ const th: MenuStrings = {
   allergy: "แพ้อาหารอะไรไหม? เขียนในหมายเหตุหรือแจ้งพนักงาน",
   closed: "ขณะนี้ครัวไม่รับรายการสั่ง กรุณาสอบถามพนักงาน",
   emptyMenu: "กำลังเตรียมเมนู กรุณาสอบถามพนักงาน",
+  search: "ค้นหาเมนู",
+  noResults: "ไม่พบเมนูที่ตรงกับ “{q}”",
   unknownPlace: "QR โค้ดนี้ไม่ได้ใช้งานแล้ว กรุณาสอบถามพนักงาน",
   error_place_unknown: "QR โค้ดนี้ไม่ได้ใช้งานแล้ว กรุณาสอบถามพนักงาน",
   error_ordering_closed: "ครัวเพิ่งหยุดรับรายการสั่ง",
@@ -540,6 +554,8 @@ const fr: MenuStrings = {
   closed:
     "La cuisine ne prend pas de commandes pour le moment. Adressez-vous au personnel.",
   emptyMenu: "Notre carte est en préparation. Adressez-vous au personnel.",
+  search: "Rechercher un plat",
+  noResults: "Aucun plat ne correspond à « {q} ».",
   unknownPlace:
     "Ce code QR n'est plus utilisé. Adressez-vous au personnel, s'il vous plaît.",
   error_place_unknown:
@@ -617,6 +633,8 @@ const de: MenuStrings = {
   closed:
     "Die Küche nimmt gerade keine Bestellungen an. Bitte fragen Sie unser Personal.",
   emptyMenu: "Unsere Karte wird vorbereitet. Bitte fragen Sie unser Personal.",
+  search: "Gericht suchen",
+  noResults: "Kein Gericht passt zu „{q}“.",
   unknownPlace:
     "Dieser QR-Code wird nicht mehr verwendet. Bitte fragen Sie unser Personal.",
   error_place_unknown:
@@ -695,6 +713,8 @@ const es: MenuStrings = {
   closed:
     "La cocina no acepta pedidos en este momento. Pregunta a nuestro personal.",
   emptyMenu: "Estamos preparando la carta. Pregunta a nuestro personal.",
+  search: "Buscar platos",
+  noResults: "Ningún plato coincide con «{q}».",
   unknownPlace: "Este código QR ya no se usa. Pregunta a nuestro personal.",
   error_place_unknown:
     "Este código QR ya no se usa. Pregunta a nuestro personal.",
@@ -768,6 +788,8 @@ const it: MenuStrings = {
   closed:
     "La cucina non accetta ordini in questo momento. Chiedi al nostro personale.",
   emptyMenu: "Il menu è in preparazione. Chiedi al nostro personale.",
+  search: "Cerca un piatto",
+  noResults: "Nessun piatto corrisponde a «{q}».",
   unknownPlace:
     "Questo codice QR non è più in uso. Chiedi al nostro personale.",
   error_place_unknown:
@@ -842,6 +864,8 @@ const ru: MenuStrings = {
   allergy: "Есть аллергия? Напишите в заметке или скажите персоналу.",
   closed: "Кухня сейчас не принимает заказы. Обратитесь к персоналу.",
   emptyMenu: "Меню готовится. Обратитесь к персоналу.",
+  search: "Поиск блюд",
+  noResults: "Нет блюд по запросу «{q}».",
   unknownPlace: "Этот QR-код больше не используется. Обратитесь к персоналу.",
   error_place_unknown:
     "Этот QR-код больше не используется. Обратитесь к персоналу.",
@@ -916,6 +940,8 @@ const id: MenuStrings = {
   closed:
     "Dapur sedang tidak menerima pesanan. Silakan minta bantuan staf kami.",
   emptyMenu: "Menu kami sedang disiapkan. Silakan tanya staf kami.",
+  search: "Cari hidangan",
+  noResults: "Tidak ada hidangan yang cocok dengan “{q}”.",
   unknownPlace: "Kode QR ini sudah tidak dipakai. Silakan tanya staf kami.",
   error_place_unknown:
     "Kode QR ini sudah tidak dipakai. Silakan tanya staf kami.",
@@ -990,6 +1016,8 @@ const ms: MenuStrings = {
   closed:
     "Dapur tidak menerima pesanan sekarang. Sila minta bantuan kakitangan kami.",
   emptyMenu: "Menu kami sedang disediakan. Sila tanya kakitangan kami.",
+  search: "Cari hidangan",
+  noResults: "Tiada hidangan yang sepadan dengan “{q}”.",
   unknownPlace: "Kod QR ini tidak digunakan lagi. Sila tanya kakitangan kami.",
   error_place_unknown:
     "Kod QR ini tidak digunakan lagi. Sila tanya kakitangan kami.",
@@ -1062,6 +1090,8 @@ const lo: MenuStrings = {
   allergy: "ແພ້ອາຫານບໍ? ຂຽນໃນໝາຍເຫດ ຫຼື ບອກພະນັກງານ.",
   closed: "ຫ້ອງຄົວບໍ່ຮັບລາຍການສັ່ງໃນຕອນນີ້. ກະລຸນາຖາມພະນັກງານ.",
   emptyMenu: "ກຳລັງກະກຽມເມນູ. ກະລຸນາຖາມພະນັກງານ.",
+  search: "ຊອກຫາອາຫານ",
+  noResults: "ບໍ່ມີອາຫານທີ່ກົງກັບ “{q}”.",
   unknownPlace: "ລະຫັດ QR ນີ້ບໍ່ໄດ້ໃຊ້ແລ້ວ. ກະລຸນາຖາມພະນັກງານ.",
   error_place_unknown: "ລະຫັດ QR ນີ້ບໍ່ໄດ້ໃຊ້ແລ້ວ. ກະລຸນາຖາມພະນັກງານ.",
   error_ordering_closed: "ຫ້ອງຄົວຫາກໍ່ຢຸດຮັບລາຍການສັ່ງ.",
@@ -1129,6 +1159,8 @@ const hi: MenuStrings = {
   allergy: "किसी चीज़ से एलर्जी है? नोट में लिखें या स्टाफ़ को बताएँ।",
   closed: "रसोई अभी ऑर्डर नहीं ले रही है। कृपया हमारे स्टाफ़ से पूछें।",
   emptyMenu: "हमारा मेनू तैयार हो रहा है। कृपया हमारे स्टाफ़ से पूछें।",
+  search: "व्यंजन खोजें",
+  noResults: "“{q}” से मेल खाता कोई व्यंजन नहीं।",
   unknownPlace: "यह QR कोड अब उपयोग में नहीं है। कृपया हमारे स्टाफ़ से पूछें।",
   error_place_unknown: "यह QR कोड अब उपयोग में नहीं है। कृपया हमारे स्टाफ़ से पूछें।",
   error_ordering_closed: "रसोई ने अभी-अभी ऑर्डर लेना बंद किया है।",
@@ -1199,6 +1231,8 @@ const pt: MenuStrings = {
   closed:
     "A cozinha não está aceitando pedidos agora. Fale com a nossa equipe.",
   emptyMenu: "Nosso cardápio está sendo preparado. Fale com a nossa equipe.",
+  search: "Buscar pratos",
+  noResults: "Nenhum prato corresponde a “{q}”.",
   unknownPlace: "Este código QR não está mais em uso. Fale com a nossa equipe.",
   error_place_unknown:
     "Este código QR não está mais em uso. Fale com a nossa equipe.",
@@ -1273,6 +1307,8 @@ const nl: MenuStrings = {
   closed:
     "De keuken neemt nu geen bestellingen aan. Vraag ons personeel om hulp.",
   emptyMenu: "Ons menu wordt voorbereid. Vraag het ons personeel.",
+  search: "Gerecht zoeken",
+  noResults: "Geen gerecht gevonden voor ‘{q}’.",
   unknownPlace:
     "Deze QR-code wordt niet meer gebruikt. Vraag het ons personeel.",
   error_place_unknown:
@@ -1348,6 +1384,8 @@ const tl: MenuStrings = {
   closed:
     "Hindi tumatanggap ng order ang kusina ngayon. Magtanong sa aming staff.",
   emptyMenu: "Inihahanda pa ang aming menu. Magtanong sa aming staff.",
+  search: "Maghanap ng pagkain",
+  noResults: "Walang pagkaing tumutugma sa “{q}”.",
   unknownPlace:
     "Hindi na ginagamit ang QR code na ito. Magtanong sa aming staff.",
   error_place_unknown:
@@ -1422,6 +1460,8 @@ const tr: MenuStrings = {
   allergy: "Alerjiniz mi var? Nota yazın veya personelimize söyleyin.",
   closed: "Mutfak şu anda sipariş almıyor. Lütfen personelimize sorun.",
   emptyMenu: "Menümüz hazırlanıyor. Lütfen personelimize sorun.",
+  search: "Yemek ara",
+  noResults: "“{q}” ile eşleşen yemek yok.",
   unknownPlace: "Bu QR kod artık kullanılmıyor. Lütfen personelimize sorun.",
   error_place_unknown:
     "Bu QR kod artık kullanılmıyor. Lütfen personelimize sorun.",

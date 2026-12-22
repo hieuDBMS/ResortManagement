@@ -8,16 +8,40 @@ import {
  * Prices for the guest (FR-Q06): always in dong, which is what is paid, and about as
  * much in the guest's money at Vietcombank's transfer rate, kept current while the
  * menu is open.
+ *
+ * Written by our own rules, never by `Intl`: the server (Node) and each phone (Chrome,
+ * Safari) carry different versions of the world's number formats, so "150,000₫" on the
+ * server became "₫150,000" in Chrome for Khmer, and React threw the page away and
+ * drew it again. Every guest's text is now the same on the server and the phone.
  */
 
-/** The dong price in the guest's language: "65.000 ₫", "₫65,000". */
-export function formatDong(vnd: number, language: string): string {
-  return new Intl.NumberFormat(language, {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(vnd);
+/** Languages that write 65.000,50, and those that write 65 000,50; the rest 65,000.50. */
+const DOT_GROUPS = new Set(["vi", "de", "es", "it", "id", "pt", "nl", "tr"]);
+const SPACE_GROUPS = new Set(["fr", "ru"]);
+
+function separators(language: string) {
+  if (DOT_GROUPS.has(language)) return { group: ".", decimal: "," };
+  if (SPACE_GROUPS.has(language)) return { group: "\u00a0", decimal: "," };
+  return { group: ",", decimal: "." };
 }
+
+/** "65,000.5" with the language's marks; rounded to `decimals`, trailing zeros kept. */
+export function formatNumber(
+  value: number,
+  language: string,
+  decimals = 0,
+  keepZeros = true,
+): string {
+  const { group, decimal } = separators(language);
+  const [whole, fraction = ""] = Math.abs(value).toFixed(decimals).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const shown = keepZeros ? fraction : fraction.replace(/0+$/, "");
+  return `${value < 0 ? "-" : ""}${grouped}${shown ? decimal + shown : ""}`;
+}
+
+/** The dong price, as it is written in Vietnam whatever the language: "65.000 ₫", "65,000 ₫". */
+export const formatDong = (vnd: number, language: string) =>
+  `${formatNumber(Math.round(vnd), language)}\u00a0₫`;
 
 /** VND for one unit of the currency, or null when the rates do not have it. */
 export function rateOf(
@@ -27,8 +51,26 @@ export function rateOf(
   return rates?.rates.find((rate) => rate.code === code)?.transfer ?? null;
 }
 
+/** The sign a guest knows; a dollar says whose when it is not the US one. */
+const SYMBOL: Partial<Record<CurrencyCode, string>> = {
+  USD: "$",
+  KRW: "₩",
+  JPY: "¥",
+  CNY: "CN¥",
+  EUR: "€",
+  GBP: "£",
+  AUD: "A$",
+  CAD: "C$",
+  SGD: "S$",
+  THB: "฿",
+  MYR: "RM\u00a0",
+  HKD: "HK$",
+  RUB: "₽",
+  INR: "₹",
+};
+
 /**
- * About how much a dong price is in the guest's money: "≈ US$2.52", or null when
+ * About how much a dong price is in the guest's money: "≈ $2.52", or null when
  * there is no rate. Rounded as the currency is: cents, whole won and yen.
  */
 export function approximate(
@@ -39,25 +81,18 @@ export function approximate(
 ): string | null {
   if (!rate || rate <= 0) return null;
   const { decimals } = CURRENCIES.find((c) => c.code === code)!;
-  return `≈ ${new Intl.NumberFormat(language, {
-    style: "currency",
-    currency: code,
-    currencyDisplay: "narrowSymbol",
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  }).format(vnd / rate)}`;
+  const amount = formatNumber(vnd / rate, language, decimals);
+  const symbol = SYMBOL[code];
+  return symbol ? `≈ ${symbol}${amount}` : `≈ ${amount}\u00a0${code}`;
 }
 
-/** "25,840" for the rate line, in the guest's way of writing numbers. */
+/** "25,840.5" for the rate line, in the guest's way of writing numbers. */
 export const formatRate = (rate: number, language: string) =>
-  new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(rate);
+  formatNumber(rate, language, 2, false);
 
-/** "10:04", the time of the rates, in Vietnam. */
-export const formatRateTime = (iso: string, language: string) =>
-  new Intl.DateTimeFormat(language, {
-    hour: "2-digit",
-    minute: "2-digit",
-    day: "numeric",
-    month: "short",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(new Date(iso));
+/** "10:04 · 22/12", the time of the rates in Vietnam (UTC+7, no summer time). */
+export function formatRateTime(iso: string) {
+  const time = new Date(Date.parse(iso) + 7 * 60 * 60 * 1000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(time.getUTCHours())}:${two(time.getUTCMinutes())} · ${two(time.getUTCDate())}/${two(time.getUTCMonth() + 1)}`;
+}

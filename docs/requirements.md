@@ -194,6 +194,7 @@ FR-M04 still holds (ADR 0021).
 | FR-Q12 | A note a guest writes in another language is shown and printed for the kitchen with a Vietnamese translation. | Should | Done | 2026-12-22 |
 | FR-Q13 | The menu serves 100–150 guests ordering at the same time: everybody orders from their own phone with their own cart and an optional name printed on the ticket, the menu is one shared copy for all, orders go straight to the database, and one code takes at most 60 orders in 10 minutes. | Must | Done | 2026-12-22 |
 | FR-Q14 | The menu starts with the restaurant's printed menu: 14 categories and 81 dishes and drinks with their prices, named in all 20 languages. A dish in two sizes, and beer by the can or the case of 24, are separate dishes. Managers change it and add pictures afterwards. | Must | Done | 2026-12-22 |
+| FR-Q15 | On a phone the guest's menu is a list that is easy to order from: every dish shows its whole name ("regular" and "large" must not look the same), its price, and its picture beside it when it has one. One tap on + adds a plate and turns it into − n +. A search box finds a dish typed without accents, in the guest's language, in Vietnamese or (for foreign guests) in English. Prices are written the same way on the server and on every phone, so the page never redraws itself. | Must | Done | 2026-12-22 |
 
 ### Manager console
 
@@ -232,6 +233,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-22 | FR-Q15 | Added: the menu for choosing dishes was still ugly and failed when a guest scanned the QR code; redo it and test every screen thoroughly. | hieuminh |
 | 2026-12-22 | FR-Q04 | Changed: scanning a QR code must open the menu, and the guest must be able to choose the language (a choice on opening, remembered). | hieuminh |
 | 2026-12-22 | FR-Q04, FR-Q14 | Changed FR-Q04 from 12 to 20 languages (as many as possible); added FR-Q14: put the restaurant's printed menu into the system. | hieuminh |
 | 2026-12-22 | FR-Q13 | Added: 100–150 guests order at the same time, each from their own phone. | hieuminh |

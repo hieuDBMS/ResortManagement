@@ -77,7 +77,6 @@ async function GuestMenuContent({
     return <GuestMessage text={strings.error_other} retry />;
   }
   if (!place.data) return <GuestMessage text={strings.unknownPlace} />;
-
   return (
     <GuestMenu
       token={token}
@@ -118,13 +117,13 @@ function GuestMessage({
 }
 
 /**
- * The size of the header (its `min-h-74` / `sm:min-h-85` in guest-header.tsx), the
+ * The size of the header (its `min-h-62` / `sm:min-h-85` in guest-header.tsx), the
  * category row and the first dish rows, so nothing moves when they come (NFR-13).
  */
 function GuestMenuSkeleton() {
   return (
     <div aria-busy className="flex flex-1 flex-col">
-      <div className="min-h-74 bg-secondary/40 sm:min-h-85" />
+      <div className="min-h-62 bg-secondary/40 sm:min-h-85" />
       <div className="mx-auto w-full max-w-5xl px-4">
         <div className="-mx-4 mt-4 flex gap-1 overflow-hidden border-b px-4 py-2">
           {[0, 1, 2, 3].map((i) => (
