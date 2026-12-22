@@ -64,29 +64,34 @@ function november(
 }
 
 describe("pay of a month", () => {
-  it("is the whole salary with the days off that are allowed", () => {
+  it("is the whole salary for a whole month of work", () => {
     expect(november([]).row.pay?.total).toBe(9_000_000);
-    expect(november(["OFF", "OFF"]).row.pay?.total).toBe(9_000_000);
   });
 
-  it("goes down by a day for each day off over the allowance", () => {
-    const { row } = november(["OFF", "OFF", "OFF", "OFF"]);
-    expect(row).toMatchObject({ off: 4, paidOff: 2, over: 2, paidDays: 28 });
+  it("does not pay days off, also within the allowance (FR-H11)", () => {
+    const { row } = november(["OFF", "OFF"]);
+    expect(row).toMatchObject({ off: 2, over: 0, paidDays: 28 });
     expect(row.pay?.total).toBe(8_400_000);
+  });
+
+  it("marks the days off over the allowance", () => {
+    const { row } = november(["OFF", "OFF", "OFF", "OFF"]);
+    expect(row).toMatchObject({ off: 4, over: 2, paidDays: 26 });
+    expect(row.pay?.total).toBe(7_800_000);
   });
 
   it("counts the free half of a half day as half a day off", () => {
     const { row } = november(Array(5).fill("X/2"));
-    expect(row).toMatchObject({ off: 2.5, over: 0.5, paidDays: 29.5 });
+    expect(row).toMatchObject({ off: 2.5, over: 0.5, paidDays: 27.5 });
   });
 
   it("takes sick and unexcused days off the pay, not out of the allowance", () => {
     const { row } = november(["O", "KP", "OFF"]);
-    expect(row).toMatchObject({ off: 1, paidDays: 28 });
+    expect(row).toMatchObject({ off: 1, paidDays: 27 });
   });
 
-  it("pays annual leave and holidays besides the days off", () => {
-    expect(november(["P", "L", "OFF", "OFF"]).row.pay?.total).toBe(9_000_000);
+  it("pays annual leave and holidays, unlike days off", () => {
+    expect(november(["P", "L", "OFF", "OFF"]).row.pay?.total).toBe(8_400_000);
   });
 
   it("multiplies overtime by the rate of its kind", () => {
@@ -196,7 +201,19 @@ it("writes an Excel file with the same amounts", async () => {
   const [{ data }] = await readXlsxFile(Buffer.from(file));
   expect(data[0][0]).toBe("BẢNG LƯƠNG THÁNG 11/2026");
   const person = data.find((row) => row[2] === "Lan")!;
-  expect(person.slice(3, 8)).toEqual([9_000_000, 27, 2, 1, 29]);
-  expect(person[14]).toBe(8_700_000);
-  expect(data.at(-1)![14]).toBe(8_700_000);
+  expect(person.slice(3, 8)).toEqual([9_000_000, 27, 0, 1, 27]);
+  expect(person[14]).toBe(8_100_000);
+  expect(data.at(-1)![14]).toBe(8_100_000);
+});
+
+describe("the steps of a person's pay (FR-H16)", () => {
+  it("counts the days of each symbol, with the work and pay they make", () => {
+    const { row } = november(["X/2", "X/2", "X/2", "OFF", "P"]);
+    expect(row.marks).toEqual([
+      { code: "X", name: "Đủ công", count: 25, work: 25, paid: 25 },
+      { code: "X/2", name: "Nửa công", count: 3, work: 1.5, paid: 1.5 },
+      { code: "P", name: "Nghỉ phép năm", count: 1, work: 0, paid: 1 },
+      { code: "OFF", name: "Ngày nghỉ", count: 1, work: 0, paid: 0 },
+    ]);
+  });
 });

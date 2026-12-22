@@ -22,15 +22,18 @@ import type {
  *
  *   daily pay  = salary / days of the month
  *   hourly pay = daily pay / hours per day
- *   pay        = daily pay × (paid days + days off within the allowance)
+ *   pay        = daily pay × paid days (work, annual leave, holidays)
  *              + overtime hours × hourly pay × rate
  *              + unused days off × daily pay × rate
+ *
+ * Days off within the allowance are allowed, not paid (FR-H11, changed 2026-12-22): a
+ * full month of work earns the salary, a day off is a day less.
  */
 
-/** The resort's standard: everybody has two paid days off a month (FR-H11). */
+/** The resort's standard: everybody may take two days off a month, unpaid (FR-H11). */
 export const DEFAULT_DAYS_OFF = 2;
 
-/** Paid days off per month of a person: their own, those of the rules, or the standard. */
+/** Days off a person may take in a month: their own, those of the rules, or the standard. */
 export const allowanceOf = (terms: PayrollTerms, person: string) =>
   terms.pay[person]?.days_off ?? terms.rules?.days_off ?? DEFAULT_DAYS_OFF;
 
@@ -47,6 +50,41 @@ export function daysOffTaken(values: DayValues, codes: CodesById): number {
     }
   }
   return taken;
+}
+
+/** How often one symbol was marked in a month, for the steps of the pay (FR-H16). */
+export type MarkCount = {
+  code: string;
+  name: string;
+  /** Days marked with it. */
+  count: number;
+  /** Work days and paid days they make. */
+  work: number;
+  paid: number;
+};
+
+/** The symbols marked in a month, in the order of the symbols list. */
+export function marksOf(values: DayValues, codes: CodesById): MarkCount[] {
+  const counts = new Map<
+    string,
+    { count: number; order: number; mark: MarkCount }
+  >();
+  for (const { code_id } of Object.values(values)) {
+    const code = codes.get(code_id);
+    if (!code) continue;
+    const entry = counts.get(code.id) ?? {
+      count: 0,
+      order: code.sort_order,
+      mark: { code: code.code, name: code.name, count: 0, work: 0, paid: 0 },
+    };
+    entry.mark.count += 1;
+    entry.mark.work += code.work_days;
+    entry.mark.paid += code.paid_days;
+    counts.set(code.id, entry);
+  }
+  return [...counts.values()]
+    .sort((a, b) => a.order - b.order || a.mark.code.localeCompare(b.mark.code))
+    .map(({ mark }) => mark);
 }
 
 export const RATE: Record<
@@ -71,15 +109,16 @@ export type PayAmounts = {
 export type PayRow = {
   person: Employee;
   totals: Totals;
+  /** Days marked with each symbol. */
+  marks: MarkCount[];
   salary: number | null;
   allowance: number;
-  /** Days off taken, and how many of them are paid or over the allowance. */
+  /** Days off taken, and how many of them are over the allowance. Neither is paid. */
   off: number;
-  paidOff: number;
   over: number;
-  /** Paid days off left over; known only once the month is over and marked. */
+  /** Allowed days off left over; known only once the month is over and marked. */
   unused: number;
-  /** Days that are paid, paid days off included. */
+  /** Days that are paid: work, annual leave and holidays. */
   paidDays: number;
   /** Null while the salary or the rules are missing: never shown as 0. */
   pay: PayAmounts | null;
@@ -188,7 +227,6 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
     const salary = salaries[person.id]?.salary ?? null;
     const allowance = allowanceOf(sheet.payroll, person.id);
     const off = daysOffTaken(values, codes);
-    const paidOff = Math.min(off, allowance);
     const wholeMonth =
       person.start_date <= first &&
       (person.end_date === null || person.end_date >= last);
@@ -196,15 +234,15 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
       finished && wholeMonth && totals.missing === 0
         ? Math.max(0, allowance - off)
         : 0;
-    const paidDays = totals.paid + paidOff;
+    const paidDays = totals.paid;
     return {
       person,
       totals,
+      marks: marksOf(values, codes),
       salary,
       allowance,
       off,
-      paidOff,
-      over: off - paidOff,
+      over: Math.max(0, off - allowance),
       unused,
       paidDays,
       pay:

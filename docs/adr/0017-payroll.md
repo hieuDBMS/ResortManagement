@@ -16,12 +16,13 @@ an Excel file with three departments: Nhà hàng, Vườn and Ao tôm.
 
 - **Pay is computed, not stored**, by `payrollOf()`, from the marked days, the rules and
   the salary. Screen and Excel file use the same function.
-- **A day is worth salary / days of the month.** Whoever takes no more than the allowed
-  days off gets exactly the salary, in a month of any length. The total in the resort's
+- **A day is worth salary / days of the month.** Whoever works every day of the month gets
+  exactly the salary, in a month of any length. The total in the resort's
   own file (182.491.667 ₫ for November) also fits a division by 30.
-- **Days off within the allowance are paid, days over it are not.** The free half of a
-  half day is half a day off. Sick, unpaid and unexcused days are not paid and do
-  not use up the allowance.
+- **Days off are allowed, not paid** (changed 2026-12-22; first, days within the allowance
+  were paid). The allowance is how many days off a month are fine; more are shown as over
+  it. The free half of a half day is half a day off. Sick, unpaid and unexcused days are
+  not paid either and do not use up the allowance.
 - **Overtime** = hours × (daily pay / hours per day) × a rate, one rate each for ordinary
   days, days off and holidays.
 - **Unused days off** pay extra only if the manager sets a rate, and only for a whole,

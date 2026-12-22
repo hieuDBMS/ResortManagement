@@ -103,7 +103,7 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
         <input type="hidden" name="month" value={payroll.month} />
         <FormSection
           title="Ngày nghỉ"
-          hint="Nhân viên tự chọn ngày. Nghỉ trong mức vẫn hưởng lương, nghỉ quá mức thì trừ lương ngày đó."
+          hint="Nhân viên tự chọn ngày. Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng. Nghỉ quá số ngày này thì được nhắc là nghỉ quá mức."
         >
           {field("days_off", "Được nghỉ mỗi tháng", "ngày")}
           {field(
@@ -225,8 +225,8 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
         className="flex flex-1 flex-col gap-4 px-4"
       >
         <p className="text-sm text-muted-foreground">
-          Ô bên phải là số ngày nghỉ hưởng lương riêng của một người. Để trống
-          thì theo mức chung
+          Ô bên phải là số ngày được nghỉ riêng của một người. Để trống thì theo
+          mức chung
           {` (${formatDays(usual)} ngày/tháng)`}.
         </p>
         {payroll.groups.map((group) => (

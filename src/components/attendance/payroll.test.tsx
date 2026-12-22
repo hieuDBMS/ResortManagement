@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { HowItAddsUp } from "@/components/attendance/payroll-overview";
 import { PayrollView } from "@/components/attendance/payroll-view";
 import { payrollOf } from "@/lib/attendance/payroll";
 import type { AttendanceSheet, PayrollRules } from "@/lib/attendance/types";
@@ -98,7 +99,7 @@ it("filters by department and explains the pay of a person", () => {
   fireEvent.click(
     table.getByRole("button", { name: "Cách tính lương của Lan" }),
   );
-  expect(table.getByText(/30 ngày = 300\.000/)).toBeInTheDocument();
+  expect(table.getByText(/30 ngày của tháng = 300\.000/)).toBeInTheDocument();
 });
 
 it("does not change a closed month", () => {
@@ -125,4 +126,50 @@ it("shows a director the pay without rules or salaries to set (FR-A09)", () => {
   }
   expect(screen.getByText("Đã nhập 0/2 người")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Xuất Excel" })).toBeEnabled();
+});
+
+it("shows a person's pay step by step, for the director to follow (FR-H16)", () => {
+  // Like Bà 2 in November: half days, a few whole ones and two days off.
+  const symbols = [
+    ...Array(23).fill("X/2"),
+    ...Array(5).fill("X"),
+    "OFF",
+    "OFF",
+  ];
+  const payroll = payrollOf(
+    sheetOf({
+      month: "2026-11",
+      today: "2026-12-22",
+      people: [employee(1, "Bà 2")],
+      days: {
+        [id(1)]: Object.fromEntries(
+          symbols.map((symbol, i) => [i + 1, day(symbol, 1)]),
+        ),
+      },
+      payroll: {
+        rules,
+        pay: {
+          [id(1)]: {
+            salary: 9_000_000,
+            days_off: null,
+            from_month: "2026-11-01",
+          },
+        },
+      },
+    }),
+  );
+  render(<HowItAddsUp row={payroll.groups[0].rows[0]} payroll={payroll} />);
+  const table = screen.getByRole("table");
+  expect(within(table).getByText("Nửa công")).toBeInTheDocument();
+  expect(within(table).getByText("23")).toBeInTheDocument();
+  expect(within(table).getByText("16,5 công")).toBeInTheDocument();
+  expect(screen.getByText("Đã nghỉ: 13,5 ngày")).toBeInTheDocument();
+  expect(screen.getByText("Nghỉ quá mức: 11,5 ngày")).toBeInTheDocument();
+  expect(screen.getByText("Tiền ngày công").closest("div")).toHaveTextContent(
+    "4.950.000",
+  );
+  expect(screen.queryByText(/nghỉ có lương/)).not.toBeInTheDocument();
+  expect(screen.getByText("Tổng lương").closest("div")).toHaveTextContent(
+    "4.950.000",
+  );
 });

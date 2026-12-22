@@ -68,7 +68,7 @@ const BEFORE_AMOUNTS = 11;
 export const rulesText = (rules: PayrollRules, monthDays: number): string =>
   [
     `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
-    `nghỉ hưởng lương ${formatDays(rules.days_off)} ngày/tháng`,
+    `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
     `1 ngày = ${formatDays(rules.hours_per_day)} giờ`,
     `tăng ca ngày thường ×${formatDays(rules.ot_normal)}, ngày nghỉ ×${formatDays(rules.ot_rest_day)}, ngày lễ ×${formatDays(rules.ot_holiday)}`,
     `ngày nghỉ không dùng ${rules.unused_day_off_rate > 0 ? `trả thêm ×${formatDays(rules.unused_day_off_rate)}` : "không trả thêm"}`,

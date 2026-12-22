@@ -246,7 +246,72 @@ export function DepartmentCard({
 
 const vnd = (value: number) => formatVND(Math.round(value));
 
-/** Each step from the salary to the pay of one person, so that it can be checked. */
+/** "2026-11" → "tháng 11/2026" */
+const monthName = (month: string) => {
+  const [year, number] = month.split("-");
+  return `tháng ${Number(number)}/${year}`;
+};
+
+/** What one symbol counts for, in words. */
+function countsFor({ work, paid }: { work: number; paid: number }) {
+  const parts = [
+    work > 0 ? `${formatDays(work)} công` : null,
+    paid > work ? `${formatDays(paid - work)} ngày có lương` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" + ") : "Không tính lương";
+}
+
+function Section({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <h4 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+function Step({
+  title,
+  how,
+  amount,
+  strong,
+}: {
+  title: string;
+  how?: string;
+  amount?: number;
+  strong?: boolean;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt>
+        <span className={cn("block", strong ? "font-semibold" : "font-medium")}>
+          {title}
+        </span>
+        {how ? (
+          <span className="block text-xs text-muted-foreground tabular-nums">
+            {how}
+          </span>
+        ) : null}
+      </dt>
+      <dd className={cn("shrink-0 tabular-nums", strong && "font-semibold")}>
+        {amount === undefined ? "" : formatVND(amount)}
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * Each step from the salary to the pay of one person, so that the director can follow
+ * it (FR-H14, FR-H16): the days by symbol, the days off, then the sums.
+ */
 export function HowItAddsUp({
   row,
   payroll,
@@ -254,7 +319,7 @@ export function HowItAddsUp({
   row: PayRow;
   payroll: Payroll;
 }) {
-  const { salary, pay, totals } = row;
+  const { salary, pay, totals, marks, person } = row;
   const { rules } = payroll.terms;
   if (!rules || salary === null || !pay) {
     return (
@@ -268,60 +333,139 @@ export function HowItAddsUp({
   const daily = salary / payroll.days;
   const hourly = daily / rules.hours_per_day;
   const leave = totals.leave + totals.holiday;
-  const counted = [
+  const halves = row.off - totals.rest;
+  const marked = marks.reduce((n, mark) => n + mark.count, 0);
+
+  const summary = [
     `${formatDays(totals.work)} công`,
-    leave > 0 ? `${formatDays(leave)} phép, lễ` : null,
-    row.paidOff > 0 ? `${formatDays(row.paidOff)} nghỉ trong mức` : null,
+    leave > 0 ? `${formatDays(leave)} ngày phép, lễ` : null,
+    totals.overtimeTotal > 0
+      ? `${formatHours(totals.overtimeTotal)} giờ tăng ca`
+      : null,
   ].filter(Boolean);
-  const lines: Array<{ title: string; how: string; amount?: number }> = [
-    {
-      title: "Lương một ngày",
-      how: `${formatVND(salary)} : ${payroll.days} ngày = ${vnd(daily)}`,
-    },
-    {
-      title: "Lương ngày công",
-      how: `(${counted.join(" + ")}) × ${vnd(daily)}`,
-      amount: pay.days,
-    },
-  ];
-  if (totals.overtimeTotal > 0) {
-    lines.push({
-      title: "Tăng ca",
-      how: OVERTIME_KINDS.filter((kind) => totals.overtime[kind] > 0)
-        .map(
-          (kind) =>
-            `${OVERTIME_KIND[kind]}: ${formatHours(totals.overtime[kind])} giờ × ${vnd(hourly)} × ${formatDays(rules[RATE[kind]])}`,
-        )
-        .join("; "),
-      amount: pay.overtime,
-    });
-  }
-  if (pay.unused > 0) {
-    lines.push({
-      title: "Ngày nghỉ không dùng",
-      how: `${formatDays(row.unused)} ngày × ${vnd(daily)} × ${formatDays(rules.unused_day_off_rate)}`,
-      amount: pay.unused,
-    });
-  }
+
   return (
-    <dl className="max-w-2xl space-y-2 py-1 text-sm whitespace-normal">
-      {lines.map(({ title, how, amount }) => (
-        <div key={title} className="flex items-baseline justify-between gap-4">
-          <dt>
-            <span className="block font-medium">{title}</span>
-            <span className="block text-xs text-muted-foreground tabular-nums">
-              {how}
-            </span>
-          </dt>
-          <dd className="shrink-0 tabular-nums">
-            {amount === undefined ? "" : formatVND(amount)}
-          </dd>
-        </div>
-      ))}
-      <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
-        <dt>Tổng lương</dt>
-        <dd className="tabular-nums">{formatVND(pay.total)}</dd>
-      </div>
-    </dl>
+    <div className="max-w-2xl space-y-5 py-2 text-sm whitespace-normal">
+      <p className="rounded-lg bg-muted/60 px-3 py-2">
+        {monthName(payroll.month)}, {person.full_name} được tính{" "}
+        {summary.join(", ")}. Lương nhận:{" "}
+        <strong className="tabular-nums">{formatVND(pay.total)}</strong>.
+      </p>
+
+      {totals.missing > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Còn {totals.missing} ngày chưa chấm công: lương còn thay đổi khi chấm
+          xong.
+        </p>
+      ) : null}
+
+      <Section title={`1. Chấm công ${monthName(payroll.month)}`}>
+        <table className="w-full text-left tabular-nums">
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th className="py-1 pr-2 font-medium">Ký hiệu</th>
+              <th className="py-1 pr-2 font-medium">Ý nghĩa</th>
+              <th className="py-1 pr-2 text-right font-medium">Số ngày</th>
+              <th className="py-1 text-right font-medium">Tính</th>
+            </tr>
+          </thead>
+          <tbody>
+            {marks.map((mark) => (
+              <tr key={mark.code} className="border-b border-dashed">
+                <td className="py-1 pr-2 font-medium">{mark.code}</td>
+                <td className="py-1 pr-2">{mark.name}</td>
+                <td className="py-1 pr-2 text-right">{mark.count}</td>
+                <td className="py-1 text-right">{countsFor(mark)}</td>
+              </tr>
+            ))}
+            {totals.missing > 0 ? (
+              <tr className="border-b border-dashed text-muted-foreground">
+                <td className="py-1 pr-2">–</td>
+                <td className="py-1 pr-2">Chưa chấm</td>
+                <td className="py-1 pr-2 text-right">{totals.missing}</td>
+                <td className="py-1 text-right">Chưa tính</td>
+              </tr>
+            ) : null}
+          </tbody>
+          <tfoot className="font-semibold">
+            <tr>
+              <td className="pt-1 pr-2" colSpan={2}>
+                Cộng
+              </td>
+              <td className="pt-1 pr-2 text-right">{marked}</td>
+              <td className="pt-1 text-right">
+                {countsFor({ work: totals.work, paid: totals.paid })}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </Section>
+
+      <Section title="2. Ngày nghỉ">
+        <dl className="space-y-1">
+          <Step
+            title={`Được nghỉ: ${formatDays(row.allowance)} ngày/tháng`}
+            how="Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng"
+          />
+          <Step
+            title={`Đã nghỉ: ${formatDays(row.off)} ngày`}
+            how={
+              halves > 0
+                ? `${formatDays(totals.rest)} ngày nghỉ + ${formatDays(halves)} ngày từ phần nghỉ của các ngày nửa công`
+                : undefined
+            }
+          />
+          {row.over > 0 ? (
+            <Step
+              title={`Nghỉ quá mức: ${formatDays(row.over)} ngày`}
+              how="Nhiều hơn số ngày được nghỉ trong tháng"
+            />
+          ) : (
+            <Step title="Trong số ngày được nghỉ" />
+          )}
+        </dl>
+      </Section>
+
+      <Section title="3. Cách tính lương">
+        <dl className="space-y-2">
+          <Step
+            title="Lương một ngày"
+            how={`Lương cứng ${formatVND(salary)} : ${payroll.days} ngày của tháng = ${vnd(daily)}`}
+          />
+          <Step
+            title="Tiền ngày công"
+            how={`${formatDays(totals.work)} công${leave > 0 ? ` + ${formatDays(leave)} ngày phép, lễ` : ""} × ${vnd(daily)}`}
+            amount={pay.days}
+          />
+          {totals.overtimeTotal > 0 ? (
+            <Step
+              title="Tăng ca"
+              how={[
+                `Lương một giờ = ${vnd(daily)} : ${formatDays(rules.hours_per_day)} giờ = ${vnd(hourly)}`,
+                ...OVERTIME_KINDS.filter(
+                  (kind) => totals.overtime[kind] > 0,
+                ).map(
+                  (kind) =>
+                    `${OVERTIME_KIND[kind]}: ${formatHours(totals.overtime[kind])} giờ × ${vnd(hourly)} × ${formatDays(rules[RATE[kind]])}`,
+                ),
+              ].join("; ")}
+              amount={pay.overtime}
+            />
+          ) : (
+            <Step title="Tăng ca" how="Không có giờ tăng ca" amount={0} />
+          )}
+          {pay.unused > 0 ? (
+            <Step
+              title="Ngày nghỉ không dùng"
+              how={`${formatDays(row.unused)} ngày × ${vnd(daily)} × ${formatDays(rules.unused_day_off_rate)}`}
+              amount={pay.unused}
+            />
+          ) : null}
+          <div className="border-t pt-2">
+            <Step title="Tổng lương" amount={pay.total} strong />
+          </div>
+        </dl>
+      </Section>
+    </div>
   );
 }
