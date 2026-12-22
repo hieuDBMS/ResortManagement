@@ -24,6 +24,10 @@ const PX: Record<TicketLine["size"], number> = {
 };
 const MARGIN = 8;
 const INDENT = 24;
+/** Between the words and an amount at the right edge. */
+const GAP = 16;
+/** Height a rule takes, with the paper above and below it. */
+const RULE_SPACE = 18;
 
 /** Splits a text into lines that fit the width, at spaces when it can. */
 function wrap(
@@ -63,25 +67,24 @@ export function drawTicket(
   const canvas = document.createElement("canvas");
   canvas.width = width;
   const context = canvas.getContext("2d")!;
+  // Thin strokes fade on thermal paper: the plain text is a little heavier than 400.
   const fontOf = (line: TicketLine) =>
-    `${line.bold ? 700 : 400} ${PX[line.size]}px ${FONT}`;
+    `${line.bold ? 700 : 500} ${PX[line.size]}px ${FONT}`;
+  const rowHeight = (line: TicketLine) => Math.round(PX[line.size] * 1.3);
 
   // First the size: the canvas is cleared when its height changes.
   const laid = lines.map((line) => {
     context.font = fontOf(line);
     const left = MARGIN + (line.indent ? INDENT : 0);
-    return {
-      line,
-      left,
-      rows: wrap(context, line.text, width - left - MARGIN),
-    };
+    // An amount keeps its column: the words beside it wrap short of it.
+    const right = line.right ? context.measureText(line.right).width : 0;
+    const room = width - left - MARGIN - (right ? right + GAP : 0);
+    return { line, left, right, rows: wrap(context, line.text, room) };
   });
   const height =
     laid.reduce(
       (sum, { line, rows }) =>
-        sum +
-        (line.rule ? 14 : 0) +
-        rows.length * Math.round(PX[line.size] * 1.25),
+        sum + (line.rule ? RULE_SPACE : 0) + rows.length * rowHeight(line),
       0,
     ) +
     MARGIN * 2;
@@ -92,12 +95,24 @@ export function drawTicket(
   context.fillStyle = "#000";
   context.textBaseline = "top";
   let y = MARGIN;
-  for (const { line, left, rows } of laid) {
+  for (const { line, left, right, rows } of laid) {
     if (line.rule) {
-      context.fillRect(MARGIN, y + 5, width - MARGIN * 2, 2);
-      y += 14;
+      const middle = y + RULE_SPACE / 2 - 1;
+      if (line.dashed) {
+        for (let x = MARGIN; x < width - MARGIN; x += 12) {
+          context.fillRect(x, middle, Math.min(7, width - MARGIN - x), 2);
+        }
+      } else {
+        context.fillRect(MARGIN, middle, width - MARGIN * 2, 3);
+      }
+      y += RULE_SPACE;
     }
     context.font = fontOf(line);
+    // The amount sits on the last row of its words, as on a printed bill.
+    if (line.right) {
+      const last = y + (rows.length - 1) * rowHeight(line);
+      context.fillText(line.right, width - MARGIN - right, last);
+    }
     for (const row of rows) {
       const measured = context.measureText(row).width;
       const x =
@@ -107,7 +122,7 @@ export function drawTicket(
             ? width - MARGIN - measured
             : left;
       context.fillText(row, x, y);
-      y += Math.round(PX[line.size] * 1.25);
+      y += rowHeight(line);
     }
   }
   return canvas;

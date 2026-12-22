@@ -675,9 +675,14 @@ function OrderCard({
       <ul className="flex-1 space-y-2 p-3">
         {order.lines.map((line, i) => (
           <li key={i}>
-            <p className="font-medium">
-              <span className="mr-1 tabular-nums">{line.quantity} ×</span>
-              {line.name_vi}
+            <p className="flex items-baseline justify-between gap-3 font-medium">
+              <span className="min-w-0">
+                <span className="mr-1 tabular-nums">{line.quantity} ×</span>
+                {line.name_vi}
+              </span>
+              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                {formatVND(line.price * line.quantity)}
+              </span>
             </p>
             {line.options.length > 0 ? (
               <p className="text-sm font-medium text-status-serious">
@@ -703,8 +708,9 @@ function OrderCard({
         ) : null}
       </ul>
       <div className="flex flex-wrap items-center gap-2 border-t p-3">
-        <span className="mr-auto text-sm text-muted-foreground tabular-nums">
-          {formatVND(order.total)}
+        <span className="mr-auto flex items-baseline gap-1.5 tabular-nums">
+          <span className="text-xs text-muted-foreground">Tổng</span>
+          <span className="font-semibold">{formatVND(order.total)}</span>
         </span>
         {canHandle ? (
           <>

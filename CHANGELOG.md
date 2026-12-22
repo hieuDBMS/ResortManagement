@@ -241,6 +241,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The kitchen ticket reads as a bill (FR-Q08): the resort and "Phiếu gọi món" at the top, the
+  table or room in large letters, each dish in bold with its quantity, unit price and amount
+  in a column at the right, dashed lines between dishes, the number of plates and the total in
+  large figures. The same layout prints on the Bluetooth printer (picture and fast text) and from
+  the browser. The kitchen screen shows each dish's amount and the total in bold.
 - The guest menu has a new look (FR-Q15): the menu rises over the landscape as a sheet, the
   search field is always in sight, dishes have a solid + button and a tint once chosen, the cart
   bar shows the number of dishes and the total and bounces when one is added, and phones that

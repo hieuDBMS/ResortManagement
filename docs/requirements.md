@@ -187,7 +187,7 @@ FR-M04 still holds (ADR 0021).
 | FR-Q05 | A guest sees what happened to the orders sent from this phone: new, being cooked, served or cancelled with the reason, refreshed while any is open. | Should | Done | 2026-12-22 |
 | FR-Q06 | Prices are shown in VND and, about, in the guest's currency (guessed from the phone, changeable), at the Vietcombank transfer rate, which the open menu loads again every 5 minutes. The rate and its time are shown. | Must | Done | 2026-12-22 |
 | FR-Q07 | A manager prints the QR codes as cards on A4 or downloads one as a picture, with the table or room on it. | Must | Done | 2026-12-22 |
-| FR-Q08 | A kitchen device prints each new order on a Bluetooth receipt printer (58 or 80 mm, ESC/POS) by itself: the place in large letters, number, time, guest name, dishes, options and notes in Vietnamese. A picture mode prints every alphabet; a fast text mode prints without Vietnamese marks. With several printers each order is printed once. Without Bluetooth the order prints through the browser. | Must | Done | 2026-12-22 |
+| FR-Q08 | A kitchen device prints each new order on a Bluetooth receipt printer (58 or 80 mm, ESC/POS) by itself: the place in large letters, number, time, guest name, dishes, options and notes in Vietnamese. The ticket reads as a bill ("Phiếu gọi món", never an invoice, FR-M04): each dish in bold with its quantity, unit price and amount in a column at the right, the number of plates, and the total in large figures. The kitchen screen shows each dish's amount and the total too. A picture mode prints every alphabet; a fast text mode prints without Vietnamese marks. With several printers each order is printed once. Without Bluetooth the order prints through the browser. | Must | Done | 2026-12-22 |
 | FR-Q09 | Managers and receptionists have a kitchen screen with the orders as they come in (with a sound), and mark them being cooked, served or cancelled with a reason. | Must | Done | 2026-12-22 |
 | FR-Q10 | The guest menu wears the holiday theme of the day (FR-M07) with a greeting in the guest's language. | Should | Done | 2026-12-22 |
 | FR-Q11 | Managers and receptionists mark a dish sold out, and pause or open ordering, at once for every guest. A guest who orders a dish that just sold out is told which. | Must | Done | 2026-12-22 |
@@ -233,6 +233,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-22 | FR-Q08 | Changed: print the dishes more clearly and the prices more clearly, as a professional bill. | hieuminh |
 | 2026-12-22 | FR-Q15 | Changed: the guest’s ordering screens were still not attractive; redesign them to the standard of 2026 (search field always in sight, a menu sheet over the landscape, solid + buttons, the order’s place in the cart, a bin for the last plate, order progress in three steps). | hieuminh |
 | 2026-12-22 | FR-Q15 | Added: the menu for choosing dishes was still ugly and failed when a guest scanned the QR code; redo it and test every screen thoroughly. | hieuminh |
 | 2026-12-22 | FR-Q04 | Changed: scanning a QR code must open the menu, and the guest must be able to choose the language (a choice on opening, remembered). | hieuminh |

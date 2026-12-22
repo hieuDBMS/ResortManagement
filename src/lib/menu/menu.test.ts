@@ -18,6 +18,7 @@ import {
   plainText,
   rasterJob,
   textJob,
+  withRight,
   toBits,
   pieces,
 } from "@/lib/menu/escpos";
@@ -322,6 +323,22 @@ describe("the kitchen's printer (FR-Q08)", () => {
     expect(job.length).toBeLessThan(40);
   });
 
+  it("puts an amount at the right edge, or under long words", () => {
+    expect(withRight("2 x 65.000", "130.000", 24)).toBe(
+      "2 x 65.000       130.000\n",
+    );
+    expect(withRight("x".repeat(20), "130.000", 24)).toBe(
+      `${"x".repeat(20)}\n                 130.000\n`,
+    );
+    const job = textJob(
+      [{ text: "Số phần", right: "5", size: "md", rule: true, dashed: true }],
+      58,
+    );
+    const text = new TextDecoder().decode(job);
+    expect(text).toContain("-".repeat(32) + "\n");
+    expect(text).toContain("So phan" + " ".repeat(24) + "5\n");
+  });
+
   it("cuts a job into pieces for Bluetooth", () => {
     const sizes = [...pieces(new Uint8Array(450), 180)].map((p) => p.length);
     expect(sizes).toEqual([180, 180, 90]);
@@ -357,18 +374,39 @@ describe("the ticket (FR-Q08, FR-Q13)", () => {
       resort: "Retreat Tây Ninh",
       translations: { "고수 많이": "Nhiều ngò" },
     }).map((line) => line.text);
-    expect(text[1]).toBe("PHÒNG 101");
-    expect(text[2]).toBe("Đơn #12 · 19:30 22/12");
+    expect(text.slice(0, 4)).toEqual([
+      "RETREAT TÂY NINH",
+      "PHIẾU GỌI MÓN",
+      "PHÒNG 101",
+      "Đơn #12",
+    ]);
     expect(text).toContain("Khách: Min-jun");
     expect(text).toContain("Khách nói Tiếng Hàn");
     expect(text).toContain("2 x Phở bò");
     expect(text).toContain("→ Không hành");
     expect(text).toContain("(Nhiều ngò)");
-    expect(text.at(-1)).toBe("Tổng 130.000 ₫");
+  });
+
+  it("reads as a bill: price and amount under each dish, then the total", () => {
+    const lines = ticketLines(order, { resort: "R" });
+    expect(lines[3]).toMatchObject({ text: "Đơn #12", right: "19:30 22/12" });
+    const dish = lines.findIndex((line) => line.text === "2 x Phở bò");
+    expect(lines.slice(dish + 1)).toContainEqual(
+      expect.objectContaining({ text: "2 x 65.000", right: "130.000" }),
+    );
+    expect(lines).toContainEqual(
+      expect.objectContaining({ text: "Số phần", right: "2" }),
+    );
+    const total = lines.findIndex((line) => line.text === "TỔNG CỘNG");
+    expect(lines[total + 1]).toMatchObject({
+      text: "130.000 ₫",
+      size: "xl",
+      align: "right",
+    });
   });
 
   it("says when it is printed again", () => {
-    const [, , head] = ticketLines(order, { resort: "R", copy: true });
+    const head = ticketLines(order, { resort: "R", copy: true })[3];
     expect(head.text).toMatch(/IN LẠI$/);
   });
 });

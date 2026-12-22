@@ -117,8 +117,27 @@ type TextLine = {
   bold?: boolean;
   align?: "left" | "center" | "right";
   rule?: boolean;
+  dashed?: boolean;
+  right?: string;
   indent?: boolean;
 };
+
+/** Letters a row takes at the line's size: double width halves them. */
+const columnsOf = (line: TextLine, paper: PaperWidth) =>
+  line.size === "xl" ? PAPER_COLUMNS[paper] / 2 : PAPER_COLUMNS[paper];
+
+/**
+ * "2 x 65.000          130.000": the words at the left, the amount at the right edge.
+ * Words too long for both go on their own row, the amount on the next.
+ */
+export function withRight(left: string, right: string, columns: number) {
+  if (left.length + 1 + right.length <= columns) {
+    return (
+      left + " ".repeat(columns - left.length - right.length) + right + "\n"
+    );
+  }
+  return `${left}\n${" ".repeat(Math.max(0, columns - right.length))}${right}\n`;
+}
 
 /**
  * The ticket as text (FR-Q13): some 300 bytes instead of 25 KB, so a Bluetooth printer
@@ -134,14 +153,20 @@ export function textJob(
   };
   for (const line of lines) {
     if (line.rule) {
-      bytes.push(ESC, 0x61, 0, GS, 0x21, 0);
-      ascii("-".repeat(PAPER_COLUMNS[paper]) + "\n");
+      bytes.push(ESC, 0x61, 0, GS, 0x21, 0, ESC, 0x45, 0);
+      ascii((line.dashed ? "-" : "=").repeat(PAPER_COLUMNS[paper]) + "\n");
     }
     const align = line.align === "center" ? 1 : line.align === "right" ? 2 : 0;
     // Double width and height for the place, double height for the dishes.
     const size = line.size === "xl" ? 0x11 : line.size === "lg" ? 0x01 : 0;
+    const text = (line.indent ? "  " : "") + plainText(line.text);
+    if (line.right) {
+      bytes.push(ESC, 0x61, 0, GS, 0x21, size, ESC, 0x45, line.bold ? 1 : 0);
+      ascii(withRight(text, plainText(line.right), columnsOf(line, paper)));
+      continue;
+    }
     bytes.push(ESC, 0x61, align, GS, 0x21, size, ESC, 0x45, line.bold ? 1 : 0);
-    ascii((line.indent ? "  " : "") + plainText(line.text) + "\n");
+    ascii(text + "\n");
   }
   bytes.push(ESC, 0x45, 0, GS, 0x21, 0, ESC, 0x61, 0);
   bytes.push(ESC, 0x64, 4, GS, 0x56, 0x42, 0);

@@ -3,8 +3,10 @@ import { OPTION_LABEL, placeName, type MenuOrder } from "@/lib/menu/types";
 
 /**
  * What the kitchen's ticket says (FR-Q08), in Vietnamese, as lines the printer's
- * picture and the browser's print both draw. The table or room is largest: that is
- * where the dish goes.
+ * picture, its fast text and the browser's print all draw. It reads as a bill: the
+ * table or room largest (that is where the dish goes), each dish in bold with its
+ * quantity, price and amount, then the total. It is an order slip ("Phiếu gọi món"),
+ * never an invoice: an order is not income (FR-M04).
  */
 
 export type TicketLine = {
@@ -14,6 +16,10 @@ export type TicketLine = {
   align?: "left" | "center" | "right";
   /** A rule across the paper before this line. */
   rule?: boolean;
+  /** The rule is dashed: it parts dishes, a solid one parts the bill's blocks. */
+  dashed?: boolean;
+  /** Written at the right edge on the same row, e.g. an amount. */
+  right?: string;
   /** Drawn a little in from the left: belongs to the line above. */
   indent?: boolean;
 };
@@ -35,8 +41,9 @@ function time(iso: string): string {
   return `${parts.hour}:${parts.minute} ${parts.day}/${parts.month}`;
 }
 
-const money = (vnd: number) =>
-  `${new Intl.NumberFormat("vi-VN").format(vnd)} ₫`;
+/** "150.000": the amounts of a bill, in Vietnam's way whatever the device. */
+const amount = (vnd: number) => new Intl.NumberFormat("vi-VN").format(vnd);
+const money = (vnd: number) => `${amount(vnd)} ₫`;
 
 export function ticketLines(
   order: Pick<
@@ -66,36 +73,40 @@ export function ticketLines(
     return vi && vi.toLowerCase() !== note.trim().toLowerCase() ? vi : null;
   };
   const lines: TicketLine[] = [
-    { text: options.resort, size: "sm", align: "center" },
+    {
+      text: options.resort.toUpperCase(),
+      size: "md",
+      bold: true,
+      align: "center",
+    },
+    { text: "PHIẾU GỌI MÓN", size: "sm", align: "center" },
     {
       text: placeName(order.place_kind, order.place_label).toUpperCase(),
       size: "xl",
       bold: true,
       align: "center",
+      rule: true,
     },
     {
-      text: `Đơn #${order.number} · ${time(order.created_at)}${options.copy ? " · IN LẠI" : ""}`,
+      text: `Đơn #${order.number}${options.copy ? " · IN LẠI" : ""}`,
+      right: time(order.created_at),
       size: "md",
-      align: "center",
+      bold: true,
     },
   ];
   if (order.guest_name) {
-    lines.push({
-      text: `Khách: ${order.guest_name}`,
-      size: "lg",
-      bold: true,
-      align: "center",
-    });
+    lines.push({ text: `Khách: ${order.guest_name}`, size: "md", bold: true });
   }
   if (order.language !== "vi") {
-    lines.push({ text: `Khách nói ${language}`, size: "sm", align: "center" });
+    lines.push({ text: `Khách nói ${language}`, size: "sm" });
   }
   order.lines.forEach((line, i) => {
     lines.push({
       text: `${line.quantity} x ${line.name_vi}`,
       size: "lg",
       bold: true,
-      rule: i === 0,
+      rule: true,
+      dashed: i > 0,
     });
     const asked = line.options.map((option) => OPTION_LABEL[option]);
     if (asked.length > 0) {
@@ -106,6 +117,13 @@ export function ticketLines(
       const vi = translated(line.note);
       if (vi) lines.push({ text: `(${vi})`, size: "md", indent: true });
     }
+    // "2 x 65.000 ........ 130.000": the price under the dish, the amount at the edge.
+    lines.push({
+      text: `${line.quantity} x ${amount(line.price)}`,
+      right: amount(line.price * line.quantity),
+      size: "md",
+      indent: true,
+    });
   });
   if (order.note) {
     lines.push({
@@ -117,11 +135,20 @@ export function ticketLines(
     const vi = translated(order.note);
     if (vi) lines.push({ text: `(Dịch: ${vi})`, size: "md" });
   }
-  lines.push({
-    text: `Tổng ${money(order.total)}`,
-    size: "sm",
-    align: "right",
-    rule: true,
-  });
+  const plates = order.lines.reduce((sum, line) => sum + line.quantity, 0);
+  lines.push(
+    { text: "Số phần", right: String(plates), size: "md", rule: true },
+    // The total on its own row, as large as the place: no label beside it to wrap.
+    { text: "TỔNG CỘNG", size: "md", bold: true },
+    { text: money(order.total), size: "xl", bold: true, align: "right" },
+    {
+      text: "Giá đã gồm thuế",
+      size: "sm",
+      align: "center",
+      rule: true,
+      dashed: true,
+    },
+    { text: "Cảm ơn quý khách!", size: "sm", align: "center" },
+  );
   return lines;
 }
