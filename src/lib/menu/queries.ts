@@ -18,7 +18,7 @@ export const MENU_SETUP_MESSAGE =
   "Chưa có bảng thực đơn trong cơ sở dữ liệu. Chạy migration menu_orders (npm run db:push) rồi tải lại trang.";
 
 const ITEM_COLUMNS =
-  "id, category_id, name, description, price, image_path, tags, is_available, is_active, sort_order, updated_at";
+  "id, category_id, name, description, price, image_path, tags, options, is_available, is_active, sort_order, updated_at";
 
 /**
  * Categories and dishes. With `activeOnly`, what guests see: what a manager took off

@@ -11,8 +11,10 @@ import {
   orderLines,
   parseCart,
   removeOne,
+  replaceLine,
   serializeCart,
   setQuantity,
+  type CartLine,
 } from "@/lib/menu/cart";
 import {
   plainText,
@@ -37,41 +39,90 @@ import {
   formatRate,
   formatRateTime,
 } from "@/lib/menu/money";
+import {
+  chosenLabels,
+  defaultChoices,
+  groupRule,
+  needsChoice,
+  readOptions,
+  toggleChoice,
+  unitPrice,
+  unmetGroups,
+  type MenuOptionGroup,
+} from "@/lib/menu/options";
 import { ticketLines } from "@/lib/menu/ticket";
 import type { OrderLine } from "@/lib/menu/types";
 
 const PHO = "11111111-1111-4111-8111-111111111111";
 const TEA = "22222222-2222-4222-8222-222222222222";
 
-describe("the guest's cart (FR-Q03)", () => {
-  it("joins the same dish with the same requests into one line", () => {
-    let cart = addLine(EMPTY_CART, {
-      itemId: PHO,
-      quantity: 1,
-      options: ["no_onion", "not_spicy"],
-      note: "",
-    });
-    cart = addLine(cart, {
-      itemId: PHO,
-      quantity: 2,
-      options: ["not_spicy", "no_onion"],
-      note: " ",
-    });
-    cart = addLine(cart, { itemId: PHO, quantity: 1, options: [], note: "" });
+const line = (fields: Partial<CartLine>): CartLine => ({
+  itemId: PHO,
+  quantity: 1,
+  choices: [],
+  options: [],
+  note: "",
+  ...fields,
+});
+
+describe("the guest's cart (FR-Q03, FR-Q16)", () => {
+  it("joins the same dish with the same choices into one line", () => {
+    let cart = addLine(
+      EMPTY_CART,
+      line({ choices: ["spice/less", "requests/no-onion"] }),
+    );
+    cart = addLine(
+      cart,
+      line({
+        quantity: 2,
+        choices: ["requests/no-onion", "spice/less"],
+        note: " ",
+      }),
+    );
+    cart = addLine(cart, line({}));
     expect(cart.lines).toHaveLength(2);
     expect(cart.lines[0].quantity).toBe(3);
     expect(cartCount(cart)).toBe(4);
     expect(cartTotal(cart, () => 65_000)).toBe(260_000);
+    // Each line at its own price, with what its choices add.
+    expect(
+      cartTotal(cart, (l) => (l.choices.length > 0 ? 80_000 : 65_000)),
+    ).toBe(305_000);
+  });
+
+  it("changes a line in place, or joins it to the same one", () => {
+    let cart = addLine(EMPTY_CART, line({ choices: ["size/large"] }));
+    cart = addLine(cart, line({ itemId: TEA, quantity: 2 }));
+    cart = addLine(cart, line({ choices: ["size/regular"] }));
+    cart = { ...cart, requestId: "pinned" };
+
+    const changed = replaceLine(
+      cart,
+      lineKey(cart.lines[0]),
+      line({ quantity: 3, choices: ["size/large"], note: "hot" }),
+    );
+    expect(changed.lines.map((l) => [l.itemId, l.quantity, l.note])).toEqual([
+      [PHO, 3, "hot"],
+      [TEA, 2, ""],
+      [PHO, 1, ""],
+    ]);
+    expect(changed.requestId).toBeNull();
+
+    const joined = replaceLine(
+      cart,
+      lineKey(cart.lines[0]),
+      line({ quantity: 2, choices: ["size/regular"] }),
+    );
+    expect(joined.lines).toHaveLength(2);
+    expect(joined.lines[1]).toMatchObject({
+      choices: ["size/regular"],
+      quantity: 3,
+    });
   });
 
   it("takes one plate off with the list's − button, a plain one first", () => {
-    let cart = addLine(EMPTY_CART, {
-      itemId: PHO,
-      quantity: 1,
-      options: ["no_onion"],
-      note: "",
-    });
-    cart = addLine(cart, { itemId: PHO, quantity: 2, options: [], note: "" });
+    let cart = addLine(EMPTY_CART, line({ choices: ["spice/none"] }));
+    cart = addLine(cart, line({ quantity: 2 }));
     cart = { ...cart, requestId: "pinned" };
 
     cart = removeOne(cart, PHO);
@@ -80,74 +131,197 @@ describe("the guest's cart (FR-Q03)", () => {
     expect(cart.requestId).toBeNull();
     cart = removeOne(cart, PHO);
     expect(cart.lines).toHaveLength(1);
-    expect(cart.lines[0].options).toEqual(["no_onion"]);
+    expect(cart.lines[0].choices).toEqual(["spice/none"]);
     cart = removeOne(cart, PHO);
     expect(cart.lines).toHaveLength(0);
     expect(removeOne(cart, PHO)).toBe(cart);
   });
 
   it("keeps quantities between 1 and the most a line takes", () => {
-    let cart = addLine(EMPTY_CART, {
-      itemId: PHO,
-      quantity: 50,
-      options: [],
-      note: "",
-    });
+    let cart = addLine(EMPTY_CART, line({ quantity: 50 }));
     expect(cart.lines[0].quantity).toBe(MAX_QUANTITY);
     cart = setQuantity(cart, lineKey(cart.lines[0]), 0);
     expect(cart.lines).toEqual([]);
   });
 
   it("starts a new order when the lines change after a lost answer", () => {
-    const sent = {
-      ...addLine(EMPTY_CART, {
-        itemId: PHO,
-        quantity: 1,
-        options: [],
-        note: "",
-      }),
-      requestId: "r1",
-    };
-    expect(
-      addLine(sent, { itemId: TEA, quantity: 1, options: [], note: "" })
-        .requestId,
-    ).toBeNull();
+    const sent = { ...addLine(EMPTY_CART, line({})), requestId: "r1" };
+    expect(addLine(sent, line({ itemId: TEA })).requestId).toBeNull();
   });
 
-  it("drops dishes that sold out, and sends no prices", () => {
+  it("drops dishes that sold out and choices that are gone, and sends no prices", () => {
     const cart = addLine(
-      addLine(EMPTY_CART, { itemId: PHO, quantity: 2, options: [], note: "" }),
-      { itemId: TEA, quantity: 1, options: ["no_ice"], note: "ít ngọt" },
+      addLine(EMPTY_CART, line({ quantity: 2 })),
+      line({ itemId: TEA, choices: ["ice/none", "ice/gone"], note: "ít ngọt" }),
     );
-    const kept = keepAvailable(cart, new Set([TEA]));
+    const items = new Map([
+      [PHO, { is_available: false, options: [] }],
+      [TEA, { is_available: true, options: [ICE] }],
+    ]);
+    const kept = keepAvailable(cart, items);
     expect(orderLines(kept)).toEqual([
-      { item_id: TEA, quantity: 1, options: ["no_ice"], note: "ít ngọt" },
+      { item_id: TEA, quantity: 1, choices: ["ice/none"], note: "ít ngọt" },
     ]);
     // Nothing changed: the same object, so nothing is stored again.
-    expect(keepAvailable(kept, new Set([TEA]))).toBe(kept);
+    expect(keepAvailable(kept, items)).toBe(kept);
+  });
+
+  it("still sends the requests of a cart kept from before", () => {
+    const cart = addLine(EMPTY_CART, line({ options: ["no_ice"] }));
+    expect(orderLines(cart)[0]).toMatchObject({ options: ["no_ice"] });
   });
 
   it("survives a reload, but not the next meal or a broken value", () => {
-    const cart = addLine(EMPTY_CART, {
-      itemId: PHO,
-      quantity: 2,
-      options: ["no_onion"],
-      note: "",
-    });
+    const cart = addLine(
+      EMPTY_CART,
+      line({ quantity: 2, choices: ["ice/none"] }),
+    );
     const text = serializeCart(cart, 1000);
     expect(parseCart(text, 2000)).toEqual(cart);
     expect(parseCart(text, 1000 + 7 * 60 * 60 * 1000)).toEqual(EMPTY_CART);
     expect(parseCart("{oops", 0)).toEqual(EMPTY_CART);
-    expect(
-      parseCart(
-        JSON.stringify({
-          at: 1,
-          cart: { lines: [{ itemId: PHO, quantity: 1, options: ["beer"] }] },
-        }),
-        2,
-      ).lines[0].options,
-    ).toEqual([]);
+    const broken = parseCart(
+      JSON.stringify({
+        at: 1,
+        cart: {
+          lines: [
+            {
+              itemId: PHO,
+              quantity: 1,
+              options: ["beer"],
+              choices: ["x", 1, "ice/none"],
+            },
+            // A cart from before FR-Q16 has no choices.
+            { itemId: TEA, quantity: 1, options: ["no_ice"] },
+          ],
+        },
+      }),
+      2,
+    ).lines;
+    expect(broken[0]).toMatchObject({ options: [], choices: ["ice/none"] });
+    expect(broken[1]).toMatchObject({ options: ["no_ice"], choices: [] });
     expect(serializeCart(EMPTY_CART, 1)).toBeNull();
+  });
+});
+
+const ICE: MenuOptionGroup = {
+  id: "ice",
+  name: { vi: "Đá", en: "Ice" },
+  min: 0,
+  max: 1,
+  choices: [
+    { id: "less", name: { vi: "Ít đá", en: "Less ice" }, price: 0 },
+    { id: "none", name: { vi: "Không đá", en: "No ice" }, price: 0 },
+  ],
+};
+const SIZE: MenuOptionGroup = {
+  id: "size",
+  name: { vi: "Cỡ", en: "Size" },
+  min: 1,
+  max: 1,
+  choices: [
+    { id: "regular", name: { vi: "Vừa", en: "Regular" }, price: 0 },
+    { id: "large", name: { vi: "Lớn", en: "Large" }, price: 15_000 },
+  ],
+};
+const EXTRAS: MenuOptionGroup = {
+  id: "extras",
+  name: { vi: "Thêm", en: "Extras" },
+  min: 0,
+  max: 2,
+  choices: [
+    { id: "egg", name: { vi: "Trứng" }, price: 5_000 },
+    { id: "beef", name: { vi: "Thêm bò", en: "More beef" }, price: 30_000 },
+    { id: "herbs", name: { vi: "Rau", en: "Herbs" }, price: 0 },
+  ],
+};
+
+describe("a dish's choices (FR-Q16)", () => {
+  const options = [SIZE, EXTRAS, ICE];
+
+  it("starts with the usual choice where one must be made", () => {
+    expect(defaultChoices(options)).toEqual(["size/regular"]);
+    expect(needsChoice(options)).toBe(true);
+    expect(needsChoice([EXTRAS, ICE])).toBe(false);
+  });
+
+  it("swaps a single choice, and stops at the most a group takes", () => {
+    let chosen = defaultChoices(options);
+    chosen = toggleChoice(options, chosen, "size", "large");
+    expect(chosen).toEqual(["size/large"]);
+    // A required single choice cannot be emptied.
+    expect(toggleChoice(options, chosen, "size", "large")).toEqual(chosen);
+    chosen = toggleChoice(options, chosen, "extras", "beef");
+    chosen = toggleChoice(options, chosen, "extras", "egg");
+    expect(toggleChoice(options, chosen, "extras", "herbs")).toEqual(chosen);
+    // In the order of the dish, whatever order they were tapped in.
+    expect(chosen).toEqual(["size/large", "extras/egg", "extras/beef"]);
+    chosen = toggleChoice(options, chosen, "ice", "less");
+    chosen = toggleChoice(options, chosen, "ice", "none");
+    expect(chosen).toContain("ice/none");
+    expect(chosen).not.toContain("ice/less");
+    expect(toggleChoice(options, chosen, "ice", "none")).not.toContain(
+      "ice/none",
+    );
+  });
+
+  it("prices a plate with what its choices add", () => {
+    const item = { price: 65_000, options };
+    expect(unitPrice(item, ["size/large", "extras/egg"])).toBe(85_000);
+    expect(unitPrice(item, [])).toBe(65_000);
+  });
+
+  it("says which groups still need a choice", () => {
+    expect(unmetGroups(options, []).map((g) => g.id)).toEqual(["size"]);
+    expect(unmetGroups(options, ["size/regular"])).toEqual([]);
+    expect(
+      unmetGroups(options, [
+        "size/regular",
+        "extras/egg",
+        "extras/beef",
+        "extras/herbs",
+      ]).map((g) => g.id),
+    ).toEqual(["extras"]);
+  });
+
+  it("names the choices in the guest's language, English when missing", () => {
+    expect(chosenLabels(options, ["extras/egg", "size/large"], "ko")).toEqual([
+      { group: "Size", name: "Large", price: 15_000 },
+      { group: "Extras", name: "Trứng", price: 5_000 },
+    ]);
+  });
+
+  it("reads each rule as a guest would", () => {
+    expect(groupRule(SIZE)).toEqual({ kind: "exactly", n: 1 });
+    expect(groupRule(EXTRAS)).toEqual({ kind: "upTo", n: 2 });
+    expect(groupRule({ ...EXTRAS, min: 1 })).toEqual({
+      kind: "between",
+      min: 1,
+      max: 2,
+    });
+  });
+
+  it("checks the manager's groups by the database's rules", () => {
+    expect(readOptions(options)).toEqual(options);
+    expect(readOptions([])).toEqual([]);
+    for (const bad of [
+      null,
+      {},
+      [{ ...SIZE, id: "Cỡ" }],
+      [SIZE, SIZE],
+      [{ ...SIZE, name: { en: "Size" } }],
+      [{ ...SIZE, min: 2 }],
+      [{ ...SIZE, max: 3 }],
+      [{ ...SIZE, choices: [] }],
+      [{ ...SIZE, choices: [SIZE.choices[0], SIZE.choices[0]] }],
+      [{ ...SIZE, choices: [{ ...SIZE.choices[0], price: -1 }] }],
+      [{ ...SIZE, choices: [{ ...SIZE.choices[0], price: 1.5 }] }],
+    ]) {
+      expect(readOptions(bad)).toBeNull();
+    }
+    expect(
+      readOptions([{ ...ICE, name: { vi: "  Đá ", en: "" } }])?.[0].name,
+    ).toEqual({ vi: "Đá" });
   });
 });
 
@@ -246,6 +420,21 @@ describe("the dish form (FR-Q02)", () => {
       category_id: expect.any(String),
       price: expect.any(String),
     });
+  });
+
+  it("reads the dish's choices, and refuses broken ones", () => {
+    const form = new FormData();
+    form.set("name_vi", "Phở");
+    form.set("category_id", PHO);
+    form.set("price", "65000");
+    form.set("options", JSON.stringify([SIZE]));
+    expect(parseMenuItem(form).data?.options).toEqual([SIZE]);
+    form.set("options", JSON.stringify([{ ...SIZE, max: 5 }]));
+    expect(parseMenuItem(form).errors?.options).toBeTruthy();
+    form.set("options", "{oops");
+    expect(parseMenuItem(form).errors?.options).toBeTruthy();
+    form.delete("options");
+    expect(parseMenuItem(form).data?.options).toEqual([]);
   });
 
   it("keeps translations, tags and the switches", () => {
@@ -403,6 +592,48 @@ describe("the ticket (FR-Q08, FR-Q13)", () => {
       size: "xl",
       align: "right",
     });
+  });
+
+  it("prints the dish's choices in Vietnamese, a group a row", () => {
+    const text = ticketLines(
+      {
+        ...order,
+        lines: [
+          {
+            ...lines[0],
+            options: [],
+            price: 85_000,
+            choices: [
+              {
+                key: "size/large",
+                group_vi: "Cỡ",
+                name_vi: "Lớn",
+                name: "대",
+                price: 15_000,
+              },
+              {
+                key: "extras/egg",
+                group_vi: "Thêm",
+                name_vi: "Trứng",
+                name: "Egg",
+                price: 5_000,
+              },
+              {
+                key: "extras/herbs",
+                group_vi: "Thêm",
+                name_vi: "Rau",
+                name: "Herbs",
+                price: 0,
+              },
+            ],
+          },
+        ],
+      },
+      { resort: "R" },
+    ).map((line) => line.text);
+    expect(text).toContain("→ Cỡ: Lớn (+15.000)");
+    expect(text).toContain("→ Thêm: Trứng (+5.000), Rau");
+    expect(text).toContain("2 x 85.000");
   });
 
   it("says when it is printed again", () => {

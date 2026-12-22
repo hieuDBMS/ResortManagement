@@ -83,11 +83,25 @@ export async function saveMenuItem(formData: FormData): Promise<FormState> {
   if (!supabase) return NO_PERMISSION;
 
   const { id, ...values } = parsed.data;
+  // The names of the groups and choices are translated with the dish, in one call.
+  const optionTexts = values.options.flatMap((group) => [
+    group.name,
+    ...group.choices.map((choice) => choice.name),
+  ]);
   const {
-    texts: [name, description],
+    texts: [name, description, ...translatedOptions],
     translated,
-  } = await withTranslations([values.name, values.description]);
-  const row = { ...values, name, description };
+  } = await withTranslations([values.name, values.description, ...optionTexts]);
+  let next = 0;
+  const options = values.options.map((group) => ({
+    ...group,
+    name: translatedOptions[next++],
+    choices: group.choices.map((choice) => ({
+      ...choice,
+      name: translatedOptions[next++],
+    })),
+  }));
+  const row = { ...values, name, description, options };
   const requestId = requestIdOf(formData);
   const { data, error } = await (
     id

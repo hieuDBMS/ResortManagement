@@ -9,6 +9,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Each dish has its own options (FR-Q16): managers set groups such as size, spice level, ice,
+  sugar or extras on a dish, required or optional, one or several, with a price for a choice, or
+  copy them from another dish. Guests see only the dish's options and the price follows them; the
+  kitchen screen and the ticket print them in Vietnamese. The restaurant's menu starts with
+  fitting free options.
+- Guests see again what they ordered (FR-Q17): each order of today opens with its progress,
+  dishes, choices, notes and total, with the total so far and "Order these again".
 - A search box on the guest menu (FR-Q15): a guest finds a dish typed without accents,
   in their language, in Vietnamese or in English; "ga" finds "Gà".
 - A QR menu for guests (FR-Q01–Q14): every table and room has a code; guests scan it, read the
@@ -241,6 +248,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The open dish on the guest menu is redesigned (FR-Q18): a large photo, marks with signs, options
+  as large rows, a note that opens when wanted, the name in a bar while scrolling, and the price on
+  the add button. A dish in the cart opens again to be changed (FR-Q03). The same six requests
+  for every dish are no longer offered.
 - The kitchen ticket reads as a bill (FR-Q08): the resort and "Phiếu gọi món" at the top, the
   table or room in large letters, each dish in bold with its quantity, unit price and amount
   in a column at the right, dashed lines between dishes, the number of plates and the total in

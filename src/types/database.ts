@@ -838,6 +838,7 @@ export type Database = {
           is_active: boolean;
           is_available: boolean;
           name: NonNullable<Json>;
+          options: Json;
           price: number;
           sort_order: number;
           tags: string[];
@@ -853,6 +854,7 @@ export type Database = {
           is_active?: boolean;
           is_available?: boolean;
           name: NonNullable<Json>;
+          options?: Json;
           price: number;
           sort_order?: number;
           tags?: string[];
@@ -867,6 +869,7 @@ export type Database = {
           is_active?: boolean;
           is_available?: boolean;
           name?: NonNullable<Json>;
+          options?: Json;
           price?: number;
           sort_order?: number;
           tags?: string[];
@@ -1746,6 +1749,7 @@ export type Database = {
         Returns: boolean;
       };
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean };
+      is_menu_options: { Args: { p_options: Json }; Returns: boolean };
       is_menu_text: {
         Args: { p_required: boolean; p_text: Json };
         Returns: boolean;
@@ -1775,13 +1779,22 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      menu_line_choices: {
+        Args: { p_language: string; p_options: Json; p_wanted: Json };
+        Returns: Json;
+      };
       menu_order_status: {
         Args: { p_ids: string[]; p_token: string };
         Returns: {
+          cancel_reason: string;
           created_at: string;
+          guest_name: string;
           id: string;
+          lines: Json;
+          note: string;
           number: number;
           status: Database["public"]["Enums"]["menu_order_status"];
+          total: number;
         }[];
       };
       menu_place: {

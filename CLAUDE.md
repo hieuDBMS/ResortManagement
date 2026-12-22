@@ -79,7 +79,7 @@ src/
   app/                 # routes (App Router): pages, layouts, route handlers
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
-    m/[token]/         # the guest's QR menu (FR-Q01–Q15): outside the console and the proxy
+    m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
@@ -93,7 +93,8 @@ src/
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
     attendance/        # day list, month grid, phone calendar, closing; useMarks holds unsaved changes;
                        # payroll-*: overview, salaries and rules
-    menu/              # guest menu (guest-*, dish and cart sheets), kitchen screen, menu editor, QR places
+    menu/              # guest menu (guest-*, dish, cart and order sheets), kitchen screen, menu editor
+                       # with its options editor, QR places
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
     finance/           # finance forms, tables, dialogs (client) and period picker
       report/          # the parts of the finance report screen
@@ -125,7 +126,8 @@ src/
                        # what the bell tells (alerts.ts, seen.ts)
     attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
                        # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts)
-    menu/              # QR menu: languages and guest copy (languages.ts, i18n.ts), cart, prices (money.ts),
+    menu/              # QR menu: languages and guest copy (languages.ts, i18n.ts), cart, a dish's options
+                       # (options.ts), prices (money.ts),
                        # pictures (images.ts, image-upload.ts), queries and cached reads (data), form checks,
                        # translation (translate.ts), ticket and printing (ticket*.ts, escpos.ts, printer.ts)
     stored.ts          # a value in localStorage read with useSyncExternalStore
@@ -279,6 +281,9 @@ text label (`StatusBadge`), never colour alone.
   A menu write calls `updateTag(MENU_TAG)`. Every guest text has every language of `languages.ts` in `i18n.ts`.
   Write a guest's numbers, prices and times with `src/lib/menu/money.ts`, never `Intl` in what the server
   renders: phones carry other number rules than Node, and the page would be drawn again (FR-Q15).
+- A dish's options (FR-Q16, ADR 0022) are JSON on the dish, checked by `is_menu_options()` and `readOptions()`.
+  The phone sends only `"<group>/<choice>"` ids; `menu_line_choices()` checks them and adds their prices.
+  A choice adds 0 or more: the dish's price is its cheapest form. A required single group starts on its first choice.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`

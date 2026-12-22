@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   SearchX,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -29,6 +30,7 @@ import {
 } from "@/components/menu/guest-parts";
 import { GuestHeader } from "@/components/menu/guest-header";
 import { LanguageSheet } from "@/components/menu/language-sheet";
+import { OrderSheet } from "@/components/menu/order-sheet";
 import {
   type GuestOrder,
   useGuestOrders,
@@ -43,9 +45,11 @@ import {
   countOf,
   keepAvailable,
   cartKey,
+  lineKey,
   orderLines,
   parseCart,
   removeOne,
+  replaceLine,
   serializeCart,
   type Cart,
   type CartLine,
@@ -60,12 +64,25 @@ import {
   type LanguageCode,
 } from "@/lib/menu/languages";
 import {
+  formatClock,
   formatDong,
   formatRate,
   formatRateTime,
   rateOf,
 } from "@/lib/menu/money";
-import type { GuestPlace, MenuItem, PublicMenu } from "@/lib/menu/types";
+import {
+  chosenLabels,
+  knownChoices,
+  needsChoice,
+  unitPrice,
+  unmetGroups,
+} from "@/lib/menu/options";
+import type {
+  GuestPlace,
+  MenuItem,
+  OrderLine,
+  PublicMenu,
+} from "@/lib/menu/types";
 import { matches, searchText, searchWords } from "@/lib/menu/search";
 import { newRequestId } from "@/lib/request-id";
 import { createClient } from "@/lib/supabase/client";
@@ -89,6 +106,7 @@ const ERROR_HINTS = [
   "ordering_closed",
   "too_many",
   "item_unavailable",
+  "options_changed",
 ] as const;
 
 /**
@@ -133,11 +151,18 @@ export function GuestMenu({
   /** A cart older than six hours is from another meal. */
   const [openedAt] = useState(() => Date.now());
   const rates = useGuestRates(initialRates);
-  const [dish, setDish] = useState<MenuItem | null>(null);
+  /** The dish open in its sheet, and the cart's line when one is being changed. */
+  const [dish, setDish] = useState<{
+    item: MenuItem;
+    line?: CartLine;
+  } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  /** The sent order the guest is looking at (FR-Q17). */
+  const [shownOrder, setShownOrder] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [sent, setSent] = useState<number | null>(null);
+  /** A short word at the foot: the order was sent, dishes were added again. */
+  const [notice, setNotice] = useState<string | null>(null);
   /** What the guest is looking for; null when not searching. */
   const [query, setQuery] = useState<string | null>(null);
   const { orders, add: addOrder } = useGuestOrders(token);
@@ -147,17 +172,16 @@ export function GuestMenu({
     () => new Map(menu.items.map((item) => [item.id, item])),
     [menu.items],
   );
-  // A dish sold out or taken off since the cart was filled leaves the cart.
+  // A dish sold out or taken off since the cart was filled leaves the cart, and so
+  // does a choice the dish no longer has.
   const cart = useMemo(
-    () =>
-      keepAvailable(
-        parseCart(storedCart, openedAt),
-        new Set(
-          menu.items.filter((item) => item.is_available).map((item) => item.id),
-        ),
-      ),
-    [storedCart, menu.items, openedAt],
+    () => keepAvailable(parseCart(storedCart, openedAt), items),
+    [storedCart, items, openedAt],
   );
+  const priceOf = (line: CartLine) => {
+    const item = items.get(line.itemId);
+    return item ? unitPrice(item, line.choices) : 0;
+  };
   const rate = currency ? rateOf(rates, currency) : null;
   const guest: GuestContextValue = { strings, language, currency, rate };
   const canOrder = place.ordering_open;
@@ -167,10 +191,10 @@ export function GuestMenu({
   }, [language]);
 
   useEffect(() => {
-    if (sent === null) return;
-    const timer = setTimeout(() => setSent(null), 8000);
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 8000);
     return () => clearTimeout(timer);
-  }, [sent]);
+  }, [notice]);
 
   function chooseLanguage(code: LanguageCode) {
     setStoredLanguage(code);
@@ -184,6 +208,41 @@ export function GuestMenu({
 
   function add(line: CartLine) {
     setCart(addLine(cart, line));
+  }
+
+  /**
+   * The dishes of a sent order go in the cart again, with the same choices. A dish that
+   * sold out, or whose choices changed so that one is now missing, is left out and the
+   * guest is told.
+   */
+  function orderAgain(lines: OrderLine[]) {
+    let next = cart;
+    let skipped = false;
+    for (const line of lines) {
+      const item = items.get(line.item_id);
+      const asked = (line.choices ?? []).map((choice) => choice.key);
+      const choices = item ? knownChoices(item.options, asked) : [];
+      if (
+        !item?.is_available ||
+        choices.length !== asked.length ||
+        unmetGroups(item.options, choices).length > 0
+      ) {
+        skipped = true;
+        continue;
+      }
+      next = addLine(next, {
+        itemId: item.id,
+        quantity: line.quantity,
+        choices,
+        options: line.options ?? [],
+        note: line.note ?? "",
+      });
+    }
+    tap();
+    setCart(next);
+    setShownOrder(null);
+    setNotice(skipped ? strings.someUnavailable : strings.addedAgain);
+    if (next.lines.length > 0) setCartOpen(true);
   }
 
   async function send() {
@@ -216,20 +275,31 @@ export function GuestMenu({
         const hint = ERROR_HINTS.find((h) => h === error?.hint);
         setMessage(hint ? strings[`error_${hint}`] : strings.error_other);
         // The menu has changed: show it as it is now.
-        if (hint === "item_unavailable" || hint === "ordering_closed") {
+        if (
+          hint === "item_unavailable" ||
+          hint === "ordering_closed" ||
+          hint === "options_changed"
+        ) {
           router.refresh();
         }
         return;
       }
+      // What was sent, kept at once so that the guest can look back at it (FR-Q17);
+      // the kitchen's copy from the database replaces it.
       addOrder({
         id: placed.id,
         number: placed.number,
         status: placed.status,
         created_at: new Date().toISOString(),
+        total: placed.total,
+        lines: sentLines(pinned),
+        note: pinned.note.trim() || null,
+        guest_name: guestName.trim() || null,
+        cancel_reason: null,
       });
       setCart(EMPTY_CART);
       setCartOpen(false);
-      setSent(placed.number);
+      setNotice(fill(strings.sent, { n: placed.number }));
     } catch {
       setMessage(strings.noAnswer);
     } finally {
@@ -237,8 +307,38 @@ export function GuestMenu({
     }
   }
 
+  /** The cart's lines as an order keeps them, in the guest's language. */
+  function sentLines(sent: Cart): OrderLine[] {
+    return sent.lines.flatMap((line) => {
+      const item = items.get(line.itemId);
+      if (!item) return [];
+      // Both in the order of the dish's groups.
+      const keys = knownChoices(item.options, line.choices);
+      return [
+        {
+          item_id: item.id,
+          name_vi: item.name.vi ?? "",
+          name: textIn(item.name, language),
+          quantity: line.quantity,
+          price: unitPrice(item, line.choices),
+          options: line.options,
+          choices: chosenLabels(item.options, line.choices, language).map(
+            (label, i) => ({
+              key: keys[i],
+              group_vi: "",
+              name_vi: "",
+              name: label.name,
+              price: label.price,
+            }),
+          ),
+          note: line.note.trim() || null,
+        },
+      ];
+    });
+  }
+
   const count = cartCount(cart);
-  const total = cartTotal(cart, (id) => items.get(id)?.price ?? 0);
+  const total = cartTotal(cart, priceOf);
   const sections = useMemo(() => {
     // A plain loop: Map.groupBy is missing on older iPhones.
     const byCategory = new Map<string, MenuItem[]>();
@@ -321,7 +421,13 @@ export function GuestMenu({
               </p>
             ) : null}
 
-            {orders.length > 0 ? <GuestOrders orders={orders} /> : null}
+            {orders.length > 0 ? (
+              <GuestOrders
+                orders={orders}
+                items={items}
+                onOpen={(id) => setShownOrder(id)}
+              />
+            ) : null}
 
             {sections.length === 0 ? (
               <p className="mt-10 text-center text-muted-foreground">
@@ -386,12 +492,18 @@ export function GuestMenu({
                           count={count}
                           canOrder={canOrder}
                           priority={index === 0 && i < 4}
-                          onOpen={() => setDish(item)}
+                          onOpen={() => setDish({ item })}
                           onAdd={() => {
+                            // A choice to make first: the dish opens to ask it.
+                            if (needsChoice(item.options)) {
+                              setDish({ item });
+                              return;
+                            }
                             tap();
                             add({
                               itemId: item.id,
                               quantity: 1,
+                              choices: [],
                               options: [],
                               note: "",
                             });
@@ -435,20 +547,39 @@ export function GuestMenu({
         <CartBar
           count={count}
           total={total}
-          sent={sent}
+          notice={notice}
           onOpen={() => setCartOpen(true)}
         />
       </div>
 
       {dish ? (
         <DishSheet
-          item={dish}
+          key={dish.item.id}
+          item={dish.item}
+          line={dish.line}
           canOrder={canOrder}
-          onAdd={(line) => {
+          onSubmit={(line) => {
             tap();
-            add(line);
+            if (dish.line) {
+              setCart(replaceLine(cart, lineKey(dish.line), line));
+            } else {
+              add(line);
+            }
           }}
-          onClose={() => setDish(null)}
+          onClose={() => {
+            setDish(null);
+            // A line changed from the cart: back to the cart.
+            if (dish.line) setCartOpen(true);
+          }}
+        />
+      ) : null}
+      {shownOrder ? (
+        <OrderSheetFor
+          order={orders.find((order) => order.id === shownOrder)}
+          place={place}
+          items={items}
+          onOrderAgain={canOrder ? orderAgain : null}
+          onClose={() => setShownOrder(null)}
         />
       ) : null}
       {cartOpen ? (
@@ -463,6 +594,13 @@ export function GuestMenu({
           canOrder={canOrder}
           guestName={guestName}
           onGuestName={(name) => setStoredName(name.slice(0, 40))}
+          onEdit={(line) => {
+            const item = items.get(line.itemId);
+            if (!item) return;
+            // One sheet at a time: the cart comes back when the dish closes.
+            setCartOpen(false);
+            setDish({ item, line });
+          }}
           onClose={() => setCartOpen(false)}
         />
       ) : null}
@@ -479,40 +617,115 @@ function tap() {
   }
 }
 
-/** The guest's orders of today and how far the kitchen is with each (FR-Q05). */
-function GuestOrders({ orders }: { orders: GuestOrder[] }) {
+/** The open order, or nothing once it is no longer kept (a day later). */
+function OrderSheetFor({
+  order,
+  ...props
+}: Omit<Parameters<typeof OrderSheet>[0], "order" | "onOrderAgain"> & {
+  order: GuestOrder | undefined;
+  onOrderAgain: ((lines: OrderLine[]) => void) | null;
+}) {
+  if (!order) return null;
+  const { onOrderAgain, ...rest } = props;
+  return (
+    <OrderSheet
+      {...rest}
+      order={order}
+      onOrderAgain={
+        onOrderAgain && order.lines
+          ? () => onOrderAgain(order.lines ?? [])
+          : null
+      }
+    />
+  );
+}
+
+/**
+ * The guest's orders of today (FR-Q05, FR-Q17): how far the kitchen is with each, the
+ * dishes in a line, and what they come to so far. Each opens to show everything in it.
+ */
+function GuestOrders({
+  orders,
+  items,
+  onOpen,
+}: {
+  orders: GuestOrder[];
+  items: Map<string, MenuItem>;
+  onOpen: (id: string) => void;
+}) {
   const { strings, language } = useGuest();
+  const kept = orders.filter((order) => order.status !== "cancelled");
+  const known = kept.every((order) => order.total !== undefined);
+  const sum = kept.reduce((total, order) => total + (order.total ?? 0), 0);
   return (
     <section
       aria-labelledby="guest-orders"
-      className="mb-5 rounded-3xl bg-card p-4 shadow-xs ring-1 ring-border/70"
+      className="mb-5 overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-border/70"
     >
-      <h2
-        id="guest-orders"
-        className="mb-3 flex items-center gap-2 text-sm font-semibold"
-      >
-        <ChefHat aria-hidden className="size-4 text-muted-foreground" />
-        {strings.yourOrders}
-      </h2>
-      <ul className="space-y-3">
-        {orders.map((order) => (
-          <li key={order.id} className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span className="font-semibold tabular-nums">
-                #{order.number}
-                <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  {new Intl.DateTimeFormat(language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }).format(new Date(order.created_at))}
+      <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2">
+        <h2
+          id="guest-orders"
+          className="flex items-center gap-2 text-sm font-semibold"
+        >
+          <ChefHat aria-hidden className="size-4 text-muted-foreground" />
+          {strings.yourOrders}
+        </h2>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {orders.length}
+        </span>
+      </div>
+      <ul className="divide-y divide-border/70">
+        {orders.map((order) => {
+          const names = (order.lines ?? []).map(
+            (line) =>
+              `${line.quantity}× ${
+                items.get(line.item_id)
+                  ? textIn(items.get(line.item_id)!.name, language)
+                  : line.name
+              }`,
+          );
+          return (
+            <li key={order.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(order.id)}
+                aria-label={fill(strings.orderTitle, { n: order.number })}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-accent/70 pointer-fine:hover:bg-accent/40"
+              >
+                <span className="min-w-0 flex-1 space-y-1.5">
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="font-semibold tabular-nums">
+                      #{order.number}
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">
+                        {formatClock(order.created_at)}
+                      </span>
+                    </span>
+                    <OrderStatusBadge status={order.status} />
+                  </span>
+                  {names.length > 0 ? (
+                    <span className="block truncate text-sm text-muted-foreground">
+                      {names.join(", ")}
+                    </span>
+                  ) : null}
+                  <OrderProgress status={order.status} />
                 </span>
-              </span>
-              <OrderStatusBadge status={order.status} />
-            </div>
-            <OrderProgress status={order.status} />
-          </li>
-        ))}
+                <ChevronRight
+                  aria-hidden
+                  className="size-5 shrink-0 text-muted-foreground"
+                />
+              </button>
+            </li>
+          );
+        })}
       </ul>
+      {known && kept.length > 0 ? (
+        <div className="flex items-baseline justify-between gap-3 border-t bg-muted/40 px-4 py-3">
+          <span className="text-sm text-muted-foreground">
+            {strings.todayTotal}
+          </span>
+          <Price vnd={sum} inline className="justify-end text-right" />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -568,6 +781,12 @@ function DishRow({
           tags={item.tags.filter((tag) => tag !== "nuts")}
           className="mt-0.5"
         />
+        {item.options.length > 0 && orderable ? (
+          <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <SlidersHorizontal aria-hidden className="size-3" />
+            {strings.customizable}
+          </span>
+        ) : null}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1.5">
           <Price vnd={item.price} inline />
           {!item.is_available ? (
@@ -675,12 +894,12 @@ const STEP =
 function CartBar({
   count,
   total,
-  sent,
+  notice,
   onOpen,
 }: {
   count: number;
   total: number;
-  sent: number | null;
+  notice: string | null;
   onOpen: () => void;
 }) {
   const { strings, language } = useGuest();
@@ -691,13 +910,13 @@ function CartBar({
           role="status"
           className={cn(
             "flex items-center gap-3 rounded-2xl bg-foreground py-2.5 pr-4 pl-2.5 text-sm font-medium text-background shadow-xl transition-[opacity,transform] duration-300",
-            sent === null ? "translate-y-2 opacity-0" : "pointer-events-auto",
+            notice === null ? "translate-y-2 opacity-0" : "pointer-events-auto",
           )}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-good text-white">
             <Check className="size-4" strokeWidth={3} aria-hidden />
           </span>
-          {sent !== null ? fill(strings.sent, { n: sent }) : null}
+          {notice}
         </p>
         {count > 0 ? (
           <button

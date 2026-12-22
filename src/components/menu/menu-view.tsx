@@ -283,6 +283,7 @@ export function MenuView({
         <MenuItemEditor
           defaults={editing}
           categories={menu.categories}
+          items={menu.items}
           onClose={() => setEditing(null)}
           onDone={(message) => {
             setEditing(null);

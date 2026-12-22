@@ -2,8 +2,15 @@
 
 import {
   BedDouble,
+  ChefHat,
+  Fish,
+  Flame,
+  Leaf,
+  type LucideIcon,
   Minus,
+  Nut,
   Plus,
+  Sprout,
   Trash2,
   Utensils,
   UtensilsCrossed,
@@ -19,6 +26,7 @@ import { textIn, type LanguageCode } from "@/lib/menu/languages";
 import { approximate, formatDong } from "@/lib/menu/money";
 import type {
   GuestPlace,
+  LineOption,
   MenuItem,
   MenuTag,
   OrderStatus,
@@ -124,30 +132,99 @@ export function DishImage({
   );
 }
 
+const TAG_ICON: Record<MenuTag, LucideIcon> = {
+  signature: ChefHat,
+  spicy: Flame,
+  vegetarian: Leaf,
+  vegan: Sprout,
+  seafood: Fish,
+  nuts: Nut,
+};
+
+/** The marks of a dish: a small sign and always the word. */
 export function TagList({
   tags,
+  size = "sm",
   className,
 }: {
   tags: MenuTag[];
+  /** "md" in the open dish. */
+  size?: "sm" | "md";
   className?: string;
 }) {
   const { strings } = useGuest();
   if (tags.length === 0) return null;
   return (
-    <span className={cn("flex flex-wrap gap-1", className)}>
-      {tags.map((tag) => (
-        <span
-          key={tag}
-          className={cn(
-            "rounded-full px-2 py-0.5 text-[0.7rem] leading-4 font-medium",
-            tag === "signature"
-              ? "bg-primary text-primary-foreground"
-              : "bg-muted text-muted-foreground",
-          )}
-        >
-          {strings[`tag_${tag}`]}
-        </span>
-      ))}
+    <span
+      className={cn(
+        "flex flex-wrap gap-1",
+        size === "md" && "gap-1.5",
+        className,
+      )}
+    >
+      {tags.map((tag) => {
+        const Icon = TAG_ICON[tag];
+        return (
+          <span
+            key={tag}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full font-medium",
+              size === "md"
+                ? "px-2.5 py-1 text-xs"
+                : "px-2 py-0.5 text-[0.7rem] leading-4",
+              tag === "signature"
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-foreground/70",
+            )}
+          >
+            <Icon
+              aria-hidden
+              className={size === "md" ? "size-3.5" : "size-3"}
+            />
+            {strings[`tag_${tag}`]}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/**
+ * What was asked of a plate, under its name: the choices ("Large · No onion"), what a
+ * choice adds to the price, the requests of the first menu, and the note.
+ */
+export function LineDetails({
+  choices,
+  options = [],
+  note,
+  className,
+}: {
+  choices: { name: string; price: number }[];
+  options?: LineOption[];
+  note?: string | null;
+  className?: string;
+}) {
+  const { strings, language } = useGuest();
+  const words = [
+    ...choices.map((choice) =>
+      choice.price > 0
+        ? `${choice.name} (+${formatDong(choice.price, language)})`
+        : choice.name,
+    ),
+    ...options.map((option) => strings[`option_${option}`]),
+  ];
+  if (words.length === 0 && !note) return null;
+  return (
+    <span
+      className={cn(
+        "flex flex-col gap-0.5 text-sm text-muted-foreground",
+        className,
+      )}
+    >
+      {words.length > 0 ? (
+        <span className="text-pretty">{words.join(" · ")}</span>
+      ) : null}
+      {note ? <span className="break-words italic">“{note}”</span> : null}
     </span>
   );
 }
@@ -278,9 +355,45 @@ const STEPS_DONE: Record<OrderStatus, number> = {
  * Three bars that fill as the kitchen works, as a delivery app shows it. Decoration
  * only: the badge beside it says the same in words.
  */
-export function OrderProgress({ status }: { status: OrderStatus }) {
+export function OrderProgress({
+  status,
+  labelled = false,
+}: {
+  status: OrderStatus;
+  /** The name of each step under its bar, in the open order. */
+  labelled?: boolean;
+}) {
+  const { strings } = useGuest();
   if (status === "cancelled") return null;
   const done = STEPS_DONE[status];
+  if (labelled) {
+    const steps = ["new", "printed", "done"] as const;
+    return (
+      <ol aria-hidden className="grid grid-cols-3 gap-1.5">
+        {steps.map((step, i) => (
+          <li key={step} className="space-y-1.5">
+            <span
+              className={cn(
+                "block h-1.5 rounded-full",
+                i < done ? "bg-primary" : "bg-muted",
+                i + 1 === done && done < 3 && "motion-safe:animate-pulse",
+              )}
+            />
+            <span
+              className={cn(
+                "block text-xs leading-tight",
+                i < done
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground",
+              )}
+            >
+              {strings[`status_${step}`]}
+            </span>
+          </li>
+        ))}
+      </ol>
+    );
+  }
   return (
     <span aria-hidden className="flex gap-1">
       {[1, 2, 3].map((step) => (

@@ -1,4 +1,5 @@
 import type { Labelled } from "@/lib/domain";
+import type { MenuOptionGroup } from "@/lib/menu/options";
 import type { Database } from "@/types/database";
 
 /** {"vi": "Phở bò", "en": "Beef pho", ...}: Vietnamese always, the rest may be missing. */
@@ -25,8 +26,9 @@ export const TAG_LABEL: Record<MenuTag, string> = {
 };
 
 /**
- * What a guest can ask of a dish with one tap, in their language; the kitchen reads
- * it in Vietnamese. Keep in step with place_menu_order().
+ * The requests of the first menu, the same for every dish. Since FR-Q16 a dish has its
+ * own choices (options.ts); these are only read, from orders and carts made before.
+ * Keep in step with place_menu_order().
  */
 export const LINE_OPTIONS = [
   "not_spicy",
@@ -62,6 +64,8 @@ export type MenuItem = {
   price: number;
   image_path: string | null;
   tags: MenuTag[];
+  /** The dish's own choices (FR-Q16). */
+  options: MenuOptionGroup[];
   is_available: boolean;
   is_active: boolean;
   sort_order: number;
@@ -103,7 +107,20 @@ export const ORDER_STATUS: Record<OrderStatus, Labelled> = {
   cancelled: { label: "Đã hủy", tone: "neutral" },
 };
 
-/** A line as the order keeps it: prices and names as they were. */
+/** A choice as the order keeps it: names and the price it added, as they were. */
+export type OrderChoice = {
+  /** "size/large", as the guest's phone sends it. */
+  key: string;
+  group_vi: string;
+  name_vi: string;
+  name: string;
+  price: number;
+};
+
+/**
+ * A line as the order keeps it: prices and names as they were. `price` is one plate
+ * with its choices. Orders from before FR-Q16 have no `choices`.
+ */
 export type OrderLine = {
   item_id: string;
   name_vi: string;
@@ -111,6 +128,7 @@ export type OrderLine = {
   quantity: number;
   price: number;
   options: LineOption[];
+  choices?: OrderChoice[];
   note: string | null;
 };
 

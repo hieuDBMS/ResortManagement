@@ -90,9 +90,18 @@ export function approximate(
 export const formatRate = (rate: number, language: string) =>
   formatNumber(rate, language, 2, false);
 
+const inVietnam = (iso: string) =>
+  new Date(Date.parse(iso) + 7 * 60 * 60 * 1000);
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** "19:30", the time of an order in Vietnam (UTC+7, no summer time), the same on every phone. */
+export function formatClock(iso: string) {
+  const time = inVietnam(iso);
+  return `${two(time.getUTCHours())}:${two(time.getUTCMinutes())}`;
+}
+
 /** "10:04 · 22/12", the time of the rates in Vietnam (UTC+7, no summer time). */
 export function formatRateTime(iso: string) {
-  const time = new Date(Date.parse(iso) + 7 * 60 * 60 * 1000);
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${two(time.getUTCHours())}:${two(time.getUTCMinutes())} · ${two(time.getUTCDate())}/${two(time.getUTCMonth() + 1)}`;
+  const time = inVietnam(iso);
+  return `${formatClock(iso)} · ${two(time.getUTCDate())}/${two(time.getUTCMonth() + 1)}`;
 }

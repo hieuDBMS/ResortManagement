@@ -38,7 +38,7 @@ import {
   printBytes,
   usePrinter,
 } from "@/lib/menu/printer";
-import { ticketLines, type TicketLine } from "@/lib/menu/ticket";
+import { choiceRows, ticketLines, type TicketLine } from "@/lib/menu/ticket";
 import { ticketJob } from "@/lib/menu/ticket-canvas";
 import {
   OPTION_LABEL,
@@ -684,6 +684,19 @@ function OrderCard({
                 {formatVND(line.price * line.quantity)}
               </span>
             </p>
+            {choiceRows(line.choices ?? []).map(([group, names]) => (
+              <p
+                key={group + names}
+                className="text-sm font-semibold text-status-serious"
+              >
+                {group ? (
+                  <span className="font-normal text-muted-foreground">
+                    {group}:{" "}
+                  </span>
+                ) : null}
+                {names}
+              </p>
+            ))}
             {line.options.length > 0 ? (
               <p className="text-sm font-medium text-status-serious">
                 {line.options.map((option) => OPTION_LABEL[option]).join(", ")}

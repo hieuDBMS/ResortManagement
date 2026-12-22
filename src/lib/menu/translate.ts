@@ -85,7 +85,7 @@ export async function translateMenuTexts(
   const answer = await ask(
     [
       "You translate a resort restaurant's menu in Tây Ninh, Vietnam, for foreign guests.",
-      "The input is a JSON array of Vietnamese texts: dish or category names and descriptions.",
+      'The input is a JSON array of Vietnamese texts: dish or category names and descriptions, and the names of a dish\'s choices (sizes, spice levels, ice, extras); translate a choice as a short menu option, e.g. "Ít cay" → "Less spicy".',
       `Return, for each language code (${languages.join(", ")}), an array with the translation of every input text, in the same order.`,
       "Keep well-known Vietnamese dish names that guests recognise (phở, bánh mì, bún chả, gỏi cuốn) and add a short explanation in brackets only in descriptions, never in names.",
       "Names: short, natural menu style, no quotes, no trailing full stop. Descriptions: one or two appetising sentences, faithful to the input; do not invent ingredients.",

@@ -1,9 +1,16 @@
 "use client";
 
-import { Loader2, Send, ShoppingBag } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronRight,
+  Loader2,
+  Send,
+  ShoppingBag,
+} from "lucide-react";
 
 import {
   DishImage,
+  LineDetails,
   PlaceChip,
   Price,
   Stepper,
@@ -26,9 +33,12 @@ import {
   lineKey,
   setQuantity,
   type Cart,
+  type CartLine,
 } from "@/lib/menu/cart";
+import { fill } from "@/lib/menu/i18n";
 import { textIn } from "@/lib/menu/languages";
 import { formatDong } from "@/lib/menu/money";
+import { chosenLabels, unitPrice, unmetGroups } from "@/lib/menu/options";
 import type { GuestPlace, MenuItem } from "@/lib/menu/types";
 
 /** The guest's order before it goes to the kitchen (FR-Q03). */
@@ -43,6 +53,7 @@ export function CartSheet({
   canOrder,
   guestName,
   onGuestName,
+  onEdit,
   onClose,
 }: {
   cart: Cart;
@@ -58,12 +69,23 @@ export function CartSheet({
   /** Many people may order from one table or room: the kitchen sees who (FR-Q13). */
   guestName: string;
   onGuestName: (name: string) => void;
+  /** Opens a line in the dish's sheet to change its choices, note or quantity. */
+  onEdit: (line: CartLine) => void;
   onClose: () => void;
 }) {
   const { strings, language } = useGuest();
-  const total = cartTotal(cart, (id) => items.get(id)?.price ?? 0);
+  const priceOf = (line: CartLine) => {
+    const item = items.get(line.itemId);
+    return item ? unitPrice(item, line.choices) : 0;
+  };
+  const total = cartTotal(cart, priceOf);
   const count = cartCount(cart);
   const empty = cart.lines.length === 0;
+  /** A dish given a required choice since it went in the cart: the guest makes it first. */
+  const incomplete = cart.lines.some((line) => {
+    const item = items.get(line.itemId);
+    return item ? unmetGroups(item.options, line.choices).length > 0 : false;
+  });
 
   return (
     <Sheet open onOpenChange={(open) => !open && !sending && onClose()}>
@@ -100,47 +122,83 @@ export function CartSheet({
                 const item = items.get(line.itemId);
                 if (!item) return null;
                 const key = lineKey(line);
+                const name = textIn(item.name, language);
+                const missing = unmetGroups(item.options, line.choices)[0];
                 return (
-                  <li key={key} className="flex items-center gap-3 py-3.5">
+                  <li key={key} className="flex gap-3 py-4">
                     {item.image_path ? (
-                      <DishImage
-                        item={item}
-                        sizes="56px"
-                        priority
-                        className="aspect-square size-14 shrink-0 rounded-xl"
-                      />
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-hidden
+                        onClick={() => onEdit(line)}
+                        className="shrink-0 self-start overflow-hidden rounded-xl [-webkit-tap-highlight-color:transparent]"
+                      >
+                        <DishImage
+                          item={item}
+                          sizes="64px"
+                          priority
+                          className="aspect-square size-16"
+                        />
+                      </button>
                     ) : null}
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <p className="leading-snug font-medium text-pretty">
-                        {textIn(item.name, language)}
-                      </p>
-                      {line.options.length > 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                          {line.options
-                            .map((option) => strings[`option_${option}`])
-                            .join(" · ")}
-                        </p>
-                      ) : null}
-                      {line.note ? (
-                        <p className="text-sm break-words text-muted-foreground italic">
-                          “{line.note}”
-                        </p>
-                      ) : null}
-                      <Price
-                        vnd={item.price * line.quantity}
-                        inline
-                        className="pt-0.5 text-sm"
-                      />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      {/* The dish opens again to change what was asked of it. */}
+                      <button
+                        type="button"
+                        onClick={() => onEdit(line)}
+                        aria-label={`${strings.edit}: ${name}`}
+                        className="-m-1.5 flex flex-col items-start gap-0.5 rounded-xl p-1.5 text-left outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
+                      >
+                        <span className="flex w-full items-start justify-between gap-2">
+                          <span className="leading-snug font-medium text-pretty">
+                            {name}
+                          </span>
+                          <span className="inline-flex shrink-0 items-center pt-0.5 text-xs font-semibold text-primary">
+                            {strings.edit}
+                            <ChevronRight aria-hidden className="size-3.5" />
+                          </span>
+                        </span>
+                        <LineDetails
+                          choices={chosenLabels(
+                            item.options,
+                            line.choices,
+                            language,
+                          )}
+                          options={line.options}
+                          note={line.note}
+                        />
+                        {missing ? (
+                          <span className="flex items-center gap-1.5 text-sm font-medium text-destructive">
+                            <AlertCircle
+                              aria-hidden
+                              className="size-4 shrink-0"
+                            />
+                            {fill(strings.missingChoice, {
+                              group: textIn(missing.name, language),
+                            })}
+                          </span>
+                        ) : null}
+                      </button>
+                      {/* On a narrow phone the − n + goes under the price. */}
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        <Price
+                          vnd={priceOf(line) * line.quantity}
+                          className="text-[0.95rem]"
+                        />
+                        <span className="ml-auto">
+                          <Stepper
+                            value={line.quantity}
+                            max={MAX_QUANTITY}
+                            removable
+                            onChange={(quantity) =>
+                              onCartChange(setQuantity(cart, key, quantity))
+                            }
+                            label={`${strings.quantity}: ${name}`}
+                          />
+                        </span>
+                      </div>
                     </div>
-                    <Stepper
-                      value={line.quantity}
-                      max={MAX_QUANTITY}
-                      removable
-                      onChange={(quantity) =>
-                        onCartChange(setQuantity(cart, key, quantity))
-                      }
-                      label={strings.quantity}
-                    />
                   </li>
                 );
               })}
@@ -207,7 +265,7 @@ export function CartSheet({
           <Button
             size="lg"
             className="h-14 w-full rounded-full text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)]"
-            disabled={empty || sending || !canOrder}
+            disabled={empty || sending || !canOrder || incomplete}
             onClick={onSend}
           >
             {sending ? (

@@ -1,6 +1,7 @@
 import type { FieldErrors } from "@/lib/finance/forms";
 import { parseVND } from "@/lib/format";
 import { TRANSLATED } from "@/lib/menu/languages";
+import { readOptions, type MenuOptionGroup } from "@/lib/menu/options";
 import {
   MENU_TAGS,
   type MenuTag,
@@ -69,12 +70,25 @@ export type MenuItemInput = {
   description: MenuText;
   price: number;
   tags: MenuTag[];
+  options: MenuOptionGroup[];
   image_path: string | null;
   is_available: boolean;
   is_active: boolean;
   sort_order: number;
 };
-export type MenuItemField = "name_vi" | "category_id" | "price" | "image";
+export type MenuItemField =
+  "name_vi" | "category_id" | "price" | "image" | "options";
+
+/** The groups of choices as the form sends them; null when they break a rule. */
+function readOptionsField(formData: FormData): MenuOptionGroup[] | null {
+  const text = String(formData.get("options") ?? "").trim();
+  if (!text) return [];
+  try {
+    return readOptions(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
 
 export function parseMenuItem(
   formData: FormData,
@@ -85,6 +99,7 @@ export function parseMenuItem(
   const category_id = idOf(formData, "category_id");
   const price = parseVND(text(formData, "price"));
   const image = text(formData, "image_path");
+  const options = readOptionsField(formData);
 
   if (!name.vi) errors.name_vi = "Nhập tên món bằng tiếng Việt.";
   if (!category_id) errors.category_id = "Chọn nhóm món.";
@@ -92,6 +107,10 @@ export function parseMenuItem(
     errors.price = "Nhập giá bằng đồng, ví dụ 65000.";
   }
   if (image && !IMAGE_PATH.test(image)) errors.image = "Ảnh chưa hợp lệ.";
+  if (!options) {
+    errors.options =
+      "Mỗi nhóm cần tên và ít nhất một lựa chọn có tên; giá thêm từ 0 đến 10 triệu đồng.";
+  }
 
   return result(
     {
@@ -103,6 +122,7 @@ export function parseMenuItem(
       tags: formData
         .getAll("tags")
         .filter((tag): tag is MenuTag => MENU_TAGS.includes(tag as MenuTag)),
+      options: options ?? [],
       image_path: image || null,
       is_available: formData.get("sold_out") !== "on",
       is_active: formData.get("hidden") !== "on",

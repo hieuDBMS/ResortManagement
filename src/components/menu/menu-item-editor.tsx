@@ -16,6 +16,7 @@ import {
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { useSubmit } from "@/components/finance/use-submit";
 import { CheckRow } from "@/components/inventory/item-editor";
+import { MenuOptionsEditor } from "@/components/menu/menu-options-editor";
 import {
   TranslationFields,
   type TextsByLanguage,
@@ -38,11 +39,14 @@ import { newRequestId } from "@/lib/request-id";
 export function MenuItemEditor({
   defaults,
   categories,
+  items,
   onClose,
   onDone,
 }: {
   defaults: Partial<MenuItem>;
   categories: MenuCategory[];
+  /** The other dishes, to copy their choices. */
+  items: MenuItem[];
   onClose: () => void;
   onDone: (message?: string) => void;
 }) {
@@ -237,6 +241,12 @@ export function MenuItemEditor({
             ))}
           </div>
         </fieldset>
+
+        <MenuOptionsEditor
+          defaultValue={defaults.options ?? []}
+          otherItems={items.filter((item) => item.id !== defaults.id)}
+          error={errors.options}
+        />
 
         <TranslationFields
           texts={texts}

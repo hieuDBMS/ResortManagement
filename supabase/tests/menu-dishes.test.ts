@@ -63,6 +63,46 @@ describe("the restaurant's menu", () => {
     expect(rows.every((row) => row.price > 0)).toBe(true);
   });
 
+  it("starts with the choices guests ask for most, in every language", async () => {
+    const options = await database.as<{
+      vi: string;
+      options: {
+        id: string;
+        min: number;
+        name: Record<string, string>;
+        choices: { name: Record<string, string>; price: number }[];
+      }[];
+    }>(null, "select name->>'vi' as vi, options from public.menu_items");
+    const groupsOf = (vi: string) =>
+      options.find((row) => row.vi === vi)?.options.map((group) => group.id);
+    expect(groupsOf("Cà phê sữa")).toEqual(["temperature", "sugar"]);
+    expect(groupsOf("Nước ép cam")).toEqual(["ice", "sugar"]);
+    expect(groupsOf("Dừa tươi")).toEqual([]);
+    expect(groupsOf("Ba rọi nướng muối ớt")).toEqual(["spice", "requests"]);
+    expect(groupsOf("Ba rọi kho")).toEqual(["requests"]);
+    // A bell pepper is not hot.
+    expect(groupsOf("Bò xào ớt chuông")).toEqual(["requests"]);
+    expect(groupsOf("Bia Heineken (lon)")).toEqual(["serving"]);
+    expect(groupsOf("Bia Heineken (thùng 24 lon)")).toEqual([]);
+    // Only coffee asks for a choice before it goes in the order.
+    const required = options.filter((row) =>
+      row.options.some((group) => group.min > 0),
+    );
+    expect(
+      required.every((row) => groupsOf(row.vi)?.[0] === "temperature"),
+    ).toBe(true);
+    for (const row of options) {
+      for (const group of row.options) {
+        for (const text of [group.name, ...group.choices.map((c) => c.name)]) {
+          for (const { code } of LANGUAGES) {
+            expect(text[code]?.trim(), `${text.vi} ${code}`).toBeTruthy();
+          }
+        }
+        expect(group.choices.every((choice) => choice.price === 0)).toBe(true);
+      }
+    }
+  });
+
   it("marks vegetarian dishes and says what is seasonal", () => {
     const vegetarian = rows.filter((row) => row.tags.includes("vegetarian"));
     expect(vegetarian).toHaveLength(7);

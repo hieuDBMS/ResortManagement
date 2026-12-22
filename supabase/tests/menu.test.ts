@@ -179,6 +179,7 @@ describe("a guest's order", () => {
         quantity: 2,
         price: 65000,
         options: ["no_onion"],
+        choices: [],
         note: null,
       },
     ]);

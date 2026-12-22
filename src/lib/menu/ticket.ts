@@ -1,5 +1,10 @@
 import { LANGUAGES } from "@/lib/menu/languages";
-import { OPTION_LABEL, placeName, type MenuOrder } from "@/lib/menu/types";
+import {
+  OPTION_LABEL,
+  placeName,
+  type MenuOrder,
+  type OrderChoice,
+} from "@/lib/menu/types";
 
 /**
  * What the kitchen's ticket says (FR-Q08), in Vietnamese, as lines the printer's
@@ -108,6 +113,15 @@ export function ticketLines(
       rule: true,
       dashed: i > 0,
     });
+    // The dish's choices, a group a row: "→ Độ cay: Ít cay", "→ Thêm: Trứng (+5.000)".
+    for (const [group, names] of choiceRows(line.choices ?? [])) {
+      lines.push({
+        text: `→ ${group ? `${group}: ` : ""}${names}`,
+        size: "md",
+        bold: true,
+        indent: true,
+      });
+    }
     const asked = line.options.map((option) => OPTION_LABEL[option]);
     if (asked.length > 0) {
       lines.push({ text: `→ ${asked.join(", ")}`, size: "md", indent: true });
@@ -151,4 +165,22 @@ export function ticketLines(
     { text: "Cảm ơn quý khách!", size: "sm", align: "center" },
   );
   return lines;
+}
+
+/**
+ * The choices of a line in Vietnamese, one row a group, in the order of the dish:
+ * [["Độ cay", "Ít cay"], ["Thêm", "Trứng (+5.000), Rau"]]. Also on the kitchen screen.
+ */
+export function choiceRows(choices: OrderChoice[]): [string, string][] {
+  const rows: [string, string][] = [];
+  for (const choice of choices) {
+    const name =
+      choice.price > 0
+        ? `${choice.name_vi} (+${amount(choice.price)})`
+        : choice.name_vi;
+    const last = rows[rows.length - 1];
+    if (last && last[0] === choice.group_vi) last[1] += `, ${name}`;
+    else rows.push([choice.group_vi, name]);
+  }
+  return rows;
 }
