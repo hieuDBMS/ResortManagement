@@ -58,6 +58,15 @@
   /* A block that rises into place once, e.g. the sign-in form. */
   --animate-rise: rise-in 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 
+  /* A count that just went up: it swells once (the guest's cart, FR-Q03). */
+  --animate-pop: pop-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  @keyframes pop-in {
+    40% {
+      transform: scale(1.25);
+    }
+  }
+
   @keyframes rise-in {
     from {
       opacity: 0;

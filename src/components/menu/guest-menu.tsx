@@ -1,21 +1,26 @@
 "use client";
 
 import {
-  CheckCircle2,
+  Check,
+  ChefHat,
+  ChevronRight,
+  Clock,
   Minus,
   Plus,
   Search,
-  ShoppingBag,
+  SearchX,
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { RESORT_NAME } from "@/components/manager/brand";
 import { CartSheet } from "@/components/menu/cart-sheet";
 import { DishSheet } from "@/components/menu/dish-sheet";
 import {
   DishImage,
   GuestContext,
+  OrderProgress,
   OrderStatusBadge,
   Price,
   TagList,
@@ -24,7 +29,10 @@ import {
 } from "@/components/menu/guest-parts";
 import { GuestHeader } from "@/components/menu/guest-header";
 import { LanguageSheet } from "@/components/menu/language-sheet";
-import { useGuestOrders } from "@/components/menu/use-guest-orders";
+import {
+  type GuestOrder,
+  useGuestOrders,
+} from "@/components/menu/use-guest-orders";
 import { useGuestRates } from "@/components/menu/use-guest-rates";
 import type { CurrencyCode, ExchangeRates } from "@/lib/exchange/rates";
 import {
@@ -286,7 +294,7 @@ export function GuestMenu({
       {!languageChosen && storedLanguage === null ? (
         <LanguageSheet guessed={initialLanguage} onChoose={chooseLanguage} />
       ) : null}
-      <div className="flex min-h-svh flex-1 flex-col pb-32">
+      <div className="flex min-h-svh flex-1 flex-col">
         <GuestHeader
           place={place}
           onLanguage={chooseLanguage}
@@ -297,133 +305,132 @@ export function GuestMenu({
           rates={rates}
         />
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4">
-          {!canOrder ? (
-            <p
-              role="status"
-              className="mt-4 rounded-xl border border-status-warning/40 bg-status-warning/10 p-4 text-sm"
-            >
-              {strings.closed}
-            </p>
-          ) : null}
-
-          {orders.length > 0 ? (
-            <section
-              aria-labelledby="guest-orders"
-              className="mt-4 rounded-xl border bg-card p-4"
-            >
-              <h2 id="guest-orders" className="mb-2 font-medium">
-                {strings.yourOrders}
-              </h2>
-              <ul className="space-y-1.5">
-                {orders.map((order) => (
-                  <li
-                    key={order.id}
-                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
-                  >
-                    <span className="font-medium tabular-nums">
-                      #{order.number}
-                      <span className="ml-2 text-sm font-normal text-muted-foreground">
-                        {new Intl.DateTimeFormat(language, {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        }).format(new Date(order.created_at))}
-                      </span>
-                    </span>
-                    <OrderStatusBadge status={order.status} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {sections.length === 0 ? (
-            <p className="mt-10 text-center text-muted-foreground">
-              {strings.emptyMenu}
-            </p>
-          ) : (
-            <CategoryNav
-              sections={sections.map(({ category }) => ({
-                id: category.id,
-                name: textIn(category.name, language),
-              }))}
-              query={query}
-              onQuery={setQuery}
-            />
-          )}
-
-          {query?.trim() && shown.length === 0 ? (
-            <p
-              role="status"
-              className="mt-10 text-center text-muted-foreground"
-            >
-              {fill(strings.noResults, { q: query.trim() })}
-            </p>
-          ) : null}
-
-          {shown.map(({ category, items: dishes }, index) => (
-            <section
-              key={category.id}
-              id={`c-${category.id}`}
-              aria-labelledby={`h-${category.id}`}
-              className="scroll-mt-16 pt-7"
-            >
-              <h2
-                id={`h-${category.id}`}
-                className="mb-2 flex items-baseline gap-2 font-display text-2xl font-semibold"
+        {/* The menu rises over the landscape as a sheet with round corners. */}
+        <div className="relative z-10 -mt-6 flex flex-1 flex-col rounded-t-[1.75rem] bg-background pb-36 shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.25)]">
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5">
+            {!canOrder ? (
+              <p
+                role="status"
+                className="mb-4 flex items-start gap-3 rounded-2xl bg-status-warning/12 p-4 text-sm ring-1 ring-status-warning/40"
               >
-                {textIn(category.name, language)}
-                <span className="font-sans text-sm font-normal text-muted-foreground tabular-nums">
-                  {dishes.length}
-                </span>
-              </h2>
-              <ul className="rounded-2xl border bg-card px-4 shadow-xs md:grid md:grid-cols-2 md:gap-x-8">
-                {dishes.map((item, i) => (
-                  <li
-                    key={item.id}
-                    className="border-t first:border-t-0 md:[&:nth-child(2)]:border-t-0"
-                  >
-                    <DishRow
-                      item={item}
-                      count={countOf(cart, item.id)}
-                      canOrder={canOrder}
-                      priority={index === 0 && i < 4}
-                      onOpen={() => setDish(item)}
-                      onAdd={() =>
-                        add({
-                          itemId: item.id,
-                          quantity: 1,
-                          options: [],
-                          note: "",
-                        })
-                      }
-                      onRemove={() => setCart(removeOne(cart, item.id))}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-
-          <footer className="mt-10 space-y-1 border-t pt-4 text-xs text-muted-foreground">
-            <p>{strings.pricesNote}</p>
-            {quote && rates ? (
-              <p>
-                {fill(
-                  rates.source === "vietcombank"
-                    ? strings.rate
-                    : strings.rateReference,
-                  {
-                    code: quote.code,
-                    rate: formatRate(quote.transfer, language),
-                    time: formatRateTime(rates.quotedAt),
-                  },
-                )}
+                <Clock
+                  aria-hidden
+                  className="mt-0.5 size-4 shrink-0 text-foreground/70"
+                />
+                {strings.closed}
               </p>
             ) : null}
-            <p>{strings.allergy}</p>
-          </footer>
-        </main>
+
+            {orders.length > 0 ? <GuestOrders orders={orders} /> : null}
+
+            {sections.length === 0 ? (
+              <p className="mt-10 text-center text-muted-foreground">
+                {strings.emptyMenu}
+              </p>
+            ) : (
+              <CategoryNav
+                sections={sections.map(({ category }) => ({
+                  id: category.id,
+                  name: textIn(category.name, language),
+                }))}
+                query={query}
+                onQuery={setQuery}
+              />
+            )}
+
+            {query?.trim() && shown.length === 0 ? (
+              <div
+                role="status"
+                className="mt-12 flex flex-col items-center gap-3 text-center text-muted-foreground"
+              >
+                <span className="flex size-14 items-center justify-center rounded-full bg-muted">
+                  <SearchX aria-hidden className="size-6" />
+                </span>
+                <p className="max-w-xs text-balance">
+                  {fill(strings.noResults, { q: query.trim() })}
+                </p>
+              </div>
+            ) : null}
+
+            {shown.map(({ category, items: dishes }, index) => (
+              <section
+                key={category.id}
+                id={`c-${category.id}`}
+                aria-labelledby={`h-${category.id}`}
+                className="scroll-mt-16 pt-8"
+              >
+                <h2
+                  id={`h-${category.id}`}
+                  className="mb-3 flex items-center gap-2 px-1 font-display text-[1.375rem] leading-tight font-semibold"
+                >
+                  {textIn(category.name, language)}
+                  <span className="rounded-full bg-muted px-2 py-0.5 font-sans text-xs font-medium text-muted-foreground tabular-nums">
+                    {dishes.length}
+                  </span>
+                </h2>
+                <ul className="overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-border/70 md:grid md:grid-cols-2">
+                  {dishes.map((item, i) => {
+                    const count = countOf(cart, item.id);
+                    return (
+                      <li
+                        key={item.id}
+                        className={cn(
+                          "relative border-t border-border/70 px-4 first:border-t-0 md:odd:border-r md:[&:nth-child(2)]:border-t-0",
+                          // A dish in the order: a bar at its edge and a tint, with − n + saying how many.
+                          count > 0 &&
+                            "bg-primary/[0.045] before:absolute before:inset-y-4 before:left-0 before:w-1 before:rounded-r-full before:bg-primary",
+                        )}
+                      >
+                        <DishRow
+                          item={item}
+                          count={count}
+                          canOrder={canOrder}
+                          priority={index === 0 && i < 4}
+                          onOpen={() => setDish(item)}
+                          onAdd={() => {
+                            tap();
+                            add({
+                              itemId: item.id,
+                              quantity: 1,
+                              options: [],
+                              note: "",
+                            });
+                          }}
+                          onRemove={() => {
+                            tap();
+                            setCart(removeOne(cart, item.id));
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+
+            <footer className="mt-12 space-y-2 px-1 text-center text-xs text-pretty text-muted-foreground">
+              <p>{strings.pricesNote}</p>
+              {quote && rates ? (
+                <p className="tabular-nums">
+                  {fill(
+                    rates.source === "vietcombank"
+                      ? strings.rate
+                      : strings.rateReference,
+                    {
+                      code: quote.code,
+                      rate: formatRate(quote.transfer, language),
+                      time: formatRateTime(rates.quotedAt),
+                    },
+                  )}
+                </p>
+              ) : null}
+              <p>{strings.allergy}</p>
+              <p className="pt-2 font-display text-sm font-semibold text-foreground/70">
+                {RESORT_NAME}
+              </p>
+            </footer>
+          </main>
+        </div>
 
         <CartBar
           count={count}
@@ -437,7 +444,10 @@ export function GuestMenu({
         <DishSheet
           item={dish}
           canOrder={canOrder}
-          onAdd={add}
+          onAdd={(line) => {
+            tap();
+            add(line);
+          }}
           onClose={() => setDish(null)}
         />
       ) : null}
@@ -445,6 +455,7 @@ export function GuestMenu({
         <CartSheet
           cart={cart}
           items={items}
+          place={place}
           onCartChange={setCart}
           onSend={send}
           sending={sending}
@@ -456,6 +467,53 @@ export function GuestMenu({
         />
       ) : null}
     </GuestContext.Provider>
+  );
+}
+
+/** A short buzz under the finger on phones that have one (not iPhones). */
+function tap() {
+  try {
+    navigator.vibrate?.(8);
+  } catch {
+    // Some browsers refuse it outside a tap: nothing is lost.
+  }
+}
+
+/** The guest's orders of today and how far the kitchen is with each (FR-Q05). */
+function GuestOrders({ orders }: { orders: GuestOrder[] }) {
+  const { strings, language } = useGuest();
+  return (
+    <section
+      aria-labelledby="guest-orders"
+      className="mb-5 rounded-3xl bg-card p-4 shadow-xs ring-1 ring-border/70"
+    >
+      <h2
+        id="guest-orders"
+        className="mb-3 flex items-center gap-2 text-sm font-semibold"
+      >
+        <ChefHat aria-hidden className="size-4 text-muted-foreground" />
+        {strings.yourOrders}
+      </h2>
+      <ul className="space-y-3">
+        {orders.map((order) => (
+          <li key={order.id} className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <span className="font-semibold tabular-nums">
+                #{order.number}
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  {new Intl.DateTimeFormat(language, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }).format(new Date(order.created_at))}
+                </span>
+              </span>
+              <OrderStatusBadge status={order.status} />
+            </div>
+            <OrderProgress status={order.status} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -485,24 +543,17 @@ function DishRow({
   const name = textIn(item.name, language);
   const description = textIn(item.description, language);
   const orderable = canOrder && item.is_available;
+  const photo = Boolean(item.image_path);
   return (
-    <article
-      data-dish={item.id}
-      className={cn(
-        "flex gap-3 py-3.5",
-        // A dish in the order is marked by a bar at its edge, never by colour alone.
-        count > 0 &&
-          "relative before:absolute before:inset-y-3 before:-left-4 before:w-1 before:rounded-r-full before:bg-primary",
-      )}
-    >
+    <article data-dish={item.id} className="flex gap-3 py-4">
       <button
         type="button"
         onClick={onOpen}
-        className="-mx-2 -my-1.5 flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg px-2 py-1.5 text-left outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
+        className="-mx-2 -my-2 flex min-w-0 flex-1 flex-col items-start gap-1 rounded-xl px-2 py-2 text-left outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
       >
         <span
           className={cn(
-            "leading-snug font-medium text-pretty",
+            "text-[0.975rem] leading-snug font-medium text-pretty",
             !item.is_available && "text-muted-foreground line-through",
           )}
         >
@@ -517,7 +568,7 @@ function DishRow({
           tags={item.tags.filter((tag) => tag !== "nuts")}
           className="mt-0.5"
         />
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
+        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1.5">
           <Price vnd={item.price} inline />
           {!item.is_available ? (
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
@@ -530,17 +581,17 @@ function DishRow({
       <div
         className={cn(
           "flex shrink-0 flex-col items-end",
-          item.image_path ? "gap-0" : "justify-end",
+          !photo && "justify-end",
         )}
       >
-        {item.image_path ? (
+        {photo ? (
           // The picture opens the dish too; the row's button already says so.
           <button
             type="button"
             tabIndex={-1}
             aria-hidden
             onClick={onOpen}
-            className="overflow-hidden rounded-xl [-webkit-tap-highlight-color:transparent]"
+            className="overflow-hidden rounded-2xl ring-1 ring-black/5 [-webkit-tap-highlight-color:transparent]"
           >
             <DishImage
               item={item}
@@ -556,8 +607,8 @@ function DishRow({
               role="group"
               aria-label={`${strings.quantity}: ${name}`}
               className={cn(
-                "mt-auto inline-flex items-center rounded-full bg-primary text-primary-foreground shadow-sm",
-                item.image_path && OVER_PHOTO,
+                "mt-auto inline-flex items-center rounded-full bg-primary text-primary-foreground shadow-md",
+                photo && OVER_PHOTO,
               )}
             >
               <button
@@ -569,8 +620,9 @@ function DishRow({
                 <Minus className="size-4" strokeWidth={2.5} aria-hidden />
               </button>
               <span
+                key={count}
                 aria-live="polite"
-                className="min-w-6 text-center text-sm font-semibold tabular-nums"
+                className="min-w-6 animate-pop text-center text-sm font-semibold tabular-nums motion-reduce:animate-none"
               >
                 {count}
               </span>
@@ -584,18 +636,26 @@ function DishRow({
               </button>
             </span>
           ) : (
+            // 44 px to touch, a 36 px circle to see.
             <button
               type="button"
               onClick={onAdd}
               aria-label={`${strings.add}: ${name}`}
               className={cn(
-                "mt-auto flex size-10 items-center justify-center rounded-full text-primary ring-1 ring-primary/25 transition-[transform,background-color] outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:scale-90 pointer-coarse:size-11",
-                item.image_path
-                  ? cn(OVER_PHOTO, "bg-card shadow-md")
-                  : "bg-primary/10 active:bg-primary/20 pointer-fine:hover:bg-primary/15",
+                "group mt-auto -mr-1 -mb-1 flex size-11 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring",
+                photo && OVER_PHOTO,
               )}
             >
-              <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+              <span
+                className={cn(
+                  "flex size-9 items-center justify-center rounded-full transition-transform group-active:scale-90",
+                  photo
+                    ? "bg-card text-primary shadow-md ring-1 ring-border"
+                    : "bg-primary text-primary-foreground shadow-sm pointer-fine:group-hover:bg-primary/90",
+                )}
+              >
+                <Plus className="size-5" strokeWidth={2.5} aria-hidden />
+              </span>
             </button>
           )
         ) : null}
@@ -605,7 +665,7 @@ function DishRow({
 }
 
 /** A control on a dish's photo sits over its lower edge, as delivery apps do. */
-const OVER_PHOTO = "relative -mt-8 mr-1.5";
+const OVER_PHOTO = "relative -mt-8 mr-1";
 
 /** A button of the − n + in a row: 44 px under a finger. */
 const STEP =
@@ -625,39 +685,39 @@ function CartBar({
 }) {
   const { strings, language } = useGuest();
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-lg space-y-2">
         <p
           role="status"
           className={cn(
-            "flex items-center gap-2 rounded-xl border bg-background p-3 text-sm font-medium shadow-lg transition-opacity",
-            sent === null && "pointer-events-none opacity-0",
+            "flex items-center gap-3 rounded-2xl bg-foreground py-2.5 pr-4 pl-2.5 text-sm font-medium text-background shadow-xl transition-[opacity,transform] duration-300",
+            sent === null ? "translate-y-2 opacity-0" : "pointer-events-auto",
           )}
         >
-          <CheckCircle2
-            className="size-5 shrink-0 text-status-good"
-            aria-hidden
-          />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-good text-white">
+            <Check className="size-4" strokeWidth={3} aria-hidden />
+          </span>
           {sent !== null ? fill(strings.sent, { n: sent }) : null}
         </p>
         {count > 0 ? (
           <button
             type="button"
             onClick={onOpen}
-            className="flex h-14 w-full items-center gap-3 rounded-2xl bg-primary px-4 text-primary-foreground shadow-xl transition-transform active:scale-[0.98]"
+            className="pointer-events-auto flex h-14 w-full animate-rise items-center gap-3 rounded-full bg-primary pr-4 pl-2 text-primary-foreground shadow-[0_12px_32px_-8px_color-mix(in_oklch,var(--primary)_70%,transparent)] transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[0.98] motion-reduce:animate-none"
           >
-            <span className="relative">
-              <ShoppingBag className="size-6" aria-hidden />
-              <span className="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-brand-sun text-[0.7rem] font-bold text-brand-deep tabular-nums">
-                {count}
-              </span>
+            <span
+              key={count}
+              className="flex size-10 shrink-0 animate-pop items-center justify-center rounded-full bg-primary-foreground text-base font-bold text-primary tabular-nums motion-reduce:animate-none"
+            >
+              {count}
             </span>
-            <span className="flex-1 text-left font-semibold">
+            <span className="min-w-0 flex-1 truncate text-left font-semibold">
               {strings.viewOrder}
             </span>
             <span className="font-semibold tabular-nums">
               {formatDong(total, language)}
             </span>
+            <ChevronRight aria-hidden className="-ml-1 size-5 opacity-80" />
           </button>
         ) : null}
       </div>
@@ -666,8 +726,9 @@ function CartBar({
 }
 
 /**
- * The row that sticks under the top while scrolling: a search button, then the
- * category names. Searching, the row is a search box (81 dishes is a long list).
+ * A search field that is always in sight, then the row that sticks under the top
+ * while scrolling: a search button and the category names. Searching, the row is a
+ * search box (81 dishes is a long list).
  */
 function CategoryNav({
   sections,
@@ -681,6 +742,8 @@ function CategoryNav({
 }) {
   const { strings } = useGuest();
   const [active, setActive] = useState(sections[0]?.id);
+  /** The row has reached the top and lies over the dishes: it shows a shadow. */
+  const [stuck, setStuck] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const chosenUntil = useRef(0);
@@ -699,6 +762,7 @@ function CategoryNav({
     let frame = 0;
     const update = () => {
       frame = 0;
+      setStuck((top.current?.getBoundingClientRect().top ?? 1) <= 0);
       // A name just tapped stays marked while the page scrolls to it.
       if (Date.now() < chosenUntil.current) return;
       const line =
@@ -740,19 +804,34 @@ function CategoryNav({
     onQuery("");
     // The results start under the row: bring the row to the top of the screen.
     const y = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-    if (window.scrollY > y) window.scrollTo({ top: y });
+    window.scrollTo({ top: y });
   }
 
   return (
     <>
-      <div ref={top} aria-hidden className="mt-4" />
-      <nav className="sticky top-0 z-20 -mx-4 border-b bg-background">
+      <button
+        type="button"
+        onClick={startSearch}
+        className="flex h-12 w-full items-center gap-3 rounded-full bg-muted px-4 text-left text-muted-foreground ring-1 ring-border/60 transition-colors outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent md:max-w-md pointer-fine:hover:bg-accent/60"
+      >
+        <Search aria-hidden className="size-5 shrink-0" />
+        <span className="truncate">{strings.search}</span>
+      </button>
+      <div ref={top} aria-hidden className="mt-2" />
+      <nav
+        className={cn(
+          "sticky top-0 z-20 -mx-4 bg-background transition-shadow",
+          stuck || searching
+            ? "shadow-[0_8px_16px_-12px_rgb(0_0_0/0.3)]"
+            : "shadow-none",
+        )}
+      >
         {searching ? (
           <div className="flex items-center gap-2 px-4 py-2">
             <label className="relative flex min-w-0 flex-1 items-center">
               <Search
                 aria-hidden
-                className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
               />
               <input
                 type="search"
@@ -767,14 +846,14 @@ function CategoryNav({
                   if (event.key === "Enter") event.currentTarget.blur();
                 }}
                 // 16 px text: an iPhone zooms into anything smaller.
-                className="h-10 w-full min-w-0 rounded-full border bg-card pr-3 pl-9 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+                className="h-10 w-full min-w-0 rounded-full bg-muted pr-3 pl-10 text-base ring-1 ring-border/60 outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
               />
             </label>
             <button
               type="button"
               onClick={() => onQuery(null)}
               aria-label={strings.close}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-accent pointer-coarse:size-11"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted hover:bg-accent pointer-coarse:size-11"
             >
               <X className="size-5" aria-hidden />
             </button>
@@ -792,7 +871,7 @@ function CategoryNav({
             {/* The edges fade, so a guest sees there are more categories to swipe to. */}
             <div
               ref={list}
-              className="flex min-w-0 flex-1 scroll-px-3 [scrollbar-width:none] gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-2rem),transparent)] px-2 py-2"
+              className="flex min-w-0 flex-1 scroll-px-3 [scrollbar-width:none] gap-1.5 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-2rem),transparent)] px-2 py-2"
             >
               {sections.map(({ id, name }) => (
                 <a
@@ -805,10 +884,10 @@ function CategoryNav({
                     chosenUntil.current = Date.now() + 1000;
                   }}
                   className={cn(
-                    "flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors pointer-coarse:min-h-11",
+                    "flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
                     active === id
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-accent",
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted/70 text-foreground/75 hover:bg-accent",
                   )}
                 >
                   {name}

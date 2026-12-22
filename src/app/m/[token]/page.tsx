@@ -118,35 +118,39 @@ function GuestMessage({
 
 /**
  * The size of the header (its `min-h-62` / `sm:min-h-85` in guest-header.tsx), the
- * category row and the first dish rows, so nothing moves when they come (NFR-13).
+ * sheet that rises over it, the search field, the category row and the first dish
+ * rows, so nothing moves when they come (NFR-13).
  */
 function GuestMenuSkeleton() {
   return (
     <div aria-busy className="flex flex-1 flex-col">
       <div className="min-h-62 bg-secondary/40 sm:min-h-85" />
-      <div className="mx-auto w-full max-w-5xl px-4">
-        <div className="-mx-4 mt-4 flex gap-1 overflow-hidden border-b px-4 py-2">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton
-              key={i}
-              className="h-10 w-20 shrink-0 rounded-full pointer-coarse:h-11"
-            />
-          ))}
-        </div>
-        <Skeleton className="mt-7 mb-2 h-8 w-32" />
-        <div className="rounded-2xl border bg-card px-4 md:grid md:grid-cols-2 md:gap-x-8">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div
-              key={i}
-              className="flex items-start gap-3 border-t py-3.5 first:border-t-0 md:[&:nth-child(2)]:border-t-0"
-            >
-              <div className="flex-1 space-y-2.5 py-0.5">
-                <Skeleton className="h-4 w-4/5" />
-                <Skeleton className="h-5 w-24" />
+      <div className="relative -mt-6 flex-1 rounded-t-[1.75rem] bg-background">
+        <div className="mx-auto w-full max-w-5xl px-4 pt-5">
+          <Skeleton className="h-12 w-full rounded-full" />
+          <div className="-mx-4 mt-2 flex gap-1.5 overflow-hidden px-4 py-2">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton
+                key={i}
+                className="h-10 w-20 shrink-0 rounded-full pointer-coarse:h-11"
+              />
+            ))}
+          </div>
+          <Skeleton className="mt-8 mb-3 h-7 w-32" />
+          <div className="rounded-3xl bg-card ring-1 ring-border/70 md:grid md:grid-cols-2">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="flex items-end gap-3 border-t border-border/70 px-4 py-4 first:border-t-0 md:[&:nth-child(2)]:border-t-0"
+              >
+                <div className="flex-1 space-y-3 py-0.5">
+                  <Skeleton className="h-4 w-4/5" />
+                  <Skeleton className="h-5 w-24" />
+                </div>
+                <Skeleton className="size-9 shrink-0 rounded-full" />
               </div>
-              <Skeleton className="size-11 shrink-0 self-end rounded-full" />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>

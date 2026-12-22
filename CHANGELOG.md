@@ -241,6 +241,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The guest menu has a new look (FR-Q15): the menu rises over the landscape as a sheet, the
+  search field is always in sight, dishes have a solid + button and a tint once chosen, the cart
+  bar shows the number of dishes and the total and bounces when one is added, and phones that
+  can buzz do so under the finger. The order says which table or room it goes to, a bin takes
+  away the last plate of a line, and each order shows how far it has come in three steps.
 - Days off are no longer paid (FR-H11): the 2 days a month are allowed leave, a full month of
   work earns the salary and each day off is a day's pay less, as in the resort's own file.
 - Phones no longer jerk (NFR-13): placeholders have the size of the real

@@ -59,7 +59,7 @@ export function DishSheet({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg"
+        className="mx-auto max-h-[92dvh] gap-0 overflow-hidden rounded-t-[1.75rem] sm:max-w-lg"
         onOpenAutoFocus={(event) => event.preventDefault()}
         showCloseButton={!item.image_path}
       >
@@ -67,7 +67,7 @@ export function DishSheet({
           // On a photo the plain X can vanish: a round white button shows on any picture.
           <SheetClose
             aria-label={strings.close}
-            className="absolute top-3 right-3 z-20 flex size-10 items-center justify-center rounded-full bg-background/95 text-foreground shadow-md outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+            className="absolute top-3 right-3 z-20 flex size-10 items-center justify-center rounded-full bg-background/95 text-foreground shadow-md transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 pointer-coarse:size-11"
           >
             <X className="size-5" aria-hidden />
           </SheetClose>
@@ -82,8 +82,8 @@ export function DishSheet({
               large
             />
           ) : null}
-          <div className={cn("space-y-4 p-4", !item.image_path && "pt-6")}>
-            <div className="space-y-2">
+          <div className={cn("space-y-5 p-5", !item.image_path && "pt-7")}>
+            <div className="space-y-2.5">
               <SheetTitle
                 className={cn(
                   "font-display text-2xl leading-tight font-semibold text-balance",
@@ -99,18 +99,23 @@ export function DishSheet({
                 </p>
               ) : null}
               <TagList tags={item.tags} />
-              <SheetDescription className="text-base text-pretty text-foreground/80">
-                {description}
-              </SheetDescription>
-              <Price vnd={item.price} inline className="text-lg" />
+              {description ? (
+                <SheetDescription className="text-base text-pretty text-foreground/80">
+                  {description}
+                </SheetDescription>
+              ) : (
+                <SheetDescription className="sr-only">{name}</SheetDescription>
+              )}
+              <Price vnd={item.price} inline className="pt-1 text-xl" />
             </div>
 
             {orderable ? (
               <>
-                <fieldset className="space-y-2">
-                  <legend className="text-sm font-medium">
+                <fieldset className="space-y-2.5 border-t pt-5">
+                  <legend className="sr-only">{strings.requests}</legend>
+                  <p aria-hidden className="text-sm font-semibold">
                     {strings.requests}
-                  </legend>
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {LINE_OPTIONS.map((option) => {
                       const on = options.includes(option);
@@ -121,10 +126,10 @@ export function DishSheet({
                           aria-pressed={on}
                           onClick={() => toggle(option)}
                           className={cn(
-                            "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors pointer-coarse:min-h-11",
+                            "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium ring-1 transition-[transform,background-color] outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 pointer-coarse:min-h-11",
                             on
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "bg-background hover:bg-accent",
+                              ? "bg-primary text-primary-foreground ring-primary"
+                              : "bg-muted/60 ring-border/70 hover:bg-accent",
                           )}
                         >
                           {on ? (
@@ -137,7 +142,7 @@ export function DishSheet({
                   </div>
                 </fieldset>
                 <div className="space-y-2">
-                  <label htmlFor="dish-note" className="text-sm font-medium">
+                  <label htmlFor="dish-note" className="text-sm font-semibold">
                     {strings.note}
                   </label>
                   <Textarea
@@ -147,6 +152,8 @@ export function DishSheet({
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                     placeholder={strings.notePlaceholder}
+                    // 16 px text: an iPhone zooms into anything smaller.
+                    className="rounded-xl text-base md:text-base"
                   />
                 </div>
               </>
@@ -154,7 +161,7 @@ export function DishSheet({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center gap-3 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {orderable ? (
             <>
               <Stepper
@@ -167,14 +174,14 @@ export function DishSheet({
               />
               <Button
                 size="lg"
-                className="h-12 min-w-0 flex-1 text-base"
+                className="h-12 min-w-0 flex-1 rounded-full text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)]"
                 onClick={() => {
                   onAdd({ itemId: item.id, quantity, options, note });
                   onClose();
                 }}
               >
                 <span className="truncate">{strings.addToOrder}</span>
-                <span className="tabular-nums max-[359px]:hidden">
+                <span className="tabular-nums opacity-80 max-[359px]:hidden">
                   {formatDong(item.price * quantity, language)}
                 </span>
               </Button>
@@ -183,7 +190,7 @@ export function DishSheet({
             <Button
               size="lg"
               variant="secondary"
-              className="h-12 flex-1"
+              className="h-12 flex-1 rounded-full"
               onClick={onClose}
             >
               {item.is_available ? strings.close : strings.soldOut}

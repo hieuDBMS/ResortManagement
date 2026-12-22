@@ -3,7 +3,7 @@
 import { ChevronDown, Globe, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { useGuest } from "@/components/menu/guest-parts";
+import { PlaceChip, useGuest } from "@/components/menu/guest-parts";
 import { Brand, RESORT_NAME } from "@/components/manager/brand";
 import { BrandBackdrop } from "@/components/manager/brand-scene";
 import { FestiveBackdrop } from "@/festive/components/festive-parts";
@@ -13,7 +13,7 @@ import {
   type CurrencyCode,
   type ExchangeRates,
 } from "@/lib/exchange/rates";
-import { festiveGreeting, fill } from "@/lib/menu/i18n";
+import { festiveGreeting } from "@/lib/menu/i18n";
 import { LANGUAGES, type LanguageCode } from "@/lib/menu/languages";
 import type { GuestPlace } from "@/lib/menu/types";
 
@@ -48,7 +48,7 @@ export function GuestHeader({
       <FestiveBackdrop />
       <div
         data-festive-surface="scene"
-        className="mx-auto flex min-h-62 w-full max-w-5xl flex-col gap-5 px-4 pt-4 pb-16 sm:min-h-85 sm:gap-6 sm:pb-36"
+        className="mx-auto flex min-h-62 w-full max-w-5xl flex-col gap-5 px-4 pt-4 pb-20 sm:min-h-85 sm:gap-6 sm:pb-40"
       >
         {/* One row even at 320 px: a phone shows the language's code, a wider screen its name. */}
         <div className="flex items-center justify-between gap-2">
@@ -103,9 +103,7 @@ export function GuestHeader({
           <h1 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
             {RESORT_NAME.replace(/ (?=\S+$)/, "\u00a0")}
           </h1>
-          <p className="inline-flex rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
-            {fill(strings[place.kind], { label: place.label })}
-          </p>
+          <PlaceChip place={place} className="shadow-sm" />
         </div>
       </div>
     </header>
@@ -130,7 +128,7 @@ function PillSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background/90 pr-2.5 pl-3 text-sm font-medium text-foreground shadow-sm focus-within:ring-2 focus-within:ring-ring pointer-coarse:h-11">
+    <label className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background/85 pr-2.5 pl-3 text-sm font-semibold text-foreground shadow-sm focus-within:ring-2 focus-within:ring-ring pointer-coarse:h-11">
       {face}
       <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
       <select
