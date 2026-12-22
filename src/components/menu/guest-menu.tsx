@@ -220,12 +220,21 @@ export function GuestMenu({
 
   const count = cartCount(cart);
   const total = cartTotal(cart, (id) => items.get(id)?.price ?? 0);
-  const sections = menu.categories
-    .map((category) => ({
-      category,
-      items: menu.items.filter((item) => item.category_id === category.id),
-    }))
-    .filter((section) => section.items.length > 0);
+  const sections = useMemo(() => {
+    // A plain loop: Map.groupBy is missing on older iPhones.
+    const byCategory = new Map<string, MenuItem[]>();
+    for (const item of menu.items) {
+      const list = byCategory.get(item.category_id);
+      if (list) list.push(item);
+      else byCategory.set(item.category_id, [item]);
+    }
+    return menu.categories
+      .map((category) => ({
+        category,
+        items: byCategory.get(category.id) ?? [],
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [menu]);
   const quote = currency
     ? rates?.rates.find((r) => r.code === currency)
     : undefined;
@@ -304,18 +313,24 @@ export function GuestMenu({
               key={category.id}
               id={`c-${category.id}`}
               aria-labelledby={`h-${category.id}`}
-              className="scroll-mt-16 pt-6"
+              className="scroll-mt-16 pt-7"
             >
               <h2
                 id={`h-${category.id}`}
-                className="mb-3 font-display text-2xl font-semibold"
+                className="mb-2 flex items-baseline gap-2 font-display text-2xl font-semibold"
               >
                 {textIn(category.name, language)}
+                <span className="font-sans text-sm font-normal text-muted-foreground tabular-nums">
+                  {dishes.length}
+                </span>
               </h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+              <ul className="rounded-2xl border bg-card px-4 shadow-xs md:grid md:grid-cols-2 md:gap-x-8">
                 {dishes.map((item, i) => (
-                  <li key={item.id}>
-                    <DishCard
+                  <li
+                    key={item.id}
+                    className="border-t first:border-t-0 md:[&:nth-child(2)]:border-t-0"
+                  >
+                    <DishRow
                       item={item}
                       count={countOf(cart, item.id)}
                       canOrder={canOrder}
@@ -390,7 +405,12 @@ export function GuestMenu({
   );
 }
 
-function DishCard({
+/**
+ * One dish as a row of the list: its whole name (a "regular" and a "large" differ only
+ * at the end), a line of what it is, the price, and its picture on the right when it
+ * has one. A phone shows six or more dishes at once instead of two empty pictures.
+ */
+function DishRow({
   item,
   count,
   canOrder,
@@ -407,46 +427,73 @@ function DishCard({
 }) {
   const { strings, language } = useGuest();
   const name = textIn(item.name, language);
+  const description = textIn(item.description, language);
+  const orderable = canOrder && item.is_available;
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
+    <article className="relative">
       <button
         type="button"
         onClick={onOpen}
-        className="flex flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-xl px-2 py-3.5 text-left outline-none select-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring active:bg-accent/70 pointer-fine:hover:bg-accent/40"
       >
-        <span className="relative block">
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            className={cn(
+              "leading-snug font-medium text-pretty",
+              !item.is_available && "text-muted-foreground",
+            )}
+          >
+            {count > 0 ? (
+              <span className="mr-1 font-semibold text-primary tabular-nums">
+                {count}×
+              </span>
+            ) : null}
+            {name}
+          </span>
+          {description ? (
+            <span className="line-clamp-2 text-sm text-pretty text-muted-foreground">
+              {description}
+            </span>
+          ) : null}
+          <TagList
+            tags={item.tags.filter((tag) => tag !== "nuts")}
+            className="mt-0.5"
+          />
+          <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <Price vnd={item.price} inline />
+            {!item.is_available ? (
+              <span className="text-sm font-semibold text-muted-foreground">
+                · {strings.soldOut}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        {item.image_path ? (
           <DishImage
             item={item}
             priority={priority}
-            sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"
+            sizes="112px"
+            className="aspect-square size-24 shrink-0 rounded-xl sm:size-28"
           />
-          {!item.is_available ? (
-            <span className="absolute top-2 left-2 rounded-full bg-background/90 px-2 py-0.5 text-xs font-semibold">
-              {strings.soldOut}
-            </span>
-          ) : null}
-          {count > 0 ? (
-            <span className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground tabular-nums">
-              {count}
-            </span>
-          ) : null}
-        </span>
-        <span className="flex flex-1 flex-col gap-1.5 p-3 pb-14">
-          <span className="line-clamp-2 leading-snug font-medium text-balance">
-            {name}
-          </span>
-          <TagList tags={item.tags.filter((tag) => tag !== "nuts")} />
-          <Price vnd={item.price} className="mt-auto text-sm" />
-        </span>
+        ) : (
+          // Room for the + button, so a long name never runs under it.
+          <span aria-hidden className="w-11 shrink-0" />
+        )}
       </button>
-      {canOrder && item.is_available ? (
+      {orderable ? (
         <button
           type="button"
           onClick={onAdd}
           aria-label={`${strings.add}: ${name}`}
-          className="absolute right-2 bottom-2 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform active:scale-95"
+          className={cn(
+            "absolute flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-90",
+            // On the picture's lower corner, or at the foot of the row.
+            item.image_path
+              ? "top-19 -right-1.5 ring-4 ring-card sm:top-23"
+              : "right-0 bottom-3.5",
+          )}
         >
-          <Plus className="size-5" aria-hidden />
+          <Plus className="size-5" strokeWidth={2.5} aria-hidden />
         </button>
       ) : null}
     </article>
@@ -546,10 +593,11 @@ function CategoryNav({
   }, [active]);
 
   return (
-    <nav className="sticky top-0 z-20 -mx-4 mt-4 border-b bg-background px-4">
+    <nav className="sticky top-0 z-20 -mx-4 mt-4 border-b bg-background">
+      {/* The edges fade, so a guest sees there are more categories to swipe to. */}
       <div
         ref={list}
-        className="flex [scrollbar-width:none] gap-1 overflow-x-auto py-2"
+        className="flex scroll-px-4 [scrollbar-width:none] gap-1 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-2rem),transparent)] px-4 py-2"
       >
         {sections.map(({ id, name }) => (
           <a

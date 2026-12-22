@@ -285,6 +285,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The guest menu on a phone (FR-Q02, NFR-11): dishes are a list with their whole name, so
+  "(regular)" and "(large)" no longer look the same, and a phone shows six or more dishes
+  instead of two empty picture frames; a picture shows small beside the dish when it has one.
+  The language and money buttons stay on one row at 320 px, the category row fades at its edges
+  to show it scrolls, a dish without a picture opens without an empty frame, its "Add to order"
+  button stays on screen at 320 px, and the page no longer jumps when it finishes loading (NFR-13).
 - The month buttons no longer stick out of a 320 px screen when another month
   than this one is open (NFR-11).
 - Receipts waiting in the income and expense form no longer overlap on a phone

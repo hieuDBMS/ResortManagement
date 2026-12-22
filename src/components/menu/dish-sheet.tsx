@@ -62,15 +62,24 @@ export function DishSheet({
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <DishImage
-            item={item}
-            sizes="(min-width: 640px) 512px, 100vw"
-            priority
-            large
-          />
-          <div className="space-y-4 p-4">
+          {/* No picture yet: no empty frame, the name comes first. */}
+          {item.image_path ? (
+            <DishImage
+              item={item}
+              sizes="(min-width: 640px) 512px, 100vw"
+              priority
+              large
+            />
+          ) : null}
+          <div className={cn("space-y-4 p-4", !item.image_path && "pt-6")}>
             <div className="space-y-2">
-              <SheetTitle className="font-display text-2xl leading-tight font-semibold text-balance">
+              <SheetTitle
+                className={cn(
+                  "font-display text-2xl leading-tight font-semibold text-balance",
+                  // Clear of the close button in the corner.
+                  !item.image_path && "pr-10",
+                )}
+              >
                 {name}
               </SheetTitle>
               {language !== "vi" && item.name.vi !== name ? (
@@ -147,14 +156,14 @@ export function DishSheet({
               />
               <Button
                 size="lg"
-                className="h-12 flex-1 text-base"
+                className="h-12 min-w-0 flex-1 text-base"
                 onClick={() => {
                   onAdd({ itemId: item.id, quantity, options, note });
                   onClose();
                 }}
               >
                 <span className="truncate">{strings.addToOrder}</span>
-                <span className="tabular-nums">
+                <span className="tabular-nums max-[359px]:hidden">
                   {formatDong(item.price * quantity, language)}
                 </span>
               </Button>

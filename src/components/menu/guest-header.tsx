@@ -1,6 +1,7 @@
 "use client";
 
-import { Globe, Sparkles } from "lucide-react";
+import { ChevronDown, Globe, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { useGuest } from "@/components/menu/guest-parts";
 import { Brand, RESORT_NAME } from "@/components/manager/brand";
@@ -15,9 +16,6 @@ import {
 import { festiveGreeting, fill } from "@/lib/menu/i18n";
 import { LANGUAGES, type LanguageCode } from "@/lib/menu/languages";
 import type { GuestPlace } from "@/lib/menu/types";
-
-const SELECT =
-  "h-10 min-w-0 rounded-full border border-border bg-background/90 pr-8 pl-3 text-sm font-medium text-foreground shadow-sm pointer-coarse:h-11";
 
 /**
  * The top of the guest's menu: the resort, the table or room, and the guest's
@@ -38,6 +36,8 @@ export function GuestHeader({
   const { strings, language, currency } = useGuest();
   const { themeId } = useFestive();
   const greeting = festiveGreeting(strings, themeId);
+  const languageName =
+    LANGUAGES.find(({ code }) => code === language)?.name ?? language;
   const offered = CURRENCIES.filter(({ code }) =>
     rates?.rates.some((rate) => rate.code === code),
   );
@@ -48,52 +48,45 @@ export function GuestHeader({
       <FestiveBackdrop />
       <div
         data-festive-surface="scene"
-        className="mx-auto flex min-h-64 w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 sm:min-h-72 sm:pb-36"
+        className="mx-auto flex min-h-74 w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 sm:min-h-85 sm:pb-36"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* One row even at 320 px: a phone shows the language's code, a wider screen its name. */}
+        <div className="flex items-center justify-between gap-2">
           <Brand compact />
-          <div className="flex min-w-0 flex-wrap justify-end gap-2">
-            <label className="relative flex items-center">
-              <span className="sr-only">{strings.language}</span>
-              <Globe
-                aria-hidden
-                className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
-              />
-              <select
-                value={language}
-                onChange={(event) =>
-                  onLanguage(event.target.value as LanguageCode)
-                }
-                className={`${SELECT} pl-8`}
-              >
-                {LANGUAGES.map(({ code, name }) => (
-                  <option key={code} value={code} lang={code}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center">
-              <span className="sr-only">{strings.currency}</span>
-              <select
-                value={currency ?? ""}
-                onChange={(event) =>
-                  onCurrency(
-                    event.target.value
-                      ? (event.target.value as CurrencyCode)
-                      : null,
-                  )
-                }
-                className={SELECT}
-              >
-                <option value="">{strings.dongOnly}</option>
-                {offered.map(({ code }) => (
-                  <option key={code} value={code}>
-                    {code}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="flex shrink-0 gap-2">
+            <PillSelect
+              label={strings.language}
+              value={language}
+              onChange={(value) => onLanguage(value as LanguageCode)}
+              face={
+                <>
+                  <Globe aria-hidden className="size-4 text-muted-foreground" />
+                  <span className="uppercase sm:hidden">{language}</span>
+                  <span className="hidden sm:inline">{languageName}</span>
+                </>
+              }
+            >
+              {LANGUAGES.map(({ code, name }) => (
+                <option key={code} value={code} lang={code}>
+                  {name}
+                </option>
+              ))}
+            </PillSelect>
+            <PillSelect
+              label={strings.currency}
+              value={currency ?? ""}
+              onChange={(value) =>
+                onCurrency(value ? (value as CurrencyCode) : null)
+              }
+              face={<span>{currency ?? "VND"}</span>}
+            >
+              <option value="">{strings.dongOnly}</option>
+              {offered.map(({ code }) => (
+                <option key={code} value={code}>
+                  {code}
+                </option>
+              ))}
+            </PillSelect>
           </div>
         </div>
         <div className="animate-rise space-y-2 motion-reduce:animate-none">
@@ -116,5 +109,38 @@ export function GuestHeader({
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * A round button that shows a short face and opens the phone's own picker: the
+ * native select lies over it, invisible, so it works with any screen reader.
+ */
+function PillSelect({
+  label,
+  value,
+  onChange,
+  face,
+  children,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  face: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <label className="relative inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-background/90 pr-2.5 pl-3 text-sm font-medium text-foreground shadow-sm focus-within:ring-2 focus-within:ring-ring pointer-coarse:h-11">
+      {face}
+      <ChevronDown aria-hidden className="size-4 text-muted-foreground" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 size-full cursor-pointer appearance-none rounded-full opacity-0"
+      >
+        {children}
+      </select>
+    </label>
   );
 }

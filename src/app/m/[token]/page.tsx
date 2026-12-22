@@ -117,21 +117,36 @@ function GuestMessage({
   );
 }
 
-/** The size of the header and the first dishes, so nothing moves when they come. */
+/**
+ * The size of the header (its `min-h-74` / `sm:min-h-85` in guest-header.tsx), the
+ * category row and the first dish rows, so nothing moves when they come (NFR-13).
+ */
 function GuestMenuSkeleton() {
   return (
     <div aria-busy className="flex flex-1 flex-col">
-      <div className="min-h-64 bg-secondary/40 sm:min-h-72" />
+      <div className="min-h-74 bg-secondary/40 sm:min-h-85" />
       <div className="mx-auto w-full max-w-5xl px-4">
-        <div className="mt-4 flex gap-2 border-b py-2">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-10 w-24 rounded-full" />
+        <div className="-mx-4 mt-4 flex gap-1 overflow-hidden border-b px-4 py-2">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton
+              key={i}
+              className="h-10 w-20 shrink-0 rounded-full pointer-coarse:h-11"
+            />
           ))}
         </div>
-        <Skeleton className="mt-6 mb-3 h-8 w-40" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="aspect-[4/5] rounded-xl" />
+        <Skeleton className="mt-7 mb-2 h-8 w-32" />
+        <div className="rounded-2xl border bg-card px-4 md:grid md:grid-cols-2 md:gap-x-8">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="flex items-start gap-3 border-t py-3.5 first:border-t-0 md:[&:nth-child(2)]:border-t-0"
+            >
+              <div className="flex-1 space-y-2.5 py-0.5">
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-5 w-24" />
+              </div>
+              <Skeleton className="size-11 shrink-0 self-end rounded-full" />
+            </div>
           ))}
         </div>
       </div>
