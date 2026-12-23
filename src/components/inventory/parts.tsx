@@ -157,5 +157,4 @@ export function FormSection({
 }
 
 /** Stays in reach of the thumb on a phone, however long the list is. */
-export const FLOATING_BUTTON =
-  "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg";
+export const FLOATING_BUTTON = "max-md:floating-button";

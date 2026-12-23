@@ -1,27 +1,19 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BarList } from "@/components/charts/bar-list";
 import { IncomesView } from "@/components/finance/incomes-view";
+import { ListSkeleton } from "@/components/finance/list-skeleton";
+import { ListSummary } from "@/components/finance/list-parts";
 import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
-import { CardStrip } from "@/components/manager/card-strip";
+import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
-import {
-  CardSkeleton,
-  ListToolsSkeleton,
-  Loading,
-  StatTilesSkeleton,
-  TableSkeleton,
-} from "@/components/manager/skeletons";
-import { StatTile } from "@/components/manager/stat-tile";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs, getIncomes } from "@/lib/finance/data";
+import { dayFacts } from "@/lib/finance/day-groups";
 import { defaultDateFor } from "@/lib/finance/period";
-import { sumBy } from "@/lib/finance/report";
-import { formatVND } from "@/lib/format";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Khoản thu · Retreat Tây Ninh" };
 
@@ -38,25 +30,11 @@ export default function IncomesPage({ searchParams }: Props) {
         <Suspense fallback={<PeriodNavSkeleton />}>
           <PeriodNav basePath="/finance/incomes" />
         </Suspense>
-        <Suspense fallback={<IncomesSkeleton />}>
+        <Suspense fallback={<ListSkeleton chipRows={2} />}>
           <IncomesContent searchParams={searchParams} />
         </Suspense>
       </div>
     </>
-  );
-}
-
-function IncomesSkeleton() {
-  return (
-    <Loading className="space-y-4">
-      <StatTilesSkeleton count={1} className="sm:grid-cols-3" />
-      <CardStrip>
-        <CardSkeleton bodyClassName="h-36" />
-        <CardSkeleton bodyClassName="h-36" />
-      </CardStrip>
-      <ListToolsSkeleton className="flex-col sm:flex-row" />
-      <TableSkeleton />
-    </Loading>
   );
 }
 
@@ -67,55 +45,30 @@ async function IncomesContent({ searchParams }: Props) {
     getCatalogs(),
     getCurrentUser(),
   ]);
+  if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   if (incomes.error !== null || catalogs.error !== null) {
     return <LoadError message={(incomes.error ?? catalogs.error)!} />;
   }
 
-  const posted = incomes.data
-    .filter((row) => !row.void_reason)
-    .map((row) => ({ ...row, kind: "income" as const }));
-  const total = posted.reduce((sum, row) => sum + row.amount, 0);
-
+  const posted = incomes.data.filter((row) => !row.void_reason);
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile
-          label={`Tổng thu ${period.label.toLowerCase()}`}
-          value={formatVND(total)}
-          hint={`${posted.length} khoản đã ghi sổ`}
-        />
-      </div>
-
-      <CardStrip>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Thu theo nguồn</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BarList
-              title="Thu theo nguồn"
-              data={sumBy(posted, "income", (row) => row.category)}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Thu theo phương thức</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BarList
-              title="Thu theo phương thức thanh toán"
-              data={sumBy(posted, "income", (row) => row.payment_method)}
-            />
-          </CardContent>
-        </Card>
-      </CardStrip>
-
+      <ListSummary
+        label={`Tổng thu ${period.label.toLowerCase()}`}
+        total={posted.reduce((sum, row) => sum + row.amount, 0)}
+        hint={`${posted.length} khoản đã ghi sổ`}
+        facts={dayFacts(
+          posted.map((row) => ({ date: row.income_date, amount: row.amount })),
+          period,
+          today,
+        )}
+      />
       <IncomesView
         rows={incomes.data}
         catalogs={catalogs.data}
         canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
+        today={today}
       />
     </div>
   );

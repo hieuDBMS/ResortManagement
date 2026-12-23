@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button";
 import { todayInResort } from "@/lib/finance/period";
 import { parseCompare, parseRange } from "@/lib/finance/range";
 
-/** Excel file of a period, and printing (or saving as PDF). */
+/** Excel file of a period, and printing (or saving as PDF): in the dialog on a phone. */
 export function ReportActions() {
   const params = Object.fromEntries(useSearchParams());
   const today = todayInResort();
   return (
-    <div className="flex shrink-0 gap-2 print:hidden">
+    <div className="flex shrink-0 gap-2 group-has-data-no-access/report:hidden print:hidden">
       <ExportDialog
         shown={parseRange(params, today)}
         compare={parseCompare(params)}
@@ -21,11 +21,11 @@ export function ReportActions() {
       />
       <Button
         variant="outline"
-        className="max-sm:w-11 max-sm:px-0"
+        className="max-sm:hidden"
         onClick={() => window.print()}
       >
         <Printer aria-hidden />
-        <span className="max-sm:sr-only">In / PDF</span>
+        In / PDF
       </Button>
     </div>
   );

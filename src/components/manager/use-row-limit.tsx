@@ -17,6 +17,9 @@ export function useRowLimit<T>(rows: T[]) {
   const hidden = Math.max(0, rows.length - limit);
 
   return {
+    limit,
+    /** Makes room for rows that the user has just asked for. */
+    grow: (count: number) => setLimit(limit + count),
     visible: hidden > 0 ? rows.slice(0, limit) : rows,
     more:
       hidden > 0 ? (

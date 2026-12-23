@@ -28,11 +28,11 @@ import {
 } from "@/lib/attendance/days";
 import { fromKey, type Edit } from "@/lib/attendance/draft";
 import {
-  WEEKDAYS,
   type AttendanceCode,
   type AttendanceSheet,
   type Employee,
 } from "@/lib/attendance/types";
+import { WEEKDAYS } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
 type Cell = { row: number; col: number };
@@ -346,7 +346,7 @@ export function MonthGrid({
         }}
         onCopy={onCopy}
         onPaste={onPaste}
-        className="max-h-[70dvh] overflow-auto overscroll-contain rounded-xl border bg-card text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="max-h-[70dvh] overflow-auto overscroll-contain panel text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <table role="presentation" className="border-separate border-spacing-0">
           <thead>
@@ -366,7 +366,7 @@ export function MonthGrid({
                     "sticky top-0 z-10 h-11 min-w-10 border-b bg-card px-0.5 text-center text-xs font-normal text-muted-foreground tabular-nums",
                     (day.weekday === 0 || day.holiday) && "bg-muted",
                     day.date === sheet.today &&
-                      "border-b-2 border-b-primary font-semibold text-foreground",
+                      "bg-accent font-semibold text-accent-foreground",
                   )}
                 >
                   <span className="block">{WEEKDAYS[day.weekday]}</span>
@@ -589,7 +589,7 @@ export function MonthList({
           <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground">
             {group.name} · {group.people.length} người
           </h2>
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y panel">
             {group.people.map((person) => {
               const values = marks.values[person.id] ?? NO_VALUES;
               const totals = totalsOf(

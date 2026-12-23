@@ -27,8 +27,10 @@ vi.mock("@/lib/purchasing/link-client", () => ({
   LINKS_PER_CALL: 5,
   fetchLinks: (urls: string[]) => fetchLinks(urls),
 }));
+const address = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => address.params,
 }));
 
 const CATALOGS = { departments: [] };
@@ -62,6 +64,7 @@ const info = (name: string, unit_price: number | null): ProductInfo => ({
 beforeEach(() => {
   vi.clearAllMocks();
   window.sessionStorage.clear();
+  address.params = new URLSearchParams();
   saveRequest.mockResolvedValue({ ok: true, id: "x", message: "Đã gửi" });
   decideRequest.mockResolvedValue({ ok: true, message: "Xong rồi" });
 });
@@ -255,4 +258,21 @@ it("does not offer a director to write a request (FR-A09)", () => {
   render(<RequestsView rows={[]} catalogs={CATALOGS} canRequest={false} />);
   expect(screen.queryByRole("button", { name: "Tạo đề xuất" })).toBeNull();
   expect(screen.getByText("Chưa có đề xuất nào.")).toBeInTheDocument();
+});
+
+it("opens the form from a link of the quick search, once (FR-M09)", async () => {
+  window.history.replaceState(null, "", "/purchasing?new=1&a=b");
+  address.params = new URLSearchParams("new=1&a=b");
+  render(<RequestsView rows={[]} catalogs={CATALOGS} canRequest />);
+  expect(
+    await screen.findByRole("heading", { name: "Đề xuất mua hàng" }),
+  ).toBeInTheDocument();
+  // A reload must not open it again.
+  expect(window.location.search).toBe("?a=b");
+});
+
+it("opens no form for a director who follows that link (FR-A09)", () => {
+  address.params = new URLSearchParams("new=1");
+  render(<RequestsView rows={[]} catalogs={CATALOGS} canRequest={false} />);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

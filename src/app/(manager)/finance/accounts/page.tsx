@@ -4,6 +4,7 @@ import { prefetch } from "next/cache";
 import { Suspense } from "react";
 
 import { LoadError } from "@/components/finance/load-error";
+import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
@@ -18,11 +19,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth";
 import { MONEY_ACCOUNT_KIND, type MoneyAccountKind } from "@/lib/domain";
 import { getBalances, getEntries, getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
 import { byAccount } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Tài khoản quỹ · Retreat Tây Ninh" };
 
@@ -67,10 +70,12 @@ function AccountsSkeleton() {
 async function AccountsContent() {
   await prefetch(); // Query only when the user heads here, not for every link.
   const month = monthPeriod((await getToday()).slice(0, 7));
-  const [balances, entries] = await Promise.all([
+  const [balances, entries, user] = await Promise.all([
     getBalances(),
     getEntries(month.from, month.to),
+    getCurrentUser(),
   ]);
+  if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   const error = balances.error ?? entries.error;
   if (error) return <LoadError message={error} />;
 

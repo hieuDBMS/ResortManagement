@@ -13,22 +13,25 @@ import {
 import type { ExpenseDefaults } from "@/components/finance/expense-form";
 import { ExpenseItemsTable } from "@/components/finance/expense-items";
 import { EditorPart } from "@/components/finance/editor-part";
+import { chipOptions, FilterChips } from "@/components/finance/list-parts";
 import {
   Notice,
   RowActions,
   type RowAction,
 } from "@/components/finance/record-sheet";
+import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useNewParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
-import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
-import { formatDate, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
+import { matchesAmount, matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const FILTERS: Array<"all" | ExpenseStatus> = [
@@ -47,51 +50,113 @@ const IN_USE: Array<"all" | ExpenseStatus> = ["all", "draft", "paid"];
 const loadExpenseEditor = () =>
   import("@/components/finance/expense-editor").then((m) => m.ExpenseEditor);
 const matches = (row: ExpenseRow, query: string) =>
-  `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`
-    .toLowerCase()
-    .includes(query.trim().toLowerCase());
+  matchesSearch(
+    `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`,
+    query,
+  ) || matchesAmount(row.amount, query);
+const BAR = "bg-chart-2";
+const totalOf = (rows: ExpenseRow[], status: ExpenseStatus) =>
+  rows.reduce((sum, row) => sum + (row.status === status ? row.amount : 0), 0);
 
-/** Expense list with status tabs and create / edit / delete (FR-E02, FR-E05, FR-F12). */
+/**
+ * Expenses under one heading per day, with status tabs, search, filters and create /
+ * edit / delete (FR-E02, FR-E05, FR-F12, FR-F23).
+ */
 export function ExpensesView({
   rows,
   catalogs,
   canEdit,
   defaultDate,
+  today,
 }: {
   rows: ExpenseRow[];
   catalogs: FinanceCatalogs;
   canEdit: boolean;
   defaultDate: string;
+  today: string;
 }) {
   const editor = usePart(loadExpenseEditor, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<"all" | ExpenseStatus>("all");
+  const [category, setCategory] = useState("");
+  const [department, setDepartment] = useState("");
   const [query, setQuery] = useState("");
   // Typing stays smooth: the list catches up once the browser is free.
-  const search = useDeferredValue(query);
+  const search = useDeferredValue(query).trim();
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
+  const inTab = (row: ExpenseRow, status: "all" | ExpenseStatus) =>
+    status === "all" ? row.status !== "void" : row.status === status;
   const count = (status: "all" | ExpenseStatus) =>
-    status === "all"
-      ? rows.filter((r) => r.status !== "void").length
-      : rows.filter((r) => r.status === status).length;
-  const shown = rows.filter(
+    rows.filter((row) => inTab(row, status)).length;
+  // What the figures add up: what is paid, or the status that was picked.
+  const counted = filter === "all" ? "paid" : filter;
+  const amountOf = (row: ExpenseRow) =>
+    row.status === counted ? row.amount : 0;
+
+  const listed = rows.filter((row) => inTab(row, filter));
+  const categories = chipOptions(
+    listed,
+    (row) => row.category_id,
+    (row) => row.category,
+    amountOf,
+  );
+  const departments = chipOptions(
+    listed,
+    (row) => row.department_id,
+    (row) => row.department,
+    amountOf,
+  );
+  // A filter without rows, such as after a change of month, is off.
+  const categoryId = categories.some((o) => o.value === category)
+    ? category
+    : "";
+  const departmentId = departments.some((o) => o.value === department)
+    ? department
+    : "";
+  const shown = listed.filter(
     (row) =>
-      (filter === "all" ? row.status !== "void" : row.status === filter) &&
+      (!categoryId || row.category_id === categoryId) &&
+      (!departmentId || row.department_id === departmentId) &&
       (!search || matches(row, search)),
   );
-  const { visible, more } = useRowLimit(shown);
+  const { groups, visible, more, foldAll, dayCount } = useDayGroups({
+    rows: shown,
+    dateOf: (row) => row.expense_date,
+    today,
+    searching: search !== "",
+    amountOf,
+    valueOf: (list) => {
+      const unpaid = filter === "all" ? totalOf(list, "draft") : 0;
+      return (
+        <>
+          <span className="block font-semibold">
+            {formatVND(totalOf(list, counted))}
+          </span>
+          {unpaid > 0 ? (
+            <span className="block text-xs text-muted-foreground">
+              chưa chi {formatVND(unpaid)}
+            </span>
+          ) : null}
+        </>
+      );
+    },
+    barClassName: BAR,
+  });
   const selection = useRowSelection(visible);
-  const paidTotal = shown
-    .filter((row) => row.status === "paid")
-    .reduce((sum, row) => sum + row.amount, 0);
 
   function edit(defaults: ExpenseDefaults) {
     editor.load();
     setEditing(defaults);
   }
+  const newExpense = () => ({
+    expense_date: defaultDate,
+    status: "paid" as const,
+    ...cashDefaults(catalogs),
+  });
+  useNewParam(() => canEdit && setEditing(newExpense()), editor.load);
 
   function toggleItems(id: string) {
     setOpenIds((current) => {
@@ -117,54 +182,73 @@ export function ExpensesView({
 
   return (
     <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <SearchInput
-          label="Tìm khoản chi"
-          placeholder="Tìm theo số phiếu, nội dung, tên món, nhà cung cấp, hạng mục"
-          value={query}
-          onValueChange={setQuery}
+      <div className="-mt-1 mb-2">
+        <FilterChips
+          label="Lọc theo hạng mục"
+          all="Mọi hạng mục"
+          options={categories}
+          value={categoryId}
+          onValueChange={setCategory}
         />
+        <FilterChips
+          label="Lọc theo bộ phận"
+          all="Mọi bộ phận"
+          options={departments}
+          value={departmentId}
+          onValueChange={setDepartment}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-2">
+        <div className="flex basis-full lg:flex-1 lg:basis-0">
+          <SearchInput
+            label="Tìm khoản chi"
+            placeholder="Tìm nội dung, món, nhà cung cấp"
+            value={query}
+            onValueChange={setQuery}
+          />
+        </div>
+        <Tabs
+          className="max-sm:basis-full sm:mr-auto lg:mr-0"
+          value={filter}
+          onValueChange={(value) => setFilter(value as typeof filter)}
+        >
+          <TabsList>
+            {FILTERS.filter(
+              (status) =>
+                IN_USE.includes(status) ||
+                filter === status ||
+                count(status) > 0,
+            ).map((status) => (
+              <TabsTrigger key={status} value={status}>
+                {status === "all" ? "Tất cả" : EXPENSE_STATUS[status].label} (
+                {count(status)})
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <span className="flex-1 text-sm text-muted-foreground sm:hidden">
+          {dayCount} ngày có chi
+        </span>
+        {canEdit && shown.length > 0 ? selection.toggle : null}
+        {foldAll}
         {canEdit ? (
           <Button
             // Within reach of the thumb however long the list is.
             className={cn(
-              "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg",
+              "max-md:floating-button",
               // SelectionBar takes its place.
               selection.selected.length > 0 && "max-md:hidden",
             )}
             // Starts loading the form before the click.
             onMouseEnter={editor.load}
             onFocus={editor.load}
-            onClick={() =>
-              edit({
-                expense_date: defaultDate,
-                status: "paid",
-                ...cashDefaults(catalogs),
-              })
-            }
+            onClick={() => edit(newExpense())}
           >
             <Plus aria-hidden />
             Tạo khoản chi
           </Button>
         ) : null}
       </div>
-
-      <Tabs
-        value={filter}
-        onValueChange={(value) => setFilter(value as typeof filter)}
-      >
-        <TabsList>
-          {FILTERS.filter(
-            (status) =>
-              IN_USE.includes(status) || filter === status || count(status) > 0,
-          ).map((status) => (
-            <TabsTrigger key={status} value={status}>
-              {status === "all" ? "Tất cả" : EXPENSE_STATUS[status].label} (
-              {count(status)})
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
       <Notice message={notice} />
       <SelectionBar
         rows={selection.selected}
@@ -173,7 +257,7 @@ export function ExpensesView({
       />
 
       <DataTable<ExpenseRow>
-        rows={visible}
+        groups={groups}
         rowKey={(row) => row.id}
         detail={(row) =>
           openIds.has(row.id) && row.items.length > 0 ? (
@@ -182,29 +266,26 @@ export function ExpensesView({
             </div>
           ) : null
         }
-        empty="Không có khoản chi nào."
+        empty="Không có khoản chi nào phù hợp."
         footer={
           <div className="flex justify-between">
             <span className="text-muted-foreground">{shown.length} khoản</span>
             <span className="font-medium tabular-nums">
-              Đã chi {formatVND(paidTotal)}
+              {EXPENSE_STATUS[counted].label}{" "}
+              {formatVND(totalOf(shown, counted))}
             </span>
           </div>
         }
         columns={[
           ...(canEdit ? [selection.column] : []),
           {
-            key: "date",
-            header: "Ngày",
-            phone: "meta",
+            key: "number",
+            header: "Số phiếu",
+            phone: "last",
+            className: "unstacked:w-34",
             cell: (row) => (
-              <span className="whitespace-nowrap">
-                <span className="block max-md:mr-2 max-md:inline">
-                  {formatDate(row.expense_date)}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {row.number}
-                </span>
+              <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+                {row.number}
               </span>
             ),
           },
@@ -212,6 +293,7 @@ export function ExpensesView({
             key: "description",
             phone: "title",
             header: "Nội dung",
+            className: "unstacked:min-w-48 unstacked:whitespace-normal",
             cell: (row) => (
               <span className="flex flex-col">
                 <span
@@ -233,7 +315,7 @@ export function ExpensesView({
                     aria-expanded={openIds.has(row.id)}
                     aria-label={`Giá ${row.items.length} món của ${row.number}`}
                     onClick={() => toggleItems(row.id)}
-                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:max-w-full pointer-coarse:min-h-10"
+                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:-mb-2 pointer-coarse:min-h-10 stacked:max-w-full"
                   >
                     <ChevronDown
                       aria-hidden
@@ -264,8 +346,8 @@ export function ExpensesView({
             header: "Hạng mục · Bộ phận",
             cell: (row) => (
               <span>
-                <span className="block max-md:inline">{row.category}</span>
-                <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
+                <span className="block stacked:inline">{row.category}</span>
+                <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
                   {row.department}
                 </span>
               </span>
@@ -290,7 +372,13 @@ export function ExpensesView({
             key: "status",
             phone: "meta",
             header: "Trạng thái",
-            cell: (row) => <StatusBadge {...EXPENSE_STATUS[row.status]} />,
+            cell: (row) => (
+              <StatusBadge
+                {...EXPENSE_STATUS[row.status]}
+                // On a phone only what is not paid needs saying.
+                className={cn(row.status === "paid" && "stacked:hidden")}
+              />
+            ),
           },
           {
             key: "actions",
@@ -329,6 +417,7 @@ export function ExpensesView({
           onClose={() => setDeleting(null)}
           onDone={(state) => {
             setDeleting(null);
+            selection.clear();
             setNotice(state.message);
           }}
         />

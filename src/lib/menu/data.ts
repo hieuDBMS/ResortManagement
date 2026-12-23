@@ -6,6 +6,7 @@ import { MENU_LIFE, MENU_TAG, NOT_KEPT, SCREEN_LIFE } from "@/lib/cache";
 import type { Loaded } from "@/lib/finance/queries";
 import {
   loadMenu,
+  loadOrderCounts,
   loadOrderingOpen,
   loadPlace,
   loadPlaces,
@@ -63,6 +64,15 @@ export async function getOrderingOpen() {
   "use cache: private";
   cacheTag(MENU_TAG);
   const result = await loadOrderingOpen(await createClient());
+  cacheLife(staffLife(result));
+  return result;
+}
+
+/** Orders of a day by status, at most a minute old; the kitchen reads them live. */
+export async function getOrderCounts(day: string) {
+  "use cache: private";
+  cacheTag(MENU_TAG);
+  const result = await loadOrderCounts(await createClient(), day);
   cacheLife(staffLife(result));
   return result;
 }

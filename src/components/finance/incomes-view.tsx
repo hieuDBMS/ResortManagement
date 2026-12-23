@@ -10,41 +10,52 @@ import {
   SelectionBar,
   useRowSelection,
 } from "@/components/finance/delete-records";
-import { NativeSelect } from "@/components/finance/fields";
-import type { IncomeDefaults } from "@/components/finance/income-form";
 import { EditorPart } from "@/components/finance/editor-part";
+import type { IncomeDefaults } from "@/components/finance/income-form";
+import { chipOptions, FilterChips } from "@/components/finance/list-parts";
 import { Notice, RowActions } from "@/components/finance/record-sheet";
+import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useNewParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
-import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
-import { formatDate, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
+import { matchesAmount, matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
 const matches = (row: IncomeRow, query: string) =>
-  `${row.number} ${row.description}`
-    .toLowerCase()
-    .includes(query.trim().toLowerCase());
+  matchesSearch(`${row.number} ${row.description}`, query) ||
+  matchesAmount(row.amount, query);
+const BAR = "bg-chart-1";
+/** A cancelled income counts for nothing. */
+const amountOf = (row: IncomeRow) => (row.void_reason ? 0 : row.amount);
+const totalOf = (rows: IncomeRow[]) =>
+  rows.reduce((sum, row) => sum + amountOf(row), 0);
 
-/** Income list with search, filters and create / edit / delete (FR-F03, FR-F06, FR-F12). */
+/**
+ * Incomes under one heading per day, with search, filters and create / edit / delete
+ * (FR-F03, FR-F06, FR-F12, FR-F23).
+ */
 export function IncomesView({
   rows,
   catalogs,
   canEdit,
   defaultDate,
+  today,
 }: {
   rows: IncomeRow[];
   catalogs: FinanceCatalogs;
   canEdit: boolean;
   /** Date for a new income: today, or the last day of a past month. */
   defaultDate: string;
+  today: string;
 }) {
   const editor = usePart(loadIncomeEditor, canEdit);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
@@ -54,50 +65,88 @@ export function IncomesView({
   const [editedId, setEditedId] = useState<string>();
   const [query, setQuery] = useState("");
   // Typing stays smooth: the list catches up once the browser is free.
-  const search = useDeferredValue(query);
-  const [categoryId, setCategoryId] = useState("");
+  const search = useDeferredValue(query).trim();
+  const [source, setSource] = useState("");
+  const [method, setMethod] = useState("");
   const [showVoid, setShowVoid] = useState(false);
+
+  const posted = rows.filter((row) => !row.void_reason);
+  const sources = chipOptions(
+    posted,
+    (row) => row.category_id,
+    (row) => row.category,
+    amountOf,
+  );
+  const methods = chipOptions(
+    posted,
+    (row) => row.payment_method_id,
+    (row) => row.payment_method,
+    amountOf,
+  );
+  // A filter without rows, such as after a change of month, is off.
+  const sourceId = sources.some((o) => o.value === source) ? source : "";
+  const methodId = methods.some((o) => o.value === method) ? method : "";
 
   const shown = rows.filter(
     (row) =>
       (showVoid || !row.void_reason) &&
-      (!categoryId || row.category_id === categoryId) &&
+      (!sourceId || row.category_id === sourceId) &&
+      (!methodId || row.payment_method_id === methodId) &&
       (!search || matches(row, search)),
   );
-  const { visible, more } = useRowLimit(shown);
+  const { groups, visible, more, foldAll, dayCount } = useDayGroups({
+    rows: shown,
+    dateOf: (row) => row.income_date,
+    today,
+    searching: search !== "",
+    amountOf,
+    valueOf: (list) => (
+      <span className="font-semibold">{formatVND(totalOf(list))}</span>
+    ),
+    barClassName: BAR,
+  });
   const selection = useRowSelection(visible);
-  const total = shown
-    .filter((row) => !row.void_reason)
-    .reduce((sum, row) => sum + row.amount, 0);
-  const voidCount = rows.filter((row) => row.void_reason).length;
+  const voidCount = rows.length - posted.length;
 
   function edit(defaults: IncomeDefaults) {
     editor.load();
     setEditing(defaults);
   }
+  const newIncome = () => ({
+    income_date: defaultDate,
+    ...cashDefaults(catalogs),
+  });
+  useNewParam(() => canEdit && setEditing(newIncome()), editor.load);
 
   return (
     <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <SearchInput
-          label="Tìm khoản thu"
-          placeholder="Tìm theo số phiếu, diễn giải, số hóa đơn"
-          value={query}
-          onValueChange={setQuery}
+      <div className="-mt-1 mb-2">
+        <FilterChips
+          label="Lọc theo nguồn thu"
+          all="Mọi nguồn thu"
+          options={sources}
+          value={sourceId}
+          onValueChange={setSource}
         />
-        <NativeSelect
-          aria-label="Lọc theo nguồn thu"
-          className="sm:w-48"
-          value={categoryId}
-          onChange={(event) => setCategoryId(event.target.value)}
-          placeholder="Mọi nguồn thu"
-          options={catalogs.incomeCategories.map((c) => ({
-            value: c.id,
-            label: c.name,
-          }))}
+        <FilterChips
+          label="Lọc theo phương thức"
+          all="Mọi phương thức"
+          options={methods}
+          value={methodId}
+          onValueChange={setMethod}
         />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 sm:gap-x-2">
+        <div className="flex basis-full sm:flex-1 sm:basis-0">
+          <SearchInput
+            label="Tìm khoản thu"
+            placeholder="Tìm nội dung, số phiếu, số tiền"
+            value={query}
+            onValueChange={setQuery}
+          />
+        </div>
         {voidCount > 0 ? (
-          <label className="flex items-center gap-2 text-sm whitespace-nowrap pointer-coarse:min-h-11 [&_input]:size-4">
+          <label className="flex items-center gap-2 text-sm whitespace-nowrap max-sm:basis-full pointer-coarse:min-h-11 [&_input]:size-4">
             <input
               type="checkbox"
               checked={showVoid}
@@ -106,23 +155,23 @@ export function IncomesView({
             Hiện {voidCount} khoản đã hủy
           </label>
         ) : null}
+        <span className="flex-1 text-sm text-muted-foreground sm:hidden">
+          {dayCount} ngày có thu
+        </span>
+        {canEdit && shown.length > 0 ? selection.toggle : null}
+        {foldAll}
         {canEdit ? (
           <Button
             // Within reach of the thumb however long the list is.
             className={cn(
-              "max-md:fixed max-md:right-4 max-md:bottom-[calc(var(--tab-bar)+1rem)] max-md:z-20 max-md:h-12 max-md:rounded-full max-md:px-5 max-md:shadow-lg",
+              "max-md:floating-button",
               // SelectionBar takes its place.
               selection.selected.length > 0 && "max-md:hidden",
             )}
             // Starts loading the form before the click.
             onMouseEnter={editor.load}
             onFocus={editor.load}
-            onClick={() =>
-              edit({
-                income_date: defaultDate,
-                ...cashDefaults(catalogs),
-              })
-            }
+            onClick={() => edit(newIncome())}
           >
             <Plus aria-hidden />
             Ghi khoản thu
@@ -137,35 +186,33 @@ export function IncomesView({
       />
 
       <DataTable<IncomeRow>
-        rows={visible}
+        groups={groups}
         rowKey={(row) => row.id}
-        empty="Không có khoản thu nào trong tháng này."
+        empty="Không có khoản thu nào phù hợp."
         footer={
           <div className="flex justify-between">
             <span className="text-muted-foreground">
               {shown.length} khoản thu
             </span>
             <span className="font-medium tabular-nums">
-              Tổng {formatVND(total)}
+              Tổng {formatVND(totalOf(shown))}
             </span>
           </div>
         }
         columns={[
           ...(canEdit ? [selection.column] : []),
           {
-            key: "date",
-            header: "Ngày",
-            phone: "meta",
+            key: "number",
+            header: "Số phiếu",
+            phone: "last",
+            className: "unstacked:w-34",
             cell: (row) => (
               <span className="whitespace-nowrap">
-                <span className="block max-md:mr-2 max-md:inline">
-                  {formatDate(row.income_date)}
-                </span>
                 <span className="font-mono text-xs text-muted-foreground">
                   {row.number}
                 </span>
                 {row.id === editedId ? (
-                  <span className="text-xs font-medium max-md:ml-2 md:block">
+                  <span className="text-xs font-medium stacked:ml-2 unstacked:block">
                     Vừa sửa
                   </span>
                 ) : null}
@@ -173,17 +220,11 @@ export function IncomesView({
             ),
           },
           {
-            key: "category",
-            header: "Nguồn thu",
-            phone: "meta",
-            cell: (row) => row.category,
-          },
-          {
             key: "description",
             phone: "title",
             header: "Diễn giải",
             // A long text on one line would push the actions off the screen.
-            className: "md:min-w-48 md:whitespace-normal",
+            className: "unstacked:min-w-48 unstacked:whitespace-normal",
             cell: (row) => (
               <span className="flex flex-col gap-1">
                 {canEdit && !row.void_reason ? (
@@ -211,15 +252,21 @@ export function IncomesView({
             ),
           },
           {
+            key: "category",
+            header: "Nguồn thu",
+            phone: "meta",
+            cell: (row) => row.category,
+          },
+          {
             key: "method",
             phone: "meta",
             header: "Phương thức · Quỹ",
             cell: (row) => (
               <span>
-                <span className="block max-md:inline">
+                <span className="block stacked:inline">
                   {row.payment_method}
                 </span>
-                <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
+                <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
                   {row.account}
                 </span>
               </span>
@@ -287,6 +334,7 @@ export function IncomesView({
           onClose={() => setDeleting(null)}
           onDone={(state) => {
             setDeleting(null);
+            selection.clear();
             setNotice(state.message);
           }}
         />

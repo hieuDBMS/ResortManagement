@@ -104,6 +104,7 @@ async function ReportContent({ searchParams }: Props) {
           <CardContent>
             <BarList
               title="Hàng xuất theo bộ phận và lý do"
+              color="var(--chart-2)"
               data={usageBars(usage)}
               empty="Chưa xuất hàng trong kỳ này."
             />

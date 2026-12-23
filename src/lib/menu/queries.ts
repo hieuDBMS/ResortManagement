@@ -6,6 +6,7 @@ import type {
   MenuCategory,
   MenuItem,
   MenuPlace,
+  OrderStatus,
   PublicMenu,
 } from "@/lib/menu/types";
 import type { Database } from "@/types/database";
@@ -109,4 +110,25 @@ export async function loadOrderingOpen(
     .maybeSingle();
   if (error) return failed(error, MENU_SETUP_MESSAGE);
   return { data: data?.ordering_open ?? true, error: null };
+}
+
+/** How many orders came in on `day`, by status, for the overview (FR-D11). */
+export async function loadOrderCounts(
+  supabase: Client,
+  day: string,
+): Promise<Loaded<Partial<Record<OrderStatus, number>>>> {
+  const orders = await readAll((from, to) =>
+    supabase
+      .from("menu_orders")
+      .select("status", { count: "exact" })
+      .eq("order_day", day)
+      .order("number")
+      .range(from, to),
+  );
+  if (orders.error) return failed(orders.error, MENU_SETUP_MESSAGE);
+  const counts: Partial<Record<OrderStatus, number>> = {};
+  for (const { status } of orders.data as Array<{ status: OrderStatus }>) {
+    counts[status] = (counts[status] ?? 0) + 1;
+  }
+  return { data: counts, error: null };
 }

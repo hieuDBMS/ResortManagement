@@ -12,7 +12,21 @@ export function ScrollEnd({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
+    const box = ref.current;
+    if (!box) return;
+    const toEnd = () => {
+      box.scrollLeft = box.scrollWidth;
+    };
+    toEnd();
+    // Its part of the report may still be hidden, without a size to scroll in.
+    if (box.clientWidth > 0 || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (box.clientWidth === 0) return;
+      toEnd();
+      observer.disconnect();
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
   }, []);
   return (
     <div

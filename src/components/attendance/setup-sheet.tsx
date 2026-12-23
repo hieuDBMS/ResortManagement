@@ -21,13 +21,13 @@ import { RecordSheet } from "@/components/finance/record-sheet";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDays, weekdayOf } from "@/lib/attendance/days";
+import { formatDays } from "@/lib/attendance/days";
 import {
   CATEGORY,
-  WEEKDAY_NAMES,
   type AttendanceCode,
   type Holiday,
 } from "@/lib/attendance/types";
+import { WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

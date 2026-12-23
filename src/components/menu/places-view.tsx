@@ -98,28 +98,25 @@ export function PlacesView({
 
   return (
     <div className={cn("space-y-4", canEdit && LIST_ABOVE_BUTTON)}>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center print:hidden">
-        <p className="flex-1 text-sm text-muted-foreground">
-          {active.length} mã đang dùng. Mỗi khách quét mã bằng điện thoại của
-          mình và gọi món riêng; nhiều người cùng bàn, cùng phòng gọi được cùng
-          lúc.
+      <div className="flex items-center gap-2 print:hidden">
+        <p className="flex-1 text-sm">
+          <span className="font-semibold tabular-nums">{active.length}</span> mã
+          đang dùng
         </p>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            disabled={active.length === 0}
-            onClick={() => setPrinting(active)}
-          >
-            <Printer aria-hidden />
-            In tất cả mã QR
+        <Button
+          variant="outline"
+          disabled={active.length === 0}
+          onClick={() => setPrinting(active)}
+        >
+          <Printer aria-hidden />
+          In tất cả mã QR
+        </Button>
+        {canEdit ? (
+          <Button className={FLOATING_BUTTON} onClick={() => setAdding(true)}>
+            <Plus aria-hidden />
+            Thêm bàn, phòng
           </Button>
-          {canEdit ? (
-            <Button className={FLOATING_BUTTON} onClick={() => setAdding(true)}>
-              <Plus aria-hidden />
-              Thêm bàn, phòng
-            </Button>
-          ) : null}
-        </div>
+        ) : null}
       </div>
       {origin && isLocal(origin) ? (
         <p
@@ -150,21 +147,22 @@ export function PlacesView({
               header: "Bàn, phòng",
               phone: "title",
               cell: (place) => (
-                <span className="font-medium">
-                  {placeName(place.kind, place.label)}
-                </span>
+                <>
+                  <span className="font-medium">
+                    {placeName(place.kind, place.label)}
+                  </span>
+                  {/* Beside the button on a phone: twenty places, one swipe. */}
+                  <span className="mt-1 block unstacked:hidden">
+                    <PlaceStatus place={place} />
+                  </span>
+                </>
               ),
             },
             {
               key: "status",
               header: "Mã QR",
-              phone: "meta",
-              cell: (place) =>
-                place.is_active ? (
-                  <StatusBadge label="Đang dùng" tone="good" />
-                ) : (
-                  <StatusBadge label="Đã khóa" tone="neutral" />
-                ),
+              phone: "hidden",
+              cell: (place) => <PlaceStatus place={place} />,
             },
             {
               key: "show",
@@ -187,7 +185,8 @@ export function PlacesView({
                     key: "actions",
                     header: "",
                     align: "right" as const,
-                    className: "w-10",
+                    // In line with the button beside it, not with a line of text.
+                    className: "w-10 stacked:my-0",
                     phone: "action" as const,
                     cell: (place: MenuPlace) => (
                       <RowActions
@@ -265,6 +264,13 @@ export function PlacesView({
     </div>
   );
 }
+
+const PlaceStatus = ({ place }: { place: MenuPlace }) =>
+  place.is_active ? (
+    <StatusBadge label="Đang dùng" tone="good" />
+  ) : (
+    <StatusBadge label="Đã khóa" tone="neutral" />
+  );
 
 function AddPlaces({
   onClose,

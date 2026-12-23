@@ -1,7 +1,8 @@
 import "server-only";
 
 import { getEntries } from "@/lib/finance/data";
-import { buildInsights } from "@/lib/finance/insights";
+import { bookFacts, dayTotals } from "@/lib/finance/day-book";
+import { buildInsights, byTone, dayRemarks } from "@/lib/finance/insights";
 import { monthPeriod, monthsEndingAt } from "@/lib/finance/period";
 import {
   bucketsOf,
@@ -69,6 +70,14 @@ export async function loadFinanceReport(
   const income = breakdown(entries, "income", (e) => e.category, sides);
   const expense = breakdown(entries, "expense", (e) => e.category, sides);
 
+  // Entries dated ahead have their days in the book, but no part in the averages.
+  const days = dayTotals(
+    entries,
+    range.from,
+    max(lastDay, entries.at(-1)?.entry_date ?? lastDay),
+  );
+  const pastDays = days.filter((day) => day.date <= lastDay);
+
   // One month alone makes a poor table: show the half year it ends.
   const oneMonth = range.kind === "month";
   const matrixMonths = oneMonth
@@ -92,7 +101,14 @@ export async function loadFinanceReport(
       /** Number of entries dated after today. */
       later: entries.length - toDate.length,
       averageIncome: totals(toDate).income / daysBetween(range.from, lastDay),
+      /** Every day of the period so far, oldest first (FR-D09). */
+      days,
+      /** The days that have gone by, for averages. */
+      pastDays,
+      dayFacts: bookFacts(pastDays),
       unit,
+      /** The dates of each column of `series`. */
+      buckets,
       series: bucketSeries(entries, buckets),
       /** The part of `series` that has begun: the rest is empty, not zero. */
       begun: buckets.filter((b) => b.from <= lastDay).length,
@@ -104,6 +120,11 @@ export async function loadFinanceReport(
           : null,
       },
       trend: monthlySeries(all, trendMonths),
+      trendMonths: trendMonths.map(({ short, from, to }) => ({
+        label: short,
+        from,
+        to,
+      })),
       incomeBy: {
         category: income,
         method: breakdown(entries, "income", (e) => e.payment_method, sides),
@@ -112,7 +133,10 @@ export async function loadFinanceReport(
         category: expense,
         department: breakdown(entries, "expense", (e) => e.department, sides),
       },
-      insights: buildInsights({ current, compared, income, expense }),
+      insights: byTone([
+        ...buildInsights({ current, compared, income, expense }),
+        ...dayRemarks(pastDays, entries, today),
+      ]),
       top: {
         income: topEntries(entries, "income", 5),
         expense: topEntries(entries, "expense", 5),

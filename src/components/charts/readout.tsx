@@ -10,20 +10,24 @@ export type ReadoutItem = { name: string; value: string; mark: ReactNode };
 export function Readout({
   label,
   note,
+  aside,
   items,
 }: {
   label: string;
-  /** Right of the label: the difference, or a hint while nothing is picked. */
+  /** Beside the label, such as the difference. */
   note?: string;
+  /** At the right: a hint while nothing is picked, or a button for what is. */
+  aside?: ReactNode;
   items: ReadoutItem[];
 }) {
   return (
     <div aria-live="polite" className="space-y-1 sm:hidden print:hidden">
-      <p className="flex items-baseline justify-between gap-3 text-xs whitespace-nowrap">
-        <span className="font-semibold">{label}</span>
-        <span className="truncate text-right text-muted-foreground tabular-nums">
-          {note}
+      <p className="flex h-4 items-center justify-between gap-3 text-xs whitespace-nowrap text-muted-foreground">
+        <span className="truncate">
+          <span className="font-semibold text-foreground">{label}</span>
+          {note ? <span className="tabular-nums"> · {note}</span> : null}
         </span>
+        {aside}
       </p>
       {/* The same height for every amount: the chart must not move under the
           finger that slides over it. */}

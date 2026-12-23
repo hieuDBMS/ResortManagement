@@ -1,3 +1,5 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 /** "Xem dạng bảng" under a chart: every number, for those who want them. */

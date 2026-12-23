@@ -2,7 +2,7 @@
  * lanterns. Warm gold and brown in the console; red only in the pictures, as it
  * means "delete" or "overdue". Status and chart colours stay. Nothing on paper. */
 @media screen {
-  html[data-festive="tet"] {
+  html[data-festive="tet"]:not(.dark) {
     --background: oklch(0.982 0.012 85);
     --foreground: oklch(0.22 0.03 50);
     --card-foreground: oklch(0.22 0.03 50);

@@ -48,6 +48,17 @@ function set(change: Partial<PrinterState>) {
 export const bluetoothAvailable = () =>
   typeof navigator !== "undefined" && "bluetooth" in navigator;
 
+/** It does not change while the page is open. */
+const noChange = () => () => {};
+
+/**
+ * The same for a screen. The server cannot know, so it says yes and the button of
+ * an iPhone is switched off once the page runs; read during render, the page of the
+ * server and the one of the browser would differ.
+ */
+export const useBluetooth = () =>
+  useSyncExternalStore(noChange, bluetoothAvailable, () => true);
+
 function onDisconnected() {
   output = null;
   set({ status: "lost" });

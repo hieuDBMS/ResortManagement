@@ -2,35 +2,41 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * Name of a screen, what it is for, and its buttons. On a phone the bar at the top
+ * shows the name (ScreenTitle), so only the buttons take room here.
+ */
 export function PageHeader({
   title,
   description,
   children,
-  inline = false,
 }: {
   title: string;
   description?: string;
   /** Actions shown on the right, e.g. buttons. */
   children?: ReactNode;
-  /** Keep the actions beside the title on a phone too: only for small ones. */
-  inline?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "mb-4 flex gap-3 sm:mb-6 sm:items-end sm:justify-between",
-        inline ? "items-start justify-between" : "flex-col sm:flex-row",
+        "flex gap-3 max-sm:flex-col sm:mb-6 sm:items-end sm:justify-between",
+        children && "max-sm:mb-3",
       )}
     >
-      <div className="space-y-1">
-        <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
+      {/* On a phone this box would leave a gap above the buttons. */}
+      <div className="min-w-0 space-y-1 max-sm:contents">
+        <h1 className="font-display text-2xl font-semibold tracking-tight max-sm:sr-only lg:text-[1.75rem] lg:leading-9">
           {title}
         </h1>
         {description ? (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="max-w-3xl text-sm text-pretty text-muted-foreground max-sm:hidden">
+            {description}
+          </p>
         ) : null}
       </div>
-      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
+      {children ? (
+        <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
+      ) : null}
     </div>
   );
 }

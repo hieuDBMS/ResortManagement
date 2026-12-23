@@ -2,6 +2,23 @@
 @import "../festive/festive.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The menu of a wide screen folded to its icons (FR-M09, lib/appearance.ts). */
+@custom-variant rail (html[data-sidebar="rail"] &);
+/* A table in a narrow place shows each row as a block (DataTable, NFR-11). Its own
+ * width decides, not the screen's: the menu may stand beside it. */
+@custom-variant stacked {
+  @container table (width < 56rem) {
+    @slot;
+  }
+}
+@custom-variant unstacked {
+  @container table (width >= 56rem) {
+    @slot;
+  }
+}
+/* The smallest phones (320 px), and a phone on its side, where height is scarce. */
+@custom-variant tiny (@media (width <= 22.5rem));
+@custom-variant short (@media (height < 30rem));
 
 @theme inline {
   --color-background: var(--background);
@@ -40,10 +57,18 @@
   --color-brand-mist: var(--brand-mist);
   --color-brand-hill: var(--brand-hill);
   --color-brand-deep: var(--brand-deep);
+  --color-brand-ink: var(--brand-ink);
+  --color-feature: var(--feature);
+  --color-feature-foreground: var(--feature-foreground);
+  --color-feature-muted: var(--feature-muted);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  /* Two heights above the page: a card lies on it, a menu or the dock floats. */
+  --shadow-card: var(--elevation-card);
+  --shadow-float: var(--elevation-float);
   /* Placeholders: hidden for the first moment, then fade in and pulse. */
   --animate-skeleton:
     skeleton-in 200ms ease-out 120ms backwards,
@@ -102,11 +127,19 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.75rem;
-  /* Height of the phone's bottom bar (MobileTabBar); none from lg up. */
-  --tab-bar: calc(3.5rem + env(safe-area-inset-bottom));
+  /* The phone's bottom bar (MobileTabBar) floats: its height with the gap below it.
+   * Anything fixed to the bottom of the screen goes above this. None from lg up. */
+  --tab-bar-gap: max(0.5rem, env(safe-area-inset-bottom));
+  --tab-bar: calc(3.75rem + var(--tab-bar-gap));
+  /* Width of the menu at the left; none below lg. */
+  --sidebar: 0px;
+  /* Space left and right of the content. A bar that goes from edge to edge takes
+   * it back with -mx-(--gutter). Very wide screens keep the content in the middle. */
+  --gutter: 1rem;
   /* Retreat Tây Ninh: warm ivory, forest green, the sun and red earth of Tây Ninh. */
-  --background: oklch(0.985 0.006 95);
+  --background: oklch(0.977 0.007 95);
   --foreground: oklch(0.21 0.02 165);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 0.02 165);
@@ -124,12 +157,24 @@
   --border: oklch(0.905 0.012 95);
   --input: oklch(0.885 0.014 95);
   --ring: oklch(0.62 0.09 162);
+  /* The one card that leads a screen: deep green, or the holiday theme's own colour. */
+  --feature: color-mix(in oklch, var(--primary) 82%, black);
+  --feature-foreground: oklch(0.985 0.012 95);
+  --feature-muted: oklch(0.87 0.03 150);
+  --elevation-card:
+    0 1px 2px oklch(0.3 0.03 160 / 5%),
+    0 8px 24px -16px oklch(0.3 0.03 160 / 16%);
+  --elevation-float:
+    0 2px 6px oklch(0.3 0.03 160 / 7%),
+    0 18px 40px -16px oklch(0.3 0.03 160 / 32%);
   /* The logo and the landscape (brand.tsx, brand-scene.tsx). Never for figures or status. */
   --brand-sun: oklch(0.81 0.14 78);
   --brand-clay: oklch(0.6 0.13 42);
   --brand-mist: oklch(0.87 0.03 158);
   --brand-hill: oklch(0.66 0.07 160);
   --brand-deep: oklch(0.38 0.06 163);
+  /* Behind an open sheet or dialog: the night of the logo, not plain black. */
+  --brand-ink: oklch(0.2 0.03 165);
   /* Data viz: categorical slots 1-2 and status colours (validated palette). */
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -143,44 +188,84 @@
   --success: #006c10;
 }
 
-.dark {
-  --background: oklch(0.17 0.014 170);
-  --foreground: oklch(0.96 0.01 95);
-  --card: oklch(0.21 0.016 168);
-  --card-foreground: oklch(0.96 0.01 95);
-  --popover: oklch(0.21 0.016 168);
-  --popover-foreground: oklch(0.96 0.01 95);
-  --primary: oklch(0.8 0.1 160);
-  --primary-foreground: oklch(0.2 0.03 165);
-  --secondary: oklch(0.27 0.02 165);
-  --secondary-foreground: oklch(0.96 0.01 95);
-  --muted: oklch(0.26 0.018 165);
-  --muted-foreground: oklch(0.73 0.02 150);
-  --accent: oklch(0.29 0.03 162);
-  --accent-foreground: oklch(0.96 0.01 95);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.6 0.08 160);
-  --brand-sun: oklch(0.78 0.13 78);
-  --brand-clay: oklch(0.62 0.12 42);
-  --brand-mist: oklch(0.34 0.03 165);
-  --brand-hill: oklch(0.28 0.035 165);
-  --brand-deep: oklch(0.21 0.025 168);
-  --chart-1: #338ced;
-  --chart-2: #e76624;
-  --status-good: #0aac23;
-  --status-info: #338ced;
-  --status-warning: #fbb315;
-  --status-serious: #f18a59;
-  --status-critical: #dc3c3d;
-  --status-neutral: #666666;
-  --success: #53c556;
+/* Chosen by the user (lib/appearance.ts). On paper the light colours stay. */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --background: oklch(0.17 0.014 170);
+    --foreground: oklch(0.96 0.01 95);
+    --card: oklch(0.215 0.016 168);
+    --card-foreground: oklch(0.96 0.01 95);
+    --popover: oklch(0.245 0.018 168);
+    --popover-foreground: oklch(0.96 0.01 95);
+    --primary: oklch(0.8 0.1 160);
+    --primary-foreground: oklch(0.2 0.03 165);
+    --secondary: oklch(0.27 0.02 165);
+    --secondary-foreground: oklch(0.96 0.01 95);
+    --muted: oklch(0.27 0.018 165);
+    --muted-foreground: oklch(0.73 0.02 150);
+    --accent: oklch(0.3 0.03 162);
+    --accent-foreground: oklch(0.96 0.01 95);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 11%);
+    --input: oklch(1 0 0 / 16%);
+    --ring: oklch(0.6 0.08 160);
+    --feature: oklch(0.29 0.045 163);
+    --feature-foreground: oklch(0.97 0.012 95);
+    --feature-muted: oklch(0.84 0.03 150);
+    --elevation-card: 0 1px 2px oklch(0 0 0 / 30%);
+    --elevation-float:
+      0 2px 8px oklch(0 0 0 / 35%), 0 18px 44px -14px oklch(0 0 0 / 70%);
+    --brand-sun: oklch(0.78 0.13 78);
+    --brand-clay: oklch(0.62 0.12 42);
+    --brand-mist: oklch(0.34 0.03 165);
+    --brand-hill: oklch(0.28 0.035 165);
+    --brand-deep: oklch(0.21 0.025 168);
+    --brand-ink: oklch(0.08 0.01 168);
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --status-good: #0aac23;
+    --status-info: #338ced;
+    --status-warning: #fbb315;
+    --status-serious: #f18a59;
+    --status-critical: #dc3c3d;
+    --status-neutral: #8a8f8c;
+    --success: #53c556;
+  }
+}
+
+/* On the leading card the data colours are the ones for a dark ground: 3:1 or more. */
+@media screen {
+  [data-surface="feature"] {
+    --foreground: var(--feature-foreground);
+    --muted-foreground: var(--feature-muted);
+    --border: oklch(1 0 0 / 16%);
+    --ring: oklch(0.85 0.1 95);
+    --muted: oklch(1 0 0 / 14%);
+    --success: oklch(0.86 0.13 150);
+    --destructive: oklch(0.83 0.1 25);
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    color: var(--feature-foreground);
+    background-color: var(--feature);
+  }
+}
+
+@media (width >= 40rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
 }
 
 @media (width >= 64rem) {
   :root {
     --tab-bar: 0px;
+    --sidebar: 16rem;
+    --gutter: max(2rem, (100vw - var(--sidebar) - 96rem) / 2);
+  }
+
+  html[data-sidebar="rail"] {
+    --sidebar: 4.75rem;
   }
 }
 
@@ -228,6 +313,32 @@
   }
 }
 
+/* The box around a card, a tile, a table or a note: one look for all of them. */
+@utility panel {
+  @apply rounded-2xl border border-border/70 bg-card text-card-foreground shadow-card;
+}
+
+/* A bar over the content, such as the save button of a table: a floating card above
+ * the phone's dock, in the middle of the content beside the menu of a wide screen. */
+@utility floating-bar {
+  @apply fixed right-3 bottom-[calc(var(--tab-bar)+0.75rem)] left-[calc(var(--sidebar)+0.75rem)] z-30 mx-auto max-w-3xl rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-float;
+}
+
+/* The round button that adds a record, under the thumb. */
+@utility floating-button {
+  @apply fixed right-4 bottom-[calc(var(--tab-bar)+0.75rem)] z-20 h-13 rounded-full px-5 text-base shadow-float;
+}
+
+/* A native drop-down with the app's own arrow instead of the browser's. */
+@utility select-arrow {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23819088' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.625rem center;
+  background-size: 1rem;
+  padding-right: 2.125rem;
+}
+
 /* Strips that scroll sideways under the finger. */
 @utility no-scrollbar {
   scrollbar-width: none;
@@ -247,6 +358,15 @@
 
   [data-slot="sheet-content"][data-side="left"][data-state="open"] {
     animation-name: enter-left;
+  }
+
+  [data-slot="sheet-content"][data-side="bottom"][data-state="open"] {
+    animation-name: enter-up;
+  }
+
+  [data-slot="dropdown-menu-content"][data-state="open"],
+  [data-slot="select-content"][data-state="open"] {
+    animation: enter-pop 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   [data-slot="dialog-content"][data-state="open"] {
@@ -277,6 +397,13 @@
   from {
     opacity: 0;
     transform: translateY(2rem);
+  }
+}
+
+@keyframes enter-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
   }
 }
 
@@ -344,7 +471,7 @@ html[data-festive]
     print-color-adjust: exact;
   }
 
-  [data-slot="card"] {
+  .panel {
     break-inside: avoid;
     box-shadow: none;
   }

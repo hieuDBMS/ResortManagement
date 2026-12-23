@@ -106,7 +106,10 @@ export function CodeButtons({
                 >
                   {code.code}
                 </span>
-                <span className="truncate font-normal">{code.name}</span>
+                {/* A long name takes two lines; it is never cut off. */}
+                <span className="min-w-0 text-left leading-tight font-normal">
+                  {code.name}
+                </span>
               </>
             ) : (
               code.code
@@ -177,7 +180,7 @@ export function SaveBar({ marks }: { marks: Marks }) {
     <div
       role="region"
       aria-label="Thay đổi chưa lưu"
-      className="fixed inset-x-0 bottom-(--tab-bar) z-30 border-t bg-background px-4 py-3 lg:left-64 lg:px-8 print:hidden"
+      className="floating-bar print:hidden"
     >
       <div className="space-y-2">
         {conflicts.length > 0 ? (
@@ -210,7 +213,7 @@ export function SaveBar({ marks }: { marks: Marks }) {
         )}
         <SlowNote pending={pending} />
         <div className="flex items-center gap-2">
-          <span className="flex-1 text-sm font-medium tabular-nums">
+          <span className="flex-1 pl-1 text-sm font-medium tabular-nums">
             {count} ô chưa lưu
           </span>
           <Button

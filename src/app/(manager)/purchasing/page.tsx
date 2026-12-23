@@ -31,7 +31,6 @@ export default function PurchasingPage() {
           <Loading className="space-y-3">
             <Skeleton className="h-9 pointer-coarse:h-11" />
             <Skeleton className="h-9 w-full max-w-md pointer-coarse:h-11" />
-            <div className="-mt-2 mb-2 h-5" />
             <TableSkeleton />
           </Loading>
         }

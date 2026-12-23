@@ -29,7 +29,6 @@ import {
   EXPIRY_WARNING_DAYS,
   formatStock,
   inLargestUnit,
-  matchesSearch,
   stockRows,
   stockStatus,
   type StockRow,
@@ -40,6 +39,7 @@ import {
   type Item,
   type StockDocumentType,
 } from "@/lib/inventory/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const FILTERS = {
@@ -123,7 +123,7 @@ export function StockView({
               onMouseEnter={documents.load}
               onFocus={documents.load}
               onClick={() => create(type)}
-              className="flex items-center gap-3 rounded-xl border bg-card p-3 text-left transition-colors outline-none hover:border-foreground/25 hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-4"
+              className="flex items-center gap-3 panel p-3 text-left transition-colors outline-none hover:border-foreground/25 hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:p-4"
             >
               <DocumentIcon type={type} className="sm:size-10" />
               <span className="min-w-0">
@@ -170,7 +170,7 @@ export function StockView({
         <div className="flex flex-col gap-2 sm:flex-row">
           <SearchInput
             label="Tìm mặt hàng"
-            placeholder="Tìm theo tên hoặc mã hàng"
+            placeholder="Tìm tên hoặc mã hàng"
             value={query}
             onValueChange={setQuery}
           />
@@ -264,7 +264,7 @@ export function StockView({
             {
               key: "level",
               header: "Mức tồn",
-              className: "md:w-32",
+              className: "unstacked:w-32",
               phone: "hidden",
               cell: (row) => <StockMeter row={row} />,
             },
@@ -420,7 +420,7 @@ const STEPS = [
 /** The screen before there is anything to show. */
 function FirstSteps({ canEdit }: { canEdit: boolean }) {
   return (
-    <div className="rounded-xl border bg-card p-6 sm:p-10">
+    <div className="panel p-6 sm:p-10">
       <div className="mx-auto max-w-2xl space-y-6 text-center">
         <DocumentIcon
           type="receipt"

@@ -4,8 +4,8 @@ import { Plus, Search } from "lucide-react";
 import { useId, useRef, useState, type RefObject } from "react";
 
 import { Input } from "@/components/ui/input";
-import { matchesSearch } from "@/lib/inventory/stock";
 import type { Item } from "@/lib/inventory/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const MAX_SHOWN = 30;

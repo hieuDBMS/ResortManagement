@@ -10,6 +10,12 @@ html:not([data-festive]) [data-festive-part] {
   display: none;
 }
 
+/* What is drawn on a decorated place, such as a button, takes its dark ground. */
+html[data-festive] [data-festive-surface] {
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+}
+
 [data-festive-part="page"] {
   position: fixed;
   inset: 0;

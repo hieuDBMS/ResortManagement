@@ -1,11 +1,11 @@
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
-
-import { formatPercent } from "@/lib/format";
+import { Delta } from "@/components/finance/report/delta";
+import { NavLink } from "@/components/manager/nav-link";
 import { cn } from "@/lib/utils";
 
 /**
  * A key figure: label, value and an optional change against a named period.
- * The change is green when it is good news and red when it is bad news.
+ * The change is green when it is good news and red when it is bad news. With
+ * `href` the whole tile leads to the screen behind the figure.
  */
 export function StatTile({
   label,
@@ -13,20 +13,25 @@ export function StatTile({
   hint,
   change,
   upIsGood = true,
+  href,
+  className,
 }: {
   label: string;
   value: string;
   hint?: string;
-  change?: { ratio: number | null; period: string };
+  /** "money" for a figure that can be negative, where a percentage says nothing. */
+  change?: {
+    current: number;
+    previous: number;
+    period: string;
+    as?: "percent" | "money";
+  } | null;
   upIsGood?: boolean;
+  href?: string;
+  className?: string;
 }) {
-  const ratio = change?.ratio ?? null;
-  const up = ratio !== null && ratio >= 0;
-  const good = ratio !== null && up === upIsGood;
-  const Arrow = up ? ArrowUpRight : ArrowDownRight;
-
-  return (
-    <div className="h-full rounded-xl border bg-card p-4">
+  const tile = (
+    <div className="h-full panel p-4">
       <p className="text-sm text-muted-foreground">{label}</p>
       {/* As large as its tile allows, so billions fit half a phone. */}
       <p className="@container mt-1 font-semibold tracking-tight">
@@ -40,28 +45,30 @@ export function StatTile({
         </span>
       </p>
       {change ? (
-        <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-          {ratio === null ? (
-            <span>Chưa có số liệu {change.period}</span>
-          ) : (
-            <>
-              <span
-                className={cn(
-                  "inline-flex items-center font-medium",
-                  good ? "text-success" : "text-destructive",
-                )}
-              >
-                <Arrow className="size-3.5" aria-hidden />
-                {up ? "+" : "−"}
-                {formatPercent(Math.abs(ratio))}
-              </span>
-              <span>so với {change.period}</span>
-            </>
-          )}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+          <Delta
+            current={change.current}
+            previous={change.previous}
+            as={change.as}
+            upIsGood={upIsGood}
+          />
+          <span>so với {change.period}</span>
         </p>
       ) : hint ? (
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       ) : null}
     </div>
+  );
+  if (!href) return className ? <div className={className}>{tile}</div> : tile;
+  return (
+    <NavLink
+      href={href}
+      className={cn(
+        "block rounded-2xl transition-shadow outline-none hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      {tile}
+    </NavLink>
   );
 }

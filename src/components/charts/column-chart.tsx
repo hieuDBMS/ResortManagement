@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
+
 import { ChartTable } from "@/components/charts/chart-table";
 import { Readout } from "@/components/charts/readout";
 import { useScrub } from "@/components/charts/use-scrub";
@@ -13,7 +15,7 @@ export type ColumnDatum = { label: string; values: number[] };
 /**
  * Grouped column chart for money (VND) with one baseline. Pointing at a group,
  * sliding a finger over the chart or the arrow keys show its values; "Xem
- * dạng bảng" shows every number.
+ * dạng bảng" shows every number. With `onOpen` a click on a group leads further.
  */
 export function ColumnChart({
   data,
@@ -21,6 +23,9 @@ export function ColumnChart({
   height = 220,
   showDifference = false,
   title,
+  summary,
+  onOpen,
+  openLabel = "Xem",
 }: {
   data: ColumnDatum[];
   series: ColumnSeries[];
@@ -29,10 +34,16 @@ export function ColumnChart({
   showDifference?: boolean;
   /** Accessible name of the chart. */
   title: string;
+  /** Shown on a phone while no group is picked; the totals when left out. */
+  summary?: ColumnDatum;
+  onOpen?: (index: number) => void;
+  /** What a click does, e.g. "Mở ngày". */
+  openLabel?: string;
 }) {
   const { active, handlers } = useScrub(data.length, {
     start: data.length - 1,
     centered: true,
+    onOpen,
   });
   const scale = niceScale(Math.max(...data.flatMap((d) => d.values)));
   // Label only every nth column when there are many, so labels never collide.
@@ -42,9 +53,13 @@ export function ColumnChart({
   );
   const pct = (value: number) => `${(value / scale.max) * 100}%`;
   const shown = active === null ? null : data[active];
-  const values =
-    shown?.values ??
-    series.map((_, i) => data.reduce((sum, d) => sum + d.values[i], 0));
+  const { label, values } = shown ??
+    summary ?? {
+      label: "Tổng cộng",
+      values: series.map((_, i) =>
+        data.reduce((sum, d) => sum + d.values[i], 0),
+      ),
+    };
   const describe = (datum: ColumnDatum) =>
     `${datum.label}: ${series
       .map((s, i) => `${s.name} ${formatVND(datum.values[i])}`)
@@ -53,13 +68,25 @@ export function ColumnChart({
   return (
     <figure aria-label={title} className="space-y-3">
       <Readout
-        label={shown?.label ?? "Tổng cộng"}
+        label={label}
         note={
-          !shown
-            ? "Chạm biểu đồ để xem từng cột"
-            : showDifference
-              ? `Chênh lệch ${formatVND(values[0] - values[1])}`
-              : undefined
+          shown && showDifference
+            ? `chênh lệch ${formatCompactVND(values[0] - values[1])}`
+            : undefined
+        }
+        aside={
+          active === null ? (
+            <span className="truncate">Chạm để xem từng cột</span>
+          ) : onOpen ? (
+            <button
+              type="button"
+              onClick={() => onOpen(active)}
+              className="-my-3 -mr-2 flex shrink-0 items-center gap-0.5 rounded-md px-2 py-3 font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {openLabel}
+              <ChevronRight aria-hidden className="size-3.5" />
+            </button>
+          ) : null
         }
         items={series.map((s, i) => ({
           name: s.name,
@@ -103,8 +130,11 @@ export function ColumnChart({
         <div
           role="img"
           tabIndex={0}
-          aria-label={`${title}. ${shown ? describe(shown) : "Dùng phím mũi tên trái, phải để xem từng cột."}`}
-          className="relative min-w-0 flex-1 cursor-default touch-pan-y rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={`${title}. ${shown ? describe(shown) : `Dùng phím mũi tên trái, phải để xem từng cột${onOpen ? ", Enter để mở" : ""}.`}`}
+          className={cn(
+            "relative min-w-0 flex-1 touch-pan-y rounded-sm outline-none select-none focus-visible:ring-2 focus-visible:ring-ring",
+            onOpen ? "cursor-pointer" : "cursor-default",
+          )}
           {...handlers}
         >
           {scale.ticks.map((tick) => (
@@ -140,6 +170,7 @@ export function ColumnChart({
                     series={series}
                     showDifference={showDifference}
                     alignRight={index >= data.length / 2}
+                    hint={onOpen ? `Bấm để ${openLabel.toLowerCase()}` : null}
                   />
                 ) : null}
               </div>
@@ -208,16 +239,18 @@ function Tooltip({
   series,
   showDifference,
   alignRight,
+  hint,
 }: {
   datum: ColumnDatum;
   series: ColumnSeries[];
   showDifference: boolean;
   alignRight: boolean;
+  hint: string | null;
 }) {
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md sm:block",
+        "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-lg border bg-popover p-2.5 text-xs text-popover-foreground shadow-float sm:block",
         alignRight ? "right-0" : "left-0",
       )}
     >
@@ -241,6 +274,11 @@ function Tooltip({
           <span className="font-medium tabular-nums">
             {formatVND(datum.values[0] - datum.values[1])}
           </span>
+        </p>
+      ) : null}
+      {hint ? (
+        <p className="mt-1.5 text-muted-foreground pointer-coarse:hidden">
+          {hint}
         </p>
       ) : null}
     </div>

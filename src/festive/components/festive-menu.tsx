@@ -48,8 +48,9 @@ export function FestiveMenu() {
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          size="sm"
+          variant="ghost"
+          size="icon"
+          className="rounded-full pointer-coarse:size-10"
           aria-label="Trang trí ngày lễ và nhạc"
           title="Trang trí ngày lễ và nhạc"
         >

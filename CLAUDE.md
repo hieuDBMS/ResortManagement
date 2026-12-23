@@ -82,12 +82,14 @@ src/
     m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
-    manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable,
+    manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable (rows or day groups),
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
-                       # MobileTabBar, CardStrip (cards swiped sideways on a phone),
+                       # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
+                       # NoAccess / FinanceReadersOnly (a screen that a role may not read),
+                       # useNewParam ("?new=" opens a form), AppearancePicker (light, dark, device),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
-    dashboard/         # one file per card of the overview
+    dashboard/         # the overview (FR-D11): Welcome, TodayCard, "Cần xử lý" (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
@@ -95,9 +97,9 @@ src/
                        # payroll-*: overview, salaries and rules
     menu/              # guest menu (guest-*, dish, cart and order sheets), kitchen screen, menu editor
                        # with its options editor, QR places
-    charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view), Sparkline
-    finance/           # finance forms, tables, dialogs (client) and period picker
-      report/          # the parts of the finance report screen
+    charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view)
+    finance/           # finance forms, tables, dialogs (client), period picker, lists by day (useDayGroups)
+      report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx)
       exchange/        # currency converter, rates refreshed while open
   festive/             # holiday themes (FR-M07, ADR 0018): core/ picks the theme, components/ has the places
                        # it decorates, music/ is the player, themes/<id>/ is one theme; see its README.md
@@ -110,13 +112,18 @@ src/
     request-id.ts      # id a form chooses for a new record (ADR 0010)
     domain.ts          # domain types and Vietnamese status labels
     format.ts          # VND, date and percent formatting
+    calendar.ts        # weekdays and day names ("Hôm qua, 22/12")
+    search.ts          # matching text without accents, and amounts, for every search box
+    appearance.ts      # light or dark and the folded menu, set before the first paint (ADR 0023)
+    dashboard.ts       # greeting, shortcuts per role, the lines of "Cần xử lý"
     navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
                        # scan-reader.ts reads, gemini.ts calls the API,
                        # scan-client.ts sends, scan-documents.ts answers,
                        # scan-pages.ts joins the pages of one day),
-                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), Excel file (workbook.ts;
+                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), days (day-book.ts,
+                       # day-groups.ts), deeper analysis (analysis.ts), what stands out (insights.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
     inventory/         # stock: queries, cached reads (data), form checks, levels and units (stock.ts),
                        # a document being filled in (document-draft.ts), from a photo (receipt-scan.ts),
@@ -217,9 +224,14 @@ text label (`StatusBadge`), never colour alone.
   deep) are for the logo and pictures only, never for figures or status. Titles use `font-display`
   (Fraunces); write the resort's name as `RESORT_NAME` ("Retreat Tây Ninh").
 - Combine classes with `cn()` from `@/lib/utils`.
-- Phones first (NFR-11): check 320, 390 and 768 px. Give every `DataTable` column a
-  `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
-  form in `FormFooter`, and keep fixed elements above `--tab-bar`.
+- One look for all screens (FR-M09, ADR 0023): a card is `panel`, a bar over the content `floating-bar`,
+  the main button of a list on a phone `floating-button`; at most one leading card per screen has
+  `data-surface="feature"`. Income is `--chart-1`, spending `--chart-2` everywhere. Check light and dark.
+  Never a coloured line, bar or area along the bottom of a tile, card or cell: the owner does not want it.
+- Phones first (NFR-11): check 320, 390 and 768 px, a phone on its side, and 1440. Give every `DataTable`
+  column a `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
+  form in `FormFooter`, and keep fixed elements above `--tab-bar`. A table becomes blocks by its own width:
+  style that with `stacked:` / `unstacked:`, not `md:`. `tiny:` is a 320 px phone, `short:` one on its side.
 - Nothing may jump on a phone (NFR-13): a skeleton has the size of what replaces it
   (change both together), animate only `transform` and `opacity`, and no
   `backdrop-blur` on bars that stay while scrolling.
@@ -287,7 +299,9 @@ text label (`StatusBadge`), never colour alone.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`
-  through `src/lib/finance/report.ts` (ADR 0003).
+  through `src/lib/finance/report.ts` (ADR 0003). A day is worked out, never stored (ADR 0023).
+- Staff without `readFinance` get no rows, not an error: leave finance parts out for them, never show zero;
+  a whole screen shows `FinanceReadersOnly`.
 - A list query must read every page (`readAll` in `queries.ts`): Supabase cuts
   an answer at 1000 rows without an error.
 - Compare a running period with the same number of days, and leave entries

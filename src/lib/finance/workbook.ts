@@ -5,7 +5,10 @@ import type {
   SheetOptions,
 } from "write-excel-file/node";
 
+import { WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { EXPENSE_STATUS } from "@/lib/domain";
+import { costRatios, itemTotals, withPrices } from "@/lib/finance/analysis";
+import { weekdayIncome } from "@/lib/finance/day-book";
 import { itemAmount } from "@/lib/finance/items";
 import type { Period } from "@/lib/finance/period";
 import {
@@ -66,9 +69,12 @@ export type WorkbookInput = {
     | "incomeBy"
     | "expenseBy"
     | "matrix"
+    | "pastDays"
   >;
   /** Every expense dated in the period, paid or not. */
   expenses: ExpenseRow[];
+  /** The same of the period compared with; null without one. */
+  earlier: ExpenseRow[] | null;
   balances: AccountBalance[];
 };
 
@@ -199,14 +205,16 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
     )
     .sort((a, b) => a.expense_date.localeCompare(b.expense_date));
   const items = itemsSheet(paid, bought);
+  const deeper = deeperSheet(input);
   const months = monthsOf(range);
 
   const sheets = [
     overviewSheet(input),
     matrixSheet(input),
     daySheet(input),
-    analysisSheet(input, "income", bought),
-    analysisSheet(input, "expense", bought),
+    analysisSheet(input, "income"),
+    analysisSheet(input, "expense"),
+    ...(deeper ? [deeper] : []),
     incomeSheet(range.label, incomes),
     expenseSheet(range.label, paid, bought),
     ...(items ? [items] : []),
@@ -466,8 +474,6 @@ function matrixSheet({ range, report }: WorkbookInput): ReportSheet {
   };
 }
 
-const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-
 function daySheet({ range, report }: WorkbookInput): ReportSheet {
   const { entries } = report;
   const last = [report.lastDay, entries.at(-1)?.entry_date ?? ""].sort()[1];
@@ -503,7 +509,7 @@ function daySheet({ range, report }: WorkbookInput): ReportSheet {
       sum += t.net;
       data.push([
         day(date, LINE),
-        text(WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()], LINE),
+        text(WEEKDAYS[weekdayOf(date)], LINE),
         number(rows.length, '0;-0;"–"', LINE),
         money(t.income, LINE),
         money(t.expense, LINE),
@@ -538,11 +544,13 @@ function daySheet({ range, report }: WorkbookInput): ReportSheet {
 }
 
 function analysisSheet(
-  { range, report }: WorkbookInput,
+  { range, report, expenses, earlier }: WorkbookInput,
   kind: "income" | "expense",
-  bought: Map<string, ExpenseRow>,
 ): ReportSheet {
   const { entries, sides, compared, incomeBy, expenseBy } = report;
+  const suppliers = new Map(
+    [...(earlier ?? []), ...expenses].map((row) => [row.id, row.supplier_name]),
+  );
   const by = (label: (e: FinanceEntry) => string | null) =>
     breakdown(entries, kind, label, sides);
   const sections: Array<[string, BreakdownRow[]]> =
@@ -557,12 +565,11 @@ function analysisSheet(
           ["Bộ phận", expenseBy.department],
           [
             "Nhà cung cấp",
-            // The other period is read without its suppliers: no comparison.
             breakdown(
               entries,
               kind,
-              (e) => bought.get(e.id)?.supplier_name || "Không ghi",
-              null,
+              (e) => suppliers.get(e.id) || "Không ghi",
+              earlier ? sides : null,
             ),
           ],
           ["Phương thức", by((e) => e.payment_method || "Không ghi")],
@@ -632,6 +639,167 @@ function analysisSheet(
     sheet: kind === "income" ? "Phân tích thu" : "Phân tích chi",
     data,
     columns: widths(34, 11, 18, 12, 20, 18, 18, 11),
+    stickyColumnsCount: 1,
+    orientation: "landscape",
+    showGridLines: false,
+    // The library refuses an empty list.
+    ...(formatting.length > 0 ? { conditionalFormatting: formatting } : {}),
+  };
+}
+
+/**
+ * What the screen works out under "Phân tích" (FR-D10): costs against income, what a
+ * weekday brings in, and the price of each item against the period compared with. Null
+ * when there is nothing to say.
+ */
+function deeperSheet({
+  range,
+  report,
+  expenses,
+  earlier,
+}: WorkbookInput): ReportSheet | null {
+  const { compared, incomeBy, expenseBy, pastDays } = report;
+  const ratios = costRatios(incomeBy.category, expenseBy.category);
+  const weekdays = weekdayIncome(pastDays) ?? [];
+  const items = withPrices(itemTotals(expenses), itemTotals(earlier ?? []));
+  if (ratios.length + weekdays.length + items.length === 0) return null;
+
+  const COLUMNS = 9;
+  const line = (cells: Cell[], style: Style = LINE): Row => [
+    ...cells,
+    ...Array.from({ length: COLUMNS - cells.length }, () => text("", style)),
+  ];
+  const head = (names: string[]): Row => [
+    ...headRow(names),
+    ...headRow(Array.from({ length: COLUMNS - names.length }, () => "")),
+  ];
+  const other = compared ? sentence(compared.label) : "";
+  const data: Row[] = heading(
+    "Phân tích sâu",
+    `${range.label}. Đơn vị: đồng.${compared ? ` So với ${compared.label}, cùng số ngày.` : ""}`,
+  );
+  const formatting: Bars = [];
+
+  if (ratios.length > 0) {
+    // The explanation takes the rest of the line.
+    const rest = COLUMNS - 4;
+    data.push(
+      [],
+      [
+        ...headRow([
+          "Chi phí trên doanh thu",
+          "!Kỳ này",
+          compared ? `!${other}` : "!",
+          compared ? "!Tăng / giảm (điểm %)" : "!",
+        ]),
+        ...across(text("Cách tính", HEAD), rest),
+      ],
+    );
+    for (const { name, hint, current, previous } of ratios) {
+      data.push([
+        text(name, LINE),
+        ratio(current, PERCENT, LINE),
+        compared ? ratio(previous, PERCENT, LINE) : text("", LINE),
+        compared && previous !== null
+          ? number((current - previous) * 100, "+0.0;-0.0;0.0", LINE)
+          : text("", LINE),
+        ...across(text(hint, LINE), rest),
+      ]);
+    }
+  }
+
+  if (weekdays.length > 0) {
+    data.push(
+      [],
+      head([
+        "Thu theo thứ trong tuần",
+        "!Số ngày",
+        "!Tổng thu",
+        "!Trung bình một ngày",
+      ]),
+    );
+    const first = data.length + 1;
+    for (const { label, values } of weekdays) {
+      const days = pastDays.filter(
+        ({ date }) => WEEKDAYS[weekdayOf(date)] === label,
+      );
+      data.push(
+        line([
+          text(label, LINE),
+          number(days.length, "#,##0", LINE),
+          money(
+            days.reduce((sum, { income }) => sum + income, 0),
+            LINE,
+          ),
+          money(values[0], LINE),
+        ]),
+      );
+    }
+    formatting.push(...bars(4, first, data.length, "#9DC3F0"));
+  }
+
+  if (items.length > 0) {
+    data.push(
+      [],
+      head([
+        "Món đã mua",
+        "!Số lượng",
+        "!Thành tiền",
+        "!Đơn giá trung bình",
+        "Đơn vị",
+        "!Số lần mua",
+        ...(earlier
+          ? ["!Đơn giá kỳ so sánh", "!Tốn thêm / bớt", "!Đổi giá"]
+          : []),
+      ]),
+    );
+    const first = data.length + 1;
+    for (const item of items) {
+      const quantity = Math.round(item.quantity * 100) / 100;
+      const known = item.before !== null;
+      data.push(
+        line([
+          text(item.name, LINE),
+          number(
+            quantity,
+            Number.isInteger(quantity) ? "#,##0" : "#,##0.##",
+            LINE,
+          ),
+          money(item.amount, LINE),
+          money(Math.round(item.price), LINE),
+          text(item.unit, LINE),
+          number(item.count, "#,##0", LINE),
+          ...(earlier
+            ? [
+                known
+                  ? money(Math.round(item.before!), LINE)
+                  : text("Không mua", { ...LINE, align: "right" }),
+                known ? number(item.extra, CHANGE, LINE) : text("", LINE),
+                known
+                  ? changeRatio(item.price, item.before!, LINE)
+                  : text("", LINE),
+              ]
+            : []),
+        ]),
+      );
+    }
+    formatting.push(...bars(3, first, data.length, "#F5B79E"));
+    data.push(
+      line(
+        [
+          text("Tổng cộng các món", TOTAL),
+          text("", TOTAL),
+          money(sumOf(items), TOTAL),
+        ],
+        TOTAL,
+      ),
+    );
+  }
+
+  return {
+    sheet: "Phân tích sâu",
+    data,
+    columns: widths(38, 13, 18, 22, 16, 13, 20, 18, 12),
     stickyColumnsCount: 1,
     orientation: "landscape",
     showGridLines: false,

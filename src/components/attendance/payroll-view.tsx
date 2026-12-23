@@ -31,7 +31,7 @@ import type { Payroll, PayRow } from "@/lib/attendance/payroll";
 import { downloadFile } from "@/lib/finance/export-client";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDateTime, formatVND } from "@/lib/format";
-import { matchesSearch } from "@/lib/inventory/stock";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 /** The payroll of a month: the overview first, then every person (FR-H14). */
@@ -84,7 +84,7 @@ export function PayrollView({
     return (
       <div className="space-y-4">
         <PeriodNav basePath="/attendance/payroll" />
-        <div className="space-y-3 rounded-2xl border bg-card px-4 py-12 text-center">
+        <div className="space-y-3 panel px-4 py-12 text-center">
           <p className="font-medium">
             {monthPeriod(payroll.month).label} chưa có nhân viên nào
           </p>
@@ -102,11 +102,14 @@ export function PayrollView({
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <PeriodNav basePath="/attendance/payroll" />
-        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-          <StatusBadge
-            label={closed ? "Đã chốt" : "Tạm tính"}
-            tone={closed ? "good" : "info"}
-          />
+        {/* On a phone the buttons share one row; the text below says the status. */}
+        <div className="flex flex-wrap items-center gap-2 lg:ml-auto max-sm:[&_svg:not(.animate-spin)]:hidden max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2">
+          <span className="max-sm:hidden">
+            <StatusBadge
+              label={closed ? "Đã chốt" : "Tạm tính"}
+              tone={closed ? "good" : "info"}
+            />
+          </span>
           {canEdit ? (
             <>
               <Button
@@ -170,7 +173,7 @@ export function PayrollView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm nhân viên"
-          placeholder="Tìm theo tên, mã"
+          placeholder="Tìm tên, mã"
           value={query}
           onValueChange={setQuery}
         />

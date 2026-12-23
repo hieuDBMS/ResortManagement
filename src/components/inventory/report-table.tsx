@@ -7,17 +7,18 @@ import { SearchInput } from "@/components/manager/search-input";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { formatVND } from "@/lib/format";
 import type { ReportLine } from "@/lib/inventory/report";
-import { formatStock, matchesSearch } from "@/lib/inventory/stock";
+import { formatStock } from "@/lib/inventory/stock";
+import { matchesSearch } from "@/lib/search";
 
 /** Quantity over value, the way a stock report is read. */
 function Figure({ quantity, value }: { quantity: number; value: number }) {
   return (
-    <span className="inline-block md:block">
-      <span className="md:block">
+    <span className="inline-block unstacked:block">
+      <span className="unstacked:block">
         {quantity === 0 ? "–" : formatStock(quantity)}
       </span>
       {value !== 0 ? (
-        <span className="text-xs font-normal text-muted-foreground max-md:before:content-['_·_'] md:block">
+        <span className="text-xs font-normal text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_'] unstacked:block">
           {formatVND(value)}
         </span>
       ) : null}
@@ -33,7 +34,7 @@ const figure = (
   header,
   align: "right",
   // Each on its own line, so the four read like a sum.
-  className: "max-md:basis-full",
+  className: "stacked:basis-full",
   cell: (row) => (
     <Figure quantity={row[`${key}_quantity`]} value={row[`${key}_value`]} />
   ),
@@ -54,7 +55,7 @@ export function ReportTable({ lines }: { lines: ReportLine[] }) {
       <div className="print:hidden">
         <SearchInput
           label="Tìm trong báo cáo"
-          placeholder="Tìm theo tên, mã hàng, nhóm hàng"
+          placeholder="Tìm tên, mã hàng, nhóm hàng"
           value={query}
           onValueChange={setQuery}
         />

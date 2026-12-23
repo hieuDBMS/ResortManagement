@@ -1,97 +1,60 @@
-"use client";
-
-import { useState } from "react";
-
-import { ChartTable } from "@/components/charts/chart-table";
-import { formatCompactVND, formatPercent, formatVND } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { formatPercent, formatVND } from "@/lib/format";
 
 export type BarDatum = { label: string; value: number };
 
 /**
- * Ranked horizontal bars for one series of money values, with the value at
- * the tip of each bar. Hover or focus a row to see the exact amount and share.
+ * Ranked horizontal bars for one series of money values, as in the finance report:
+ * name, exact amount and share stand beside each bar, so nothing hides in a tooltip.
  */
 export function BarList({
   data,
   title,
+  color = "var(--chart-1)",
   empty = "Chưa có số liệu trong kỳ này.",
 }: {
   data: BarDatum[];
   title: string;
+  /** Blue for what comes in, orange (`--chart-2`) for what goes out. */
+  color?: string;
   empty?: string;
 }) {
-  const [active, setActive] = useState<number | null>(null);
   const max = Math.max(0, ...data.map((d) => d.value));
   const total = data.reduce((sum, d) => sum + d.value, 0);
-  const share = (value: number) => formatPercent(total > 0 ? value / total : 0);
 
   if (max === 0) {
     return (
-      <figure aria-label={title}>
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          {empty}
-        </p>
-      </figure>
+      <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>
     );
   }
 
   return (
-    <figure aria-label={title} className="space-y-1">
-      {data.map((datum, index) => (
-        <div
-          key={datum.label}
-          tabIndex={0}
-          role="img"
-          aria-label={`${datum.label}: ${formatVND(datum.value)}, ${share(datum.value)}`}
-          onMouseEnter={() => setActive(index)}
-          onMouseLeave={() => setActive(null)}
-          onFocus={() => setActive(index)}
-          onBlur={() => setActive(null)}
-          className={cn(
-            "relative grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] items-center gap-3 rounded-sm px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            active === index && "bg-muted/60",
-          )}
-        >
-          <span className="truncate text-sm">{datum.label}</span>
-          <span className="flex items-center gap-2">
-            <span
-              className="h-5 rounded-r bg-chart-1"
-              style={{ width: `calc((100% - 4.5rem) * ${datum.value / max})` }}
-            />
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {formatCompactVND(datum.value)}
+    <ul aria-label={title} className="space-y-3">
+      {data.map(({ label, value }) => (
+        <li key={label} className="text-sm">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="truncate" title={label}>
+              {label}
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">
+              {formatVND(value)}
             </span>
           </span>
-          {active === index ? (
-            <span className="pointer-events-none absolute top-full right-0 z-10 hidden rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md lg:block">
-              <span className="font-semibold">{datum.label}</span>
-              <span className="ml-3 tabular-nums">
-                {formatVND(datum.value)}
-              </span>
-              <span className="ml-2 text-muted-foreground">
-                ({share(datum.value)} tổng)
-              </span>
+          <span className="mt-1.5 flex items-center gap-3">
+            <span
+              aria-hidden
+              className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+            >
+              <span
+                className="block h-full rounded-full"
+                style={{ width: `${(value / max) * 100}%`, background: color }}
+              />
             </span>
-          ) : null}
-        </div>
+            <span className="w-11 text-right text-xs text-muted-foreground tabular-nums">
+              {formatPercent(value / total)}
+            </span>
+          </span>
+        </li>
       ))}
-
-      <ChartTable>
-        <table className="w-full text-xs">
-          <tbody className="tabular-nums">
-            {data.map((datum) => (
-              <tr key={datum.label} className="border-t">
-                <td className="py-1">{datum.label}</td>
-                <td className="py-1 text-right">{formatVND(datum.value)}</td>
-                <td className="py-1 text-right text-muted-foreground">
-                  {share(datum.value)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ChartTable>
-    </figure>
+    </ul>
   );
 }

@@ -46,17 +46,14 @@ export function SetupSteps({
   return (
     <section
       aria-labelledby="payroll-setup"
-      className="rounded-2xl border border-status-info/40 bg-status-info/5 p-4"
+      className="rounded-2xl border border-border/70 bg-muted/50 p-3 sm:p-4"
     >
       <h2 id="payroll-setup" className="text-sm font-semibold">
         Còn thiếu để tính đủ lương
       </h2>
       <ol className="mt-3 grid gap-3 md:grid-cols-2">
         {steps.map((step, i) => (
-          <li
-            key={step.sheet}
-            className="flex items-center gap-3 rounded-xl border bg-card p-3"
-          >
+          <li key={step.sheet} className="flex items-center gap-3 panel p-3">
             <span
               className={cn(
                 "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
@@ -109,7 +106,7 @@ export function PayOverview({ payroll }: { payroll: Payroll }) {
       aria-label="Tổng quan lương"
       className="grid gap-3 sm:gap-4 lg:grid-cols-3"
     >
-      <div className="flex flex-col justify-between gap-5 rounded-2xl border bg-card p-5 lg:col-span-2">
+      <div className="flex flex-col justify-between gap-5 panel p-5 lg:col-span-2">
         <div>
           <h2 className="text-sm text-muted-foreground">
             Tổng lương {monthPeriod(payroll.month).label.toLowerCase()}
@@ -197,7 +194,7 @@ export function DepartmentCard({
       aria-pressed={pressed}
       onClick={onPress}
       className={cn(
-        "flex h-full w-full flex-col gap-4 rounded-2xl border bg-card p-4 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "flex h-full w-full flex-col gap-3 panel p-4 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50",
         pressed && "border-primary ring-1 ring-primary",
       )}
     >
@@ -219,28 +216,30 @@ export function DepartmentCard({
           ) : null}
         </span>
       </span>
-      <span className="block w-full space-y-1.5">
-        <span className="flex justify-between text-xs">
-          <span className="text-muted-foreground">Tỷ lệ đi làm</span>
-          <span className="font-medium tabular-nums">
-            {formatDays(sum.work)}/{sum.marked} ngày · {formatPercent(present)}
-          </span>
-        </span>
-        <span
-          aria-hidden
-          className="block h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <span
-            className="block h-full rounded-full bg-chart-1"
-            style={{ width: `${present * 100}%` }}
-          />
-        </span>
-      </span>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        Tăng ca {formatHours(sum.overtimeMinutes)}h · nghỉ quá mức{" "}
-        {formatDays(sum.over)} ngày
+      <span className="flex w-full justify-between gap-3 border-t border-border/70 pt-3 text-xs">
+        <DepartmentFact
+          name={`Đi làm ${formatPercent(present)}`}
+          value={`${formatDays(sum.work)}/${sum.marked} ngày`}
+        />
+        <DepartmentFact
+          name="Tăng ca"
+          value={`${formatHours(sum.overtimeMinutes)}h`}
+        />
+        <DepartmentFact
+          name="Nghỉ quá mức"
+          value={`${formatDays(sum.over)} ngày`}
+        />
       </span>
     </button>
+  );
+}
+
+function DepartmentFact({ name, value }: { name: string; value: string }) {
+  return (
+    <span className="whitespace-nowrap tabular-nums">
+      <span className="block text-muted-foreground">{name} </span>
+      <span className="mt-0.5 block text-sm font-semibold">{value}</span>
+    </span>
   );
 }
 

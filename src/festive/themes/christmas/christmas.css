@@ -2,7 +2,7 @@
  * Red is only in the pictures: in the console it means "delete" or "overdue". Status
  * and chart colours stay as they are. On paper nothing changes. */
 @media screen {
-  html[data-festive="christmas"] {
+  html[data-festive="christmas"]:not(.dark) {
     --background: oklch(0.977 0.007 220);
     --foreground: oklch(0.2 0.025 190);
     --card-foreground: oklch(0.2 0.025 190);

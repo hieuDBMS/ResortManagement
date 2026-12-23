@@ -18,6 +18,7 @@ import { useDocumentEditor } from "@/components/inventory/use-document-editor";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useNewParam } from "@/components/manager/use-new-param";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,11 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS } from "@/lib/domain";
 import { formatDate, formatVND } from "@/lib/format";
 import { copyOf, editOf } from "@/lib/inventory/document-draft";
-import {
-  formatDifference,
-  formatStock,
-  matchesSearch,
-} from "@/lib/inventory/stock";
+import { formatDifference, formatStock } from "@/lib/inventory/stock";
 import {
   DOCUMENT_LABELS,
   DOCUMENT_STATUS,
@@ -46,6 +43,7 @@ import {
   type StockDocument,
   type StockDocumentType,
 } from "@/lib/inventory/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 /** "Sử dụng · Nhà hàng", "Mua hàng · Đại lý Hải Âu", "Kho tổng → Kho bếp". */
@@ -86,6 +84,11 @@ export function DocumentsView({
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<StockDocument | null>(null);
   const documents = useDocumentEditor(catalogs, canEdit, setNotice);
+  // "?new=receipt", from the overview and the quick search.
+  useNewParam((what) => {
+    const type = DOCUMENT_TYPES.find((name) => name === what);
+    if (type && canEdit) documents.show({ type });
+  }, documents.load);
 
   const found = rows.filter((doc) => !search || matches(doc, search));
   const inTab = (tab: Filter) =>
@@ -142,7 +145,7 @@ export function DocumentsView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm phiếu kho"
-          placeholder="Tìm theo số phiếu, mặt hàng, nhà cung cấp, bộ phận"
+          placeholder="Tìm số phiếu, mặt hàng, nhà cung cấp"
           value={query}
           onValueChange={setQuery}
         />
@@ -205,7 +208,7 @@ export function DocumentsView({
             phone: "meta",
             cell: (doc) => (
               <span className="whitespace-nowrap">
-                <span className="block max-md:mr-2 max-md:inline">
+                <span className="block stacked:mr-2 stacked:inline">
                   {formatDate(doc.doc_date)}
                 </span>
                 <span className="font-mono text-xs text-muted-foreground">
@@ -235,7 +238,7 @@ export function DocumentsView({
                     aria-expanded={openIds.has(doc.id)}
                     aria-label={`${doc.lines.length} mặt hàng của ${doc.number}`}
                     onClick={() => toggle(doc.id)}
-                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-md:max-w-full pointer-coarse:min-h-10"
+                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @5xl/table:max-w-lg pointer-coarse:min-h-10 stacked:max-w-full"
                   >
                     <ChevronDown
                       aria-hidden
@@ -244,7 +247,7 @@ export function DocumentsView({
                         openIds.has(doc.id) && "rotate-180",
                       )}
                     />
-                    <span className="line-clamp-1">
+                    <span className="line-clamp-1 stacked:line-clamp-2">
                       {doc.lines.length} mặt hàng:{" "}
                       {doc.lines.map((line) => line.item).join(", ")}
                     </span>
@@ -339,7 +342,7 @@ function DocumentDetail({
 }) {
   const counted = doc.type === "count";
   return (
-    <div className="max-w-3xl space-y-2 py-1 text-sm whitespace-normal md:pl-12">
+    <div className="max-w-3xl space-y-2 py-1 text-sm whitespace-normal unstacked:pl-12">
       <ul className="divide-y border-y">
         {doc.lines.map((line) => (
           <li

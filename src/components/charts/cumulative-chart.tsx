@@ -70,7 +70,11 @@ export function CumulativeChart({
     <figure aria-label={title} className="space-y-3">
       <Readout
         label={`Đến ${formatDate(addDays(from, read))}`}
-        note={active === null ? "Chạm biểu đồ để xem từng ngày" : undefined}
+        aside={
+          active === null ? (
+            <span className="truncate">Chạm để xem từng ngày</span>
+          ) : null
+        }
         items={rows.map((row) => ({
           name: row.name,
           value: read < row.points.length ? formatVND(row.points[read]) : "—",
@@ -156,7 +160,7 @@ export function CumulativeChart({
               />
               <div
                 className={cn(
-                  "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-md border bg-popover p-2.5 text-xs text-popover-foreground shadow-md sm:block",
+                  "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-lg border bg-popover p-2.5 text-xs text-popover-foreground shadow-float sm:block",
                   active > count / 2 ? "-translate-x-[calc(100%+8px)]" : "ml-2",
                 )}
                 style={{ left: `${x(active)}%` }}

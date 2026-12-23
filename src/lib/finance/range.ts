@@ -24,9 +24,9 @@ export type ReportRange = {
   label: string;
   /** Query string of this period, without the comparison. */
   query: string;
-  /** Query strings of the neighbours; null for custom dates. */
-  prev: string | null;
-  next: string | null;
+  /** Query strings of the neighbours; as many days before and after custom dates. */
+  prev: string;
+  next: string;
 };
 
 /** What a range is compared with; null when there is no comparison. */
@@ -105,14 +105,17 @@ export function customRange(a: string, b: string): ReportRange {
   const earliest = addDays(to, 1 - MAX_DAYS);
   let from = a > b ? b : a;
   if (from < earliest) from = earliest;
+  const days = daysBetween(from, to);
+  const query = (shift: number) =>
+    `from=${addDays(from, shift)}&to=${addDays(to, shift)}`;
   return {
     kind: "custom",
     from,
     to,
-    label: `${longDate(from)} – ${longDate(to)}`,
-    query: `from=${from}&to=${to}`,
-    prev: null,
-    next: null,
+    label: from === to ? longDate(from) : `${longDate(from)} – ${longDate(to)}`,
+    query: query(0),
+    prev: query(-days),
+    next: query(days),
   };
 }
 
@@ -154,10 +157,43 @@ export function parseCompare(params: RangeParams): CompareMode {
   return value === "yoy" || value === "none" ? value : "previous";
 }
 
-/** Query string of the report; the default comparison stays out of it. */
-export function reportQuery(query: string, compare: CompareMode): string {
-  return compare === "previous" ? query : `${query}&compare=${compare}`;
+/** The parts of the report, one at a time on screen (FR-D09): `?view=ngay`. */
+export const REPORT_VIEWS = [
+  { id: "tong-quan", name: "Tổng quan" },
+  { id: "ngay", name: "Theo ngày" },
+  { id: "phan-tich", name: "Phân tích" },
+  { id: "thang", name: "Theo tháng" },
+] as const;
+
+export type ReportViewId = (typeof REPORT_VIEWS)[number]["id"];
+
+export const parseView = (value: string | null | undefined): ReportViewId =>
+  REPORT_VIEWS.find(({ id }) => id === value)?.id ?? "tong-quan";
+
+export const REPORT_PATH = "/finance/reports";
+
+/** Query string of the report; what is the default stays out of it. */
+export function reportQuery(
+  query: string,
+  compare: CompareMode,
+  view: ReportViewId = "tong-quan",
+): string {
+  return [
+    query,
+    ...(compare === "previous" ? [] : [`compare=${compare}`]),
+    ...(view === "tong-quan" ? [] : [`view=${view}`]),
+  ].join("&");
 }
+
+/** The report of the month of `date`, with that day open (FR-D09). */
+export const dayHref = (date: string, compare: CompareMode = "previous") =>
+  `${REPORT_PATH}?${reportQuery(`month=${date.slice(0, 7)}`, compare, "ngay")}&day=${date}`;
+
+/** Longest period whose entries go along with the page, to open a day at once. */
+const MAX_DAYS_WITH_ENTRIES = 62;
+
+export const opensDays = (range: Pick<ReportRange, "from" | "to">): boolean =>
+  daysBetween(range.from, range.to) <= MAX_DAYS_WITH_ENTRIES;
 
 /** True while the period has started but not ended. */
 export function isRunning(

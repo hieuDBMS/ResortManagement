@@ -72,6 +72,7 @@ export function NavPending({ className }: { className?: string }) {
   return (
     <Loader2
       aria-hidden
+      data-pending={pending || undefined}
       className={cn(
         // Always takes its space, and waits a moment so fast pages never flash it.
         "size-3.5 shrink-0 opacity-0",

@@ -33,6 +33,16 @@ export function todayInResort(now: Date = new Date()): string {
   return todayFormatter.format(now);
 }
 
+const hourFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The hour in the resort's time zone, 0 to 23. */
+export const hourInResort = (now: Date = new Date()): number =>
+  Number(hourFormatter.format(now));
+
 function shiftKey(key: string, months: number): string {
   const [year, month] = key.split("-").map(Number);
   const index = year * 12 + (month - 1) + months;

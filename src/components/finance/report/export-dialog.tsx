@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, Loader2 } from "lucide-react";
+import { Check, Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
 import { PeriodGrid } from "@/components/finance/report/period-grid";
@@ -46,12 +46,13 @@ type Props = {
 
 /** Picks a month, quarter or year and downloads its Excel file (FR-D08). */
 export function ExportDialog(props: Props) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="tiny:w-11 tiny:px-0">
           <Download aria-hidden />
-          <span>
+          <span className="tiny:sr-only">
             <span className="max-sm:sr-only">Xuất </span>Excel
           </span>
         </Button>
@@ -63,6 +64,19 @@ export function ExportDialog(props: Props) {
         </DialogHeader>
         {/* Mounted on opening: starts again from the period on screen. */}
         <ExportForm {...props} />
+        {/* Beside "Excel" on a wide screen. */}
+        <Button
+          variant="outline"
+          className="sm:hidden"
+          onClick={() => {
+            setOpen(false);
+            // Once the dialog is gone, or it would be on the paper.
+            setTimeout(() => window.print(), 100);
+          }}
+        >
+          <Printer aria-hidden />
+          In hoặc lưu PDF kỳ đang xem
+        </Button>
       </DialogContent>
     </Dialog>
   );

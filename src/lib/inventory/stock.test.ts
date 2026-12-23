@@ -7,11 +7,11 @@ import {
   formatDifference,
   formatStock,
   inLargestUnit,
-  matchesSearch,
   parseStockQuantity,
   stockRows,
   stockStatus,
 } from "@/lib/inventory/stock";
+import { matchesSearch } from "@/lib/search";
 import { BEER, KITCHEN, MILK, STOCK, TODAY } from "@/test/inventory-fixtures";
 
 const rowOf = (name: string, stock = STOCK, warehouse?: string) =>

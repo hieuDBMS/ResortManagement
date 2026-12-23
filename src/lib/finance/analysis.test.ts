@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  costRatios,
+  driverOf,
+  hasBase,
+  itemTotals,
+  moneyFlow,
+  priceChanges,
+  type ItemTotal,
+} from "@/lib/finance/analysis";
+import type { BreakdownRow } from "@/lib/finance/report";
+import type { ExpenseRow } from "@/lib/finance/types";
+
+const row = (
+  label: string,
+  value: number,
+  previous: number | null = null,
+): BreakdownRow => ({
+  label,
+  value,
+  share: 0,
+  change: previous === null ? null : { current: value, previous },
+  count: 1,
+  top: [],
+});
+
+describe("moneyFlow", () => {
+  it("takes one category after another off the income", () => {
+    const steps = moneyFlow(100, [
+      { label: "Lương", value: 40 },
+      { label: "Thực phẩm", value: 25 },
+      { label: "Không chi", value: 0 },
+    ]);
+    expect(steps).toEqual([
+      { label: "Tổng thu", amount: 100, from: 0, to: 100, kind: "income" },
+      { label: "Lương", amount: 40, from: 60, to: 100, kind: "expense" },
+      { label: "Thực phẩm", amount: 25, from: 35, to: 60, kind: "expense" },
+      { label: "Còn lại", amount: 35, from: 0, to: 35, kind: "left" },
+    ]);
+  });
+
+  it("goes below zero when more was spent than came in", () => {
+    const steps = moneyFlow(10, [{ label: "Lương", value: 30 }]);
+    expect(steps[1]).toMatchObject({ from: -20, to: 10 });
+    expect(steps[2]).toEqual({
+      label: "Chi vượt thu",
+      amount: -20,
+      from: -20,
+      to: 0,
+      kind: "left",
+    });
+  });
+
+  it("puts small categories together, but never a single one", () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ label: `C${i}`, value: 1 }));
+    expect(moneyFlow(100, many(8)).map((s) => s.label)).toContain("C7");
+    const steps = moneyFlow(100, many(10));
+    expect(steps).toHaveLength(10);
+    expect(steps[8]).toMatchObject({ label: "3 hạng mục khác", amount: 3 });
+    expect(steps[9].amount).toBe(90);
+  });
+});
+
+describe("driverOf", () => {
+  it("names the part that moved the total most, in its direction", () => {
+    expect(
+      driverOf([
+        row("Phòng", 50_000_000, 60_000_000),
+        row("Nhà hàng", 90_000_000, 55_000_000),
+        row("Quầy bar", 12_000_000, 2_000_000),
+      ]),
+    ).toEqual({ label: "Nhà hàng", diff: 35_000_000 });
+  });
+
+  it("says nothing without a comparison or about small change", () => {
+    expect(driverOf([row("Phòng", 5_000_000)])).toBeNull();
+    expect(driverOf([row("Phòng", 5_500_000, 5_000_000)])).toBeNull();
+  });
+});
+
+describe("costRatios", () => {
+  it("sets costs against the income they belong to, on both sides", () => {
+    const ratios = costRatios(
+      [row("Phòng", 600, 500), row("Nhà hàng", 300, 200)],
+      [
+        row("Thực phẩm", 90, 80),
+        row("Lương & bảo hiểm", 180, 210),
+        row("Đầu tư tài sản", 400, 0),
+      ],
+    );
+    expect(ratios.map((r) => [r.name, r.current, r.previous])).toEqual([
+      ["Giá vốn ăn uống", 0.3, 0.4],
+      ["Lương & bảo hiểm", 0.2, 0.3],
+      // Buying assets is no running cost.
+      ["Chi vận hành", 0.3, 290 / 700],
+    ]);
+  });
+
+  it("has no earlier value without earlier income", () => {
+    const [ratio] = costRatios(
+      [row("Phòng", 600, 0)],
+      [row("Lương & bảo hiểm", 180, 100)],
+    );
+    expect(ratio).toMatchObject({ current: 0.3, previous: null });
+    expect(costRatios([], [row("Lương & bảo hiểm", 180)])).toEqual([]);
+  });
+});
+
+const expense = (
+  items: ExpenseRow["items"],
+  status: ExpenseRow["status"] = "paid",
+) => ({ status, items }) as ExpenseRow;
+
+describe("itemTotals", () => {
+  it("adds up an item over every paid expense, whatever its capitals", () => {
+    const totals = itemTotals([
+      expense([
+        { name: "Thịt bò", quantity: 2, unit: "kg", unit_price: 250_000 },
+        { name: "Giảm giá", quantity: 1, unit: "", unit_price: -20_000 },
+      ]),
+      expense([
+        { name: "thịt bò ", quantity: 1.5, unit: "Kg", unit_price: 260_000 },
+        { name: "Thịt bò", quantity: 1, unit: "hộp", unit_price: 90_000 },
+      ]),
+      expense(
+        [{ name: "Thịt bò", quantity: 9, unit: "kg", unit_price: 1 }],
+        "draft",
+      ),
+    ]);
+    expect(totals).toEqual([
+      { name: "Thịt bò", unit: "kg", quantity: 3.5, amount: 890_000, count: 2 },
+      { name: "Thịt bò", unit: "hộp", quantity: 1, amount: 90_000, count: 1 },
+    ]);
+  });
+});
+
+describe("priceChanges", () => {
+  const item = (name: string, quantity: number, amount: number): ItemTotal => ({
+    name,
+    unit: "kg",
+    quantity,
+    amount,
+    count: 1,
+  });
+
+  it("compares average prices, the dearest change first", () => {
+    const changes = priceChanges(
+      [
+        item("Thịt bò", 10, 3_000_000), // 300.000 each
+        item("Cá lóc", 5, 450_000), // 90.000 each
+        item("Gạo", 50, 1_010_000), // hardly changed
+        item("Tôm", 1, 300_000), // new
+      ],
+      [
+        item("thịt bò", 8, 2_000_000), // 250.000 each
+        item("Cá lóc", 10, 1_000_000), // 100.000 each
+        item("Gạo", 50, 1_000_000),
+      ],
+    );
+    expect(changes).toEqual([
+      {
+        name: "Thịt bò",
+        unit: "kg",
+        before: 250_000,
+        now: 300_000,
+        extra: 500_000,
+      },
+      {
+        name: "Cá lóc",
+        unit: "kg",
+        before: 100_000,
+        now: 90_000,
+        extra: -50_000,
+      },
+    ]);
+  });
+});
+
+describe("hasBase", () => {
+  it("needs records on the other side of the comparison", () => {
+    const totals = (income: number, expense: number) => ({
+      previous: { income, expense, net: income - expense },
+    });
+    expect(hasBase(null)).toBe(false);
+    expect(hasBase(totals(0, 0))).toBe(false);
+    expect(hasBase(totals(0, 5))).toBe(true);
+  });
+});

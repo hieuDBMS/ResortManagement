@@ -28,6 +28,8 @@ to `TET_DAYS` in `themes/tet/index.ts`, which counts the days in the greeting. T
 1. Copy `themes/christmas` to `themes/<id>` and rename the CSS file to `<id>.css`.
 2. In the CSS, change `christmas` to `<id>` and set the colours. Keep everything
    inside `@media screen`, and leave `--status-*`, `--chart-*` and `--destructive` alone.
+   Keep `:not(.dark)` on the first block: somebody who chose the dark look (FR-M09) keeps
+   its colours, and the header, the pictures and what moves are the theme's in both.
 3. In `index.ts`, export a `FestiveArt`. Every part is optional except `greeting`:
 
    | Part | Where |

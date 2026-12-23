@@ -10,7 +10,11 @@ import { ItemsView } from "@/components/inventory/items-view";
 import { StockView } from "@/components/inventory/stock-view";
 import { debtStatus } from "@/components/inventory/suppliers-view";
 import type { ScanResult } from "@/lib/finance/scan";
-import type { StockDocumentType, Supplier } from "@/lib/inventory/types";
+import {
+  DOCUMENT_LABELS,
+  type StockDocumentType,
+  type Supplier,
+} from "@/lib/inventory/types";
 import {
   BEER,
   KITCHEN,
@@ -34,6 +38,11 @@ vi.mock("@/app/(manager)/inventory/actions", () => ({
   importItems: vi.fn(),
   deleteEntry: (...args: unknown[]) => deleteEntry(...args),
   setInUse: (...args: unknown[]) => setInUse(...args),
+}));
+const address = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useSearchParams: () => address.params,
 }));
 const sendScan = vi.fn();
 vi.mock("@/lib/finance/scan-client", () => ({
@@ -249,6 +258,22 @@ describe("the list of documents", () => {
     await screen.findByText(`Sửa phiếu ${RECEIPT.number}`);
     return within(screen.getByRole("dialog"));
   }
+
+  it("opens the form that a link asks for, once (FR-M09)", async () => {
+    window.history.replaceState(null, "", "/inventory/documents?new=issue");
+    address.params = new URLSearchParams("new=issue");
+    show();
+    expect(await screen.findByText(DOCUMENT_LABELS.issue.create)).toBeVisible();
+    expect(window.location.search).toBe("");
+    address.params = new URLSearchParams();
+  });
+
+  it("opens nothing for a link that names no form", () => {
+    address.params = new URLSearchParams("new=1");
+    show();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    address.params = new URLSearchParams();
+  });
 
   it("keeps what was deleted apart", () => {
     show();

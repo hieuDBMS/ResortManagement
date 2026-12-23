@@ -26,7 +26,7 @@ type MoneyRow = {
 
 /** A tick box that is easy to hit with a thumb. */
 const TICK =
-  "flex items-center gap-2 max-md:min-h-11 max-md:min-w-10 max-md:px-2.5 [&_input]:size-4 max-md:[&_input]:size-5";
+  "flex items-center gap-2 stacked:min-h-11 stacked:min-w-10 stacked:px-2.5 [&_input]:size-4 stacked:[&_input]:size-5";
 
 /**
  * Ticked rows of a list. Only rows on screen count: a row hidden by a filter,
@@ -34,13 +34,15 @@ const TICK =
  */
 export function useRowSelection<T extends MoneyRow>(shown: T[]) {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  /** On a phone the tick boxes take room from the text: they come when asked for. */
+  const [choosing, setChoosing] = useState(false);
   const selected = shown.filter((row) => ids.has(row.id));
   const all = shown.length > 0 && selected.length === shown.length;
 
   const column: Column<T> = {
     key: "select",
     className: "w-8",
-    phone: "lead",
+    phone: choosing ? "lead" : "hidden",
     header: (
       <label className={TICK}>
         <input
@@ -55,7 +57,7 @@ export function useRowSelection<T extends MoneyRow>(shown: T[]) {
             setIds(new Set(all ? [] : shown.map((row) => row.id)))
           }
         />
-        <span aria-hidden className="text-sm font-normal md:hidden">
+        <span aria-hidden className="text-sm font-normal unstacked:hidden">
           Chọn tất cả
         </span>
       </label>
@@ -78,7 +80,27 @@ export function useRowSelection<T extends MoneyRow>(shown: T[]) {
     ),
   };
 
-  return { selected, column, clear: () => setIds(new Set()) };
+  const clear = () => {
+    setIds(new Set());
+    setChoosing(false);
+  };
+  return {
+    selected,
+    column,
+    clear,
+    /** "Chọn" above rows shown as blocks; a table always has the boxes. */
+    toggle: (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="xl:hidden"
+        onClick={() => (choosing ? clear() : setChoosing(true))}
+      >
+        {choosing ? "Thôi chọn" : "Chọn"}
+      </Button>
+    ),
+  };
 }
 
 const total = (rows: MoneyRow[]) =>
@@ -91,8 +113,8 @@ const total = (rows: MoneyRow[]) =>
 export const LIST_ABOVE_BUTTON = "max-md:pb-20";
 
 /**
- * Shown while rows are ticked: above the table, and on a phone over the round
- * button at the bottom, so that the rows under the finger stay where they are.
+ * Shown while rows are ticked, at the bottom of the screen: over the round button on a
+ * phone, and the rows under the finger or the pointer stay where they are.
  */
 export function SelectionBar({
   rows,
@@ -105,8 +127,12 @@ export function SelectionBar({
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm max-md:fixed max-md:inset-x-3 max-md:bottom-[calc(var(--tab-bar)+0.75rem)] max-md:z-20 max-md:rounded-xl max-md:bg-popover max-md:shadow-lg">
-      <span className="flex-1 tabular-nums max-sm:basis-full">
+    <div
+      role="region"
+      aria-label="Các khoản đã chọn"
+      className="floating-bar flex max-w-xl flex-wrap items-center gap-2 pl-4 text-sm"
+    >
+      <span className="flex-1 font-medium tabular-nums max-sm:basis-full">
         Đã chọn {rows.length} khoản · {total(rows)}
       </span>
       <Button

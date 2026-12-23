@@ -31,7 +31,6 @@ export default function EmployeesPage() {
         fallback={
           <Loading className="space-y-3">
             <ListToolsSkeleton className="max-sm:flex-col" />
-            <div className="h-5" />
             <TableSkeleton />
           </Loading>
         }

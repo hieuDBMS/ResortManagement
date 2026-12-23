@@ -265,6 +265,7 @@ describe("payment method of a new expense (FR-F18)", () => {
         catalogs={catalogs}
         canEdit
         defaultDate="2026-12-18"
+        today="2026-12-18"
       />,
     );
     click("Tạo khoản chi");
@@ -290,6 +291,7 @@ describe("reading the prices", () => {
         catalogs={catalogs}
         canEdit={false}
         defaultDate="2026-12-18"
+        today="2026-12-18"
       />,
     );
 
@@ -322,6 +324,7 @@ describe("reading the prices", () => {
         catalogs={catalogs}
         canEdit
         defaultDate="2026-12-18"
+        today="2026-12-18"
       />,
     );
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([

@@ -8,8 +8,9 @@ import {
   totalsOf,
   valuesOf,
 } from "@/lib/attendance/days";
-import { WEEKDAYS, type AttendanceSheet } from "@/lib/attendance/types";
+import { type AttendanceSheet } from "@/lib/attendance/types";
 import { SIGNERS } from "@/lib/attendance/workbook";
+import { WEEKDAYS } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ export function PrintSheet({ sheet }: { sheet: AttendanceSheet }) {
     groups.flatMap((g) => g.people).map(({ id }, i) => [id, i + 1]),
   );
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card p-4 print:overflow-visible print:rounded-none print:border-0 print:p-0">
+    <div className="overflow-x-auto panel p-4 print:overflow-visible print:rounded-none print:border-0 print:p-0">
       <div className="min-w-[60rem] space-y-3 text-[0.65rem] print:min-w-0">
         <div className="text-center">
           <h2 className="text-base font-semibold">

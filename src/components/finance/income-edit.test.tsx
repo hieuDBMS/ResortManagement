@@ -50,6 +50,7 @@ const show = (rows = [row], canEdit = true) =>
       catalogs={catalogs}
       canEdit={canEdit}
       defaultDate="2026-12-18"
+      today="2026-12-18"
     />,
   );
 async function open(one = row) {

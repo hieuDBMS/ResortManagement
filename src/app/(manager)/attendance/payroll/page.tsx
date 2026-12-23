@@ -35,16 +35,16 @@ export default function PayrollPage({ searchParams }: Props) {
           <Loading className="space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row">
               <Skeleton className="h-9 lg:w-56 pointer-coarse:h-11" />
-              <Skeleton className="h-9 max-sm:h-20 lg:ml-auto lg:w-96 pointer-coarse:h-11 max-sm:pointer-coarse:h-24" />
+              <Skeleton className="h-9 lg:ml-auto lg:w-96 pointer-coarse:h-11" />
             </div>
             <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
               <Skeleton className="h-52 rounded-2xl lg:col-span-2" />
               <Skeleton className="h-41 rounded-2xl lg:h-52" />
             </div>
             <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <Skeleton className="h-36 rounded-2xl" />
-              <Skeleton className="h-36 rounded-2xl" />
-              <Skeleton className="h-36 rounded-2xl" />
+              <Skeleton className="h-34.25 rounded-2xl" />
+              <Skeleton className="h-34.25 rounded-2xl" />
+              <Skeleton className="h-34.25 rounded-2xl" />
             </div>
             <Skeleton className="h-9 pointer-coarse:h-11" />
             <TableSkeleton />

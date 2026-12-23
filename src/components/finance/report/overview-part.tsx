@@ -1,0 +1,213 @@
+import { Suspense } from "react";
+
+import { CumulativeChart } from "@/components/charts/cumulative-chart";
+import { BreakdownCard } from "@/components/finance/report/breakdown-card";
+import { FlowChart } from "@/components/finance/report/flow-chart";
+import {
+  FundTiles,
+  FundTilesSkeleton,
+} from "@/components/finance/report/funds";
+import { InsightsCard } from "@/components/finance/report/insights-card";
+import { HeroCard, KpiCard } from "@/components/finance/report/kpi-card";
+import {
+  CardSkeleton,
+  Skeleton,
+  StatTilesSkeleton,
+} from "@/components/manager/skeletons";
+import { StatTile } from "@/components/manager/stat-tile";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { driverOf, hasBase } from "@/lib/finance/analysis";
+import type { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
+import { daysBetween, type ReportRange } from "@/lib/finance/range";
+import type { FinanceReport } from "@/lib/finance/report-data";
+import { formatVND } from "@/lib/format";
+
+const KPI_GRID =
+  "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 print:grid-cols-4";
+const TILE_GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4";
+
+/** "Tổng quan": what came in, went out and is left, what stands out, and where it went. */
+export function OverviewPart({
+  report: r,
+  range,
+  today,
+  balances,
+  unpaid,
+}: {
+  report: FinanceReport;
+  range: ReportRange;
+  today: string;
+  /** Not awaited here: the report does not wait for the fund figures. */
+  balances: ReturnType<typeof getBalances>;
+  unpaid: ReturnType<typeof getUnpaidExpenses>;
+}) {
+  const { current, compared } = r;
+  const comparable = hasBase(compared);
+  const change = (key: "income" | "expense" | "net") =>
+    compared && comparable
+      ? {
+          current: compared.current[key],
+          previous: compared.previous[key],
+          label: compared.label,
+        }
+      : null;
+  const notes = [
+    r.capital > 0
+      ? `Trước đầu tư tài sản: ${formatVND(current.net + r.capital)}.`
+      : null,
+    compared && !comparable ? `Chưa có số liệu ${compared.label}.` : null,
+    r.later > 0
+      ? `Gồm ${r.later} khoản ghi sau hôm nay, không tính khi so sánh.`
+      : null,
+  ].filter(Boolean);
+
+  return (
+    <>
+      <div className={KPI_GRID}>
+        <HeroCard
+          label={
+            current.net === 0
+              ? "Còn lại sau khi chi"
+              : current.net > 0
+                ? "Còn lại sau khi chi (lãi)"
+                : "Chi vượt thu (lỗ)"
+          }
+          value={current.net}
+          change={change("net")}
+          income={current.income}
+          expense={current.expense}
+        >
+          {notes.length > 0 ? (
+            <p className="mt-3 text-xs text-muted-foreground">
+              {notes.join(" ")}
+            </p>
+          ) : null}
+        </HeroCard>
+        <KpiCard
+          label="Tổng thu"
+          value={current.income}
+          change={change("income")}
+          driver={comparable ? driverOf(r.incomeBy.category) : null}
+          color="var(--chart-1)"
+        />
+        <KpiCard
+          label="Tổng chi"
+          value={current.expense}
+          change={change("expense")}
+          driver={comparable ? driverOf(r.expenseBy.category) : null}
+          upIsGood={false}
+          color="var(--chart-2)"
+        />
+      </div>
+
+      <div className={TILE_GRID}>
+        <StatTile
+          label="Thu trung bình/ngày"
+          value={formatVND(Math.round(r.averageIncome))}
+          hint={`${r.entries.length} khoản thu chi trong kỳ`}
+        />
+        <Suspense fallback={<FundTilesSkeleton />}>
+          <FundTiles balances={balances} unpaid={unpaid} />
+        </Suspense>
+      </div>
+
+      {r.entries.length > 0 ? (
+        <>
+          <div className="grid gap-3 sm:gap-4 xl:grid-cols-3 print:grid-cols-3">
+            <Card className="min-w-0 xl:col-span-2 print:col-span-2">
+              <Tabs defaultValue="series" className="gap-4 sm:gap-6">
+                <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <CardTitle>Dòng tiền</CardTitle>
+                    <CardDescription>{range.label}</CardDescription>
+                  </div>
+                  <TabsList className="print:hidden">
+                    <TabsTrigger value="series">Theo {r.unit}</TabsTrigger>
+                    <TabsTrigger value="cumulative">Cộng dồn</TabsTrigger>
+                  </TabsList>
+                </CardHeader>
+                <CardContent>
+                  <TabsContent value="series">
+                    <FlowChart
+                      title={`Thu và chi theo ${r.unit}`}
+                      data={r.series}
+                      buckets={r.buckets}
+                      unit={r.unit}
+                      today={today}
+                    />
+                  </TabsContent>
+                  <TabsContent value="cumulative">
+                    <CumulativeChart
+                      title="Thu trừ chi, cộng dồn từ đầu kỳ"
+                      from={r.cumulative.from}
+                      days={daysBetween(range.from, range.to)}
+                      current={r.cumulative.current}
+                      previous={comparable ? r.cumulative.previous : null}
+                      previousLabel={compared?.label}
+                    />
+                  </TabsContent>
+                </CardContent>
+              </Tabs>
+            </Card>
+            {/* On a phone what stands out comes before the charts. */}
+            <InsightsCard
+              insights={r.insights}
+              className="max-xl:order-first"
+            />
+          </div>
+
+          <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2 print:grid-cols-2">
+            <BreakdownCard
+              title="Tiền thu từ đâu"
+              color="var(--chart-1)"
+              views={[
+                { name: "Nguồn thu", rows: r.incomeBy.category },
+                { name: "Phương thức", rows: r.incomeBy.method },
+              ]}
+            />
+            <BreakdownCard
+              title="Tiền chi vào đâu"
+              color="var(--chart-2)"
+              upIsGood={false}
+              views={[
+                { name: "Hạng mục", rows: r.expenseBy.category },
+                { name: "Bộ phận", rows: r.expenseBy.department },
+              ]}
+            />
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+export function OverviewSkeleton() {
+  return (
+    <>
+      <div className={KPI_GRID}>
+        <Skeleton className="col-span-2 h-52 rounded-2xl sm:h-55" />
+        <Skeleton className="h-43.5 rounded-2xl sm:h-37.5 xl:h-full" />
+        <Skeleton className="h-43.5 rounded-2xl sm:h-37.5 xl:h-full" />
+      </div>
+      <div className={TILE_GRID}>
+        <StatTilesSkeleton count={1} hint="h-8" />
+        <FundTilesSkeleton />
+      </div>
+      <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
+        <CardSkeleton className="xl:col-span-2" bodyClassName="h-96 sm:h-86" />
+        <CardSkeleton className="max-xl:order-first" bodyClassName="h-52" />
+      </div>
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
+        <CardSkeleton bodyClassName="h-72" />
+        <CardSkeleton bodyClassName="h-72" />
+      </div>
+    </>
+  );
+}

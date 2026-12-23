@@ -39,7 +39,7 @@ export default function AttendancePage({ searchParams }: Props) {
               <Skeleton className="h-9 w-64 lg:ml-auto pointer-coarse:h-11" />
             </div>
             <ListToolsSkeleton className="max-sm:flex-col" />
-            <Skeleton className="h-19 max-sm:h-32" />
+            <Skeleton className="h-17.5 rounded-2xl max-sm:h-27.5 pointer-coarse:h-19.5 max-sm:pointer-coarse:h-29.5" />
             <TableSkeleton />
           </Loading>
         }

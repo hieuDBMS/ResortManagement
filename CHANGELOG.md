@@ -9,6 +9,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A day book in "Báo cáo thu chi" (FR-D09): the new part "Theo ngày" puts everything taken in and
+  paid out on one day together. A calendar of the month shows income, expenses or the difference of
+  each day, one line per day has the running total, and a tap opens the day with its sources,
+  categories, entries, suppliers and items, what is not paid yet, and arrows to the days around it.
+- A deeper analysis in the report (FR-D10), the new part "Phân tích": where the income went down to
+  what is left, costs against income (food against the restaurant, salaries, energy), who was paid,
+  the items that cost most and whose price changed, and what each weekday brings in. The report also
+  points out a day that spent far more than the others and days without any income.
+- "Phân tích sâu" in the Excel file of the report (FR-D08): costs against income, income per weekday and
+  the price of every item against the period compared with. Suppliers are compared too.
+- Incomes and expenses stand under one heading per day with the total of the day (FR-F23). Days
+  open and close, the two latest are open.
+- The overview opens with today, or yesterday until something is written down, against an average
+  day, with the last 7 days (FR-D11); "Cần xử lý" lists in one card what waits: requests, unpaid
+  expenses, stock, guest orders and attendance; four buttons lead to what each role does most.
+- "Tìm nhanh" (FR-M09): Ctrl K, or the search field at the top, opens any screen or starts a new
+  record, typed without accents.
+- A light, a dark and an automatic appearance, in the menu of the account (FR-M09).
+
 - Each dish has its own options (FR-Q16): managers set groups such as size, spice level, ice,
   sugar or extras on a dish, required or optional, one or several, with a price for a choice, or
   copy them from another dish. Guests see only the dish's options and the price follows them; the
@@ -248,6 +267,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The whole console is redesigned for every device and size (FR-M09): one frame, one style of cards,
+  tables, tabs and forms, calmer colours and larger figures. On a phone the bar at the bottom floats
+  and "Menu" opens a board of all screens (FR-M01, FR-M05); on a wide screen the menu folds to icons. A
+  table turns into blocks where its columns do not fit, also on a tablet (NFR-11).
+- The period of the report and what it is compared with are chosen in one dialog, with arrows to the
+  period before and after (FR-D05).
+- The breakdowns of incomes and expenses are round filter buttons with their amounts; a second tap
+  shows everything again (FR-F06). Tiles, cards and cells have no coloured line along their bottom (FR-M09).
+- The bar at the bottom of a phone has purchase requests, stock and stock documents for staff who may
+  not read incomes and expenses (FR-M05).
+- The kitchen screen says how long an order has waited in hours, and has its printer settings in one
+  tidy block (FR-Q08).
 - The open dish on the guest menu is redesigned (FR-Q18): a large photo, marks with signs, options
   as large rows, a note that opens when wanted, the name in a bar while scrolling, and the price on
   the add button. A dish in the cart opens again to be changed (FR-Q03). The same six requests
@@ -308,6 +339,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Housekeeping staff saw incomes, expenses and funds as zero, because the database gives them no
+  rows. The overview leaves those parts out for them, and the finance screens, suppliers and staff
+  accounts say who may read them (FR-D11).
+- The kitchen screen drew its printer button differently on the server and in the browser (FR-Q08).
 - The guest menu no longer throws its page away and draws it again in some languages
   (Khmer, and others on iPhones): prices and the rate's time were written by each device's
   own number rules, which differ between the server and phones; they are now written the

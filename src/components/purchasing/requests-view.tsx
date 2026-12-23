@@ -10,6 +10,7 @@ import { DataTable } from "@/components/manager/data-table";
 import { NavLink, NavPending } from "@/components/manager/nav-link";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useNewParam } from "@/components/manager/use-new-param";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { ProductImage } from "@/components/purchasing/product-image";
 import type { RequestCatalogs } from "@/components/purchasing/request-editor";
@@ -17,13 +18,13 @@ import { useRequestEditor } from "@/components/purchasing/use-request-editor";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate, formatVND } from "@/lib/format";
-import { matchesSearch } from "@/lib/inventory/stock";
 import {
   PURCHASE_STATUS,
   withoutPrice,
   type PurchaseRequest,
   type PurchaseStatus,
 } from "@/lib/purchasing/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 type Filter = PurchaseStatus | "all";
@@ -52,6 +53,7 @@ export function RequestsView({
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query);
   const requests = useRequestEditor(catalogs, setNotice);
+  useNewParam(() => canRequest && requests.show({}), requests.load);
 
   const found = rows.filter((row) => !search || matches(row, search));
   const inTab = (tab: Filter) =>
@@ -64,7 +66,7 @@ export function RequestsView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm đề xuất"
-          placeholder="Tìm theo tên hàng, số đề xuất, người lập"
+          placeholder="Tìm tên hàng, số đề xuất, người lập"
           value={query}
           onValueChange={setQuery}
         />
@@ -90,9 +92,7 @@ export function RequestsView({
           ))}
         </TabsList>
       </Tabs>
-      <div className="-mt-2 mb-2">
-        <Notice message={notice} />
-      </div>
+      <Notice message={notice} />
 
       <DataTable<PurchaseRequest>
         rows={visible}
@@ -127,11 +127,11 @@ export function RequestsView({
             phone: "meta",
             cell: (row) => (
               <span>
-                <span className="block max-md:inline">
+                <span className="block stacked:inline">
                   {row.created_by_name ?? "–"}
                 </span>
                 {row.department ? (
-                  <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
+                  <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
                     {row.department}
                   </span>
                 ) : null}

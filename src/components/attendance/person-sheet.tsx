@@ -27,13 +27,12 @@ import {
 import { keyOf } from "@/lib/attendance/draft";
 import {
   OVERTIME_KIND,
-  WEEKDAY_NAMES,
-  WEEKDAYS,
   type AttendanceSheet,
   type DayValue,
   type Employee,
   type OvertimeKind,
 } from "@/lib/attendance/types";
+import { WEEKDAYS, WEEKDAY_NAMES } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 
 /** Monday first. */
@@ -107,7 +106,7 @@ export function PersonSheet({
                     className={cn(
                       "text-[0.65rem] text-muted-foreground",
                       item.date === sheet.today &&
-                        "font-semibold text-foreground underline",
+                        "rounded-full bg-foreground px-1.5 font-semibold text-background",
                     )}
                   >
                     {item.day}

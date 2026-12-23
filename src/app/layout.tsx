@@ -5,6 +5,7 @@ import { OfflinePage } from "@/components/offline-page";
 import { FestivePage } from "@/festive/components/festive-parts";
 import { festiveScript } from "@/festive/core/season";
 import { FESTIVE_THEMES } from "@/festive/registry";
+import { appearanceScript } from "@/lib/appearance";
 
 import "./globals.css";
 
@@ -37,25 +38,25 @@ export const metadata: Metadata = {
   applicationName: "Retreat Tây Ninh",
 };
 
-/** The colour of the phone's browser bar: the page's own ivory and night green. */
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fbfaf5" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1a16" },
-  ],
-};
+/**
+ * The colour of the phone's browser bar: the page's own ivory. In the dark the
+ * appearance script puts another one before it.
+ */
+export const viewport: Viewport = { themeColor: "#f9f7f2" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
-      // festiveScript adds an attribute before React arrives.
+      // These scripts add a class and attributes before React arrives.
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <head>
         <script
-          dangerouslySetInnerHTML={{ __html: festiveScript(FESTIVE_THEMES) }}
+          dangerouslySetInnerHTML={{
+            __html: appearanceScript + festiveScript(FESTIVE_THEMES),
+          }}
         />
       </head>
       <body className="flex min-h-full flex-col">

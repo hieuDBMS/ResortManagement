@@ -68,20 +68,36 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   the signed-in user (streamed behind `<Suspense>`, as Cache Components
   requires); the navigation lives in `src/lib/navigation.ts`. A module
   gets its screens once its tables exist; there is no sample data (FR-M06).
+  One frame serves every size (FR-M09, ADR 0023): `CommandMenu` ("Tìm nhanh", Ctrl K)
+  finds screens and actions in the browser, `?new=1` in an address opens the form of a new
+  record (`useNewParam`), and `appearance.ts` sets the light or dark appearance and the folded
+  menu on `<html>` before the first paint, from `localStorage`.
+- **Overview** (FR-D01 to FR-D04, FR-D11): `src/components/dashboard`. `loadFinanceOverview()`
+  has today, the last 7 days and the months from one read of `finance_entries`;
+  `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
+  line has its own `<Suspense>` of a fixed height. Who may not read finance (`readFinance`) gets
+  no finance parts: the database would answer with no rows, which reads as zero. Whole screens show
+  `FinanceReadersOnly` or `NoAccess` (`manager/no-access.tsx`) for the same reason.
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database
   errors into Vietnamese. All writes are Server Actions in
   `src/app/(manager)/finance/actions.ts`; business rules are enforced again
   by constraints and triggers in the `finance_core` migration.
-  Finance lists pick a month with `?month=YYYY-MM`.
-- **Finance report** (FR-D05 to FR-D08): `range.ts` reads the period and the
-  comparison from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
-  `&compare=`); `report-data.ts` works out every figure from one read of
+  Finance lists pick a month with `?month=YYYY-MM` and put their rows under one heading
+  per day (`useDayGroups`, `day-groups.ts`, FR-F23).
+- **Finance report** (FR-D05 to FR-D10, ADR 0023): `range.ts` reads the period, the
+  comparison and the part from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
+  `&compare=`, `&view=`); `report-data.ts` works out every figure from one read of
   `finance_entries`, for the screen and for the Excel file (`workbook.ts`,
   ADR 0011, served by `finance/reports/export/route.ts` for any period picked in
   `export-dialog.tsx`). `queries.ts` reads page by page,
-  because Supabase returns at most 1000 rows per request.
+  because Supabase returns at most 1000 rows per request. The four parts come together and
+  are shown one at a time (`ReportSection`). `day-book.ts` adds up days, for the calendar, the
+  ledger and the sheet of one day; `DayBookProvider` keeps the open day in the address
+  (`&day=`) without asking the server, and any part opens a day with `useDayOpener`.
+  `analysis.ts` has the flow of money, costs against income and the prices of items;
+  `insights.ts` words what stands out.
 - **Inventory** (FR-I01 to FR-I10, ADR 0014): the rules live in the database
   functions `post_stock_document()` and `void_stock_document()`; the movements
   they write are the only source of stock and value. `src/lib/inventory`:
@@ -104,10 +120,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `RequestAlerts` in the console header tells the director what waits (FR-P07) and managers what was approved (FR-P08, ADR 0020): an
   open screen asks `/purchasing/alerts` every minute, `seen.ts` remembers per
   browser what was shown.
-- **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks below 48rem, each
-  column with its `phone` place; `MobileTabBar` is the bottom bar; `Sheet` fills the
-  width and `Dialog` rises from the bottom; charts are read with `useScrub` and show
-  their figures above the plot. The markup is the same on every device.
+- **Phones** (NFR-11, FR-M05): `DataTable` turns rows into blocks where the table itself is
+  narrower than 56rem (`stacked:`), each column with its `phone` place; `MobileTabBar` is the
+  floating bar with the four screens a role opens most, and opens the board of all screens;
+  `Sheet` fills the width and `Dialog` rises from the bottom; charts are read with `useScrub`
+  and show their figures above the plot. The markup is the same on every device.
 - **Reading data** (NFR-08, ADR 0007): screens call `getCurrentUser()`
   (`src/lib/auth.ts`) and `src/lib/finance/data.ts`, which wrap the queries in
   `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.

@@ -4,9 +4,12 @@ import {
   bucketsOf,
   comparisonOf,
   customRange,
+  dayHref,
   daysBetween,
+  opensDays,
   parseCompare,
   parseRange,
+  parseView,
   rangeAt,
   reportQuery,
 } from "@/lib/finance/range";
@@ -37,7 +40,13 @@ describe("parseRange", () => {
     ).toMatchObject({
       kind: "custom",
       label: "01/11/2026 – 15/12/2026",
-      prev: null,
+      // 45 days: as many before and after.
+      prev: "from=2026-09-17&to=2026-10-31",
+      next: "from=2026-12-16&to=2027-01-29",
+    });
+    expect(customRange("2026-12-18", "2026-12-18")).toMatchObject({
+      label: "18/12/2026",
+      prev: "from=2026-12-17&to=2026-12-17",
     });
   });
 
@@ -136,6 +145,27 @@ describe("comparisonOf", () => {
     expect(parseCompare({ compare: "x" })).toBe("previous");
     expect(reportQuery("year=2026", "previous")).toBe("year=2026");
     expect(reportQuery("year=2026", "yoy")).toBe("year=2026&compare=yoy");
+  });
+});
+
+describe("the parts of the report", () => {
+  it("are named in the address, except the first one", () => {
+    expect(parseView("phan-tich")).toBe("phan-tich");
+    expect(parseView("x")).toBe("tong-quan");
+    expect(parseView(null)).toBe("tong-quan");
+    expect(reportQuery("year=2026", "none", "thang")).toBe(
+      "year=2026&compare=none&view=thang",
+    );
+    expect(reportQuery("year=2026", "previous", "tong-quan")).toBe("year=2026");
+  });
+
+  it("opens a day in the report of its month", () => {
+    expect(dayHref("2026-11-28")).toBe(
+      "/finance/reports?month=2026-11&view=ngay&day=2026-11-28",
+    );
+    expect(dayHref("2026-11-28", "yoy")).toContain("compare=yoy");
+    expect(opensDays(rangeAt("month", "2026-12-18"))).toBe(true);
+    expect(opensDays(rangeAt("quarter", "2026-12-18"))).toBe(false);
   });
 });
 

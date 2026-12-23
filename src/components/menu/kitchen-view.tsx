@@ -28,14 +28,15 @@ import { RESORT_NAME } from "@/components/manager/brand";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { TicketPaper } from "@/components/menu/ticket-paper";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatVND } from "@/lib/format";
 import { textJob, type PaperWidth } from "@/lib/menu/escpos";
 import { LANGUAGES } from "@/lib/menu/languages";
 import {
-  bluetoothAvailable,
   connectPrinter,
   disconnectPrinter,
   printBytes,
+  useBluetooth,
   usePrinter,
 } from "@/lib/menu/printer";
 import { choiceRows, ticketLines, type TicketLine } from "@/lib/menu/ticket";
@@ -47,6 +48,7 @@ import {
   type MenuOrder,
   type OrderStatus,
 } from "@/lib/menu/types";
+import { waitedText } from "@/lib/menu/waited";
 import { useStoredText } from "@/lib/stored";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -120,7 +122,8 @@ export function KitchenView({
 }) {
   const [orders, setOrders] = useState<MenuOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [live, setLive] = useState(false);
+  /** Null until the first answer: connecting is not yet a fault. */
+  const [live, setLive] = useState<boolean | null>(null);
   const [view, setView] = useState<View>("waiting");
   const [storedSettings, setStoredSettings] = useStoredText(SETTINGS_KEY);
   const settings = useMemo(
@@ -134,6 +137,7 @@ export function KitchenView({
   const [open, setOpen] = useState(initialOpen);
   const [pending, startTransition] = useTransition();
   const printer = usePrinter();
+  const bluetooth = useBluetooth();
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef<Set<string> | null>(null);
   /** Orders on their way to the printer now. */
@@ -393,118 +397,49 @@ export function KitchenView({
   return (
     <div className="space-y-4">
       <div className="print:hidden">
-        <section
-          aria-label="Máy in và nhận đơn"
-          className="flex flex-col gap-3 rounded-xl border bg-card p-3 sm:flex-row sm:flex-wrap sm:items-center"
-        >
-          <span className="flex items-center gap-2 text-sm">
-            <span
-              aria-hidden
-              className={cn(
-                "size-2 rounded-full",
-                live ? "bg-status-good" : "bg-status-warning",
-              )}
-            />
-            {live
-              ? "Đang nhận đơn trực tiếp"
-              : "Đang kết nối lại (30 giây hỏi một lần)"}
-          </span>
-          {canHandle ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-                {printer.status === "none" ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      startSound();
-                      void connectPrinter();
-                    }}
-                    disabled={!bluetoothAvailable()}
-                    title={
-                      bluetoothAvailable()
-                        ? undefined
-                        : "Trình duyệt này không có Bluetooth: dùng Chrome trên Android hoặc máy tính"
-                    }
-                  >
-                    <Bluetooth aria-hidden />
-                    Kết nối máy in
-                  </Button>
-                ) : (
-                  <Button variant="outline" onClick={disconnectPrinter}>
-                    {printer.status === "connecting" ||
-                    printer.status === "printing" ? (
-                      <Loader2 className="animate-spin" aria-hidden />
-                    ) : printer.status === "lost" ? (
-                      <BluetoothOff aria-hidden />
-                    ) : (
-                      <Bluetooth aria-hidden />
-                    )}
-                    {printer.name}
-                    <span className="text-muted-foreground">
-                      {printer.status === "lost"
-                        ? "· mất kết nối"
-                        : printer.status === "printing"
-                          ? "· đang in"
-                          : "· ngắt"}
-                    </span>
-                  </Button>
+        <section aria-label="Máy in và nhận đơn" className="panel">
+          <div className="flex flex-wrap items-center gap-2 p-3">
+            <span className="flex min-w-48 flex-1 items-center gap-2 text-sm font-medium">
+              <span
+                aria-hidden
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  live === null
+                    ? "bg-status-neutral"
+                    : live
+                      ? "bg-status-good"
+                      : "bg-status-warning",
                 )}
-                <label className="flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm pointer-coarse:min-h-11">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={settings.autoPrint}
-                    onChange={(event) => {
-                      startSound();
-                      change({ autoPrint: event.target.checked });
-                    }}
-                  />
-                  Tự in đơn mới
-                </label>
-                <NativeSelect
-                  aria-label="Khổ giấy"
-                  className="w-auto"
-                  value={String(settings.paper)}
-                  onChange={(event) =>
-                    change({ paper: Number(event.target.value) as PaperWidth })
-                  }
-                  options={[
-                    { value: "58", label: "Giấy 58 mm" },
-                    { value: "80", label: "Giấy 80 mm" },
-                  ]}
-                />
-                <NativeSelect
-                  aria-label="Kiểu in"
-                  className="w-auto"
-                  value={settings.mode}
-                  onChange={(event) =>
-                    change({ mode: event.target.value as Settings["mode"] })
-                  }
-                  options={[
-                    { value: "image", label: "In có dấu (3-5 giây)" },
-                    { value: "text", label: "In nhanh, không dấu" },
-                  ]}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={settings.sound ? "Tắt âm báo" : "Bật âm báo"}
-                  aria-pressed={settings.sound}
-                  onClick={() => {
-                    startSound();
-                    change({ sound: !settings.sound });
-                  }}
-                >
-                  {settings.sound ? (
-                    <Volume2 aria-hidden />
-                  ) : (
-                    <VolumeX aria-hidden />
-                  )}
-                </Button>
-              </div>
+              />
+              {live === null
+                ? "Đang kết nối để nhận đơn..."
+                : live
+                  ? "Đang nhận đơn trực tiếp"
+                  : "Đang kết nối lại (30 giây hỏi một lần)"}
+            </span>
+            {canHandle ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={settings.sound ? "Tắt âm báo" : "Bật âm báo"}
+                aria-pressed={settings.sound}
+                onClick={() => {
+                  startSound();
+                  change({ sound: !settings.sound });
+                }}
+              >
+                {settings.sound ? (
+                  <Volume2 aria-hidden />
+                ) : (
+                  <VolumeX aria-hidden />
+                )}
+              </Button>
+            ) : null}
+            {canHandle ? (
               <Button
                 variant={open ? "outline" : "default"}
                 disabled={pending}
+                className="max-sm:w-full"
                 onClick={() =>
                   startTransition(async () => {
                     try {
@@ -520,7 +455,84 @@ export function KitchenView({
                 {open ? <Pause aria-hidden /> : <Play aria-hidden />}
                 {open ? "Tạm ngưng nhận đơn" : "Mở nhận đơn"}
               </Button>
-            </>
+            ) : null}
+          </div>
+          {canHandle ? (
+            <div className="grid grid-cols-2 items-center gap-2 border-t border-border/70 p-3 sm:flex sm:flex-wrap tiny:grid-cols-1">
+              {printer.status === "none" ? (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    startSound();
+                    void connectPrinter();
+                  }}
+                  disabled={!bluetooth}
+                  title={
+                    bluetooth
+                      ? undefined
+                      : "Trình duyệt này không có Bluetooth: dùng Chrome trên Android hoặc máy tính"
+                  }
+                >
+                  <Bluetooth aria-hidden />
+                  Kết nối máy in
+                </Button>
+              ) : (
+                <Button variant="outline" onClick={disconnectPrinter}>
+                  {printer.status === "connecting" ||
+                  printer.status === "printing" ? (
+                    <Loader2 className="animate-spin" aria-hidden />
+                  ) : printer.status === "lost" ? (
+                    <BluetoothOff aria-hidden />
+                  ) : (
+                    <Bluetooth aria-hidden />
+                  )}
+                  {printer.name}
+                  <span className="text-muted-foreground">
+                    {printer.status === "lost"
+                      ? "· mất kết nối"
+                      : printer.status === "printing"
+                        ? "· đang in"
+                        : "· ngắt"}
+                  </span>
+                </Button>
+              )}
+              <label className="flex min-h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm shadow-xs pointer-coarse:min-h-11">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={settings.autoPrint}
+                  onChange={(event) => {
+                    startSound();
+                    change({ autoPrint: event.target.checked });
+                  }}
+                />
+                Tự in đơn mới
+              </label>
+              <NativeSelect
+                aria-label="Khổ giấy"
+                className="sm:w-auto"
+                value={String(settings.paper)}
+                onChange={(event) =>
+                  change({ paper: Number(event.target.value) as PaperWidth })
+                }
+                options={[
+                  { value: "58", label: "Giấy 58 mm" },
+                  { value: "80", label: "Giấy 80 mm" },
+                ]}
+              />
+              <NativeSelect
+                aria-label="Kiểu in"
+                className="sm:w-auto"
+                value={settings.mode}
+                onChange={(event) =>
+                  change({ mode: event.target.value as Settings["mode"] })
+                }
+                options={[
+                  { value: "image", label: "In có dấu" },
+                  { value: "text", label: "In nhanh, không dấu" },
+                ]}
+              />
+            </div>
           ) : null}
         </section>
         {printer.error ? (
@@ -540,30 +552,15 @@ export function KitchenView({
           {notice}
         </p>
 
-        <div
-          role="tablist"
-          aria-label="Lọc đơn"
-          className="flex gap-2 overflow-x-auto"
-        >
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              role="tab"
-              type="button"
-              aria-selected={view === v.id}
-              onClick={() => setView(v.id)}
-              className={cn(
-                "flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium",
-                view === v.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "hover:bg-accent",
-              )}
-            >
-              {v.label}
-              <span className="tabular-nums opacity-80">{counts[v.id]}</span>
-            </button>
-          ))}
-        </div>
+        <Tabs value={view} onValueChange={(value) => setView(value as View)}>
+          <TabsList aria-label="Lọc đơn">
+            {VIEWS.map((v) => (
+              <TabsTrigger key={v.id} value={v.id}>
+                {v.label} ({counts[v.id]})
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
         {error ? (
           <p role="alert" className="mt-4 text-sm text-destructive">
@@ -575,13 +572,13 @@ export function KitchenView({
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-56 animate-skeleton rounded-xl bg-muted"
+                className="h-56 animate-skeleton rounded-2xl bg-muted"
               />
             ))}
           </div>
         ) : null}
         {orders !== null && shown.length === 0 ? (
-          <p className="mt-6 rounded-xl border p-6 text-center text-sm text-muted-foreground">
+          <p className="mt-4 panel p-6 text-center text-sm text-muted-foreground">
             {view === "waiting"
               ? "Chưa có đơn nào đang chờ. Đơn mới hiện ở đây ngay khi khách gửi."
               : "Không có đơn nào trong 24 giờ qua."}
@@ -644,7 +641,7 @@ function OrderCard({
   return (
     <li
       className={cn(
-        "flex flex-col rounded-xl border bg-card shadow-sm",
+        "flex flex-col panel",
         order.status === "new" &&
           "border-status-warning ring-1 ring-status-warning/40",
       )}
@@ -668,7 +665,7 @@ function OrderCard({
               late ? "font-semibold text-destructive" : "text-muted-foreground",
             )}
           >
-            {waited === 0 ? "vừa gửi" : `${waited} phút trước`}
+            {waitedText(waited)}
           </span>
         </div>
       </div>

@@ -32,7 +32,6 @@ export default function RequestPage({ params }: Props) {
           <div className="space-y-3">
             <Skeleton className="h-14 w-full max-w-md" />
             <Skeleton className="h-9 w-full max-w-lg pointer-coarse:h-11 pointer-coarse:max-sm:h-24" />
-            <div className="-mt-2 mb-2 h-5" />
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
             <Skeleton className="h-68 rounded-xl lg:order-last lg:h-104" />
@@ -91,7 +90,7 @@ async function nextAfter(id: string) {
 
 function Missing() {
   return (
-    <div className="space-y-4 rounded-xl border p-6">
+    <div className="space-y-4 panel p-6">
       <h1 className="text-lg font-semibold">Không có đề xuất này</h1>
       <p className="text-sm text-muted-foreground">
         Đề xuất đã bị xóa, hoặc link chưa đúng.

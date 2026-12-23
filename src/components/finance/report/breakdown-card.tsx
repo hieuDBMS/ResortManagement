@@ -26,13 +26,17 @@ const SHOWN = 6;
  */
 export function BreakdownCard({
   title,
+  description = "Bấm vào một dòng để xem từng khoản.",
   color,
   upIsGood = true,
+  empty = "Chưa có số liệu trong kỳ này.",
   views,
 }: {
   title: string;
+  description?: string;
   color: string;
   upIsGood?: boolean;
+  empty?: string;
   views: Array<{ name: string; rows: BreakdownRow[] }>;
 }) {
   return (
@@ -42,21 +46,28 @@ export function BreakdownCard({
           <div className="space-y-1.5">
             <CardTitle>{title}</CardTitle>
             <CardDescription className="print:hidden">
-              Bấm vào một dòng để xem từng khoản.
+              {description}
             </CardDescription>
           </div>
-          <TabsList className="print:hidden">
-            {views.map((view) => (
-              <TabsTrigger key={view.name} value={view.name}>
-                {view.name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          {views.length > 1 ? (
+            <TabsList className="print:hidden">
+              {views.map((view) => (
+                <TabsTrigger key={view.name} value={view.name}>
+                  {view.name}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          ) : null}
         </CardHeader>
         {views.map((view) => (
           <TabsContent key={view.name} value={view.name}>
             <CardContent className="px-2 sm:px-4">
-              <Rows rows={view.rows} color={color} upIsGood={upIsGood} />
+              <Rows
+                rows={view.rows}
+                color={color}
+                upIsGood={upIsGood}
+                empty={empty}
+              />
             </CardContent>
           </TabsContent>
         ))}
@@ -69,17 +80,17 @@ function Rows({
   rows,
   color,
   upIsGood,
+  empty,
 }: {
   rows: BreakdownRow[];
   color: string;
   upIsGood: boolean;
+  empty: string;
 }) {
   const [all, setAll] = useState(false);
   if (rows.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
-        Chưa có số liệu trong kỳ này.
-      </p>
+      <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
     );
   }
   const largest = Math.max(...rows.map((row) => row.value), 1);

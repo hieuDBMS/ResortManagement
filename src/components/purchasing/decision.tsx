@@ -52,8 +52,7 @@ function useAction(onDone: (message?: string) => void) {
 }
 
 /** On a phone: always in reach, above the tab bar. */
-const BOTTOM_BAR =
-  "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[var(--tab-bar)] max-lg:z-20 max-lg:mb-0 max-lg:border-t max-lg:bg-background max-lg:px-4 max-lg:py-3 print:hidden";
+const BOTTOM_BAR = "max-lg:floating-bar print:hidden";
 
 /** Another request that waits, and how many there are. */
 export type NextRequest = { id: string; title: string; count: number };

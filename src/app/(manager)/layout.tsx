@@ -1,52 +1,87 @@
 import { Suspense, type ReactNode } from "react";
 
-import { Brand } from "@/components/manager/brand";
+import { AppearanceSync, SidebarToggle } from "@/components/manager/appearance";
+import { Brand, BrandMark } from "@/components/manager/brand";
 import { BrandScene } from "@/components/manager/brand-scene";
+import { CommandButton, CommandMenu } from "@/components/manager/command-menu";
 import { LiveStatus } from "@/components/manager/live-status";
-import { MobileTabBar } from "@/components/manager/mobile-nav";
+import { MobileTabBar, MobileTabs } from "@/components/manager/mobile-nav";
+import { ScreenTitle } from "@/components/manager/screen-title";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
 import { UserMenu, UserMenuSkeleton } from "@/components/manager/user-menu";
 import { RequestAlerts } from "@/components/purchasing/request-alerts";
 import { FestiveMenu } from "@/festive/components/festive-menu";
 import { FestiveTrim } from "@/festive/components/festive-parts";
+import { getCurrentUser } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 export default function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-1">
-      <aside className="sticky top-0 hidden h-svh w-64 shrink-0 flex-col overflow-y-auto border-r bg-secondary/50 lg:flex print:hidden">
+      <AppearanceSync />
+      <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 flex-col border-r bg-secondary/50 lg:flex print:hidden">
         <div
           data-festive-surface="header"
-          className="relative flex h-14 shrink-0 items-center border-b px-4"
+          className="relative flex h-14 shrink-0 items-center border-b px-4 rail:justify-center rail:px-0"
         >
-          <Brand />
+          <span className="rail:hidden">
+            <Brand />
+          </span>
+          <span className="hidden rail:flex">
+            <BrandMark />
+          </span>
           <FestiveTrim />
         </div>
-        <SidebarNav />
-        <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70" />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <SidebarNav />
+          <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70 rail:hidden" />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header
           data-festive-surface="header"
-          className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b bg-background px-4 shadow-[0_1px_0_rgb(0_0_0/0.02)] sm:gap-3 lg:px-8 print:hidden"
+          className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-(--gutter) print:hidden"
         >
-          <div className="shrink-0 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <Brand compact />
+            <ScreenTitle />
           </div>
+          <SidebarToggle />
+          <Suspense fallback={<CommandButton />}>
+            <Commands />
+          </Suspense>
           <div className="flex-1" />
           <LiveStatus />
-          <FestiveMenu />
+          <div className="max-sm:hidden">
+            <FestiveMenu />
+          </div>
           <Suspense fallback={<UserMenuSkeleton />}>
             <RequestAlerts />
             <UserMenu />
           </Suspense>
           <FestiveTrim />
         </header>
-        <main className="flex-1 px-4 pt-4 pb-[calc(var(--tab-bar)+1.5rem)] sm:pt-6 lg:px-8 print:p-0">
+        <main className="flex-1 px-(--gutter) pt-4 pb-[calc(var(--tab-bar)+1.5rem)] sm:pt-6 lg:pb-10 print:p-0">
           {children}
         </main>
-        <MobileTabBar />
+        <MobileTabBar>
+          <Suspense fallback={<MobileTabs />}>
+            <TabsOfUser />
+          </Suspense>
+        </MobileTabBar>
       </div>
     </div>
   );
+}
+
+/** What somebody may do is only known once the session has been read. */
+async function Commands() {
+  const user = await getCurrentUser();
+  return <CommandMenu role={user.role} />;
+}
+
+async function TabsOfUser() {
+  const user = await getCurrentUser();
+  return <MobileTabs finance={can(user.role, "readFinance")} />;
 }

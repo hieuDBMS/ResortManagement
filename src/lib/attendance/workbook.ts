@@ -13,10 +13,10 @@ import {
 import {
   CATEGORY,
   OVERTIME_KIND,
-  WEEKDAYS,
   type AttendanceCategory,
   type AttendanceSheet,
 } from "@/lib/attendance/types";
+import { WEEKDAYS } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDate, formatDateTime } from "@/lib/format";
 

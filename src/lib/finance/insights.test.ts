@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildInsights } from "@/lib/finance/insights";
+import { dayTotals } from "@/lib/finance/day-book";
+import { buildInsights, dayRemarks } from "@/lib/finance/insights";
+import { addDays } from "@/lib/finance/range";
 import type { BreakdownRow, Totals } from "@/lib/finance/report";
+import type { FinanceEntry } from "@/lib/finance/types";
 
 const M = 1_000_000;
 const t = (income: number, expense: number): Totals => ({
@@ -89,5 +92,66 @@ describe("buildInsights", () => {
     const found = build(t(500, 300), t(500, 300), [], many);
     expect(found).toHaveLength(4);
     expect(found[0].title).toContain("M8");
+  });
+});
+
+describe("dayRemarks", () => {
+  const entry = (
+    kind: FinanceEntry["kind"],
+    entry_date: string,
+    amount: number,
+    description = "",
+  ): FinanceEntry => ({
+    id: `${kind}-${entry_date}-${amount}`,
+    kind,
+    number: "",
+    entry_date,
+    amount: amount * M,
+    category: "Lương & bảo hiểm",
+    department: null,
+    payment_method: null,
+    account_id: "a",
+    account: "Quỹ",
+    description,
+  });
+  const from = "2026-12-01";
+  /** Ten days that take in 5 tr and pay out 2 tr each. */
+  const usual = Array.from({ length: 10 }, (_, i) => [
+    entry("income", addDays(from, i), 5),
+    entry("expense", addDays(from, i), 2),
+  ]).flat();
+  const remarks = (entries: FinanceEntry[]) =>
+    dayRemarks(dayTotals(entries, from, "2026-12-10"), entries, "2026-12-10");
+
+  it("has nothing to say about ordinary days", () => {
+    expect(remarks(usual)).toEqual([]);
+  });
+
+  it("names a day that paid out far more than the others, and why", () => {
+    const salary = entry("expense", "2026-12-05", 30, "Lương tháng 11");
+    expect(remarks([...usual, salary])).toEqual([
+      {
+        tone: "info",
+        title: "Ngày 05/12 chi 32 tr",
+        detail: "Gấp 16 lần một ngày khác. Lớn nhất: Lương tháng 11, 30 tr.",
+        day: "2026-12-05",
+      },
+    ]);
+  });
+
+  it("asks about a day without income, but not about today", () => {
+    const missing = usual.filter(
+      (e) =>
+        e.kind === "expense" ||
+        !["2026-12-04", "2026-12-10"].includes(e.entry_date),
+    );
+    expect(remarks(missing)).toEqual([
+      {
+        tone: "warning",
+        title: "1 ngày chưa có khoản thu nào",
+        detail: "04/12. Kiểm tra xem có quên ghi không.",
+        day: "2026-12-04",
+      },
+    ]);
   });
 });

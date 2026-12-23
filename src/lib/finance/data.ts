@@ -10,7 +10,7 @@ import {
   NOT_KEPT,
   SCREEN_LIFE,
 } from "@/lib/cache";
-import { monthPeriod, todayInResort } from "@/lib/finance/period";
+import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
   listIncomes,
@@ -39,6 +39,13 @@ export async function getToday(): Promise<string> {
   "use cache: private";
   cacheLife(SCREEN_LIFE);
   return todayInResort();
+}
+
+/** The hour at the resort, for a greeting; cached for the same reason. */
+export async function getHour(): Promise<number> {
+  "use cache: private";
+  cacheLife(SCREEN_LIFE);
+  return hourInResort();
 }
 
 /**

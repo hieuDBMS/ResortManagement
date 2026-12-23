@@ -19,8 +19,9 @@ import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import type { Labelled } from "@/lib/domain";
 import { formatDate, formatVND } from "@/lib/format";
-import { daysUntil, matchesSearch } from "@/lib/inventory/stock";
+import { daysUntil } from "@/lib/inventory/stock";
 import type { Supplier } from "@/lib/inventory/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 /** Whether money is owed, and for longer than was agreed. */
@@ -88,7 +89,7 @@ export function SuppliersView({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <SearchInput
             label="Tìm nhà cung cấp"
-            placeholder="Tìm theo tên, người liên hệ, điện thoại, mã số thuế"
+            placeholder="Tìm tên, người liên hệ, điện thoại"
             value={query}
             onValueChange={setQuery}
           />
@@ -146,7 +147,9 @@ export function SuppliersView({
               cell: (s) => (
                 <span>
                   {s.contact_name ? (
-                    <span className="mr-2 md:block">{s.contact_name}</span>
+                    <span className="mr-2 unstacked:block">
+                      {s.contact_name}
+                    </span>
                   ) : null}
                   {s.phone ? (
                     <a
@@ -157,7 +160,7 @@ export function SuppliersView({
                     </a>
                   ) : null}
                   {!s.contact_name && !s.phone ? (
-                    <span className="max-md:hidden">—</span>
+                    <span className="stacked:hidden">—</span>
                   ) : null}
                 </span>
               ),

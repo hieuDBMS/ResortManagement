@@ -1,28 +1,24 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BarList } from "@/components/charts/bar-list";
 import { ExpensesView } from "@/components/finance/expenses-view";
+import { ListSummary } from "@/components/finance/list-parts";
+import { ListSkeleton } from "@/components/finance/list-skeleton";
 import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
-import { CardStrip } from "@/components/manager/card-strip";
+import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
-import {
-  CardSkeleton,
-  ListToolsSkeleton,
-  Loading,
-  StatTilesSkeleton,
-  TableSkeleton,
-} from "@/components/manager/skeletons";
-import { StatTile } from "@/components/manager/stat-tile";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/manager/skeletons";
+import { StatusBadge } from "@/components/manager/status-badge";
 import { getCurrentUser } from "@/lib/auth";
+import { EXPENSE_STATUS } from "@/lib/domain";
 import { getCatalogs, getExpenses } from "@/lib/finance/data";
+import { dayFacts } from "@/lib/finance/day-groups";
 import { defaultDateFor } from "@/lib/finance/period";
-import { sumBy } from "@/lib/finance/report";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Khoản chi · Retreat Tây Ninh" };
 
@@ -39,7 +35,13 @@ export default function ExpensesPage({ searchParams }: Props) {
         <Suspense fallback={<PeriodNavSkeleton />}>
           <PeriodNav basePath="/finance/expenses" />
         </Suspense>
-        <Suspense fallback={<ExpensesSkeleton />}>
+        <Suspense
+          fallback={
+            <ListSkeleton chipRows={2}>
+              <Skeleton className="h-10 sm:hidden pointer-coarse:h-12" />
+            </ListSkeleton>
+          }
+        >
           <ExpensesContent searchParams={searchParams} />
         </Suspense>
       </div>
@@ -50,20 +52,6 @@ export default function ExpensesPage({ searchParams }: Props) {
 const sum = (rows: ExpenseRow[]) =>
   rows.reduce((total, row) => total + row.amount, 0);
 
-function ExpensesSkeleton() {
-  return (
-    <Loading className="space-y-4">
-      <StatTilesSkeleton count={2} className="grid-cols-2" hint="h-8 sm:h-4" />
-      <CardStrip>
-        <CardSkeleton bodyClassName="h-28" />
-        <CardSkeleton bodyClassName="h-28" />
-      </CardStrip>
-      <ListToolsSkeleton className="flex-col" />
-      <TableSkeleton />
-    </Loading>
-  );
-}
-
 async function ExpensesContent({ searchParams }: Props) {
   const { period, today } = await readPeriod(searchParams);
   const [expenses, catalogs, user] = await Promise.all([
@@ -71,60 +59,45 @@ async function ExpensesContent({ searchParams }: Props) {
     getCatalogs(),
     getCurrentUser(),
   ]);
+  if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   if (expenses.error !== null || catalogs.error !== null) {
     return <LoadError message={(expenses.error ?? catalogs.error)!} />;
   }
 
-  const paid = expenses.data
-    .filter((row) => row.status === "paid")
-    .map((row) => ({ ...row, kind: "expense" as const }));
+  const paid = expenses.data.filter((row) => row.status === "paid");
   const unpaid = expenses.data.filter((row) => row.status === "draft");
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <StatTile
-          label={`Đã chi ${period.label.toLowerCase()}`}
-          value={formatVND(sum(paid))}
-          hint={`${paid.length} khoản đã chi`}
-        />
-        <StatTile
-          label="Chưa chi"
-          value={formatVND(sum(unpaid))}
-          hint={`${unpaid.length} khoản đã ghi nhưng chưa trả tiền`}
-        />
-      </div>
-
-      <CardStrip>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Đã chi theo hạng mục</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BarList
-              title="Đã chi theo hạng mục"
-              data={sumBy(paid, "expense", (row) => row.category)}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Đã chi theo bộ phận</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <BarList
-              title="Đã chi theo bộ phận"
-              data={sumBy(paid, "expense", (row) => row.department)}
-            />
-          </CardContent>
-        </Card>
-      </CardStrip>
-
+      <ListSummary
+        label={`Đã chi ${period.label.toLowerCase()}`}
+        total={sum(paid)}
+        hint={`${paid.length} khoản đã chi`}
+        aside={
+          unpaid.length > 0 ? (
+            <div className="text-sm sm:text-right">
+              <StatusBadge {...EXPENSE_STATUS.draft} />
+              <p className="mt-1 font-semibold whitespace-nowrap">
+                {formatVND(sum(unpaid))}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {unpaid.length} khoản chưa trả tiền
+              </p>
+            </div>
+          ) : null
+        }
+        facts={dayFacts(
+          paid.map((row) => ({ date: row.expense_date, amount: row.amount })),
+          period,
+          today,
+        )}
+      />
       <ExpensesView
         rows={expenses.data}
         catalogs={catalogs.data}
         canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
+        today={today}
       />
     </div>
   );

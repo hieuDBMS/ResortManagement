@@ -61,6 +61,7 @@ const view = {
   catalogs,
   canEdit: true,
   defaultDate: "2026-12-18",
+  today: "2026-12-18",
 };
 
 // Each file is new, or its result would be remembered between tests.

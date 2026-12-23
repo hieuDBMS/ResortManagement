@@ -6,8 +6,8 @@ import { LoadError } from "@/components/finance/load-error";
 import { PlacesView } from "@/components/menu/places-view";
 import { PageHeader } from "@/components/manager/page-header";
 import {
-  ListToolsSkeleton,
   Loading,
+  Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
@@ -23,13 +23,16 @@ export default function PlacesPage() {
       <div className="print:hidden">
         <PageHeader
           title="Bàn, phòng & mã QR"
-          description="Mỗi bàn và mỗi phòng có một mã QR. Khách quét để xem thực đơn và gọi món; bếp biết món đi đâu."
+          description="Mỗi bàn, mỗi phòng có một mã QR. Khách quét bằng điện thoại của mình rồi gọi món; nhiều người cùng bàn gọi được cùng lúc."
         />
       </div>
       <Suspense
         fallback={
           <Loading className="space-y-4">
-            <ListToolsSkeleton className="flex-col sm:flex-row" />
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-9 w-40 sm:w-80 pointer-coarse:h-11" />
+            </div>
             <TableSkeleton />
           </Loading>
         }

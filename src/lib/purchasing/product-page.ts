@@ -1,5 +1,5 @@
 import { MAX_PRICE } from "@/lib/purchasing/forms";
-import { searchText } from "@/lib/inventory/stock";
+import { searchText } from "@/lib/search";
 
 /**
  * What a product page says about itself (FR-P02): the JSON-LD that shops write

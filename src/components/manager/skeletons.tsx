@@ -65,7 +65,7 @@ export function StatTilesSkeleton({
   return (
     <div className={cn("grid gap-3 sm:gap-4", className)}>
       {times(count).map((i) => (
-        <div key={i} className="rounded-xl border bg-card p-4">
+        <div key={i} className="panel p-4">
           <Skeleton className="h-5 w-28 max-w-full" />
           <Skeleton className="mt-1 h-8 w-36 max-w-full" />
           {hint ? (
@@ -80,15 +80,19 @@ export function StatTilesSkeleton({
 export function CardSkeleton({
   className,
   bodyClassName = "h-40",
+  description = false,
 }: {
   className?: string;
   /** Height of the content, e.g. "h-64" for a chart. */
   bodyClassName?: string;
+  /** The card has a line under its title. */
+  description?: boolean;
 }) {
   return (
     <Card className={className}>
       <CardHeader>
         <Skeleton className="h-5 w-40" />
+        {description ? <Skeleton className="h-5 w-28" /> : null}
       </CardHeader>
       <CardContent>
         <Skeleton className={bodyClassName} />
@@ -110,13 +114,13 @@ export function ListToolsSkeleton({ className }: { className?: string }) {
 /** Same box as DataTable: rows on a wide screen, blocks on a phone. */
 export function TableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
-      <div className="h-10 border-b bg-muted/40 max-md:h-13" />
+    <div className="@container/table overflow-hidden panel">
+      <div className="h-10 border-b bg-muted/40 stacked:h-14" />
       {times(rows).map((i) => (
         <div key={i} className="flex gap-6 border-b p-3 last:border-0">
-          <Skeleton className="h-9 w-20 max-md:hidden" />
-          <Skeleton className="h-9 flex-1 max-md:h-20" />
-          <Skeleton className="h-9 w-24 max-md:h-5" />
+          <Skeleton className="h-9 w-20 stacked:hidden" />
+          <Skeleton className="h-9 flex-1 stacked:h-20" />
+          <Skeleton className="h-9 w-24 stacked:h-5" />
         </div>
       ))}
     </div>

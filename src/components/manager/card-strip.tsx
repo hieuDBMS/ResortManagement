@@ -6,8 +6,11 @@ import type { ReactNode } from "react";
  */
 export function CardStrip({ children }: { children: ReactNode }) {
   return (
-    <div className="-mx-4 no-scrollbar flex snap-x snap-mandatory scroll-px-4 items-start gap-3 overflow-x-auto px-4 pb-1 *:w-[86%] *:shrink-0 *:snap-start sm:*:w-[60%] lg:mx-0 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:overflow-visible lg:px-0 lg:pb-0 lg:*:w-auto">
-      {children}
+    <div>
+      {/* The room above and below keeps the shadow of the cards inside the strip. */}
+      <div className="-mx-(--gutter) -my-2 no-scrollbar flex snap-x snap-mandatory scroll-px-(--gutter) items-start gap-3 overflow-x-auto px-(--gutter) py-2 *:w-[86%] *:shrink-0 *:snap-start sm:*:w-[60%] lg:mx-0 lg:my-0 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:overflow-visible lg:p-0 lg:*:w-auto">
+        {children}
+      </div>
     </div>
   );
 }

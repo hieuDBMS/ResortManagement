@@ -75,7 +75,7 @@ export function DayView({
 
   if (all.length === 0) {
     return (
-      <p className="rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+      <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">
         Không có nhân viên nào phù hợp trong ngày này.
       </p>
     );
@@ -83,25 +83,14 @@ export function DayView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center">
-        <div className="flex-1 space-y-2">
-          <p className="text-sm">
-            <strong className="text-lg tabular-nums">
-              {done}/{all.length}
-            </strong>{" "}
-            người đã chấm
-            {day.holiday ? ` · Ngày lễ: ${day.holiday}` : ""}
-          </p>
-          <div
-            aria-hidden
-            className="h-1.5 max-w-sm overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className="h-full origin-left rounded-full bg-status-good transition-transform"
-              style={{ transform: `scaleX(${done / all.length})` }}
-            />
-          </div>
-        </div>
+      <div className="flex flex-col gap-3 panel p-4 sm:flex-row sm:items-center">
+        <p className="flex-1 text-sm">
+          <strong className="text-xl tabular-nums">
+            {done}/{all.length}
+          </strong>{" "}
+          người đã chấm
+          {day.holiday ? ` · Ngày lễ: ${day.holiday}` : ""}
+        </p>
         {locked ? null : (
           <Button
             disabled={rest.length === 0}
@@ -126,7 +115,7 @@ export function DayView({
             <h2 className="mb-2 px-1 text-xs font-medium text-muted-foreground">
               {group.name} · {group.people.length} người
             </h2>
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y panel">
               {rows.map((person) => (
                 <PersonRow
                   key={person.id}

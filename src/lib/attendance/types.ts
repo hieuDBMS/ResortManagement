@@ -22,18 +22,6 @@ export const OVERTIME_KIND: Record<OvertimeKind, string> = {
   holiday: "Ngày lễ",
 };
 
-/** Index = `usual_day_off`, as Date.getUTCDay() counts. */
-export const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-export const WEEKDAY_NAMES = [
-  "Chủ Nhật",
-  "Thứ Hai",
-  "Thứ Ba",
-  "Thứ Tư",
-  "Thứ Năm",
-  "Thứ Sáu",
-  "Thứ Bảy",
-];
-
 export type Employee = {
   id: string;
   code: string;
@@ -141,3 +129,13 @@ export function employeeStatus(
     ? "left"
     : "working";
 }
+
+/** Who is here today, for the overview (FR-H10). */
+export type TodaySummary = {
+  employed: number;
+  /** Marked people by what they do today. */
+  counts: Partial<Record<AttendanceCategory, number>>;
+  marked: number;
+  /** Not marked and not on their usual day off. */
+  expected: number;
+};

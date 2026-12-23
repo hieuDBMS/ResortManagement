@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { CreateStaffSheet } from "@/app/(manager)/staff/create-staff-form";
 import { ReviewButtons } from "@/app/(manager)/staff/review-buttons";
 import { DataTable } from "@/components/manager/data-table";
+import { NoAccess } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
@@ -23,6 +24,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/domain";
 import { formatDateTime } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { loginName, STAFF_ROLES, type StaffRole } from "@/lib/staff";
 import { createClient } from "@/lib/supabase/server";
 
@@ -169,7 +171,17 @@ async function PendingSignUps() {
 }
 
 async function StaffList() {
-  const supabase = await createClient();
+  const [user, supabase] = await Promise.all([
+    getCurrentUser(),
+    createClient(),
+  ]);
+  if (!can(user.role, "readPeople")) {
+    return (
+      <NoAccess>
+        Chỉ quản lý và giám đốc xem được tài khoản của nhân viên.
+      </NoAccess>
+    );
+  }
   const { data, error } = await supabase
     .from("profiles")
     .select("id, full_name, email, phone, role, is_active, last_sign_in_at")

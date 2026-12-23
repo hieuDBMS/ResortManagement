@@ -1,0 +1,32 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+
+import {
+  ColumnChart,
+  type ColumnDatum,
+} from "@/components/charts/column-chart";
+import { REPORT_PATH } from "@/lib/finance/range";
+import { FINANCE_SERIES } from "@/lib/finance/report";
+
+/** Income and expenses per month; a month opens its report. */
+export function MonthTrend({
+  data,
+  months,
+}: {
+  data: ColumnDatum[];
+  /** "2026-12" of each column. */
+  months: string[];
+}) {
+  const router = useRouter();
+  return (
+    <ColumnChart
+      title="Thu và chi theo tháng"
+      data={data}
+      series={FINANCE_SERIES}
+      showDifference
+      onOpen={(index) => router.push(`${REPORT_PATH}?month=${months[index]}`)}
+      openLabel="Mở tháng"
+    />
+  );
+}

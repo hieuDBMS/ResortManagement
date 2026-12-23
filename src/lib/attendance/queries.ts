@@ -1,6 +1,6 @@
 import "server-only";
 
-import { dateOf, weekdayOf, worksIn } from "@/lib/attendance/days";
+import { dateOf, worksIn } from "@/lib/attendance/days";
 import { ATTENDANCE_SETUP_MESSAGE } from "@/lib/attendance/errors";
 import type {
   AttendanceCategory,
@@ -12,7 +12,9 @@ import type {
   PayrollTerms,
   PersonDays,
   SavedDay,
+  TodaySummary,
 } from "@/lib/attendance/types";
+import { weekdayOf } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
 import { failed, readAll, type Loaded } from "@/lib/finance/queries";
 import type { createClient } from "@/lib/supabase/server";
@@ -185,15 +187,6 @@ export async function loadSheet(
     error: null,
   };
 }
-
-export type TodaySummary = {
-  employed: number;
-  /** Marked people by what they do today. */
-  counts: Partial<Record<AttendanceCategory, number>>;
-  marked: number;
-  /** Not marked and not on their usual day off. */
-  expected: number;
-};
 
 /** Who is here today, for the overview (FR-H10). */
 export async function loadToday(

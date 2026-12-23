@@ -44,10 +44,11 @@ import {
   usualValue,
 } from "@/lib/attendance/days";
 import type { Edit } from "@/lib/attendance/draft";
-import { WEEKDAY_NAMES, type AttendanceSheet } from "@/lib/attendance/types";
+import { type AttendanceSheet } from "@/lib/attendance/types";
+import { WEEKDAY_NAMES } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { matchesSearch } from "@/lib/inventory/stock";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const PHONE = "(max-width: 47.99rem)";
@@ -159,7 +160,7 @@ export function AttendanceView({
         <div
           role="group"
           aria-label="Cách xem"
-          className="grid grid-cols-2 rounded-lg bg-muted p-1 lg:w-56"
+          className="grid grid-cols-2 rounded-xl bg-muted p-1 lg:w-56"
         >
           {[
             { view: "day", title: "Theo ngày", icon: CalendarDays },
@@ -173,9 +174,9 @@ export function AttendanceView({
                 aria-pressed={pressed}
                 onClick={() => show({ view })}
                 className={cn(
-                  "flex h-8 items-center justify-center gap-2 rounded-md text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10",
+                  "flex h-8 items-center justify-center gap-2 rounded-lg text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10",
                   pressed
-                    ? "bg-background shadow-xs"
+                    ? "bg-card shadow-sm dark:bg-input"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -269,7 +270,7 @@ export function AttendanceView({
       ) : null}
 
       {sheet.people.length === 0 ? (
-        <div className="space-y-3 rounded-xl border bg-card px-4 py-12 text-center">
+        <div className="space-y-3 panel px-4 py-12 text-center">
           <p className="font-medium">
             {monthPeriod(sheet.month).label} chưa có nhân viên nào
           </p>
@@ -289,7 +290,7 @@ export function AttendanceView({
           <div className="flex flex-col gap-2 sm:flex-row">
             <SearchInput
               label="Tìm nhân viên"
-              placeholder="Tìm theo tên, mã, chức danh"
+              placeholder="Tìm tên, mã, chức danh"
               value={query}
               onValueChange={setQuery}
             />
@@ -351,7 +352,7 @@ export function AttendanceView({
                 <MonthFiles month={sheet.month} unsaved={marks.count} />
               </div>
               {people.length === 0 ? (
-                <p className="rounded-xl border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+                <p className="panel px-4 py-10 text-center text-sm text-muted-foreground">
                   Không có nhân viên nào phù hợp.
                 </p>
               ) : phone ? (

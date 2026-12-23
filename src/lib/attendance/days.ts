@@ -6,6 +6,7 @@ import type {
   Holiday,
   OvertimeKind,
 } from "@/lib/attendance/types";
+import { weekdayOf } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
 
 /** Days of a month, the symbols written in them, and their totals. */
@@ -21,9 +22,6 @@ export type MonthDay = {
 
 export const dateOf = (month: string, day: number) =>
   `${month}-${String(day).padStart(2, "0")}`;
-
-export const weekdayOf = (date: string) =>
-  new Date(`${date}T00:00:00Z`).getUTCDay();
 
 export function monthDays(month: string, holidays: Holiday[]): MonthDay[] {
   const names = new Map(holidays.map(({ day, name }) => [day, name]));

@@ -183,20 +183,3 @@ export function stockStatus(row: StockRow): Labelled {
   if (row.expiry === "soon") return { label: "Sắp hết hạn", tone: "serious" };
   return { label: "Đủ hàng", tone: "good" };
 }
-
-/** Lower case without accents, so "nuoc suoi" finds "Nước suối". */
-export const searchText = (value: string): string =>
-  value
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .trim();
-
-/** True when every word of `query` is in the text. */
-export function matchesSearch(text: string, query: string): boolean {
-  const haystack = searchText(text);
-  return searchText(query)
-    .split(/\s+/)
-    .every((word) => haystack.includes(word));
-}

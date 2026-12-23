@@ -82,10 +82,7 @@ export default function Home() {
 
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map(({ title, description, icon: Icon }) => (
-            <div
-              key={title}
-              className="rounded-xl border bg-card/80 p-5 text-card-foreground shadow-sm"
-            >
+            <div key={title} className="panel p-5">
               <span className="mb-3 flex size-9 items-center justify-center rounded-lg bg-accent text-primary">
                 <Icon className="size-4.5" aria-hidden />
               </span>

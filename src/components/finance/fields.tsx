@@ -4,13 +4,11 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { useSlow } from "@/components/manager/use-slow";
 import { Input } from "@/components/ui/input";
+import { SELECT_CLASS } from "@/components/staff-fields";
 import { groupDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export { errorProps, Field } from "@/components/staff-fields";
-
-const SELECT_CLASS =
-  "h-9 w-full pointer-coarse:h-11 rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30";
 
 /** A native drop-down styled like the other inputs (works without JavaScript). */
 export function NativeSelect({

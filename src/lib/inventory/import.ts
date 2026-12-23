@@ -5,11 +5,11 @@ import { MAX_PLAIN_LINES } from "@/lib/inventory/forms";
 import {
   parseStockQuantity,
   quantityInput,
-  searchText,
   unitsOf,
 } from "@/lib/inventory/stock";
 import type { Item, ItemCategory, ItemUnit } from "@/lib/inventory/types";
 import { newRequestId } from "@/lib/request-id";
+import { searchText } from "@/lib/search";
 
 /**
  * Items, with the goods that are there, from an Excel file (FR-I14). Every row is

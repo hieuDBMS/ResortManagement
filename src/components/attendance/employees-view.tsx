@@ -40,12 +40,12 @@ import { Input } from "@/components/ui/input";
 import {
   EMPLOYEE_STATUS,
   employeeStatus,
-  WEEKDAY_NAMES,
   type Employee,
 } from "@/lib/attendance/types";
+import { WEEKDAY_NAMES } from "@/lib/calendar";
 import { formatDate } from "@/lib/format";
-import { matchesSearch } from "@/lib/inventory/stock";
 import { newRequestId } from "@/lib/request-id";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 type Option = { id: string; name: string };
@@ -86,7 +86,7 @@ export function EmployeesView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm nhân viên"
-          placeholder="Tìm theo tên, mã, bộ phận, điện thoại"
+          placeholder="Tìm tên, mã, bộ phận, điện thoại"
           value={query}
           onValueChange={setQuery}
         />
@@ -150,12 +150,12 @@ export function EmployeesView({
               person.phone ? (
                 <a
                   href={`tel:${person.phone.replace(/[^\d+]/g, "")}`}
-                  className="inline-flex items-center underline underline-offset-4 max-md:-my-3 pointer-coarse:min-h-11"
+                  className="inline-flex items-center underline underline-offset-4 pointer-coarse:min-h-11 stacked:-my-3"
                 >
                   {person.phone}
                 </a>
               ) : (
-                <span className="max-md:hidden">—</span>
+                <span className="stacked:hidden">—</span>
               ),
           },
           {

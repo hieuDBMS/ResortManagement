@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { LoadError } from "@/components/finance/load-error";
 import { SuppliersView } from "@/components/inventory/suppliers-view";
+import { NoAccess } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   ListToolsSkeleton,
@@ -14,6 +15,7 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getToday } from "@/lib/finance/data";
 import { getSuppliers } from "@/lib/inventory/data";
+import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Nhà cung cấp · Retreat Tây Ninh" };
 
@@ -55,12 +57,11 @@ async function SuppliersContent() {
       <LoadError title="Chưa đọc được dữ liệu kho" message={suppliers.error} />
     );
   }
-  // Their policies return no rows, which would read as "nothing is owed".
-  if (user.role === "housekeeping") {
+  if (!can(user.role, "readFinance")) {
     return (
-      <p className="rounded-xl border p-6 text-sm text-muted-foreground">
-        Chỉ quản lý và lễ tân xem được nhà cung cấp và tiền còn nợ.
-      </p>
+      <NoAccess>
+        Chỉ quản lý, giám đốc và lễ tân xem được nhà cung cấp và tiền còn nợ.
+      </NoAccess>
     );
   }
   return (

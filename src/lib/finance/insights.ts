@@ -1,4 +1,12 @@
-import { margin, type BreakdownRow, type Totals } from "@/lib/finance/report";
+import { dayMonth } from "@/lib/calendar";
+import { bookFacts, quietDays, type DayTotal } from "@/lib/finance/day-book";
+import {
+  margin,
+  topEntries,
+  type BreakdownRow,
+  type Totals,
+} from "@/lib/finance/report";
+import type { FinanceEntry } from "@/lib/finance/types";
 import { formatCompactVND, formatPercent } from "@/lib/format";
 
 /**
@@ -10,6 +18,8 @@ export type Insight = {
   tone: "good" | "warning" | "critical" | "info";
   title: string;
   detail: string;
+  /** The day it is about: a tap opens it (FR-D09). */
+  day?: string;
 };
 
 const MIN_CHANGE_RATIO = 0.2;
@@ -19,6 +29,10 @@ const MIN_MARGIN_DROP = 0.05;
 const MAX_INSIGHTS = 4;
 
 const ORDER = { critical: 0, warning: 1, good: 2, info: 3 };
+
+/** What needs attention first; the order within a tone stays. */
+export const byTone = (insights: Insight[]): Insight[] =>
+  insights.toSorted((a, b) => ORDER[a.tone] - ORDER[b.tone]);
 
 export function buildInsights({
   current,
@@ -97,6 +111,57 @@ function changes(side: "Thu" | "Chi", rows: BreakdownRow[], period: string) {
       },
     ];
   });
+}
+
+/** A day that paid out this many times as much as the others, and at least this much. */
+const UNUSUAL_TIMES = 3;
+const UNUSUAL_VND = 10_000_000;
+/** Dates named before "và n ngày khác". */
+const NAMED_DAYS = 4;
+
+/** Remarks about single days: one with unusual spending, and days without income. */
+export function dayRemarks(
+  /** Days that have gone by. */
+  days: DayTotal[],
+  entries: FinanceEntry[],
+  today: string,
+): Insight[] {
+  const remarks: Insight[] = [];
+  const { mostSpent } = bookFacts(days);
+  if (mostSpent && days.length > 1) {
+    const others = days.filter((day) => day !== mostSpent);
+    const usual = bookFacts(others).average.expense;
+    const times = usual > 0 ? mostSpent.expense / usual : Infinity;
+    if (mostSpent.expense >= UNUSUAL_VND && times >= UNUSUAL_TIMES) {
+      const [largest] = topEntries(
+        entries.filter((entry) => entry.entry_date === mostSpent.date),
+        "expense",
+        1,
+      );
+      remarks.push({
+        tone: "info",
+        title: `Ngày ${dayMonth(mostSpent.date)} chi ${formatCompactVND(mostSpent.expense)}`,
+        detail: `${
+          Number.isFinite(times)
+            ? `Gấp ${Math.round(times)} lần một ngày khác. `
+            : ""
+        }Lớn nhất: ${largest.description || largest.category}, ${formatCompactVND(largest.amount)}.`,
+        day: mostSpent.date,
+      });
+    }
+  }
+  const quietOnes = quietDays(days, today);
+  if (quietOnes.length > 0) {
+    const named = quietOnes.slice(-NAMED_DAYS).map(dayMonth).join(", ");
+    const more = quietOnes.length - NAMED_DAYS;
+    remarks.push({
+      tone: "warning",
+      title: `${quietOnes.length} ngày chưa có khoản thu nào`,
+      detail: `${named}${more > 0 ? ` và ${more} ngày khác` : ""}. Kiểm tra xem có quên ghi không.`,
+      day: quietOnes.at(-1),
+    });
+  }
+  return remarks;
 }
 
 function quiet(base?: string, compared?: string): Insight {

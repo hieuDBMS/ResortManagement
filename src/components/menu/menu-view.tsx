@@ -22,13 +22,13 @@ import { formatVND } from "@/lib/format";
 import { menuImageUrl } from "@/lib/menu/images";
 import { removeMenuImage } from "@/lib/menu/image-upload";
 import { TRANSLATED } from "@/lib/menu/languages";
-import { matchesSearch } from "@/lib/inventory/stock";
 import {
   TAG_LABEL,
   type MenuCategory,
   type MenuItem,
   type PublicMenu,
 } from "@/lib/menu/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export function dishStatus(item: MenuItem): Labelled {
@@ -84,7 +84,7 @@ export function MenuView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm món"
-          placeholder="Tìm theo tên món"
+          placeholder="Tìm tên món"
           value={query}
           onValueChange={setQuery}
         />
@@ -108,7 +108,7 @@ export function MenuView({
       <Notice message={notice} />
 
       {menu.categories.length === 0 ? (
-        <p className="rounded-xl border p-6 text-sm text-muted-foreground">
+        <p className="panel p-6 text-sm text-muted-foreground">
           {canEdit
             ? "Chưa có nhóm món. Bấm “Thêm nhóm” (ví dụ Món chính, Đồ uống), rồi thêm món vào nhóm."
             : "Chưa có món nào trên thực đơn."}
@@ -131,7 +131,7 @@ export function MenuView({
                 {!c.is_active ? (
                   <StatusBadge label="Đang ẩn" tone="neutral" />
                 ) : null}
-                <span className="text-xs font-normal text-muted-foreground">
+                <span className="font-sans text-xs font-normal text-muted-foreground">
                   {translatedCount(c)}/{TRANSLATED.length} ngôn ngữ
                 </span>
               </h2>
@@ -207,12 +207,15 @@ export function MenuView({
                   header: "Giá",
                   align: "right",
                   phone: "value",
+                  // The tables of the groups stand under each other: same columns.
+                  className: "unstacked:w-32",
                   cell: (item) => <span>{formatVND(item.price)}</span>,
                 },
                 {
                   key: "status",
                   header: "Tình trạng",
                   phone: "meta",
+                  className: "unstacked:w-64",
                   cell: (item) => (
                     <span className="flex flex-wrap items-center gap-2">
                       <StatusBadge {...dishStatus(item)} />

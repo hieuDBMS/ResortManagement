@@ -117,7 +117,7 @@ addresses such as `ten.thu@example.com`, and delete the accounts on
 | 8  | **Duyệt** | Row moves to the staff list; the new account can sign in |
 | 9  | Another sign-up → **Từ chối** → Cancel, then OK | Cancel keeps it; OK deletes it, and it can no longer sign in |
 | 10 | **Thêm nhân viên** | "Đã tạo tài khoản…"; that account signs in at once |
-| 11 | Sign in as receptionist → `/staff` | No **Thêm nhân viên**, no **Chờ duyệt** |
+| 11 | Sign in as receptionist → `/staff` | A line that says who may see the accounts; no **Thêm nhân viên**, no **Chờ duyệt** |
 | 12 | **Đăng xuất**, then browser Back and reload | Stays on `/login` |
 | 13 | Phone width (375 px): `/login`, `/dashboard`, `/staff` | No sideways scrolling; menu and **Đăng xuất** reachable |
 
@@ -181,9 +181,21 @@ closed: they are fixed once used.
 | 5 | Phone width (390 px): **Tháng** → tap a person | A calendar to mark days; no sideways scrolling |
 | 6 | **Chốt công** a finished month with empty days | Refused, with the days that are missing |
 | 7 | **Xuất Excel**, **In** | Opens in Excel; A4 landscape on a printer that has A4 |
-| 8 | As a receptionist | No **Chấm công** in the menu; `/attendance` shows no data |
+| 8 | As a receptionist | `/attendance` says that only managers and the director see it |
 | 9 | **Bảng lương**: **Quy tắc**, then **Lương cứng** for two people | The total follows; the arrow of a person shows the calculation |
 | 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Lương cứng** are locked for that month |
+
+### Report by day and appearance
+
+Needs no migration: the days are worked out from the incomes and expenses (ADR 0023).
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Báo cáo thu chi** → **Theo ngày** → tap a day | Its incomes and expenses with the totals; the arrows open the days around it, Back closes it |
+| 2 | Compare the total of the month with **Khoản thu** and **Khoản chi** | The same figures |
+| 3 | **Khoản thu** → tap a filter button, then tap it again | Only that source, then everything |
+| 4 | Sign in as housekeeping on a phone | No money figures on the overview; the bar has **Đề xuất**, **Tồn kho**, **Phiếu kho** |
+| 5 | Account menu → **Tối**, reload, then **Sáng** | Dark from the first moment, then light |
 
 ## 2. Supabase production project (once)
 

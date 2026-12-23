@@ -65,6 +65,12 @@ const expense = (id: string, more: Partial<ExpenseRow>): ExpenseRow => ({
 });
 
 const EXPENSES = [
+  // Bought in the quarter before, for 20.000 ₫ a kilo less.
+  expense("0", {
+    expense_date: "2026-09-05",
+    amount: 1_000_000,
+    items: [{ name: "Tôm", quantity: 2, unit: "kg", unit_price: 500_000 }],
+  }),
   expense("3", {
     items: [
       { name: "Tôm", quantity: 2.5, unit: "kg", unit_price: 520_000 },
@@ -87,14 +93,15 @@ async function sheetsOf(
   const range = parseRange(params, TODAY);
   const comparison = comparisonOf(range, "previous", TODAY);
   const report = await loadFinanceReport(range, comparison, TODAY);
+  const between = ({ from, to }: { from: string; to: string }) =>
+    EXPENSES.filter((e) => e.expense_date >= from && e.expense_date <= to);
   return reportSheets({
     range,
     comparison,
     today: TODAY,
     report: report.data!,
-    expenses: EXPENSES.filter(
-      (e) => e.expense_date >= range.from && e.expense_date <= range.to,
-    ),
+    expenses: between(range),
+    earlier: comparison && between(comparison),
     balances: [
       {
         id: "a",
@@ -133,6 +140,7 @@ describe("reportSheets", () => {
       "Theo ngày",
       "Phân tích thu",
       "Phân tích chi",
+      "Phân tích sâu",
       "Khoản thu",
       "Khoản chi",
       "Chi tiết món",
@@ -162,6 +170,38 @@ describe("reportSheets", () => {
     expect(values(named("Theo ngày")).at(-1)?.at(-1)).toBe(14_750_000);
     const december = rowOf(named("T12-2026"), "Tổng cộng")!;
     expect(december.slice(4, 7)).toEqual([3_000_000, 1_250_000, 1_750_000]);
+  });
+
+  it("works out costs, weekdays and prices, as the screen does (FR-D10)", () => {
+    const deeper = named("Phân tích sâu");
+    // 1.250.000 of 16.000.000, with nothing to compare in the quarter before.
+    expect(rowOf(deeper, "Chi vận hành")?.slice(1, 4)).toEqual([
+      0.078125,
+      "–",
+      "",
+    ]);
+    // 05/10 is one of the 11 Mondays so far.
+    const monday = rowOf(deeper, "T2")!;
+    expect(monday.slice(1, 3)).toEqual([11, 5_000_000]);
+    expect(monday[3]).toBe(Math.round(5_000_000 / 11));
+    // 2,5 kg at 520.000 instead of 500.000: 50.000 more.
+    expect(rowOf(deeper, "Tôm")?.slice(1, 9)).toEqual([
+      2.5,
+      1_300_000,
+      520_000,
+      "kg",
+      1,
+      500_000,
+      50_000,
+      0.04,
+    ]);
+    expect(rowOf(deeper, "Tổng cộng các món")?.[2]).toBe(1_300_000);
+  });
+
+  it("compares suppliers when the days before were read too", () => {
+    const row = rowOf(named("Phân tích chi"), "Chợ Dương Đông")!;
+    expect(row.slice(2, 3)).toEqual([1_250_000]);
+    expect(row[7]).toBe("Mới");
   });
 
   it("lists every day up to today, with a total per month", () => {

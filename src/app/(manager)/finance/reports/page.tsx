@@ -3,9 +3,13 @@ import { Suspense } from "react";
 
 import { ReportActions } from "@/components/finance/report/report-actions";
 import {
-  ReportToolbar,
-  ReportToolbarSkeleton,
-} from "@/components/finance/report/report-toolbar";
+  ReportBar,
+  ReportBarSkeleton,
+} from "@/components/finance/report/report-bar";
+import {
+  ReportPeriod,
+  ReportPeriodSkeleton,
+} from "@/components/finance/report/report-period";
 import {
   ReportSkeleton,
   ReportView,
@@ -24,24 +28,29 @@ export default function ReportsPage({
   searchParams: MonthSearchParams;
 }) {
   return (
-    <>
+    <div className="group/report">
       <PageHeader
-        inline
         title="Báo cáo thu chi"
         description="Tính từ các khoản thu và các khoản đã chi."
       >
-        <Suspense fallback={<Skeleton className="h-11 w-32 sm:h-9 sm:w-60" />}>
+        <Suspense
+          fallback={
+            <>
+              <ReportPeriodSkeleton />
+              <Skeleton className="h-9 w-22 sm:w-54 pointer-coarse:h-11" />
+            </>
+          }
+        >
+          <ReportPeriod />
           <ReportActions />
         </Suspense>
       </PageHeader>
-      <div>
-        <Suspense fallback={<ReportToolbarSkeleton />}>
-          <ReportToolbar />
-        </Suspense>
-        <Suspense fallback={<ReportSkeleton />}>
-          <ReportView searchParams={searchParams} />
-        </Suspense>
-      </div>
-    </>
+      <Suspense fallback={<ReportBarSkeleton />}>
+        <ReportBar />
+      </Suspense>
+      <Suspense fallback={<ReportSkeleton />}>
+        <ReportView searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

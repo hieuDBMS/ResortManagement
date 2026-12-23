@@ -41,9 +41,10 @@ export default function OrdersPage() {
       </div>
       <Suspense
         fallback={
-          <Loading className="space-y-4">
-            <Skeleton className="h-16 rounded-xl" />
-            <Skeleton className="h-10 w-72 rounded-full" />
+          <Loading>
+            {/* The connection and the printer, then the line for messages. */}
+            <Skeleton className="h-60 rounded-2xl sm:h-31 pointer-coarse:sm:h-35" />
+            <Skeleton className="mt-9 h-10 w-80 max-w-full rounded-xl pointer-coarse:h-11" />
           </Loading>
         }
       >

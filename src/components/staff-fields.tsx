@@ -56,6 +56,10 @@ export function errorProps(id: string, error?: string) {
   };
 }
 
+/** A native drop-down that looks like the other fields. */
+export const SELECT_CLASS =
+  "select-arrow h-9 w-full truncate rounded-md border border-input bg-card pl-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 pointer-coarse:h-11";
+
 /** Drop-down of the fixed staff roles. */
 export function RoleSelect({
   roles = STAFF_ROLES,
@@ -65,13 +69,7 @@ export function RoleSelect({
   roles?: readonly StaffRole[];
 }) {
   return (
-    <select
-      className={cn(
-        "h-9 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 pointer-coarse:h-11",
-        className,
-      )}
-      {...props}
-    >
+    <select className={cn(SELECT_CLASS, className)} {...props}>
       {roles.map((role) => (
         <option key={role} value={role}>
           {ROLE_LABELS[role]}

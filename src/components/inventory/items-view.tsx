@@ -27,8 +27,9 @@ import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { blankLine } from "@/lib/inventory/document-draft";
-import { formatStock, matchesSearch } from "@/lib/inventory/stock";
+import { formatStock } from "@/lib/inventory/stock";
 import type { Item } from "@/lib/inventory/types";
+import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 /** The item catalogue (FR-I01), with the warehouses and categories (FR-I02). */
@@ -80,7 +81,7 @@ export function ItemsView({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput
           label="Tìm mặt hàng"
-          placeholder="Tìm theo tên hoặc mã hàng"
+          placeholder="Tìm tên hoặc mã hàng"
           value={query}
           onValueChange={setQuery}
         />
@@ -174,9 +175,9 @@ export function ItemsView({
             phone: "meta",
             cell: (item) => (
               <span>
-                <span className="md:block">{item.base_unit}</span>
+                <span className="unstacked:block">{item.base_unit}</span>
                 {item.units.length > 0 ? (
-                  <span className="text-xs text-muted-foreground max-md:before:content-['_·_']">
+                  <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
                     {item.units
                       .map(
                         (unit) =>
@@ -208,7 +209,7 @@ export function ItemsView({
               item.track_expiry ? (
                 <StatusBadge label="Theo dõi hạn" tone="info" />
               ) : (
-                <span className="max-md:hidden">—</span>
+                <span className="stacked:hidden">—</span>
               ),
           },
           ...(canEdit

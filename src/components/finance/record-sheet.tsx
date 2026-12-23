@@ -18,6 +18,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 
 /** True for a sheet that takes the place of RecordSheetLoading. */
 export const SheetAlreadyOpen = createContext(false);
@@ -49,9 +50,10 @@ export function RecordSheet({
           event.preventDefault();
           (event.currentTarget as HTMLElement).focus();
         }}
-        className={
-          wide ? "gap-0 sm:w-full sm:max-w-3xl" : "gap-0 sm:w-full sm:max-w-md"
-        }
+        className={cn(
+          "gap-0 sm:w-[calc(100%-1rem)]",
+          wide ? "sm:max-w-3xl" : "sm:max-w-md",
+        )}
       >
         <SheetHeader className="border-b">
           <SheetTitle>{title}</SheetTitle>
@@ -143,10 +145,16 @@ export function RowActions({
   );
 }
 
-/** Polite confirmation shown above a table after a save or cancel. */
+/**
+ * Polite confirmation shown above a table after a save or cancel. It takes no
+ * room while there is nothing to say; always rendered, so that it is read out.
+ */
 export function Notice({ message }: { message?: string }) {
   return (
-    <p role="status" className="min-h-5 text-sm text-muted-foreground">
+    <p
+      role="status"
+      className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground empty:sr-only print:hidden"
+    >
       {message}
     </p>
   );

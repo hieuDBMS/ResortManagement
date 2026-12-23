@@ -33,6 +33,8 @@ export function useDocumentEditor(
       part.load();
       setDefaults(next);
     },
+    /** The same while a screen renders, when nothing may load yet (useNewParam). */
+    show: setDefaults,
     editor: defaults ? (
       <EditorPart
         editor={part}

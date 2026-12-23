@@ -1,6 +1,6 @@
 import { cleanUrl, MAX_PRICE } from "@/lib/purchasing/forms";
 import { nameFromUrl } from "@/lib/purchasing/product-page";
-import { searchText } from "@/lib/inventory/stock";
+import { searchText } from "@/lib/search";
 
 /**
  * Turns pasted text into lines of a purchase request (FR-P02): product links, a

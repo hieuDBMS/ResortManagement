@@ -10,19 +10,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getCurrentUser } from "@/lib/auth";
 import { getBalances } from "@/lib/finance/data";
 import { formatCompactVND, formatVND } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 /** Balance of every money account. */
-export async function BalancesCard() {
+export async function BalancesCard({ className }: { className?: string }) {
   await prefetch();
-  const balances = await getBalances();
+  const [user, balances] = await Promise.all([getCurrentUser(), getBalances()]);
+  if (!can(user.role, "readFinance")) return null;
   return (
-    <Card className="lg:col-span-2 xl:col-span-2">
+    <Card className={className}>
       <CardHeader>
         <CardTitle>Số dư các quỹ</CardTitle>
-        <CardDescription>Tổng vào và ra từ khi bắt đầu ghi sổ.</CardDescription>
+        <CardDescription>Vào và ra từ khi bắt đầu ghi sổ.</CardDescription>
         <CardAction>
           <CardLink href="/finance/accounts">Tài khoản quỹ</CardLink>
         </CardAction>
@@ -34,14 +37,14 @@ export async function BalancesCard() {
             <RetryButton />
           </div>
         ) : (
-          <ul className="divide-y text-sm">
+          <ul className="divide-y divide-border/70 text-sm">
             {balances.data!.map((a) => (
               <li
                 key={a.id}
-                className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+                className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0"
               >
                 <span className="min-w-0">
-                  <span className="block">{a.name}</span>
+                  <span className="block truncate font-medium">{a.name}</span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     Vào {formatCompactVND(a.total_in)} · Ra{" "}
                     {formatCompactVND(a.total_out)}
@@ -49,7 +52,7 @@ export async function BalancesCard() {
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 font-medium tabular-nums",
+                    "shrink-0 font-semibold tabular-nums",
                     a.balance < 0 && "text-destructive",
                   )}
                 >

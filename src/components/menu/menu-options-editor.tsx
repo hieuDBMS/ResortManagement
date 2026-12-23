@@ -111,7 +111,7 @@ export function MenuOptionsEditor({
                 );
                 if (source) setGroups(structuredClone(source.options));
               }}
-              className="h-9 rounded-md border bg-background pr-3 pl-9 text-sm pointer-coarse:h-11"
+              className="h-9 max-w-full select-arrow rounded-md border border-input bg-card pl-9 text-sm shadow-xs dark:bg-input/30 pointer-coarse:h-11"
             >
               <option value="">Chép từ món khác…</option>
               {sources.map((item) => (

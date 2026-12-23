@@ -114,9 +114,9 @@ export function RequestBell({
     <>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
-        className="relative"
+        variant="ghost"
+        size="icon"
+        className="relative rounded-full pointer-coarse:size-10"
         aria-label={label}
         title={label}
         onClick={openPanel}
@@ -125,7 +125,7 @@ export function RequestBell({
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-status-critical px-1 text-[0.6875rem] leading-none font-semibold text-white tabular-nums"
+            className="absolute -top-0.5 -right-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-status-critical px-1 text-[0.6875rem] leading-none font-semibold text-white tabular-nums ring-2 ring-background"
           >
             {count > 99 ? "99+" : count}
           </span>

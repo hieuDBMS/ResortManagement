@@ -6,13 +6,9 @@ import {
   type DocumentDraft,
   type DraftLine,
 } from "@/lib/inventory/document-draft";
-import {
-  quantityInput,
-  searchText,
-  unitsOf,
-  type Units,
-} from "@/lib/inventory/stock";
+import { quantityInput, unitsOf, type Units } from "@/lib/inventory/stock";
 import type { Item, Supplier } from "@/lib/inventory/types";
+import { searchText } from "@/lib/search";
 
 /**
  * A photographed purchase receipt as a goods receipt (FR-I13). It is read as an

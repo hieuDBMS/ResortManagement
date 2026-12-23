@@ -37,6 +37,7 @@ const show = (canEdit = true) =>
       catalogs={catalogs}
       canEdit={canEdit}
       defaultDate="2026-12-18"
+      today="2026-12-18"
     />,
   );
 const tick = (label: string) => fireEvent.click(screen.getByLabelText(label));
@@ -94,6 +95,7 @@ describe("deleting several records (FR-F12)", () => {
         catalogs={catalogs}
         canEdit
         defaultDate="2026-12-18"
+        today="2026-12-18"
       />,
     );
     expect(screen.getAllByLabelText(/^Chọn PT-/)).toHaveLength(50);

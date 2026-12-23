@@ -87,7 +87,7 @@ export function RequestDetail({
             <span className="font-mono">{request.number}</span>
             <StatusBadge {...PURCHASE_STATUS[request.status]} />
           </p>
-          <h1 className="text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
+          <h1 className="font-display text-xl font-semibold tracking-tight wrap-anywhere sm:text-2xl">
             {request.title}
           </h1>
         </div>
@@ -119,13 +119,11 @@ export function RequestDetail({
             </Button>
           ) : null}
         </div>
-        <div className="-mt-2 mb-2 print:hidden">
-          <Notice message={notice} />
-        </div>
       </header>
+      <Notice message={notice} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem] print:block print:space-y-4 print:[&_tr]:break-inside-avoid">
-        <aside className="space-y-4 rounded-xl border bg-card p-4 lg:sticky lg:top-18 lg:order-last">
+        <aside className="space-y-4 panel p-4 lg:sticky lg:top-18 lg:order-last">
           <div>
             <p className="text-sm text-muted-foreground">Tổng dự kiến</p>
             <p className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -278,7 +276,7 @@ function Fact({
 function ItemName({ item }: { item: PurchaseItem }) {
   return (
     <span className="flex items-start gap-3">
-      <ProductImage src={item.image_url} className="md:size-14" />
+      <ProductImage src={item.image_url} className="unstacked:size-14" />
       <span className="min-w-0 space-y-0.5 wrap-anywhere whitespace-normal">
         <span className="block font-medium">{item.name}</span>
         {item.note ? (

@@ -2,7 +2,7 @@
  * Gold and blue only: red means "delete" or "overdue" in the console. Status and
  * chart colours stay as they are. On paper nothing changes. */
 @media screen {
-  html[data-festive="new-year"] {
+  html[data-festive="new-year"]:not(.dark) {
     --background: oklch(0.978 0.006 260);
     --foreground: oklch(0.2 0.03 265);
     --card-foreground: oklch(0.2 0.03 265);
