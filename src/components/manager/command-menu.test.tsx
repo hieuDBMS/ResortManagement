@@ -31,7 +31,9 @@ describe("findCommands", () => {
     expect(titles("moi", "manager")).toEqual(
       expect.arrayContaining(["Ghi khoản thu mới", "Tạo khoản chi mới"]),
     );
+    expect(titles("nguon thu", "manager")).toContain("Thêm, sửa nguồn thu");
     expect(titles("", "director")).not.toContain("Ghi khoản thu mới");
+    expect(titles("", "director")).not.toContain("Thêm, sửa nguồn thu");
     expect(titles("", "director")).not.toContain("Tạo đề xuất mua hàng");
     expect(titles("", "housekeeping")).toContain("Tạo đề xuất mua hàng");
     expect(titles("", "housekeeping")).not.toContain("Lập phiếu nhập kho");

@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { dayMonth } from "@/lib/calendar";
 import type { DayFacts } from "@/lib/finance/day-groups";
@@ -106,7 +106,8 @@ export function chipOptions<T>(
  * A breakdown that is also a filter (FR-F06): each part with its amount, and a tap
  * leaves only its rows in the list; a second tap brings the others back. Round
  * buttons as in the forms, filled only while they filter. One line to swipe through
- * on a phone, so that the list starts on the first screen.
+ * on a phone, so that the list starts on the first screen. `children` end the line: a
+ * button for the list of the parts itself.
  */
 export function FilterChips({
   label,
@@ -114,6 +115,7 @@ export function FilterChips({
   options,
   value,
   onValueChange,
+  children,
 }: {
   /** Accessible name, e.g. "Lọc theo nguồn thu". */
   label: string;
@@ -122,9 +124,11 @@ export function FilterChips({
   options: ChipOption[];
   value: string;
   onValueChange: (value: string) => void;
+  children?: ReactNode;
 }) {
   // Nothing to choose from: the part would only repeat the total.
-  if (options.length < 2) return null;
+  const chips = options.length < 2 ? [] : options;
+  if (chips.length === 0 && !children) return null;
   return (
     <div
       role="group"
@@ -132,18 +136,20 @@ export function FilterChips({
       // The padding is room for the focus ring and for the taller touch area.
       className="-mx-(--gutter) no-scrollbar flex scroll-px-(--gutter) gap-2 overflow-x-auto px-(--gutter) py-1 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
     >
-      <button
-        type="button"
-        aria-pressed={value === ""}
-        onClick={() => onValueChange("")}
-        className={cn(
-          CHIP,
-          "aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-accent-foreground aria-pressed:shadow-none",
-        )}
-      >
-        {all}
-      </button>
-      {options.map((option) => {
+      {chips.length > 0 ? (
+        <button
+          type="button"
+          aria-pressed={value === ""}
+          onClick={() => onValueChange("")}
+          className={cn(
+            CHIP,
+            "aria-pressed:border-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-accent-foreground aria-pressed:shadow-none",
+          )}
+        >
+          {all}
+        </button>
+      ) : null}
+      {chips.map((option) => {
         const chosen = value === option.value;
         return (
           <button
@@ -181,7 +187,24 @@ export function FilterChips({
           </button>
         );
       })}
+      {children}
     </div>
+  );
+}
+
+/** Ends a line of filters: what it opens changes the list, it filters nothing. */
+export function ChipButton({
+  children,
+  ...props
+}: Omit<ComponentProps<"button">, "type" | "className">) {
+  return (
+    <button
+      type="button"
+      className={cn(CHIP, "border-dashed bg-transparent shadow-none")}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }
 

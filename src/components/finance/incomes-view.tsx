@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { deleteIncomes } from "@/app/(manager)/finance/actions";
@@ -12,7 +12,12 @@ import {
 } from "@/components/finance/delete-records";
 import { EditorPart } from "@/components/finance/editor-part";
 import type { IncomeDefaults } from "@/components/finance/income-form";
-import { chipOptions, FilterChips } from "@/components/finance/list-parts";
+import { IncomeSources } from "@/components/finance/income-sources";
+import {
+  ChipButton,
+  chipOptions,
+  FilterChips,
+} from "@/components/finance/list-parts";
 import { Notice, RowActions } from "@/components/finance/record-sheet";
 import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
@@ -41,7 +46,7 @@ const totalOf = (rows: IncomeRow[]) =>
 
 /**
  * Incomes under one heading per day, with search, filters and create / edit / delete
- * (FR-F03, FR-F06, FR-F12, FR-F23).
+ * (FR-F03, FR-F06, FR-F12, FR-F23), and the list of their sources (FR-F24).
  */
 export function IncomesView({
   rows,
@@ -60,6 +65,7 @@ export function IncomesView({
   const editor = usePart(loadIncomeEditor, canEdit);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [notice, setNotice] = useState<string>();
   /** The income edited last: its row says so, where the person is looking. */
   const [editedId, setEditedId] = useState<string>();
@@ -116,7 +122,11 @@ export function IncomesView({
     income_date: defaultDate,
     ...cashDefaults(catalogs),
   });
-  useNewParam(() => canEdit && setEditing(newIncome()), editor.load);
+  useNewParam((what) => {
+    if (!canEdit) return;
+    if (what === "source") setSourcesOpen(true);
+    else setEditing(newIncome());
+  }, editor.load);
 
   return (
     <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
@@ -127,7 +137,14 @@ export function IncomesView({
           options={sources}
           value={sourceId}
           onValueChange={setSource}
-        />
+        >
+          {canEdit ? (
+            <ChipButton onClick={() => setSourcesOpen(true)}>
+              <Settings2 aria-hidden className="size-3.5" />
+              Thêm, sửa nguồn thu
+            </ChipButton>
+          ) : null}
+        </FilterChips>
         <FilterChips
           label="Lọc theo phương thức"
           all="Mọi phương thức"
@@ -324,6 +341,10 @@ export function IncomesView({
             setNotice(message);
           }}
         />
+      ) : null}
+
+      {sourcesOpen ? (
+        <IncomeSources {...catalogs} onClose={() => setSourcesOpen(false)} />
       ) : null}
 
       {deleting ? (

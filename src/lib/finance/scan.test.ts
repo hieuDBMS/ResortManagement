@@ -13,6 +13,7 @@ import {
 import type { FinanceCatalogs } from "@/lib/finance/types";
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [
     { id: "ic-room", name: "Tiền phòng" },
     { id: "ic-fb", name: "Nhà hàng" },
@@ -119,6 +120,11 @@ describe("scanPrompt", () => {
     expect(prompt).toContain("chép ngày đúng như ghi");
     expect(prompt).toContain("1.250.000 là 1250000");
     expect(prompt).toContain(TODAY);
+  });
+
+  it("keeps dishes of fish and shrimp apart from selling them (FR-F24)", () => {
+    expect(scanPrompt("income", TODAY)).toContain('"Bán tôm"');
+    expect(scanPrompt("expense", TODAY)).not.toContain('"Bán tôm"');
   });
 
   it("explains the handwritten purchase book for expenses only (FR-F16)", () => {
@@ -309,6 +315,15 @@ describe("matchOption", () => {
     expect(matchOption(catalogs.paymentMethods, "chuyển khoản")).toBe(
       "pm-bank",
     );
+  });
+
+  it("prefers the name with the same accents (FR-F24)", () => {
+    const sources = [
+      { id: "aubergine", name: "Bán cà" },
+      { id: "fish", name: "Bán cá" },
+    ];
+    expect(matchOption(sources, "Bán cá")).toBe("fish");
+    expect(matchOption(sources, "Bán cà")).toBe("aubergine");
   });
 
   it("finds nothing for an empty or unknown name", () => {

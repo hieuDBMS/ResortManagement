@@ -6,6 +6,7 @@ import {
   formatDateTime,
   formatMillions,
   formatPercent,
+  formatShortMillions,
   formatVND,
   percentChange,
 } from "./format";
@@ -63,5 +64,18 @@ describe("formatMillions", () => {
     expect(formatMillions(-2_500_000)).toBe("−2,5");
     expect(formatMillions(0)).toBe("–");
     expect(formatMillions(20_000)).toBe("<0,1");
+  });
+
+  it("leaves the decimal out from a billion on", () => {
+    expect(formatMillions(999_900_000)).toBe("999,9");
+    expect(formatMillions(1_021_388_000)).toBe("1.021");
+    expect(formatMillions(-12_345_678_000)).toBe("−12.346");
+  });
+
+  it("is shorter still in the cells of a calendar", () => {
+    expect(formatShortMillions(160_406_000)).toBe("160");
+    expect(formatShortMillions(-103_100_000)).toBe("−103");
+    expect(formatShortMillions(99_940_000)).toBe("99,9");
+    expect(formatShortMillions(0)).toBe("–");
   });
 });

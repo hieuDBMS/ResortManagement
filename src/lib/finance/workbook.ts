@@ -7,7 +7,12 @@ import type {
 
 import { WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { EXPENSE_STATUS } from "@/lib/domain";
-import { costRatios, itemTotals, withPrices } from "@/lib/finance/analysis";
+import {
+  costRatios,
+  itemTotals,
+  leftOutNote,
+  withPrices,
+} from "@/lib/finance/analysis";
 import { weekdayIncome } from "@/lib/finance/day-book";
 import { itemAmount } from "@/lib/finance/items";
 import type { Period } from "@/lib/finance/period";
@@ -69,7 +74,8 @@ export type WorkbookInput = {
     | "incomeBy"
     | "expenseBy"
     | "matrix"
-    | "pastDays"
+    | "steadyDays"
+    | "leftOut"
   >;
   /** Every expense dated in the period, paid or not. */
   expenses: ExpenseRow[];
@@ -658,9 +664,9 @@ function deeperSheet({
   expenses,
   earlier,
 }: WorkbookInput): ReportSheet | null {
-  const { compared, incomeBy, expenseBy, pastDays } = report;
+  const { compared, incomeBy, expenseBy, steadyDays, leftOut } = report;
   const ratios = costRatios(incomeBy.category, expenseBy.category);
-  const weekdays = weekdayIncome(pastDays) ?? [];
+  const weekdays = weekdayIncome(steadyDays) ?? [];
   const items = withPrices(itemTotals(expenses), itemTotals(earlier ?? []));
   if (ratios.length + weekdays.length + items.length === 0) return null;
 
@@ -720,7 +726,7 @@ function deeperSheet({
     );
     const first = data.length + 1;
     for (const { label, values } of weekdays) {
-      const days = pastDays.filter(
+      const days = steadyDays.filter(
         ({ date }) => WEEKDAYS[weekdayOf(date)] === label,
       );
       data.push(
@@ -736,6 +742,9 @@ function deeperSheet({
       );
     }
     formatting.push(...bars(4, first, data.length, "#9DC3F0"));
+    if (leftOut.length > 0) {
+      data.push([text(leftOutNote(leftOut), { textColor: GRAY })]);
+    }
   }
 
   if (items.length > 0) {

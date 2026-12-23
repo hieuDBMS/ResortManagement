@@ -1,5 +1,6 @@
 import "server-only";
 
+import { occasionalSources } from "@/lib/finance/analysis";
 import { getEntries } from "@/lib/finance/data";
 import { bookFacts, dayTotals } from "@/lib/finance/day-book";
 import { buildInsights, byTone, dayRemarks } from "@/lib/finance/insights";
@@ -77,6 +78,13 @@ export async function loadFinanceReport(
     max(lastDay, entries.at(-1)?.entry_date ?? lastDay),
   );
   const pastDays = days.filter((day) => day.date <= lastDay);
+  // Judged over the whole year that was read, whatever period is on screen.
+  const occasional = occasionalSources(all, lastDay);
+  const steadyDays = dayTotals(
+    entries.filter((e) => e.kind === "income" && !occasional.has(e.category)),
+    range.from,
+    lastDay,
+  );
 
   // One month alone makes a poor table: show the half year it ends.
   const oneMonth = range.kind === "month";
@@ -106,6 +114,14 @@ export async function loadFinanceReport(
       /** The days that have gone by, for averages. */
       pastDays,
       dayFacts: bookFacts(pastDays),
+      /**
+       * The same days without income that comes now and then (FR-F24), for what a weekday
+       * brings in; and the sources left out, the largest first.
+       */
+      steadyDays,
+      leftOut: income.flatMap(({ label, value }) =>
+        value > 0 && occasional.has(label) ? [label] : [],
+      ),
       unit,
       /** The dates of each column of `series`. */
       buckets,
@@ -125,6 +141,8 @@ export async function loadFinanceReport(
         from,
         to,
       })),
+      /** Every source over the same twelve months (FR-F24), the largest first. */
+      sourceMonths: monthMatrix(all, trendMonths).income,
       incomeBy: {
         category: income,
         method: breakdown(entries, "income", (e) => e.payment_method, sides),
@@ -134,7 +152,7 @@ export async function loadFinanceReport(
         department: breakdown(entries, "expense", (e) => e.department, sides),
       },
       insights: byTone([
-        ...buildInsights({ current, compared, income, expense }),
+        ...buildInsights({ current, compared, income, expense, occasional }),
         ...dayRemarks(pastDays, entries, today),
       ]),
       top: {

@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 const fetchMock = vi.fn();
 
 const catalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [],
   expenseCategories: [{ id: "e", name: "Thực phẩm" }],
   departments: [],

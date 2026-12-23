@@ -11,6 +11,7 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
 vi.mock("@/lib/finance/scan-client", () => ({}));
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [{ id: "fb", name: "Nhà hàng" }],
   expenseCategories: [],
   departments: [],

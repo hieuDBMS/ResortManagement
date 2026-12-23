@@ -24,6 +24,7 @@ vi.mock("@/lib/finance/scan-client", () => ({
 }));
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [],
   expenseCategories: [{ id: "food", name: "Thực phẩm" }],
   departments: [{ id: "fb", name: "Nhà hàng" }],

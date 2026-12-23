@@ -18,6 +18,7 @@ import {
   toDraftParts,
   type DraftPart,
 } from "@/components/finance/income-parts";
+import { SourceSelect } from "@/components/finance/source-select";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +69,8 @@ const LABELS: Record<IncomeField, string> = {
 
 /**
  * Create or edit an income (FR-F03, FR-F06).
- * A new income can be split into several sources, saved together (FR-F09).
+ * A new income can be split into several sources, saved together (FR-F09), and a source
+ * that is missing is added from the drop-down (FR-F24).
  * An edit shows what it changes, with the saved value next to each field.
  */
 export function IncomeForm({
@@ -205,11 +207,11 @@ export function IncomeForm({
             error={errors.category_id}
             was={was("category_id", defaults.category)}
           >
-            <NativeSelect
+            <SourceSelect
               id="category_id"
               name="category_id"
               value={values.category_id}
-              onChange={(event) => change({ category_id: event.target.value })}
+              onValueChange={(category_id) => change({ category_id })}
               placeholder="Chọn nguồn thu"
               options={withCurrent(
                 catalogs.incomeCategories,

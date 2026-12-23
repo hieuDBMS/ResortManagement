@@ -137,3 +137,63 @@ describe("editing an income in the database", () => {
     expect(await edit(manager, voided, "amount = 1")).toHaveLength(0);
   });
 });
+
+describe("sources of income (FR-F24)", () => {
+  type Source = { id: string; name: string; is_active: boolean };
+  const addSource = (user: string, name: string) =>
+    database.as<Source>(
+      user,
+      "insert into public.income_categories (name, sort_order) values ($1, 5) returning *",
+      [name],
+    );
+  const change = (user: string, id: string, set: string) =>
+    database.as<Source>(
+      user,
+      `update public.income_categories set ${set} where id = $1 returning *`,
+      [id],
+    );
+  const entryOf = async (id: string) =>
+    (
+      await database.as<{ category: string; amount: number }>(
+        manager,
+        "select category, amount::int from public.finance_entries where id = $1",
+        [id],
+      )
+    )[0];
+
+  it("are added, renamed and hidden by a manager; older incomes follow", async () => {
+    const [shrimp] = await addSource(manager, "Bán tôm");
+    expect(shrimp.is_active).toBe(true);
+    const row = await add(9_000_000);
+    await edit(manager, row, `category_id = '${shrimp.id}'`);
+    expect(await entryOf(row.id)).toEqual({
+      category: "Bán tôm",
+      amount: 9_000_000,
+    });
+
+    await change(second, shrimp.id, "name = 'Bán tôm sú', is_active = false");
+    // Out of use, but nothing is lost.
+    expect(await entryOf(row.id)).toEqual({
+      category: "Bán tôm sú",
+      amount: 9_000_000,
+    });
+    await expect(addSource(manager, "Bán tôm sú")).rejects.toThrow(/unique/);
+  });
+
+  it("are left alone by everybody else, and never deleted", async () => {
+    const [rice] = await addSource(manager, "Bán lúa");
+    await expect(addSource(receptionist, "Bán cá")).rejects.toThrow(
+      /row-level security/,
+    );
+    expect(await change(receptionist, rice.id, "name = 'X'")).toHaveLength(0);
+    const gone = await database
+      .as(
+        manager,
+        "delete from public.income_categories where id = $1 returning id",
+        [rice.id],
+      )
+      .catch(() => []);
+    expect(gone).toHaveLength(0);
+    expect(await change(manager, rice.id, "is_active = true")).toHaveLength(1);
+  });
+});

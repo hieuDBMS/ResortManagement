@@ -75,6 +75,33 @@ describe("buildInsights", () => {
     ]);
   });
 
+  it("does not sound the alarm when the harvest is over (FR-F24)", () => {
+    const found = buildInsights({
+      current: t(100, 50),
+      compared: {
+        current: t(100, 50),
+        previous: t(100, 50),
+        label: "tháng 11/2026",
+      },
+      income: [row("Bán lúa", 45, 0), row("Bán tôm", 0, 30), row("Spa", 9, 0)],
+      expense: [],
+      occasional: new Set(["Bán lúa", "Bán tôm"]),
+    });
+    expect(found).toEqual([
+      expect.objectContaining({
+        tone: "warning",
+        title: "Thu “Spa” giảm 100%",
+      }),
+      expect.objectContaining({ tone: "good", title: "Thu “Bán tôm” tăng" }),
+      {
+        tone: "info",
+        title: "Thu “Bán lúa” giảm 100%",
+        detail:
+          "45 tr → 0, so với tháng 11/2026. Nguồn này chỉ có tiền theo đợt.",
+      },
+    ]);
+  });
+
   it("warns when less of the income is left", () => {
     expect(build(t(100, 80), t(100, 60))[0].title).toBe(
       "Tỷ lệ còn lại giảm từ 40% xuống 20%",

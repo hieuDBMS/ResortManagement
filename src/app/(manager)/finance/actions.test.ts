@@ -5,6 +5,7 @@ import {
   deleteIncomes,
   saveExpense,
   saveIncome,
+  saveIncomeSource,
 } from "@/app/(manager)/finance/actions";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import {
@@ -55,6 +56,9 @@ describe("only managers write finance records", () => {
     for (const action of [deleteIncomes, deleteExpenses]) {
       expect(await action([ID])).toEqual({ message: NO_PERMISSION });
     }
+    expect(
+      await saveIncomeSource({ name: "Bán lúa", is_active: true }),
+    ).toEqual({ message: NO_PERMISSION });
     expect(server.from).not.toHaveBeenCalled();
   });
 });
@@ -345,5 +349,112 @@ describe("saving again after a lost answer (NFR-10)", () => {
       error: { code: "", message: "TypeError: fetch failed" },
     } as never);
     await expect(saveIncome(form(income))).rejects.toThrow("fetch failed");
+  });
+});
+
+describe("saveIncomeSource (FR-F24)", () => {
+  const SOURCES = [
+    { id: ID, name: "Nhà hàng", is_active: true, sort_order: 2 },
+    { id: ID2, name: "Bán cá", is_active: true, sort_order: 5 },
+    { id: "hidden", name: "Bán lúa", is_active: false, sort_order: 5 },
+    { id: "other", name: "Khác", is_active: true, sort_order: 6 },
+  ];
+  /** The list is read first; `write` answers what follows. */
+  function given(write = fakeQuery({ data: [{ id: "saved" }] })) {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: SOURCES }), write],
+    });
+    return write;
+  }
+  const writes = () => server.from.mock.calls.length - 1;
+
+  it("adds one before 'Khác' and refreshes the lists and the drop-downs", async () => {
+    const write = given();
+    expect(
+      await saveIncomeSource({ name: "  Bán   tôm ", is_active: true }),
+    ).toEqual({
+      ok: true,
+      id: "saved",
+      message: 'Đã thêm nguồn thu "Bán tôm".',
+    });
+    expect(server.from).toHaveBeenLastCalledWith("income_categories");
+    expect(argOf(write, "insert")).toEqual({ name: "Bán tôm", sort_order: 5 });
+    expect(updateTag.mock.calls.flat().sort()).toEqual([
+      "finance",
+      "finance-catalogs",
+    ]);
+  });
+
+  it("gives the one that is there instead of making a second", async () => {
+    given();
+    expect(
+      await saveIncomeSource({ name: "bán CÁ", is_active: true }),
+    ).toMatchObject({ ok: true, id: ID2 });
+    expect(writes()).toBe(0);
+  });
+
+  it("brings a hidden one back when it is added again", async () => {
+    const write = given(fakeQuery({ data: [{ id: "hidden" }] }));
+    expect(
+      await saveIncomeSource({ name: "Bán lúa", is_active: true }),
+    ).toMatchObject({ ok: true, id: "hidden" });
+    expect(argOf(write, "update")).toEqual({ is_active: true });
+    expect(write.calls).toContainEqual(["eq", "id", "hidden"]);
+  });
+
+  it("renames, and hides without touching the name", async () => {
+    let write = given();
+    expect(
+      await saveIncomeSource({ id: ID2, name: "Bán cá tra", is_active: true }),
+    ).toMatchObject({ message: 'Đã đổi tên "Bán cá" thành "Bán cá tra".' });
+    expect(argOf(write, "update")).toEqual({
+      name: "Bán cá tra",
+      is_active: true,
+    });
+
+    write = given();
+    expect(
+      await saveIncomeSource({ id: ID, name: "Nhà hàng", is_active: false }),
+    ).toMatchObject({ ok: true });
+    expect(argOf(write, "update")).toEqual({
+      name: "Nhà hàng",
+      is_active: false,
+    });
+  });
+
+  it("refuses a name that is taken, needed by a rule, or empty", async () => {
+    given();
+    expect(
+      await saveIncomeSource({ id: ID2, name: "Bán Lúa", is_active: true }),
+    ).toEqual({
+      message: 'Đã có nguồn thu "Bán lúa" (đang ẩn). Hãy chọn tên khác.',
+    });
+    given();
+    const fixed = await saveIncomeSource({
+      id: ID,
+      name: "Quán ăn",
+      is_active: true,
+    });
+    expect(fixed.ok).toBeUndefined();
+    expect(fixed.message).toContain('"Nhà hàng" giữ nguyên tên');
+    given();
+    expect(await saveIncomeSource({ name: "  ", is_active: true })).toEqual({
+      message: "Nhập tên nguồn thu.",
+    });
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("says so when the source is gone or somebody was faster", async () => {
+    given();
+    expect(
+      (await saveIncomeSource({ id: "gone", name: "X", is_active: true }))
+        .message,
+    ).toContain("Không tìm thấy nguồn thu");
+    given(fakeQuery({ error: { code: "23505", message: "duplicate key" } }));
+    expect(
+      (await saveIncomeSource({ name: "Bán tôm", is_active: true })).message,
+    ).toContain("vừa có người thêm");
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });

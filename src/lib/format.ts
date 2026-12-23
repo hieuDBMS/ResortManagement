@@ -48,9 +48,17 @@ export function formatCompactVND(amount: number): string {
 export function formatMillions(amount: number): string {
   if (amount === 0) return "–";
   const abs = Math.abs(amount);
-  // Never "0" for something that is there.
-  const text = abs < 50_000 ? "<0,1" : oneDecimal.format(abs / 1e6);
+  // Never "0" for something that is there. From a billion on, a decimal is noise.
+  const millions = abs < 1_000_000_000 ? abs / 1e6 : Math.round(abs / 1e6);
+  const text = abs < 50_000 ? "<0,1" : oneDecimal.format(millions);
   return amount < 0 ? `−${text}` : text;
+}
+
+/** The same for the cells of a calendar, in at most four characters: 160406000 → "160". */
+export function formatShortMillions(amount: number): string {
+  return formatMillions(
+    Math.abs(amount) < 100_000_000 ? amount : Math.round(amount / 1e6) * 1e6,
+  );
 }
 
 /** 0.734 → "73,4%" */

@@ -12,6 +12,7 @@ import {
   type ExpenseItem,
 } from "@/lib/finance/items";
 import { isIsoDate } from "@/lib/finance/period";
+import { RESTAURANT_SOURCE, ROOM_SOURCE } from "@/lib/finance/sources";
 import type { FinanceCatalogs, Option } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
@@ -260,6 +261,8 @@ export function scanPrompt(kind: ScanKind, today: string): string {
           `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). description: chép đúng tên món / dịch vụ, không kèm số lượng hay giá. kind: room (tiền phòng), service (dịch vụ, hàng hóa), discount (giảm giá, unit_price là số dương), other. unit_price là đơn giá đã gồm thuế nếu chứng từ chỉ ghi giá gồm thuế. Chiết khấu / giảm giá được in (kể cả ở phần tổng) phải ghi thành một dòng discount. Chỉ ghi các dòng được in; không thêm dòng cho giảm giá viết tay.`,
           '- room: tên hoặc số phòng khách ở, thường in ở dòng "Bàn" trước dấu gạch ngang: "Bàn: VIP 2 - PHÒNG VIP" là "VIP 2", "Bàn: PHÒNG 2 - PHÒNG THƯỜNG" là "Phòng 2". Bàn ăn, "GROUP", "KHÁCH LẺ" không phải phòng: để "".',
           '- lines.category: nguồn thu của TỪNG dòng, vì một hóa đơn có thể gồm cả tiền phòng và đồ ăn. Lưu trú, thuê phòng, thêm giờ, trả phòng muộn, thêm người là tiền phòng. Món ăn, trái cây, và đồ uống gọi kèm món ăn là nhà hàng. Xét theo tên món, không theo tên bàn (bàn "Phòng VIP" không có nghĩa là tiền phòng). Dòng giảm giá để "".',
+          // Without this a dish such as "Tôm sú nướng" could go to the sale of shrimp (FR-F24).
+          '- Nguồn thu có tên bắt đầu bằng "Bán" (ví dụ "Bán lúa", "Bán cá", "Bán tôm") chỉ dùng khi resort bán nông sản cho người mua, thường tính theo kg, tạ hoặc tấn. Món ăn làm từ cá, tôm hay gạo trong hóa đơn nhà hàng vẫn là nhà hàng. Bán nông sản thì summary ghi cả số lượng và đơn giá có trên chứng từ, ví dụ "Bán 50 kg tôm, 180.000 đồng một kg".',
         ]
       : [
           `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). Mỗi dòng là MỘT chuỗi "tên|số lượng|đơn vị|đơn giá|thành tiền", tiền là số nguyên bằng đồng viết liền, ví dụ "Giá hẹ|2|kg|14000|28000". Phần không ghi trên giấy thì để trống, ví dụ "Cà rốt||||9000". Tên chép đúng như ghi, không kèm số lượng hay giá.`,
@@ -368,9 +371,14 @@ export function matchOption(
   options: Option[],
   name: unknown,
 ): string | undefined {
-  const wanted = fold(clean(name));
+  const exact = clean(name);
+  const wanted = fold(exact);
   if (!wanted) return undefined;
-  return options.find((option) => fold(option.name) === wanted)?.id;
+  // "Bán cá" and "Bán cà" are the same without accents.
+  return (
+    options.find((option) => option.name === exact) ??
+    options.find((option) => fold(option.name) === wanted)
+  )?.id;
 }
 
 function readAmount(value: unknown): number | undefined {
@@ -561,9 +569,6 @@ function groupBySource(
   return parts;
 }
 
-/** Income source whose description names the room (FR-F15). */
-const ROOM = "Tiền phòng";
-
 /**
  * "VIP 2 - PHÒNG VIP" → "Phòng VIP 2", "PHÒNG 2" → "Phòng 2". Empty for a
  * table or group, which the same line of the bill can also hold.
@@ -578,8 +583,6 @@ function readRoom(value: unknown): string {
   return `Phòng ${name}`;
 }
 
-/** Income source whose bills list dishes. */
-const RESTAURANT = "Nhà hàng";
 const RESTAURANT_BILL = "Thanh toán hóa đơn nhà hàng";
 
 /**
@@ -818,11 +821,14 @@ export function normalizeScan(
     }
   } else {
     result.category_id = matchOption(catalogs.incomeCategories, scan.category);
-    const restaurantId = matchOption(catalogs.incomeCategories, RESTAURANT);
+    const restaurantId = matchOption(
+      catalogs.incomeCategories,
+      RESTAURANT_SOURCE,
+    );
     const describe = (text: string) =>
       [text, buyer, number ? `CT ${number}` : ""].filter(Boolean).join(" · ") ||
       undefined;
-    const roomId = matchOption(catalogs.incomeCategories, ROOM);
+    const roomId = matchOption(catalogs.incomeCategories, ROOM_SOURCE);
     const room = readRoom(scan.room);
     // The room comes first, so that it stands out in the list of incomes.
     const withRoom = (text: string, source: string | undefined) =>

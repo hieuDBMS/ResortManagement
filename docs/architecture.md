@@ -58,6 +58,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   incomes count as income. All reports read this one set of rows.
 - Documents in a locked month cannot be changed.
 - Transfers between money accounts are neither income nor expense.
+- Income sources are a list that managers keep (FR-F24). A source is hidden, never deleted, so
+  what was recorded keeps it.
 
 ## High-level design
 
@@ -86,6 +88,10 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   by constraints and triggers in the `finance_core` migration.
   Finance lists pick a month with `?month=YYYY-MM` and put their rows under one heading
   per day (`useDayGroups`, `day-groups.ts`, FR-F23).
+- **Income sources** (FR-F24): rows of `income_categories`, written only by `saveIncomeSource`
+  (add, rename, hide, bring back; an existing name gives that source). `SourceSelect` adds one from
+  within the income form, `IncomeSources` shows the whole list. `sources.ts` has the three names
+  that code looks up, which cannot be renamed, and the farm's sources that are offered.
 - **Finance report** (FR-D05 to FR-D10, ADR 0023): `range.ts` reads the period, the
   comparison and the part from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
   `&compare=`, `&view=`); `report-data.ts` works out every figure from one read of
@@ -96,8 +102,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   are shown one at a time (`ReportSection`). `day-book.ts` adds up days, for the calendar, the
   ledger and the sheet of one day; `DayBookProvider` keeps the open day in the address
   (`&day=`) without asking the server, and any part opens a day with `useDayOpener`.
-  `analysis.ts` has the flow of money, costs against income and the prices of items;
-  `insights.ts` words what stands out.
+  `analysis.ts` has the flow of money, costs against income, the prices of items and which
+  sources only pay now and then (`occasionalSources`); `insights.ts` words what stands out.
 - **Inventory** (FR-I01 to FR-I10, ADR 0014): the rules live in the database
   functions `post_stock_document()` and `void_stock_document()`; the movements
   they write are the only source of stock and value. `src/lib/inventory`:

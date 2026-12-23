@@ -6,7 +6,7 @@ import { NavLink } from "@/components/manager/nav-link";
 import { dayMonth, WEEKDAY_NAMES, WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { netOf, type DayTotal } from "@/lib/finance/day-book";
 import { dayHref } from "@/lib/finance/range";
-import { formatCompactVND, formatMillions, formatVND } from "@/lib/format";
+import { formatCompactVND, formatShortMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -177,7 +177,7 @@ function Week({ days, shown }: { days: DayTotal[]; shown: string }) {
               </span>
               <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
                 {net > 0 ? "+" : ""}
-                {formatMillions(net)}
+                {formatShortMillions(net)}
               </span>
             </Link>
             <DayTip

@@ -39,6 +39,7 @@ export function buildInsights({
   compared,
   income,
   expense,
+  occasional = new Set(),
 }: {
   /** The whole period. */
   current: Totals;
@@ -47,6 +48,8 @@ export function buildInsights({
   /** Breakdowns by income source and by expense category. */
   income: BreakdownRow[];
   expense: BreakdownRow[];
+  /** Sources that bring in money now and then: less of them is no alarm (FR-F24). */
+  occasional?: Set<string>;
 }): Insight[] {
   const found: Array<Insight & { size: number }> = [];
 
@@ -76,7 +79,11 @@ export function buildInsights({
         size: base.current.income * (before - now),
       });
     }
-    found.push(...changes("Thu", income, base.label));
+    const [seasonal, steady] = split(income, ({ label }) =>
+      occasional.has(label),
+    );
+    found.push(...changes("Thu", steady, base.label));
+    found.push(...seasonalChanges(seasonal, base.label));
     found.push(...changes("Chi", expense, base.label));
   }
 
@@ -87,6 +94,23 @@ export function buildInsights({
     .sort((a, b) => ORDER[a.tone] - ORDER[b.tone] || b.size - a.size)
     .slice(0, MAX_INSIGHTS)
     .map(({ tone, title, detail }) => ({ tone, title, detail }));
+}
+
+function split<T>(rows: T[], test: (row: T) => boolean): [T[], T[]] {
+  return [rows.filter(test), rows.filter((row) => !test(row))];
+}
+
+/** More of a harvest is good news; less only says that it is not the season. */
+function seasonalChanges(rows: BreakdownRow[], period: string) {
+  return changes("Thu", rows, period).map((change) =>
+    change.tone === "good"
+      ? change
+      : {
+          ...change,
+          tone: "info" as const,
+          detail: `${change.detail} Nguồn này chỉ có tiền theo đợt.`,
+        },
+  );
 }
 
 function changes(side: "Thu" | "Chi", rows: BreakdownRow[], period: string) {

@@ -122,8 +122,9 @@ src/
                        # scan-reader.ts reads, gemini.ts calls the API,
                        # scan-client.ts sends, scan-documents.ts answers,
                        # scan-pages.ts joins the pages of one day),
-                       # unsaved forms (drafts.ts), report periods (range.ts), report figures (report-data.ts), days (day-book.ts,
-                       # day-groups.ts), deeper analysis (analysis.ts), what stands out (insights.ts), Excel file (workbook.ts;
+                       # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
+                       # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
+                       # (analysis.ts), what stands out (insights.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
     inventory/         # stock: queries, cached reads (data), form checks, levels and units (stock.ts),
                        # a document being filled in (document-draft.ts), from a photo (receipt-scan.ts),
@@ -231,7 +232,8 @@ text label (`StatusBadge`), never colour alone.
 - Phones first (NFR-11): check 320, 390 and 768 px, a phone on its side, and 1440. Give every `DataTable`
   column a `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
   form in `FormFooter`, and keep fixed elements above `--tab-bar`. A table becomes blocks by its own width:
-  style that with `stacked:` / `unstacked:`, not `md:`. `tiny:` is a 320 px phone, `short:` one on its side.
+  style that with `stacked:` / `unstacked:`, not `md:`. One that scrolls sideways shows whole columns
+  only (`MonthTable`): half a number reads as another one. `tiny:` is a 320 px phone, `short:` one on its side.
 - Nothing may jump on a phone (NFR-13): a skeleton has the size of what replaces it
   (change both together), animate only `transform` and `opacity`, and no
   `backdrop-blur` on bars that stay while scrolling.
@@ -259,6 +261,9 @@ text label (`StatusBadge`), never colour alone.
   never the model, and never into a record that may be saved. Unclear pages stay apart.
 - A receipt with several income sources (FR-F09) is one income per source,
   inserted in one statement; the parts add up to the amount paid.
+- Income sources (FR-F24) are `income_categories`: managers add, rename or hide them with `saveIncomeSource`,
+  never delete (then `updateTag(CATALOG_TAG)`). Look one up by name only through `src/lib/finance/sources.ts`:
+  those names are fixed. A source that only pays now and then (`occasionalSources`) is no weekday average.
 - An edit of an income sends the `updated_at` that was on screen and saves only over that
   version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.

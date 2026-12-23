@@ -3,7 +3,8 @@
 import { Merge, Plus, Trash2 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 
-import { MoneyInput, NativeSelect } from "@/components/finance/fields";
+import { MoneyInput } from "@/components/finance/fields";
+import { SourceSelect } from "@/components/finance/source-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ScanPart } from "@/lib/finance/scan";
@@ -76,12 +77,10 @@ export function IncomeParts({
           className="grid grid-cols-[1fr_auto] gap-2 rounded-md border p-3"
         >
           <div className="grid gap-2 sm:grid-cols-2">
-            <NativeSelect
+            <SourceSelect
               aria-label={`Nguồn thu khoản ${index + 1}`}
               value={part.category_id}
-              onChange={(event) =>
-                update(part.key, { category_id: event.target.value })
-              }
+              onValueChange={(category_id) => update(part.key, { category_id })}
               placeholder="Chọn nguồn thu"
               options={catalogs.incomeCategories.map((c) => ({
                 value: c.id,

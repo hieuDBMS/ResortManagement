@@ -9,8 +9,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BreakdownCard } from "@/components/finance/report/breakdown-card";
 import { Delta } from "@/components/finance/report/delta";
+import { MoneyFlowCard } from "@/components/finance/report/money-flow";
+import { MonthTable } from "@/components/finance/report/month-table";
 import { ReportBar } from "@/components/finance/report/report-bar";
 import { ReportPeriod } from "@/components/finance/report/report-period";
+import { SourceMonthsCard } from "@/components/finance/report/source-months";
+import { moneyFlow } from "@/lib/finance/analysis";
 
 const nav = vi.hoisted(() => ({ search: "", push: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -161,5 +165,124 @@ describe("BreakdownCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Điện, nước, gas/ }));
     expect(screen.getByText("Tiền điện tháng 11")).toBeInTheDocument();
     expect(screen.getByText(/Và 2 khoản nhỏ hơn/)).toBeInTheDocument();
+  });
+});
+
+describe("MoneyFlowCard", () => {
+  const expenses = [{ label: "Khác", value: 40_000_000 }];
+
+  it("starts with the sources when there are several (FR-F24)", () => {
+    render(
+      <MoneyFlowCard
+        steps={moneyFlow(
+          [
+            { label: "Tiền phòng", value: 75_000_000 },
+            { label: "Khác", value: 25_000_000 },
+          ],
+          expenses,
+        )}
+      />,
+    );
+    expect(screen.getByText("Tiền từ đâu, đi đâu")).toBeInTheDocument();
+    const rows = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toMatch(/^Tiền phòng75 tr75%/);
+    // A source and a category can have the same name.
+    expect(rows[1]).toMatch(/^Khác25 tr25%/);
+    expect(rows[3]).toMatch(/^Khác−40 tr40%/);
+    expect(rows[4]).toMatch(/^Còn lại60 tr60%/);
+  });
+
+  it("does not repeat the total for a single source", () => {
+    render(
+      <MoneyFlowCard
+        steps={moneyFlow([{ label: "Tiền phòng", value: 100 }], expenses)}
+      />,
+    );
+    expect(screen.getByText("Tiền đi đâu")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(/^Tổng thu/);
+  });
+});
+
+describe("MonthTable", () => {
+  const matrix = {
+    months: ["T11/2026", "T12/2026"],
+    income: [
+      { label: "Tiền phòng", values: [169e6, 160.4e6], total: 329.4e6 },
+      { label: "Bán lúa", values: [0, 31e6], total: 31e6 },
+    ],
+    expense: [{ label: "Thực phẩm", values: [119.3e6, 93e6], total: 212.3e6 }],
+    totals: {
+      income: { label: "Tổng thu", values: [169e6, 191.4e6], total: 360.4e6 },
+      expense: { label: "Tổng chi", values: [119.3e6, 93e6], total: 212.3e6 },
+      net: {
+        label: "Chênh lệch thu – chi",
+        values: [49.7e6, 98.4e6],
+        total: 148.1e6,
+      },
+    },
+    beforeCapital: null,
+  };
+
+  it("has a column for every month and one for all of them", () => {
+    render(<MonthTable matrix={matrix} />);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
+    // In millions where there is little room, in full where there is more.
+    const rice = screen.getByRole("row", { name: /^Bán lúa/ });
+    expect(within(rice).getAllByRole("cell")).toHaveLength(3);
+    expect(rice).toHaveTextContent("Bán lúa––3131.000.0003131.000.000");
+  });
+
+  it("says when older months are out of view", () => {
+    render(<MonthTable matrix={matrix} />);
+    const table = screen.getByRole("region", {
+      name: "Bảng thu chi theo tháng",
+    });
+    expect(table).not.toHaveAttribute("data-more");
+    table.scrollLeft = 55;
+    fireEvent.scroll(table);
+    expect(table).toHaveAttribute("data-more");
+    table.scrollLeft = 0;
+    fireEvent.scroll(table);
+    expect(table).not.toHaveAttribute("data-more");
+  });
+});
+
+describe("SourceMonthsCard (FR-F24)", () => {
+  const months = Array.from({ length: 12 }, (_, i) => `T${i + 1}`);
+  const only = (label: string, amounts: Record<number, number>) => {
+    const values = months.map((_, i) => amounts[i + 1] ?? 0);
+    return { label, values, total: values.reduce((sum, v) => sum + v, 0) };
+  };
+  const rice = only("Bán lúa", { 4: 38_000_000, 8: 45_000_000 });
+  const rooms = only("Tiền phòng", { 1: 90_000_000, 12: 160_000_000 });
+
+  it("says which months brought money, and colours the best one most", () => {
+    render(<SourceMonthsCard rows={[rooms, rice]} months={months} />);
+    const row = screen.getByRole("img", {
+      name: "Bán lúa, 12 tháng 83 tr: T4 38 tr, T8 45 tr",
+    });
+    const [january, , , april, , , , august] = [...row.children].map(
+      (cell) => (cell as HTMLElement).style.background,
+    );
+    expect(january).toBe("");
+    expect(april).not.toBe("");
+    expect(august).toContain("64%");
+  });
+
+  it("reads out the month under the finger", () => {
+    render(<SourceMonthsCard rows={[rooms, rice]} months={months} />);
+    const row = screen.getByRole("img", { name: /^Bán lúa/ });
+    fireEvent.keyDown(row, { key: "ArrowLeft" });
+    expect(row.closest("li")).toHaveTextContent("T12: 0 ₫");
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(row, { key: "ArrowLeft" });
+    expect(row.closest("li")).toHaveTextContent("T8: 45.000.000 ₫");
+  });
+
+  it("stays away when one source makes up everything", () => {
+    const { container } = render(
+      <SourceMonthsCard rows={[rooms]} months={months} />,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

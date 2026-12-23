@@ -1,5 +1,6 @@
 import { FlowChart } from "@/components/finance/report/flow-chart";
 import { MonthTable } from "@/components/finance/report/month-table";
+import { SourceMonthsCard } from "@/components/finance/report/source-months";
 import { CardSkeleton } from "@/components/manager/skeletons";
 import {
   Card,
@@ -11,7 +12,7 @@ import {
 import type { ReportRange } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
 
-/** "Theo tháng": the last twelve months, and every category month by month. */
+/** "Theo tháng": the last twelve months, as a whole and by source, and every category. */
 export function MonthsPart({
   report,
   range,
@@ -40,6 +41,10 @@ export function MonthsPart({
           />
         </CardContent>
       </Card>
+      <SourceMonthsCard
+        rows={report.sourceMonths}
+        months={report.trendMonths.map(({ label }) => label)}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Bảng thu chi theo tháng</CardTitle>
@@ -61,6 +66,7 @@ export function MonthsSkeleton() {
   return (
     <>
       <CardSkeleton bodyClassName="h-80" />
+      <CardSkeleton bodyClassName="h-96 md:h-68" />
       <CardSkeleton bodyClassName="h-120" />
     </>
   );

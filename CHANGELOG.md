@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- More sources of income (FR-F24): managers add their own, such as "Bán lúa", "Bán cá" and "Bán tôm",
+  while writing down an income, from the list of incomes or from "Tìm nhanh", and rename or hide them.
+  Receipts for farm produce are read into the right source.
+- The report follows every source (FR-D05, FR-D10): "Tiền từ đâu, đi đâu" starts with the sources, and
+  "Từng nguồn thu trong 12 tháng" shows which month brought what, so harvests stand out.
+- A page for an address that does not exist, in Vietnamese, with the way back (FR-M09).
 - A day book in "Báo cáo thu chi" (FR-D09): the new part "Theo ngày" puts everything taken in and
   paid out on one day together. A calendar of the month shows income, expenses or the difference of
   each day, one line per day has the running total, and a tap opens the day with its sources,
@@ -271,6 +277,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   tables, tabs and forms, calmer colours and larger figures. On a phone the bar at the bottom floats
   and "Menu" opens a board of all screens (FR-M01, FR-M05); on a wide screen the menu folds to icons. A
   table turns into blocks where its columns do not fit, also on a tablet (NFR-11).
+- Income that only comes now and then, such as a harvest, no longer changes the average of a weekday,
+  on screen and in Excel, and less of it is mentioned instead of warned about (FR-D07, FR-D10).
 - The period of the report and what it is compared with are chosen in one dialog, with arrows to the
   period before and after (FR-D05).
 - The breakdowns of incomes and expenses are round filter buttons with their amounts; a second tap
@@ -339,6 +347,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The table of months in the report shows whole columns only and moves from month to month (FR-D05,
+  NFR-11): on a phone half a column could be read as another amount, "2,2" for "22,2". Amounts in the
+  cells of the calendars no longer touch the edges.
 - Housekeeping staff saw incomes, expenses and funds as zero, because the database gives them no
   rows. The overview leaves those parts out for them, and the finance screens, suppliers and staff
   accounts say who may read them (FR-D11).

@@ -16,15 +16,24 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { costRatios, hasBase, moneyFlow } from "@/lib/finance/analysis";
-import { weekdayIncome, weekendIncome } from "@/lib/finance/day-book";
+import {
+  costRatios,
+  hasBase,
+  leftOutNote,
+  moneyFlow,
+} from "@/lib/finance/analysis";
+import {
+  bookFacts,
+  weekdayIncome,
+  weekendIncome,
+} from "@/lib/finance/day-book";
 import type { Comparison, ReportRange } from "@/lib/finance/range";
 import { FINANCE_SERIES } from "@/lib/finance/report";
 import type { FinanceReport } from "@/lib/finance/report-data";
 import { formatCompactVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** "Phân tích" (FR-D10): where the income went, costs against it, purchases, weekdays. */
+/** "Phân tích" (FR-D10): where money came from and went, costs, purchases, weekdays. */
 export function AnalysisPart({
   report,
   range,
@@ -34,9 +43,9 @@ export function AnalysisPart({
   range: ReportRange;
   comparison: Comparison;
 }) {
-  const { incomeBy, expenseBy, current, compared } = report;
+  const { incomeBy, expenseBy, compared, steadyDays } = report;
   const ratios = costRatios(incomeBy.category, expenseBy.category);
-  const weekdays = weekdayIncome(report.pastDays);
+  const weekdays = weekdayIncome(steadyDays);
   return (
     <>
       <div className="grid items-start gap-3 sm:gap-4 xl:grid-cols-3 print:grid-cols-3">
@@ -49,7 +58,7 @@ export function AnalysisPart({
           )}
         >
           <MoneyFlowCard
-            steps={moneyFlow(current.income, expenseBy.category)}
+            steps={moneyFlow(incomeBy.category, expenseBy.category)}
           />
         </div>
         {ratios.length > 0 ? (
@@ -75,7 +84,10 @@ export function AnalysisPart({
             <CardHeader>
               <CardTitle>Thu theo thứ trong tuần</CardTitle>
               <CardDescription>
-                {weekendSentence(weekendIncome(report.pastDays))}
+                {[
+                  weekendSentence(weekendIncome(steadyDays)),
+                  leftOutNote(report.leftOut),
+                ].join(" ")}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -86,7 +98,7 @@ export function AnalysisPart({
                 height={200}
                 summary={{
                   label: "Mọi ngày",
-                  values: [Math.round(report.dayFacts.average.income)],
+                  values: [Math.round(bookFacts(steadyDays).average.income)],
                 }}
               />
             </CardContent>

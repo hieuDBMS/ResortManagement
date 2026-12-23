@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
-import { comparisonOf, parseRange } from "@/lib/finance/range";
+import { addDays, comparisonOf, parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
 import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
 import { reportSheets, type ReportSheet } from "@/lib/finance/workbook";
@@ -172,7 +172,7 @@ describe("reportSheets", () => {
     expect(december.slice(4, 7)).toEqual([3_000_000, 1_250_000, 1_750_000]);
   });
 
-  it("works out costs, weekdays and prices, as the screen does (FR-D10)", () => {
+  it("works out costs and prices, as the screen does (FR-D10)", () => {
     const deeper = named("Phân tích sâu");
     // 1.250.000 of 16.000.000, with nothing to compare in the quarter before.
     expect(rowOf(deeper, "Chi vận hành")?.slice(1, 4)).toEqual([
@@ -180,10 +180,6 @@ describe("reportSheets", () => {
       "–",
       "",
     ]);
-    // 05/10 is one of the 11 Mondays so far.
-    const monday = rowOf(deeper, "T2")!;
-    expect(monday.slice(1, 3)).toEqual([11, 5_000_000]);
-    expect(monday[3]).toBe(Math.round(5_000_000 / 11));
     // 2,5 kg at 520.000 instead of 500.000: 50.000 more.
     expect(rowOf(deeper, "Tôm")?.slice(1, 9)).toEqual([
       2.5,
@@ -196,6 +192,25 @@ describe("reportSheets", () => {
       0.04,
     ]);
     expect(rowOf(deeper, "Tổng cộng các món")?.[2]).toBe(1_300_000);
+  });
+
+  it("averages weekdays without income that comes now and then (FR-F24)", async () => {
+    const deeper = (
+      await sheetsOf({ quarter: "2026-Q4" }, [
+        // Every one of the 11 Mondays so far, and one harvest on a Tuesday.
+        ...Array.from({ length: 11 }, (_, i) =>
+          entry(`w${i}`, "income", addDays("2026-10-05", i * 7), 5_000_000),
+        ),
+        entry("r", "income", "2026-10-06", 45_000_000, { category: "Bán lúa" }),
+      ])
+    ).find(({ sheet }) => sheet === "Phân tích sâu")!;
+    expect(rowOf(deeper, "T2")?.slice(1, 4)).toEqual([
+      11, 55_000_000, 5_000_000,
+    ]);
+    expect(rowOf(deeper, "T3")?.slice(1, 4)).toEqual([11, 0, 0]);
+    expect(values(deeper).flat()).toContain(
+      "Không tính Bán lúa: chỉ có tiền theo đợt.",
+    );
   });
 
   it("compares suppliers when the days before were read too", () => {

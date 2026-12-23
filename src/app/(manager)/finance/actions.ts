@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 
 import { managerClient } from "@/lib/auth";
-import { FINANCE_TAG } from "@/lib/cache";
+import { CATALOG_TAG, FINANCE_TAG } from "@/lib/cache";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
   parseExpense,
@@ -15,10 +15,16 @@ import {
   type FieldErrors,
   type IncomeInput,
 } from "@/lib/finance/forms";
+import {
+  cleanName,
+  hasFixedName,
+  orderOfNew,
+  sameName,
+} from "@/lib/finance/sources";
 import type { createClient } from "@/lib/supabase/server";
 
 /**
- * Writes for incomes and expenses (FR-F03, FR-F06,
+ * Writes for incomes, their sources and expenses (FR-F03, FR-F06, FR-F24,
  * FR-E02, FR-E05). Each action checks the caller is a manager,
  * validates the form, then writes with the caller's own session, so row
  * level security and the database rules check the write again.
@@ -254,6 +260,109 @@ async function saveIncomeParts(
 
 export async function deleteIncomes(ids: string[]): Promise<FormState> {
   return deleteRecords("incomes", ids, "khoản thu");
+}
+
+// ---------------------------------------------------------------- Income sources
+
+/**
+ * Adds, renames, hides or brings back a source of income (FR-F24). Adding a name that is
+ * on the list already gives that one, brought back if it was hidden: a second tap, or
+ * another manager who was faster, never makes two.
+ */
+export async function saveIncomeSource(source: {
+  id?: string;
+  name: string;
+  is_active: boolean;
+}): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION };
+  const name = cleanName(String(source.name ?? ""));
+  if (!name) return { message: "Nhập tên nguồn thu." };
+
+  const { data: sources, error } = await supabase
+    .from("income_categories")
+    .select("id, name, is_active, sort_order");
+  if (error) return { message: financeErrorMessage(error) };
+  const current = sources.find(({ id }) => id === source.id);
+  const namesake = sources.find(
+    (other) => other !== current && sameName(other.name, name),
+  );
+
+  if (!source.id) {
+    if (namesake?.is_active) {
+      return {
+        ok: true,
+        id: namesake.id,
+        message: `"${namesake.name}" đã có trong danh sách.`,
+      };
+    }
+    return namesake
+      ? writeSource(
+          supabase,
+          namesake.id,
+          { is_active: true },
+          `Đã dùng lại "${namesake.name}".`,
+        )
+      : writeSource(
+          supabase,
+          null,
+          { name, sort_order: orderOfNew(sources) },
+          `Đã thêm nguồn thu "${name}".`,
+        );
+  }
+
+  if (!current) return SOURCE_GONE;
+  if (name !== current.name) {
+    if (hasFixedName(current.name)) {
+      return {
+        message: `"${current.name}" giữ nguyên tên, vì máy dùng tên này để đọc hóa đơn và tính giá vốn.`,
+      };
+    }
+    if (namesake) {
+      return {
+        message: `Đã có nguồn thu "${namesake.name}"${namesake.is_active ? "" : " (đang ẩn)"}. Hãy chọn tên khác.`,
+      };
+    }
+  }
+  const is_active = source.is_active !== false;
+  return writeSource(
+    supabase,
+    current.id,
+    { name, is_active },
+    name !== current.name
+      ? `Đã đổi tên "${current.name}" thành "${name}".`
+      : is_active
+        ? `Đã dùng lại "${name}".`
+        : `Đã ẩn "${name}". Các khoản thu cũ giữ nguyên.`,
+  );
+}
+
+const SOURCE_GONE: FormState = {
+  message: "Không tìm thấy nguồn thu này. Tải lại trang rồi thử lại.",
+};
+
+async function writeSource(
+  supabase: Client,
+  id: string | null,
+  values: { name?: string; is_active?: boolean; sort_order?: number },
+  message: string,
+): Promise<FormState> {
+  const table = supabase.from("income_categories");
+  const { data, error } = await (
+    id
+      ? table.update(values).eq("id", id)
+      : // Only a new source has no id, and it always has a name.
+        table.insert({ ...values, name: values.name ?? "" })
+  ).select("id");
+  if (error?.code === "23505") {
+    return { message: "Tên này vừa có người thêm. Tải lại trang để thấy nó." };
+  }
+  if (error) return { message: financeErrorMessage(error) };
+  if (data.length !== 1) return SOURCE_GONE;
+  updateTag(CATALOG_TAG);
+  // The lists and the report show the names.
+  refreshFinanceScreens();
+  return { ok: true, id: data[0].id, message };
 }
 
 // ---------------------------------------------------------------- Expenses

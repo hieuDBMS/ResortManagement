@@ -48,6 +48,7 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
 }));
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [{ id: "fb", name: "Nhà hàng" }],
   expenseCategories: [{ id: "food", name: "Thực phẩm" }],
   departments: [{ id: "kitchen", name: "Bếp" }],

@@ -4,14 +4,17 @@ import {
   type BreakdownRow,
   type Totals,
 } from "@/lib/finance/report";
-import type { ExpenseRow } from "@/lib/finance/types";
+import { daysBetween } from "@/lib/finance/range";
+import { BAR_SOURCE, RESTAURANT_SOURCE } from "@/lib/finance/sources";
+import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
 
 /**
- * The deeper part of the finance report (FR-D10): where the income went, what moved a
- * total, running costs against income, and what was paid for the same item before.
+ * The deeper part of the finance report (FR-D10): where the income came from and went,
+ * what moved a total, running costs against income, and what was paid for the same item
+ * before.
  */
 
-/* ------------------------------------------------- Where the money went */
+/* --------------------------------- Where the money came from and went */
 
 export type FlowStep = {
   label: string;
@@ -19,40 +22,52 @@ export type FlowStep = {
   /** Both ends of its bar, in VND. */
   from: number;
   to: number;
-  kind: "income" | "expense" | "left";
+  kind: "source" | "income" | "expense" | "left";
 };
 
-const FLOW_ROWS = 7;
+type Part = { label: string; value: number };
+
+const SOURCE_ROWS = 6;
+const EXPENSE_ROWS = 7;
+
+/** The largest parts, with the small ones together at the end; never a single one. */
+function largest(parts: Part[], count: number, noun: string): Part[] {
+  const some = parts.filter((part) => part.value > 0);
+  if (some.length <= count + 1) return some;
+  const rest = some.slice(count);
+  return [
+    ...some.slice(0, count),
+    {
+      label: `${rest.length} ${noun} khác`,
+      value: rest.reduce((sum, part) => sum + part.value, 0),
+    },
+  ];
+}
 
 /**
- * Starts with the income, takes off one expense category after another, the largest
- * first, and ends with what is left. Small categories go together at the end.
+ * Adds one source of income after another up to the total (FR-F24), takes off one expense
+ * category after another, and ends with what is left. Both lists come largest first. A
+ * single source would only repeat the total, so it is left out.
  */
-export function moneyFlow(
-  income: number,
-  expenses: Array<{ label: string; value: number }>,
-): FlowStep[] {
-  const spent = expenses.filter((row) => row.value > 0);
-  const shown =
-    spent.length > FLOW_ROWS + 1 ? spent.slice(0, FLOW_ROWS) : spent;
-  const rest = spent.slice(shown.length);
-  const rows = [
-    ...shown,
-    ...(rest.length > 0
-      ? [
-          {
-            label: `${rest.length} hạng mục khác`,
-            value: rest.reduce((sum, row) => sum + row.value, 0),
-          },
-        ]
-      : []),
-  ];
-
-  const steps: FlowStep[] = [
-    { label: "Tổng thu", amount: income, from: 0, to: income, kind: "income" },
-  ];
+export function moneyFlow(sources: Part[], expenses: Part[]): FlowStep[] {
+  const steps: FlowStep[] = [];
+  let income = 0;
+  const parts = largest(sources, SOURCE_ROWS, "nguồn");
+  for (const { label, value } of parts) {
+    const from = income;
+    income += value;
+    if (parts.length < 2) continue;
+    steps.push({ label, amount: value, from, to: income, kind: "source" });
+  }
+  steps.push({
+    label: "Tổng thu",
+    amount: income,
+    from: 0,
+    to: income,
+    kind: "income",
+  });
   let left = income;
-  for (const { label, value } of rows) {
+  for (const { label, value } of largest(expenses, EXPENSE_ROWS, "hạng mục")) {
     const to = left;
     left -= value;
     steps.push({ label, amount: value, from: left, to, kind: "expense" });
@@ -65,6 +80,51 @@ export function moneyFlow(
     kind: "left",
   });
   return steps;
+}
+
+/* ----------------------------------------- Income that comes now and then */
+
+/** A source younger than this many weeks is judged as if it were this old. */
+const FEWEST_WEEKS = 4;
+
+/**
+ * Sources with no income in more than half of the weeks since their first one, such as a
+ * harvest of rice or shrimp (FR-F24). A month without them is no fall, and the day they
+ * were sold on says nothing about that weekday. Only weeks with any income at all count:
+ * in books that are a week old, or have a hole, nothing is missing from a source.
+ */
+export function occasionalSources(
+  entries: Pick<FinanceEntry, "kind" | "entry_date" | "category">[],
+  /** Entries after this day do not count. */
+  lastDay: string,
+): Set<string> {
+  /** By source: the weeks with income, counted back from the last day. */
+  const weeks = new Map<string, Set<number>>();
+  const kept = new Set<number>();
+  for (const { kind, entry_date, category } of entries) {
+    if (kind !== "income" || entry_date > lastDay) continue;
+    const week = Math.floor((daysBetween(entry_date, lastDay) - 1) / 7);
+    kept.add(week);
+    const known = weeks.get(category);
+    if (known) known.add(week);
+    else weeks.set(category, new Set([week]));
+  }
+  return new Set(
+    [...weeks].flatMap(([source, known]) => {
+      const first = Math.max(...known);
+      const since = [...kept].filter((week) => week <= first).length;
+      const age = Math.max(since, Math.min(FEWEST_WEEKS, kept.size));
+      return known.size * 2 < age ? [source] : [];
+    }),
+  );
+}
+
+/** Says which sources a figure does without; empty when it has them all. */
+export function leftOutNote(sources: string[]): string {
+  if (sources.length === 0) return "";
+  const names =
+    sources.length > 3 ? `${sources.length} nguồn` : sources.join(", ");
+  return `Không tính ${names}: chỉ có tiền theo đợt.`;
 }
 
 /* --------------------------------------------------- What moved a total */
@@ -116,7 +176,7 @@ const RATIOS: Array<{
     name: "Giá vốn ăn uống",
     hint: "Thực phẩm và đồ uống trên tiền thu nhà hàng, quầy bar",
     costs: (label) => ["Thực phẩm", "Đồ uống"].includes(label),
-    income: ["Nhà hàng", "Quầy bar"],
+    income: [RESTAURANT_SOURCE, BAR_SOURCE],
   },
   {
     name: "Lương & bảo hiểm",

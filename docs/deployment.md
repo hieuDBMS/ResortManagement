@@ -187,7 +187,8 @@ closed: they are fixed once used.
 
 ### Report by day and appearance
 
-Needs no migration: the days are worked out from the incomes and expenses (ADR 0023).
+Needs no migration: the days are worked out from the incomes and expenses (ADR 0023), and income
+sources are rows of a table that is already there (FR-F24).
 
 | # | Do | Expect |
 |---|----|--------|
@@ -196,6 +197,7 @@ Needs no migration: the days are worked out from the incomes and expenses (ADR 0
 | 3 | **Khoản thu** → tap a filter button, then tap it again | Only that source, then everything |
 | 4 | Sign in as housekeeping on a phone | No money figures on the overview; the bar has **Đề xuất**, **Tồn kho**, **Phiếu kho** |
 | 5 | Account menu → **Tối**, reload, then **Sáng** | Dark from the first moment, then light |
+| 6 | **Khoản thu** → **Thêm, sửa nguồn thu** → **Bán lúa** | It is on the list, and among the sources of **Ghi khoản thu** |
 
 ## 2. Supabase production project (once)
 

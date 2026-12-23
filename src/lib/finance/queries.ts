@@ -86,11 +86,7 @@ export async function loadCatalogs(
   supabase: Client,
 ): Promise<Loaded<FinanceCatalogs>> {
   const active = (
-    table:
-      | "income_categories"
-      | "expense_categories"
-      | "payment_methods"
-      | "money_accounts",
+    table: "expense_categories" | "payment_methods" | "money_accounts",
     columns = "id, name",
   ) =>
     supabase
@@ -102,7 +98,11 @@ export async function loadCatalogs(
 
   const [incomeCategories, expenseCategories, departments, methods, accounts] =
     await Promise.all([
-      active("income_categories"),
+      supabase
+        .from("income_categories")
+        .select("id, name, is_active")
+        .order("sort_order")
+        .order("name"),
       active("expense_categories"),
       supabase
         .from("departments")
@@ -121,9 +121,14 @@ export async function loadCatalogs(
     accounts.error;
   if (error) return failed(error);
 
+  const sources = (inUse: boolean): Option[] =>
+    (incomeCategories.data ?? []).flatMap(({ id, name, is_active }) =>
+      is_active === inUse ? [{ id, name }] : [],
+    );
   return {
     data: {
-      incomeCategories: (incomeCategories.data ?? []) as unknown as Option[],
+      incomeCategories: sources(true),
+      hiddenIncomeCategories: sources(false),
       expenseCategories: (expenseCategories.data ?? []) as unknown as Option[],
       departments: (departments.data ?? []) as unknown as Option[],
       paymentMethods: (methods.data ?? []) as unknown as PaymentMethodOption[],

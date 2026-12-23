@@ -29,7 +29,11 @@ phone. At the same time every screen had grown its own look, and the console had
   little later and never hold up the page.
 - **Costs are compared with income by the names of the categories** ("Thực phẩm" against "Nhà hàng"),
   as "Đầu tư tài sản" already was. A renamed category drops out of its line instead of showing a
-  wrong one.
+  wrong one. The three income sources that count this way cannot be renamed (`sources.ts`, FR-F24).
+- **A source that only pays now and then is told apart by its entries**, not by a setting: since its
+  first income it is missing in more than half of the weeks in which the resort took in anything, as a
+  harvest is. It is left out of the average of a weekday, by name, and less of it is no warning. It
+  counts in every total.
 - **One frame, one set of parts.** Cards, floating bars and round buttons are utilities in
   `globals.css` (`panel`, `floating-bar`, `floating-button`), and a screen has at most one leading card
   (`data-surface="feature"`).
@@ -50,6 +54,6 @@ Rejected:
 
 - A record dated wrongly shows up as a strange day, which is easier to notice than in a month.
 - The page of one month is a little larger, because its entries come along. A year is not.
-- The names in `RATIOS` (`analysis.ts`) have to follow when a seeded category is renamed.
+- The expense categories named in `RATIOS` (`analysis.ts`) have to follow when one is renamed.
 - A new screen takes its look from the shared parts. Colours written into a screen would break the
   dark appearance.

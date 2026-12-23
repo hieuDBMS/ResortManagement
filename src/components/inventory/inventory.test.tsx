@@ -81,6 +81,7 @@ const CATALOGS: DocumentCatalogs = {
     },
   ],
   finance: {
+    hiddenIncomeCategories: [],
     incomeCategories: [],
     expenseCategories: [{ id: uuid(51), name: "Đồ uống" }],
     departments: [{ id: uuid(52), name: "Bếp" }],

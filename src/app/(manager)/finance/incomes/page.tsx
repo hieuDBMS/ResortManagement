@@ -24,7 +24,7 @@ export default function IncomesPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Khoản thu"
-        description="Mọi khoản tiền vào: tiền phòng, nhà hàng, spa, tour, sự kiện. Khoản đã xóa không khôi phục được."
+        description="Mọi khoản tiền vào: tiền phòng, nhà hàng, bán lúa, cá, tôm và các nguồn khác. Khoản đã xóa không khôi phục được."
       />
       <div className="space-y-4">
         <Suspense fallback={<PeriodNavSkeleton />}>

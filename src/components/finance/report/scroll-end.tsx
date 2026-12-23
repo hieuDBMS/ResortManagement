@@ -1,13 +1,27 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
-/** A wide table that starts at its right end, where the newest month is. */
+import { cn } from "@/lib/utils";
+
+/**
+ * A wide table that starts at its right end, where the newest month is. `data-more` says
+ * that there is something left of what is in view.
+ */
 export function ScrollEnd({
   label,
+  className,
+  style,
   children,
 }: {
   label: string;
+  className?: string;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -16,6 +30,7 @@ export function ScrollEnd({
     if (!box) return;
     const toEnd = () => {
       box.scrollLeft = box.scrollWidth;
+      markMore(box);
     };
     toEnd();
     // Its part of the report may still be hidden, without a size to scroll in.
@@ -34,9 +49,17 @@ export function ScrollEnd({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className="overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onScroll={(event) => markMore(event.currentTarget)}
+      className={cn(
+        "overflow-x-auto overscroll-x-contain outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+      style={style}
     >
       {children}
     </div>
   );
 }
+
+const markMore = (box: HTMLElement) =>
+  box.toggleAttribute("data-more", box.scrollLeft > 1);

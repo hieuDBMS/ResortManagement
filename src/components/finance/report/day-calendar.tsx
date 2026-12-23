@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useDayOpener } from "@/components/finance/report/day-book";
+import { tint } from "@/components/finance/report/heat";
 import { useReportAddress } from "@/components/finance/report/use-report-address";
 import { NavLink } from "@/components/manager/nav-link";
 import {
@@ -22,7 +23,7 @@ import {
   type CalendarMonth,
   type DayTotal,
 } from "@/lib/finance/day-book";
-import { formatCompactVND, formatMillions, formatVND } from "@/lib/format";
+import { formatCompactVND, formatShortMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** What the colour and the figure of a day stand for. */
@@ -37,25 +38,13 @@ const MEASURES: Array<{ id: Measure; name: string }> = [
 const valueOf = (day: DayTotal, measure: Measure) =>
   measure === "net" ? netOf(day) : day[measure];
 
-/** Per cent of the colour in a step, on the card's own ground. */
-const TINT = [0, 13, 27, 44, 64];
-
-/** Blue for what came in, orange for what went out, the card itself for neither. */
-function tint(heat: number): string | undefined {
-  if (heat === 0) return undefined;
-  const color = heat > 0 ? "var(--chart-1)" : "var(--chart-2)";
-  return `color-mix(in oklab, ${color} ${TINT[Math.abs(heat)]}%, var(--card))`;
-}
-
 /** Below zero for expenses: they are orange wherever they stand. */
 const heat = (day: DayTotal, measure: Measure, largest: number) =>
   heatOf(measure === "expense" ? -day.expense : valueOf(day, measure), largest);
 
 /** Millions in few characters: "+12,3", "−103", "–" for nothing. */
 function short(value: number, signed: boolean): string {
-  const rounded =
-    Math.abs(value) >= 100_000_000 ? Math.round(value / 1e6) * 1e6 : value;
-  return `${signed && value > 0 ? "+" : ""}${formatMillions(rounded)}`;
+  return `${signed && value > 0 ? "+" : ""}${formatShortMillions(value)}`;
 }
 
 const describe = (day: DayTotal) =>

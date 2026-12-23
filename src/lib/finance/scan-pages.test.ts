@@ -8,6 +8,7 @@ import type { FinanceCatalogs } from "@/lib/finance/types";
 const TODAY = "2026-12-19";
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [],
   expenseCategories: [
     { id: "food", name: "Thực phẩm" },

@@ -23,6 +23,8 @@ export type AccountOption = Option & { kind: MoneyAccountKind };
 /** Drop-down lists shared by the income and expense forms. */
 export type FinanceCatalogs = {
   incomeCategories: Option[];
+  /** Taken out of use; only the list that managers keep shows them (FR-F24). */
+  hiddenIncomeCategories: Option[];
   expenseCategories: Option[];
   departments: Option[];
   paymentMethods: PaymentMethodOption[];

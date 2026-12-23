@@ -28,7 +28,7 @@ export function IncomeEditor({
       description={
         id
           ? "Số phiếu giữ nguyên. Tổng thu và số dư quỹ được tính lại khi lưu."
-          : "Tiền phòng, nhà hàng, spa, tour, sự kiện..."
+          : "Tiền phòng, nhà hàng, bán lúa, bán cá, bán tôm..."
       }
     >
       {({ key, ...form }) => (

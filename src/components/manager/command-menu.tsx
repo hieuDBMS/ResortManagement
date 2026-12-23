@@ -10,6 +10,7 @@ import {
   PackagePlus,
   Search,
   ShoppingCart,
+  Sprout,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -52,6 +53,13 @@ const SHORTCUTS: Command[] = [
     group: "Thao tác",
     href: "/finance/incomes?new=1",
     icon: ArrowDownLeft,
+    allowed: managers,
+  },
+  {
+    title: "Thêm, sửa nguồn thu",
+    group: "Thao tác",
+    href: "/finance/incomes?new=source",
+    icon: Sprout,
     allowed: managers,
   },
   {

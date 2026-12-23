@@ -5,10 +5,13 @@ import {
   driverOf,
   hasBase,
   itemTotals,
+  leftOutNote,
   moneyFlow,
+  occasionalSources,
   priceChanges,
   type ItemTotal,
 } from "@/lib/finance/analysis";
+import { addDays } from "@/lib/finance/range";
 import type { BreakdownRow } from "@/lib/finance/report";
 import type { ExpenseRow } from "@/lib/finance/types";
 
@@ -26,8 +29,49 @@ const row = (
 });
 
 describe("moneyFlow", () => {
+  const rooms = (value: number) => [{ label: "Tiền phòng", value }];
+
+  it("adds up every source first, then takes the expenses off (FR-F24)", () => {
+    const steps = moneyFlow(
+      [
+        { label: "Tiền phòng", value: 60 },
+        { label: "Bán tôm", value: 30 },
+        { label: "Khác", value: 10 },
+        { label: "Bán lúa", value: 0 },
+      ],
+      [{ label: "Khác", value: 45 }],
+    );
+    expect(steps).toEqual([
+      { label: "Tiền phòng", amount: 60, from: 0, to: 60, kind: "source" },
+      { label: "Bán tôm", amount: 30, from: 60, to: 90, kind: "source" },
+      { label: "Khác", amount: 10, from: 90, to: 100, kind: "source" },
+      { label: "Tổng thu", amount: 100, from: 0, to: 100, kind: "income" },
+      { label: "Khác", amount: 45, from: 55, to: 100, kind: "expense" },
+      { label: "Còn lại", amount: 55, from: 0, to: 55, kind: "left" },
+    ]);
+  });
+
+  it("puts small sources together without losing any money", () => {
+    const steps = moneyFlow(
+      Array.from({ length: 9 }, (_, i) => ({ label: `N${i}`, value: 10 })),
+      [],
+    );
+    expect(steps.map(({ label }) => label)).toEqual([
+      "N0",
+      "N1",
+      "N2",
+      "N3",
+      "N4",
+      "N5",
+      "3 nguồn khác",
+      "Tổng thu",
+      "Còn lại",
+    ]);
+    expect(steps[7]).toMatchObject({ amount: 90, from: 0, to: 90 });
+  });
+
   it("takes one category after another off the income", () => {
-    const steps = moneyFlow(100, [
+    const steps = moneyFlow(rooms(100), [
       { label: "Lương", value: 40 },
       { label: "Thực phẩm", value: 25 },
       { label: "Không chi", value: 0 },
@@ -41,7 +85,7 @@ describe("moneyFlow", () => {
   });
 
   it("goes below zero when more was spent than came in", () => {
-    const steps = moneyFlow(10, [{ label: "Lương", value: 30 }]);
+    const steps = moneyFlow(rooms(10), [{ label: "Lương", value: 30 }]);
     expect(steps[1]).toMatchObject({ from: -20, to: 10 });
     expect(steps[2]).toEqual({
       label: "Chi vượt thu",
@@ -55,11 +99,84 @@ describe("moneyFlow", () => {
   it("puts small categories together, but never a single one", () => {
     const many = (count: number) =>
       Array.from({ length: count }, (_, i) => ({ label: `C${i}`, value: 1 }));
-    expect(moneyFlow(100, many(8)).map((s) => s.label)).toContain("C7");
-    const steps = moneyFlow(100, many(10));
+    expect(moneyFlow(rooms(100), many(8)).map((s) => s.label)).toContain("C7");
+    const steps = moneyFlow(rooms(100), many(10));
     expect(steps).toHaveLength(10);
     expect(steps[8]).toMatchObject({ label: "3 hạng mục khác", amount: 3 });
     expect(steps[9].amount).toBe(90);
+  });
+});
+
+describe("occasionalSources (FR-F24)", () => {
+  const TODAY = "2026-12-23";
+  const sold = (category: string, daysAgo: number[]) =>
+    daysAgo.map((days) => ({
+      kind: "income" as const,
+      category,
+      entry_date: addDays(TODAY, -days),
+    }));
+  const every = (step: number, count: number) =>
+    Array.from({ length: count }, (_, i) => i * step);
+
+  it("tells a harvest from what brings in money every week", () => {
+    const found = occasionalSources(
+      [
+        ...sold("Nhà hàng", every(1, 90)),
+        // Only at weekends, but every weekend.
+        ...sold("Tiền phòng", every(7, 13)),
+        // Five days of one harvest, six weeks ago, and two harvests of rice.
+        ...sold("Bán tôm", [39, 40, 41, 42, 43]),
+        ...sold("Bán lúa", [20, 140]),
+      ],
+      TODAY,
+    );
+    expect([...found].sort()).toEqual(["Bán lúa", "Bán tôm"]);
+  });
+
+  it("takes a first sale for one of a kind, not for daily business", () => {
+    const found = occasionalSources(
+      [
+        ...sold("Tiền phòng", every(1, 90)),
+        ...sold("Bán tôm", [0]),
+        // Opened two weeks ago.
+        ...sold("Quầy bar", every(1, 14)),
+      ],
+      TODAY,
+    );
+    expect([...found]).toEqual(["Bán tôm"]);
+  });
+
+  it("misses nothing in books that have only just begun", () => {
+    const week = [
+      ...sold("Tiền phòng", [1, 2, 5]),
+      ...sold("Nhà hàng", every(1, 6)),
+      ...sold("Bán tôm", [3]),
+    ];
+    expect(occasionalSources(week, TODAY).size).toBe(0);
+    // One income with a date of long ago does not make the weeks between count.
+    expect(
+      occasionalSources([...week, ...sold("Tiền phòng", [340])], TODAY).size,
+    ).toBe(0);
+  });
+
+  it("looks at income up to the day only", () => {
+    expect(
+      occasionalSources(
+        [
+          ...sold("Bán tôm", [-3]),
+          { kind: "expense", category: "Khác", entry_date: TODAY },
+        ],
+        TODAY,
+      ).size,
+    ).toBe(0);
+  });
+
+  it("names what a figure leaves out", () => {
+    expect(leftOutNote([])).toBe("");
+    expect(leftOutNote(["Bán lúa", "Bán tôm"])).toBe(
+      "Không tính Bán lúa, Bán tôm: chỉ có tiền theo đợt.",
+    );
+    expect(leftOutNote(["a", "b", "c", "d"])).toContain("4 nguồn");
   });
 });
 

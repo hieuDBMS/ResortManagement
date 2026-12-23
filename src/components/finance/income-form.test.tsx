@@ -5,11 +5,14 @@ import { IncomeForm } from "@/components/finance/income-form";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 
 const saveIncome = vi.fn();
+const saveIncomeSource = vi.fn();
 vi.mock("@/app/(manager)/finance/actions", () => ({
   saveIncome: (...args: unknown[]) => saveIncome(...args),
+  saveIncomeSource: (...args: unknown[]) => saveIncomeSource(...args),
 }));
 
 const catalogs: FinanceCatalogs = {
+  hiddenIncomeCategories: [],
   incomeCategories: [
     { id: "room", name: "Tiền phòng" },
     { id: "fb", name: "Nhà hàng" },
@@ -39,6 +42,86 @@ const sent = () => saveIncome.mock.calls[0][0] as FormData;
 beforeEach(() => {
   saveIncome.mockReset();
   saveIncome.mockResolvedValue({ ok: true, message: "ok" });
+  saveIncomeSource.mockReset();
+  saveIncomeSource.mockResolvedValue({ ok: true, id: "shrimp" });
+});
+
+describe("a source that is missing (FR-F24)", () => {
+  const show = () =>
+    render(
+      <IncomeForm
+        catalogs={catalogs}
+        defaults={{ ...shared, category_id: "room", amount: 5_000_000 }}
+        onDone={vi.fn()}
+      />,
+    );
+  const addNew = (label = "Nguồn thu") =>
+    fireEvent.change(screen.getByLabelText(label), {
+      target: { value: "new" },
+    });
+
+  it("is added with one tap and chosen at once", async () => {
+    show();
+    addNew();
+    fireEvent.click(screen.getByRole("button", { name: "Bán tôm" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Nguồn thu")).toHaveValue("shrimp"),
+    );
+    expect(saveIncomeSource).toHaveBeenCalledExactlyOnceWith({
+      name: "Bán tôm",
+      is_active: true,
+    });
+    expect(screen.getByRole("option", { name: "Bán tôm" })).toBeInTheDocument();
+    // Nothing of the income was sent, and nothing typed was lost.
+    expect(saveIncome).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Số tiền")).toHaveValue("5.000.000");
+  });
+
+  it("can be typed; Enter adds it and does not save the income", async () => {
+    show();
+    addNew();
+    const name = screen.getByLabelText("Tên nguồn thu mới");
+    expect(screen.getByRole("button", { name: "Thêm" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: "Bán  trái cây" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("option", { name: "Bán trái cây" }),
+      ).toBeInTheDocument(),
+    );
+    expect(saveIncome).not.toHaveBeenCalled();
+  });
+
+  it("keeps the field open when it could not be added, and leads back", async () => {
+    saveIncomeSource.mockRejectedValue(new Error("offline"));
+    show();
+    addNew();
+    fireEvent.click(screen.getByRole("button", { name: "Bán lúa" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Không kết nối được máy chủ",
+    );
+    // The browser holds the income back while the new name is not on the list.
+    expect(
+      screen.getByLabelText<HTMLInputElement>("Tên nguồn thu mới").validity
+        .customError,
+    ).toBe(true);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Quay lại danh sách nguồn thu" }),
+    );
+    expect(screen.getByLabelText("Nguồn thu")).toHaveValue("room");
+  });
+
+  it("can be added in one row of a split receipt", async () => {
+    render(
+      <IncomeForm catalogs={catalogs} defaults={scanned} onDone={vi.fn()} />,
+    );
+    addNew("Nguồn thu khoản 2");
+    fireEvent.click(screen.getByRole("button", { name: "Bán cá" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Nguồn thu khoản 2")).toHaveValue("shrimp"),
+    );
+    expect(screen.getByLabelText("Nguồn thu khoản 1")).toHaveValue("room");
+  });
 });
 
 describe("IncomeForm with several income sources (FR-F09)", () => {
