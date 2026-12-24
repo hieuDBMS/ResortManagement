@@ -5,12 +5,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { MENU_LIFE, MENU_TAG, NOT_KEPT, SCREEN_LIFE } from "@/lib/cache";
 import type { Loaded } from "@/lib/finance/queries";
 import {
+  loadDishes,
   loadMenu,
   loadOrderCounts,
   loadOrderingOpen,
   loadPlace,
   loadPlaces,
 } from "@/lib/menu/queries";
+import type { Dish } from "@/lib/menu/types";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createClient } from "@/lib/supabase/server";
 
@@ -32,6 +34,18 @@ export async function getGuestMenu() {
   const result = await loadMenu(createPublicClient(), true);
   cacheLife(guestLife(result));
   return result;
+}
+
+/**
+ * The dishes by name and price, to fill in what was sold (FR-F25): public like the menu,
+ * so one small copy serves everybody. Without them the form only suggests less.
+ */
+export async function getDishes(): Promise<Dish[]> {
+  "use cache";
+  cacheTag(MENU_TAG);
+  const result = await loadDishes(createPublicClient());
+  cacheLife(guestLife(result));
+  return result.data ?? [];
 }
 
 /** The table or room of a QR code, and whether the kitchen takes orders. */

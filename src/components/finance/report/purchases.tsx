@@ -13,7 +13,7 @@ import { formatCompactVND } from "@/lib/format";
 const MAX_ITEMS = 30;
 const NOT_WRITTEN = "Không ghi";
 
-/** Who was paid and for what (FR-D10), from the suppliers and items of the expenses. */
+/** What was bought and from whom (FR-D10): two cards, from the expenses. */
 export async function Purchases({
   report,
   range,
@@ -44,7 +44,15 @@ export async function Purchases({
   const items = itemTotals(now.data);
 
   return (
-    <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2 print:grid-cols-2">
+    <>
+      <ItemsCard
+        items={items.slice(0, MAX_ITEMS)}
+        changes={
+          earlier &&
+          priceChanges(items, itemTotals(earlier)).slice(0, MAX_ITEMS)
+        }
+        compared={comparison?.label ?? null}
+      />
       <BreakdownCard
         title="Mua của ai"
         description={
@@ -62,23 +70,15 @@ export async function Purchases({
           },
         ]}
       />
-      <ItemsCard
-        items={items.slice(0, MAX_ITEMS)}
-        changes={
-          earlier &&
-          priceChanges(items, itemTotals(earlier)).slice(0, MAX_ITEMS)
-        }
-        compared={comparison?.label ?? null}
-      />
-    </div>
+    </>
   );
 }
 
 export function PurchasesSkeleton() {
   return (
-    <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
-      <CardSkeleton bodyClassName="h-80" />
-      <CardSkeleton bodyClassName="h-80" />
-    </div>
+    <>
+      <CardSkeleton description bodyClassName="h-80" />
+      <CardSkeleton description bodyClassName="h-80" />
+    </>
   );
 }

@@ -123,6 +123,7 @@ src/
                        # scan-client.ts sends, scan-documents.ts answers,
                        # scan-pages.ts joins the pages of one day),
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
+                       # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
@@ -267,8 +268,10 @@ text label (`StatusBadge`), never colour alone.
 - An edit of an income sends the `updated_at` that was on screen and saves only over that
   version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
-- An expense with `items` (FR-E06, ADR 0006) has `amount` = their total, checked
-  by the database; compute it with `src/lib/finance/items.ts`. No items = total only.
+- An expense or income with `items` (FR-E06, FR-F25, ADR 0006, 0024) has `amount` = their total, checked
+  by the database; compute it with `src/lib/finance/items.ts`. No items = total only. Never turn an old
+  description into items, and never link a sold dish to `menu_items`: a bill keeps what was charged.
+  Dishes sold are added up by `sold_item_totals()`; say how much of the income they cover.
 - "Xóa" deletes incomes and expenses for good, one or many (FR-F12, ADR 0005);
   never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
 - Stock changes only through `post_stock_document()` and `void_stock_document()`

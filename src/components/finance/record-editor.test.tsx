@@ -19,9 +19,12 @@ const CATALOGS = {
   departments: [{ id: "bep", name: "Bếp" }],
   paymentMethods: [],
   accounts: [],
+  known: [],
 };
 const props = { catalogs: CATALOGS, onClose: vi.fn(), onDone: vi.fn() };
 
+const totalOnly = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Chỉ ghi tổng tiền" }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -50,6 +53,7 @@ describe("drafts of a new record (NFR-10)", () => {
       <IncomeEditor {...props} defaults={{ income_date: "2026-12-18" }} />,
     );
     expect(screen.queryByText(/nội dung chưa lưu/)).toBeNull();
+    totalOnly();
     type("Diễn giải", "Phòng 101");
     type("Số tiền", "1.250.000");
     const id = requestId();
@@ -76,6 +80,32 @@ describe("drafts of a new record (NFR-10)", () => {
     restore();
     expect(screen.getByLabelText("Tên món 1")).toHaveValue("Mực");
     expect(screen.getByLabelText("Đơn giá món 1")).toHaveValue("");
+  });
+
+  it("brings back what was sold, also of a split receipt (FR-F25)", () => {
+    const first = render(<IncomeEditor {...props} defaults={{}} />);
+    type("Tên món 1", "Phòng VIP 2");
+    type("Số lượng món 1", "2");
+    type("Đơn giá món 1", "900000");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tách nhiều nguồn thu" }),
+    );
+    type("Tên món 1, khoản 2", "Nước suối");
+    hidePage();
+    first.unmount();
+
+    render(<IncomeEditor {...props} defaults={{}} />);
+    restore();
+    expect(screen.getByLabelText("Đơn giá món 1, khoản 1")).toHaveValue(
+      "900.000",
+    );
+    expect(screen.getByText("Tổng khoản 1").parentElement).toHaveTextContent(
+      "1.800.000",
+    );
+    expect(screen.getByLabelText("Tên món 1, khoản 2")).toHaveValue(
+      "Nước suối",
+    );
+    expect(screen.getByLabelText("Đơn giá món 1, khoản 2")).toHaveValue("");
   });
 
   it("keeps nothing once saved, for an edit, or after sign-in", async () => {

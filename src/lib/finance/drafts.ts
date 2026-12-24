@@ -1,4 +1,5 @@
-import type { ScanKind, ScanPart } from "@/lib/finance/scan";
+import type { SentItem } from "@/lib/finance/amount-draft";
+import type { ScanKind } from "@/lib/finance/scan";
 import { parseVND } from "@/lib/format";
 
 /**
@@ -71,10 +72,20 @@ function readList(json: string | undefined): Row[] | undefined {
 const numberOrNull = (value: unknown) =>
   typeof value === "number" ? value : null;
 
+/** Half-typed items come back half-typed, not as a price of 0. */
+const readItems = (list: Row[] | undefined): SentItem[] | undefined =>
+  list?.map((item) => ({
+    name: String(item.name ?? ""),
+    quantity: numberOrNull(item.quantity),
+    unit: String(item.unit ?? ""),
+    unit_price: numberOrNull(item.unit_price),
+  }));
+
 /** Values every form has; the request id keeps a second save safe (ADR 0010). */
 const shared = ({ fields }: Draft) => ({
   request_id: fields.request_id,
   amount: parseVND(fields.amount ?? "") || undefined,
+  items: readItems(readList(fields.items)),
   description: fields.description,
   category_id: fields.category_id,
   payment_method_id: fields.payment_method_id,
@@ -85,10 +96,13 @@ export function incomeFieldsFromDraft(draft: Draft) {
   return {
     ...shared(draft),
     income_date: draft.fields.income_date,
-    parts: readList(draft.fields.parts)?.map((part): ScanPart => ({
+    parts: readList(draft.fields.parts)?.map((part) => ({
       category_id: String(part.category_id ?? ""),
-      amount: numberOrNull(part.amount) ?? 0,
+      amount: numberOrNull(part.amount) ?? undefined,
       description: String(part.description ?? ""),
+      items: Array.isArray(part.items)
+        ? readItems(part.items as Row[])
+        : undefined,
     })),
   };
 }
@@ -101,12 +115,5 @@ export function expenseFieldsFromDraft(draft: Draft) {
     department_id: fields.department_id,
     supplier_name: fields.supplier_name,
     status: fields.status === "draft" ? ("draft" as const) : ("paid" as const),
-    // Half-typed items come back half-typed, not as a price of 0.
-    items: readList(fields.items)?.map((item) => ({
-      name: String(item.name ?? ""),
-      quantity: numberOrNull(item.quantity),
-      unit: String(item.unit ?? ""),
-      unit_price: numberOrNull(item.unit_price),
-    })),
   };
 }

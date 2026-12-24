@@ -4,7 +4,12 @@ import writeXlsxFile from "write-excel-file/node";
 
 import { addDays, comparisonOf, parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
-import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
+import type {
+  ExpenseRow,
+  FinanceEntry,
+  SoldItems,
+  SoldTotal,
+} from "@/lib/finance/types";
 import { reportSheets, type ReportSheet } from "@/lib/finance/workbook";
 import { chartFeature } from "@/lib/finance/workbook-chart";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
@@ -81,6 +86,28 @@ const EXPENSES = [
   expense("8", { status: "void", amount: 1 }),
 ];
 
+/** Income "4": 3.000.000 of room and food, with 100.000 off (FR-F25). */
+const SOLD: SoldItems = {
+  "4": [
+    { name: "Phòng đôi", quantity: 2, unit: "đêm", unit_price: 1_400_000 },
+    { name: "Trứng", quantity: 0.5, unit: "chục", unit_price: 600_000 },
+    { name: "Giảm giá", quantity: 1, unit: "", unit_price: -100_000 },
+  ],
+};
+const soldTotal = (
+  name: string,
+  unit: string,
+  quantity: number,
+  amount: number,
+): SoldTotal => ({
+  source: "Tiền phòng",
+  name,
+  unit,
+  quantity,
+  amount,
+  times: 1,
+});
+
 async function sheetsOf(
   params: Record<string, string>,
   entries = ALL,
@@ -102,6 +129,15 @@ async function sheetsOf(
     report: report.data!,
     expenses: between(range),
     earlier: comparison && between(comparison),
+    sold: SOLD,
+    soldTotals: {
+      now: [
+        soldTotal("Phòng đôi", "đêm", 2, 2_800_000),
+        soldTotal("Trứng", "chục", 0.5, 300_000),
+        soldTotal("Giảm giá", "", 1, -100_000),
+      ],
+      before: comparison && [],
+    },
     balances: [
       {
         id: "a",
@@ -142,8 +178,9 @@ describe("reportSheets", () => {
       "Phân tích chi",
       "Phân tích sâu",
       "Khoản thu",
+      "Món đã bán",
       "Khoản chi",
-      "Chi tiết món",
+      "Món đã mua",
       "Chưa chi",
       "T10-2026",
       "T11-2026",
@@ -165,7 +202,7 @@ describe("reportSheets", () => {
     expect(rowOf(named("Phân tích thu"), "Tổng cộng")?.[2]).toBe(16_000_000);
     expect(rowOf(named("Khoản thu"), "Tổng cộng")?.[4]).toBe(16_000_000);
     expect(rowOf(named("Khoản chi"), "Tổng cộng")?.[4]).toBe(1_250_000);
-    expect(rowOf(named("Chi tiết món"), "Tổng cộng")?.[6]).toBe(1_250_000);
+    expect(rowOf(named("Món đã mua"), "Tổng cộng")?.[6]).toBe(1_250_000);
     // The running total ends at the difference of the period.
     expect(values(named("Theo ngày")).at(-1)?.at(-1)).toBe(14_750_000);
     const december = rowOf(named("T12-2026"), "Tổng cộng")!;
@@ -192,6 +229,61 @@ describe("reportSheets", () => {
       0.04,
     ]);
     expect(rowOf(deeper, "Tổng cộng các món")?.[2]).toBe(1_300_000);
+  });
+
+  it("lists every item sold with its price (FR-F25)", () => {
+    const rows = values(named("Món đã bán"));
+    expect(rows[3]).toEqual([
+      "Ngày",
+      "Số phiếu",
+      "Tên món",
+      "Số lượng",
+      "Đơn vị",
+      "Đơn giá",
+      "Thành tiền",
+      "Nguồn thu",
+      "Phương thức",
+      "Nội dung phiếu",
+    ]);
+    expect(rows[4].slice(1)).toEqual([
+      "P-4",
+      "Phòng đôi",
+      2,
+      "đêm",
+      1_400_000,
+      2_800_000,
+      "Tiền phòng",
+      "Tiền mặt",
+      "Mô tả",
+    ]);
+    expect(rowOf(named("Món đã bán"), "Tổng cộng")?.[6]).toBe(3_000_000);
+    // Two items; a discount is none.
+    const incomes = values(named("Khoản thu"));
+    expect(incomes[3].at(-1)).toBe("Số món");
+    expect(incomes.slice(4).map((row) => row.at(-1))).toEqual([0, 0, 2]);
+  });
+
+  it("adds the items sold up by source (FR-F25)", () => {
+    const deeper = named("Phân tích sâu");
+    expect(rowOf(deeper, "Món đã bán: Tiền phòng")?.slice(1, 6)).toEqual([
+      "Số lượng",
+      "Thành tiền",
+      "Đơn giá trung bình",
+      "Đơn vị",
+      "Số lần bán",
+    ]);
+    expect(rowOf(deeper, "Trứng")?.slice(1, 6)).toEqual([
+      0.5,
+      300_000,
+      600_000,
+      "chục",
+      1,
+    ]);
+    expect(rowOf(deeper, "Giảm giá")?.slice(2, 3)).toEqual([-100_000]);
+    expect(rowOf(deeper, "Tổng cộng")?.[2]).toBe(3_000_000);
+    expect(values(deeper).flat()).toContainEqual(
+      expect.stringMatching(/trong 16\.000\.000\s₫ thu từ Tiền phòng/),
+    );
   });
 
   it("averages weekdays without income that comes now and then (FR-F24)", async () => {

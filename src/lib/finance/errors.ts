@@ -9,7 +9,8 @@ type DbError = {
 
 /** Check constraints of the finance tables and what they mean to a person. */
 const CONSTRAINT_MESSAGES: Record<string, string> = {
-  expenses_items_match_amount:
+  // Of both incomes and expenses.
+  _items_match_amount:
     "Tổng các món không khớp số tiền. Tải lại trang rồi thử lại.",
   expenses_paid_needs_account: "Khoản đã chi phải chọn quỹ chi tiền.",
   expenses_rejected_needs_reason: "Từ chối cần có lý do.",

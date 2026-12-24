@@ -28,7 +28,8 @@ const row = (id: string, description: string) =>
     category_id: "fb",
     category: "Nhà hàng",
     void_reason: null,
-  }) as IncomeRow;
+    items: [],
+  }) as unknown as IncomeRow;
 const rows = [row("1", "Lẩu"), row("2", "Cà na"), row("3", "Lẩu cá")];
 
 const show = (canEdit = true) =>
@@ -36,6 +37,7 @@ const show = (canEdit = true) =>
     <IncomesView
       rows={rows}
       catalogs={catalogs}
+      dishes={[]}
       canEdit={canEdit}
       defaultDate="2026-12-18"
       today="2026-12-18"
@@ -94,6 +96,7 @@ describe("deleting several records (FR-F12)", () => {
       <IncomesView
         rows={Array.from({ length: 120 }, (_, i) => row(String(i), "Lẩu"))}
         catalogs={catalogs}
+        dishes={[]}
         canEdit
         defaultDate="2026-12-18"
         today="2026-12-18"

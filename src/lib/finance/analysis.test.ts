@@ -9,11 +9,12 @@ import {
   moneyFlow,
   occasionalSources,
   priceChanges,
+  soldBySource,
   type ItemTotal,
 } from "@/lib/finance/analysis";
 import { addDays } from "@/lib/finance/range";
 import type { BreakdownRow } from "@/lib/finance/report";
-import type { ExpenseRow } from "@/lib/finance/types";
+import type { ExpenseRow, FinanceEntry, SoldTotal } from "@/lib/finance/types";
 
 const row = (
   label: string,
@@ -292,6 +293,79 @@ describe("priceChanges", () => {
         extra: -50_000,
       },
     ]);
+  });
+});
+
+describe("soldBySource (FR-F25)", () => {
+  const sold = (
+    name: string,
+    quantity: number,
+    amount: number,
+    more: Partial<SoldTotal> = {},
+  ): SoldTotal => ({
+    source: "Nhà hàng",
+    name,
+    unit: "",
+    quantity,
+    amount,
+    times: 1,
+    ...more,
+  });
+  const income = (category: string, amount: number) =>
+    ({ kind: "income", category, amount }) as FinanceEntry;
+  const now = {
+    totals: [
+      sold("nước suối", 3, 45_000),
+      sold("Nước suối", 7, 105_000, { times: 4 }),
+      sold("Lẩu cá lăng", 2, 1_100_000, { times: 2 }),
+      sold("Trà đá", 9, 0, { times: 5 }),
+      sold("Giảm giá", 2, -50_000, { times: 2 }),
+      sold("Tôm sú", 40, 7_200_000, { source: "Bán tôm", unit: "kg" }),
+    ],
+    entries: [income("Nhà hàng", 1_500_000), income("Bán tôm", 7_200_000)],
+  };
+
+  it("lists the items of each source, however they were capitalised", () => {
+    const [restaurant, shrimp] = soldBySource(now, null);
+    expect(restaurant).toMatchObject({
+      source: "Nhà hàng",
+      income: 1_500_000,
+      // What the bills with items add up to, discounts taken off.
+      listed: 1_200_000,
+      discount: { amount: 50_000, count: 2 },
+    });
+    expect(
+      restaurant.items.map((i) => [i.name, i.quantity, i.amount, i.count]),
+    ).toEqual([
+      ["Lẩu cá lăng", 2, 1_100_000, 2],
+      ["Nước suối", 10, 150_000, 5],
+      ["Trà đá", 9, 0, 5],
+    ]);
+    expect(restaurant.items[0].before).toBeNull();
+    // Fewer lines, though more money: it comes after the restaurant.
+    expect(shrimp).toMatchObject({ source: "Bán tôm", listed: 7_200_000 });
+  });
+
+  it("compares an item when both periods write as much down", () => {
+    const before = {
+      totals: [sold("NƯỚC SUỐI", 5, 75_000), sold("Bia", 20, 500_000)],
+      entries: [income("Nhà hàng", 700_000)],
+    };
+    const [{ items }] = soldBySource(now, before);
+    expect(items.map((i) => i.before)).toEqual([
+      { quantity: 0, amount: 0 },
+      { name: "NƯỚC SUỐI", unit: "", quantity: 5, amount: 75_000, count: 1 },
+      { quantity: 0, amount: 0 },
+    ]);
+  });
+
+  it("says nothing of a period that hardly wrote any item down", () => {
+    const before = {
+      totals: [sold("Nước suối", 5, 75_000)],
+      entries: [income("Nhà hàng", 9_000_000)],
+    };
+    const [{ items }] = soldBySource(now, before);
+    expect(items.every((i) => i.before === null)).toBe(true);
   });
 });
 

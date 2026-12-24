@@ -11,10 +11,11 @@ import {
   costRatios,
   itemTotals,
   leftOutNote,
+  soldBySource,
   withPrices,
 } from "@/lib/finance/analysis";
 import { weekdayIncome } from "@/lib/finance/day-book";
-import { itemAmount } from "@/lib/finance/items";
+import { goodsOf, itemAmount, type LineItem } from "@/lib/finance/items";
 import type { Period } from "@/lib/finance/period";
 import {
   addDays,
@@ -36,9 +37,11 @@ import type {
   AccountBalance,
   ExpenseRow,
   FinanceEntry,
+  SoldItems,
+  SoldTotal,
 } from "@/lib/finance/types";
 import type { SheetChart } from "@/lib/finance/workbook-chart";
-import { formatDate, percentChange } from "@/lib/format";
+import { formatDate, formatVND, percentChange } from "@/lib/format";
 
 /**
  * The Excel file of the finance report (FR-D08). Amounts and dates are real
@@ -81,6 +84,10 @@ export type WorkbookInput = {
   expenses: ExpenseRow[];
   /** The same of the period compared with; null without one. */
   earlier: ExpenseRow[] | null;
+  /** What was sold with each income of the period (FR-F25). */
+  sold: SoldItems;
+  /** The same added up, to today, and in the period compared with. */
+  soldTotals: { now: SoldTotal[]; before: SoldTotal[] | null };
   balances: AccountBalance[];
 };
 
@@ -145,6 +152,14 @@ const number = (value: number, format: string, style: Style = {}): Cell => ({
   format,
 });
 const money = (value: number, style?: Style) => number(value, MONEY, style);
+const quantity = (value: number, style?: Style) => {
+  const rounded = Math.round(value * 100) / 100;
+  return number(
+    rounded,
+    Number.isInteger(rounded) ? "#,##0" : "#,##0.##",
+    style,
+  );
+};
 const day = (value: string, style: Style = {}): Cell => ({
   align: "left",
   ...style,
@@ -199,7 +214,7 @@ const bars = (column: number, from: number, to: number, color: string): Bars =>
 
 /** Every sheet of the file, most important first. */
 export function reportSheets(input: WorkbookInput): ReportSheet[] {
-  const { range, report, expenses } = input;
+  const { range, report, expenses, sold } = input;
   const bought = new Map(expenses.map((row) => [row.id, row]));
   const incomes = report.entries.filter((e) => e.kind === "income");
   const paid = report.entries.filter((e) => e.kind === "expense");
@@ -210,7 +225,26 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
         ["draft", "pending_approval", "approved"].includes(row.status),
     )
     .sort((a, b) => a.expense_date.localeCompare(b.expense_date));
-  const items = itemsSheet(paid, bought);
+  const soldItems = itemsSheet(
+    "Món đã bán",
+    "Từng món đã bán",
+    incomes,
+    (id) => sold[id],
+    [
+      ["Nguồn thu", 24, (entry) => entry.category],
+      ["Phương thức", 18, (entry) => entry.payment_method],
+    ],
+  );
+  const boughtItems = itemsSheet(
+    "Món đã mua",
+    "Từng món đã mua",
+    paid,
+    (id) => bought.get(id)?.items,
+    [
+      ["Nhà cung cấp", 26, (entry) => bought.get(entry.id)?.supplier_name],
+      ["Hạng mục", 24, (entry) => entry.category],
+    ],
+  );
   const deeper = deeperSheet(input);
   const months = monthsOf(range);
 
@@ -221,9 +255,10 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
     analysisSheet(input, "income"),
     analysisSheet(input, "expense"),
     ...(deeper ? [deeper] : []),
-    incomeSheet(range.label, incomes),
+    incomeSheet(range.label, incomes, sold),
+    ...(soldItems ? [soldItems] : []),
     expenseSheet(range.label, paid, bought),
-    ...(items ? [items] : []),
+    ...(boughtItems ? [boughtItems] : []),
     ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
     ...(months.length > 1
       ? months.flatMap((month) => {
@@ -655,20 +690,32 @@ function analysisSheet(
 
 /**
  * What the screen works out under "Phân tích" (FR-D10): costs against income, what a
- * weekday brings in, and the price of each item against the period compared with. Null
- * when there is nothing to say.
+ * weekday brings in, what was sold (FR-F25), and the price of each item bought against the
+ * period compared with. Null when there is nothing to say.
  */
 function deeperSheet({
   range,
   report,
   expenses,
   earlier,
+  soldTotals,
 }: WorkbookInput): ReportSheet | null {
   const { compared, incomeBy, expenseBy, steadyDays, leftOut } = report;
   const ratios = costRatios(incomeBy.category, expenseBy.category);
   const weekdays = weekdayIncome(steadyDays) ?? [];
   const items = withPrices(itemTotals(expenses), itemTotals(earlier ?? []));
-  if (ratios.length + weekdays.length + items.length === 0) return null;
+  const sources = soldBySource(
+    {
+      totals: soldTotals.now,
+      entries: inRange(report.entries, range.from, report.lastDay),
+    },
+    soldTotals.before && report.sides
+      ? { totals: soldTotals.before, entries: report.sides.previous }
+      : null,
+  );
+  if (ratios.length + weekdays.length + sources.length + items.length === 0) {
+    return null;
+  }
 
   const COLUMNS = 9;
   const line = (cells: Cell[], style: Style = LINE): Row => [
@@ -747,6 +794,71 @@ function deeperSheet({
     }
   }
 
+  for (const { source, items: goods, discount, listed, income } of sources) {
+    const compare = goods.some((item) => item.before);
+    data.push(
+      [],
+      head([
+        `Món đã bán: ${source}`,
+        "!Số lượng",
+        "!Thành tiền",
+        "!Đơn giá trung bình",
+        "Đơn vị",
+        "!Số lần bán",
+        ...(compare
+          ? ["!Số lượng kỳ so sánh", "!Thu thêm / bớt", "!% tiền thu"]
+          : []),
+      ]),
+    );
+    const first = data.length + 1;
+    for (const item of goods) {
+      data.push(
+        line([
+          text(item.name, LINE),
+          quantity(item.quantity, LINE),
+          money(item.amount, LINE),
+          money(Math.round(item.amount / item.quantity), LINE),
+          text(item.unit, LINE),
+          number(item.count, "#,##0", LINE),
+          ...(item.before
+            ? [
+                quantity(item.before.quantity, LINE),
+                number(item.amount - item.before.amount, CHANGE, LINE),
+                changeRatio(item.amount, item.before.amount, LINE),
+              ]
+            : []),
+        ]),
+      );
+    }
+    formatting.push(...bars(3, first, data.length, "#9DC3F0"));
+    if (discount.amount > 0) {
+      data.push(
+        line([
+          text("Giảm giá", LINE),
+          text("", LINE),
+          money(-discount.amount, LINE),
+          text("", LINE),
+          text("", LINE),
+          number(discount.count, "#,##0", LINE),
+        ]),
+      );
+    }
+    data.push(
+      line(
+        [text("Tổng cộng", TOTAL), text("", TOTAL), money(listed, TOTAL)],
+        TOTAL,
+      ),
+    );
+    if (listed !== income) {
+      data.push([
+        text(
+          `Các khoản thu có ghi từng món, trong ${formatVND(income)} thu từ ${source}.`,
+          { textColor: GRAY },
+        ),
+      ]);
+    }
+  }
+
   if (items.length > 0) {
     data.push(
       [],
@@ -764,16 +876,11 @@ function deeperSheet({
     );
     const first = data.length + 1;
     for (const item of items) {
-      const quantity = Math.round(item.quantity * 100) / 100;
       const known = item.before !== null;
       data.push(
         line([
           text(item.name, LINE),
-          number(
-            quantity,
-            Number.isInteger(quantity) ? "#,##0" : "#,##0.##",
-            LINE,
-          ),
+          quantity(item.quantity, LINE),
           money(item.amount, LINE),
           money(Math.round(item.price), LINE),
           text(item.unit, LINE),
@@ -854,7 +961,11 @@ function listSheet(
   };
 }
 
-const incomeSheet = (label: string, entries: FinanceEntry[]) =>
+/** How many items a record lists; discounts are none. */
+const itemCount = (items: LineItem[] | undefined) =>
+  number(goodsOf(items ?? []).length, '0;-0;"–"');
+
+const incomeSheet = (label: string, entries: FinanceEntry[], sold: SoldItems) =>
   listSheet(
     "Khoản thu",
     `Khoản thu ${label}`,
@@ -866,6 +977,7 @@ const incomeSheet = (label: string, entries: FinanceEntry[]) =>
       ["!Số tiền", 18],
       ["Phương thức", 18],
       ["Vào quỹ", 26],
+      ["!Số món", 10],
     ],
     5,
     sumOf(entries),
@@ -877,6 +989,7 @@ const incomeSheet = (label: string, entries: FinanceEntry[]) =>
       money(e.amount),
       text(e.payment_method),
       text(e.account),
+      itemCount(sold[e.id]),
     ]),
   );
 
@@ -915,29 +1028,38 @@ const expenseSheet = (
         text(row?.supplier_name),
         text(e.payment_method),
         text(e.account),
-        number(row?.items.length ?? 0, '0;-0;"–"'),
+        itemCount(row?.items),
         text(row?.created_by_name),
       ];
     }),
   );
 
-/** Every item bought, with its price; null when no expense lists any. */
+/** Every item sold or bought, with its price; null when no record lists any. */
 function itemsSheet(
+  sheet: string,
+  title: string,
   entries: FinanceEntry[],
-  bought: Map<string, ExpenseRow>,
+  itemsOf: (id: string) => LineItem[] | undefined,
+  /** What else to tell of the record. */
+  more: Array<
+    [
+      name: string,
+      width: number,
+      valueOf: (entry: FinanceEntry) => string | null | undefined,
+    ]
+  >,
 ): ReportSheet | null {
   const lines = entries.flatMap((entry) =>
-    (bought.get(entry.id)?.items ?? []).map((item) => ({
+    (itemsOf(entry.id) ?? []).map((item) => ({
       entry,
       item,
       amount: itemAmount(item),
-      supplier: bought.get(entry.id)?.supplier_name,
     })),
   );
   if (lines.length === 0) return null;
   return listSheet(
-    "Chi tiết món",
-    "Từng món đã mua",
+    sheet,
+    title,
     [
       ["Ngày", 13],
       ["Số phiếu", 16],
@@ -946,25 +1068,20 @@ function itemsSheet(
       ["Đơn vị", 10],
       ["!Đơn giá", 16],
       ["!Thành tiền", 18],
-      ["Nhà cung cấp", 26],
-      ["Hạng mục", 24],
+      ...more.map(([name, width]): [string, number] => [name, width]),
       ["Nội dung phiếu", 44],
     ],
     7,
     sumOf(lines),
-    lines.map(({ entry, item, amount, supplier }) => [
+    lines.map(({ entry, item, amount }) => [
       day(entry.entry_date),
       text(entry.number),
       text(item.name),
-      number(
-        item.quantity,
-        Number.isInteger(item.quantity) ? "#,##0" : "#,##0.##",
-      ),
+      quantity(item.quantity),
       text(item.unit),
       money(item.unit_price),
       money(amount),
-      text(supplier),
-      text(entry.category),
+      ...more.map(([, , valueOf]) => text(valueOf(entry))),
       text(entry.description),
     ]),
   );

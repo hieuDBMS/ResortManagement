@@ -77,6 +77,12 @@ const ENTRIES = [
   entry("PC-2", "expense", "2026-12-03", 300_000, "Sửa chữa", "Thay ổ khóa"),
 ];
 const DETAILS: DayDetails = {
+  sold: {
+    "PT-3": [
+      { name: "Lẩu cá lăng", quantity: 1, unit: "", unit_price: 430_000 },
+      { name: "Cà phê sữa", quantity: 2, unit: "", unit_price: 35_000 },
+    ],
+  },
   bought: {
     "PC-1": {
       supplier: "Chị Hoa",
@@ -140,12 +146,18 @@ describe("a day of the report", () => {
       "3.000.000",
     );
     expect(income.getByText("Phòng 101")).toBeInTheDocument();
+    // What was sold, with the price of one (FR-F25).
+    expect(income.getByText("Cà phê sữa").parentElement).toHaveTextContent(
+      /Cà phê sữa 2 × 35\.000\s₫\s*70\.000\s₫/,
+    );
 
     const expense = within(within(sheet).getByRole("region", { name: "Chi" }));
     expect(expense.getByText("PC-1").parentElement).toHaveTextContent(
       "Chị Hoa · Tiền mặt · PC-1",
     );
-    expect(expense.getByText("Thịt bò")).toHaveTextContent("2 kg");
+    expect(expense.getByText("Thịt bò")).toHaveTextContent(
+      /2 kg × 250\.000\s₫/,
+    );
     // Written down but not paid: beside the expenses, not in their total.
     expect(expense.getByRole("heading")).toHaveTextContent("800.000");
     expect(within(sheet).getByText("Bia")).toBeInTheDocument();
@@ -191,7 +203,7 @@ describe("a day of the report", () => {
     window.history.replaceState(null, "", "?month=2026-12&day=2026-12-01");
     await show(bookOf({ details: Promise.resolve(null) }), null);
     expect(screen.getByText("Đi chợ")).toBeInTheDocument();
-    expect(screen.getByText(/Chưa đọc được nhà cung cấp/)).toBeInTheDocument();
+    expect(screen.getByText(/Chưa đọc được từng món/)).toBeInTheDocument();
   });
 
   it("opens in the report of its month when the period is long", async () => {

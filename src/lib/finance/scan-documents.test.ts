@@ -9,6 +9,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: () => server }));
 vi.mock("server-only", () => ({}));
 
 const readReceipts = vi.fn();
+const uprightFiles = vi.fn(async (files: unknown[]) => files);
+vi.mock("@/lib/finance/scan-upright", () => ({
+  uprightFiles: (files: unknown[]) => uprightFiles(files),
+}));
 vi.mock("@/lib/finance/scan-reader", () => ({
   readReceipts: (...args: unknown[]) => readReceipts(...args),
 }));
@@ -97,6 +101,17 @@ describe("scanFinanceDocuments (FR-F08)", () => {
     ).toMatch(/quá lớn/);
     expect(readReceipts).not.toHaveBeenCalled();
   });
+
+  it.each(["expense", "income"])(
+    "turns a sideways photo of an %s upright before it is read (FR-F19)",
+    async (kind) => {
+      const turned = { mediaType: "image/jpeg", base64: "upright" };
+      uprightFiles.mockResolvedValueOnce([turned]);
+      readReceipts.mockResolvedValue({ data: [[answer]] });
+      await scanFinanceDocuments(form(photo(), kind));
+      expect(readReceipts.mock.calls[0][0].files).toEqual([turned]);
+    },
+  );
 
   it("returns form values read from the photo, without saving anything", async () => {
     readReceipts.mockResolvedValue({ data: [[answer]] });

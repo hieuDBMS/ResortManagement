@@ -17,7 +17,7 @@ const modules = [
   {
     title: "Khoản thu",
     description:
-      "Tiền phòng, nhà hàng, bán lúa, cá, tôm, kể cả từ ảnh hóa đơn.",
+      "Từng món đã bán với giá: nhà hàng, tiền phòng, lúa, cá, tôm. Ghi tay hoặc chụp hóa đơn.",
     icon: ArrowDownLeft,
   },
   {

@@ -76,7 +76,7 @@ async function sent() {
   return saveExpense.mock.lastCall![0] as FormData;
 }
 const saveButton = () =>
-  screen.getByRole("button", { name: /^(Tạo khoản chi|Lưu thay đổi)$/ });
+  screen.getByRole("button", { name: /^(Tạo khoản chi|Lưu thay đổi)/ });
 
 beforeEach(() => {
   saveExpense.mockReset().mockResolvedValue({ ok: true });
@@ -151,19 +151,50 @@ describe("typing the items of an expense (FR-E06)", () => {
     ]);
   });
 
-  it("goes to the next item on Enter instead of saving", async () => {
+  it("goes through the bill on Enter instead of saving", () => {
     show();
     const enter = (label: string) =>
       fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
     expect(enter("Tên món 1")).toBe(false); // the browser would submit
     expect(screen.queryByLabelText("Tên món 2")).toBeNull();
+
     type("Tên món 1", "Mực");
-    enter("Đơn giá món 1");
-    await waitFor(() =>
-      expect(screen.getByLabelText("Tên món 2")).toHaveFocus(),
-    );
     enter("Tên món 1");
+    expect(screen.getByLabelText("Số lượng món 1")).toHaveFocus();
+    enter("Số lượng món 1");
+    expect(screen.getByLabelText("Đơn giá món 1")).toHaveFocus();
+    type("Đơn giá món 1", "20000");
+    enter("Đơn giá món 1");
+    expect(screen.getByLabelText("Tên món 2")).toHaveFocus();
+
+    // Back in a line that has its price: on to the next one, no third.
+    enter("Số lượng món 1");
+    expect(screen.getByLabelText("Tên món 2")).toHaveFocus();
     expect(screen.queryByLabelText("Tên món 3")).toBeNull();
+  });
+
+  it("folds a finished line to one row, and never an unfinished one", () => {
+    show({ id: "e1", items: [squid, noodles], amount: 54_000 });
+    const lines = () =>
+      screen
+        .queryAllByRole("button", { name: /^Sửa món/ })
+        .map((button) => button.getAttribute("aria-label")!.slice(8));
+    expect(lines()).toEqual([
+      expect.stringMatching(/^1: Mực, 40\.000/),
+      expect.stringMatching(/^2: Bún, 14\.000/),
+    ]);
+
+    click(/^Sửa món 1/);
+    expect(lines()).toHaveLength(1);
+    // Without a price it cannot be folded, whatever else is opened or added.
+    type("Đơn giá món 1", "");
+    expect(screen.queryByRole("button", { name: "Xong món 1" })).toBeNull();
+    click("Thêm món");
+    expect(lines()).toEqual([expect.stringMatching(/^2: Bún/)]);
+    type("Đơn giá món 1", "25000");
+    click("Xong món 1");
+    expect(lines()[0]).toMatch(/^1: Mực, 50\.000/);
+    expect(screen.getByRole("button", { name: /^Sửa món 1/ })).toHaveFocus();
   });
 
   it("removes an item, and clears the last one", () => {
@@ -302,8 +333,16 @@ describe("reading the prices", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(toggle);
     const table = screen.getByRole("table", { name: "Giá các món" });
-    const cells = within(table).getAllByRole("row")[1];
-    expect(cells).toHaveTextContent(/Mực2 con20\.000.*40\.000/);
+    const cells = within(within(table).getAllByRole("row")[1])
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent!.replace(/\s/g, " "));
+    // The first cell also says it for a phone, which has no room for the columns.
+    expect(cells).toEqual([
+      "Mực2 con × 20.000 ₫",
+      "2 con",
+      "20.000 ₫",
+      "40.000 ₫",
+    ]);
     expect(within(table).getAllByRole("row").at(-1)).toHaveTextContent(
       "54.000",
     );

@@ -8,6 +8,7 @@ import {
   PurchasesSkeleton,
 } from "@/components/finance/report/purchases";
 import { RatiosCard } from "@/components/finance/report/ratios-card";
+import { Sales, SalesSkeleton } from "@/components/finance/report/sales";
 import { CardSkeleton } from "@/components/manager/skeletons";
 import {
   Card,
@@ -33,7 +34,11 @@ import type { FinanceReport } from "@/lib/finance/report-data";
 import { formatCompactVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** "Phân tích" (FR-D10): where money came from and went, costs, purchases, weekdays. */
+/** What was sold, what was bought, and from whom: three cards. */
+const ITEMS_GRID =
+  "grid items-start gap-3 sm:gap-4 lg:grid-cols-2 lg:max-xl:*:last:col-span-2 xl:grid-cols-3 print:grid-cols-2";
+
+/** "Phân tích" (FR-D10): where money came from and went, costs, what was sold and bought. */
 export function AnalysisPart({
   report,
   range,
@@ -69,9 +74,14 @@ export function AnalysisPart({
         ) : null}
       </div>
 
-      <Suspense fallback={<PurchasesSkeleton />}>
-        <Purchases report={report} range={range} comparison={comparison} />
-      </Suspense>
+      <div className={ITEMS_GRID}>
+        <Suspense fallback={<SalesSkeleton />}>
+          <Sales report={report} range={range} comparison={comparison} />
+        </Suspense>
+        <Suspense fallback={<PurchasesSkeleton />}>
+          <Purchases report={report} range={range} comparison={comparison} />
+        </Suspense>
+      </div>
 
       <div
         className={cn(
@@ -156,7 +166,10 @@ export function AnalysisSkeleton() {
         <CardSkeleton className="xl:col-span-2" bodyClassName="h-110" />
         <CardSkeleton bodyClassName="h-80" />
       </div>
-      <PurchasesSkeleton />
+      <div className={ITEMS_GRID}>
+        <SalesSkeleton />
+        <PurchasesSkeleton />
+      </div>
     </>
   );
 }

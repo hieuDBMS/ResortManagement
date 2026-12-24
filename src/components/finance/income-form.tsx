@@ -9,19 +9,30 @@ import {
   Field,
   FormFooter,
   FormMessage,
-  MoneyInput,
   NativeSelect,
+  SaveButton,
   SlowNote,
 } from "@/components/finance/fields";
 import {
   IncomeParts,
+  mergeMoney,
+  splitInTwo,
   toDraftParts,
   type DraftPart,
+  type PartDefaults,
 } from "@/components/finance/income-parts";
+import { AmountFields } from "@/components/finance/items-editor";
 import { SourceSelect } from "@/components/finance/source-select";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  amountOf,
+  finishedItems,
+  isUnsettled,
+  startAmount,
+  type SentItem,
+} from "@/lib/finance/amount-draft";
 import type { IncomeField } from "@/lib/finance/forms";
 import {
   changedFields,
@@ -29,10 +40,16 @@ import {
   withCurrent,
   type IncomeValues,
 } from "@/lib/finance/income-changes";
-import type { ScanPart } from "@/lib/finance/scan";
+import {
+  describeSale,
+  itemsOfNote,
+  saleExample,
+  withKnownNames,
+  type KnownItem,
+} from "@/lib/finance/sales";
+import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
 import { newRequestId } from "@/lib/request-id";
-import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 
 export type IncomeDefaults = Partial<
   Pick<
@@ -52,8 +69,10 @@ export type IncomeDefaults = Partial<
     | "account"
   >
 > & {
+  /** What was sold (FR-F25); items of a draft may be half-typed. */
+  items?: SentItem[];
   /** One receipt with several income sources (FR-F09). */
-  parts?: ScanPart[];
+  parts?: PartDefaults[];
   /** Set by a draft, which may have been sent once already (ADR 0010). */
   request_id?: string;
 };
@@ -61,6 +80,7 @@ export type IncomeDefaults = Partial<
 const LABELS: Record<IncomeField, string> = {
   income_date: "Ngày thu",
   amount: "Số tiền",
+  items: "Các món",
   category_id: "Nguồn thu",
   payment_method_id: "Phương thức",
   account_id: "Vào quỹ",
@@ -68,25 +88,34 @@ const LABELS: Record<IncomeField, string> = {
 };
 
 /**
- * Create or edit an income (FR-F03, FR-F06).
+ * Create or edit an income (FR-F03, FR-F06): a list of what was sold, each with its
+ * price, that adds up to the amount (FR-F25), or only a total.
  * A new income can be split into several sources, saved together (FR-F09), and a source
  * that is missing is added from the drop-down (FR-F24).
  * An edit shows what it changes, with the saved value next to each field.
  */
 export function IncomeForm({
   catalogs,
+  known = [],
   defaults,
   onDone,
 }: {
   catalogs: FinanceCatalogs;
+  /** Dishes and what was sold before, offered with their price. */
+  known?: KnownItem[];
   defaults: IncomeDefaults;
   onDone: (state: FormState) => void;
 }) {
   const editing = Boolean(defaults.id);
   const [requestId] = useState(() => defaults.request_id || newRequestId());
+  /** A photo may have been read with an accent missing; a saved name stays. */
+  const named = <T extends Pick<IncomeDefaults, "items">>(from: T): T =>
+    from.items && !editing
+      ? { ...from, items: withKnownNames(from.items, known) }
+      : from;
   const [saved] = useState<IncomeValues>(() => ({
     income_date: defaults.income_date ?? "",
-    amount: defaults.amount ?? null,
+    money: startAmount(named(defaults)),
     category_id: defaults.category_id ?? "",
     payment_method_id: defaults.payment_method_id ?? "",
     account_id: defaults.account_id ?? "",
@@ -95,7 +124,7 @@ export function IncomeForm({
   // Amount, source and description are kept while the income is split and back.
   const [values, setValues] = useState(saved);
   const [parts, setParts] = useState<DraftPart[] | null>(() =>
-    defaults.parts ? toDraftParts(defaults.parts) : null,
+    defaults.parts ? toDraftParts(defaults.parts.map(named)) : null,
   );
   const { state, pending, onSubmit, errors } = useSubmit(saveIncome, (result) =>
     onDone(
@@ -115,21 +144,25 @@ export function IncomeForm({
   const changed = editing ? changedFields(saved, values) : [];
   const was = (name: IncomeField, text: string | undefined) =>
     changed.includes(name) ? text || "chưa có" : undefined;
+  const nameOf = (id: string) =>
+    catalogs.incomeCategories.find((source) => source.id === id)?.name ??
+    (id === defaults.category_id ? defaults.category : undefined) ??
+    "";
 
-  function split() {
-    const { category_id, description } = values;
-    setParts(
-      toDraftParts([
-        { category_id, description, amount: values.amount ?? 0 },
-        { amount: 0, description },
-      ]),
-    );
-  }
+  const { money } = values;
+  const amount = amountOf(money);
+  /** What the income is called when nobody describes it: its list tells the rest. */
+  const usual = money.itemized
+    ? describeSale(nameOf(values.category_id), finishedItems(money.items))
+    : "";
+  const total = parts
+    ? parts.reduce((sum, part) => sum + (amountOf(part.money) ?? 0), 0)
+    : amount;
 
   function merge() {
     if (!parts) return;
     change({
-      amount: parts.reduce((sum, part) => sum + (part.amount ?? 0), 0),
+      money: mergeMoney(parts, nameOf),
       category_id: values.category_id || parts[0]?.category_id || "",
       description: values.description || parts[0]?.description || "",
     });
@@ -173,35 +206,6 @@ export function IncomeForm({
         </Field>
         {parts ? null : (
           <Field
-            id="amount"
-            label={LABELS.amount}
-            error={errors.amount}
-            was={was("amount", formatVND(saved.amount ?? 0))}
-          >
-            <MoneyInput
-              id="amount"
-              name="amount"
-              value={values.amount}
-              onValueChange={(amount) => change({ amount })}
-              required
-              {...errorProps("amount", errors.amount)}
-            />
-          </Field>
-        )}
-      </div>
-
-      {parts ? (
-        <IncomeParts
-          parts={parts}
-          setParts={setParts}
-          expected={values.amount ?? undefined}
-          catalogs={catalogs}
-          error={errors.parts}
-          onMerge={merge}
-        />
-      ) : (
-        <>
-          <Field
             id="category_id"
             label={LABELS.category_id}
             error={errors.category_id}
@@ -222,13 +226,44 @@ export function IncomeForm({
               {...errorProps("category_id", errors.category_id)}
             />
           </Field>
+        )}
+      </div>
+
+      {parts ? (
+        <IncomeParts
+          parts={parts}
+          setParts={setParts}
+          expected={money.expected ?? amount ?? undefined}
+          catalogs={catalogs}
+          known={known}
+          nameOf={nameOf}
+          error={errors.parts}
+          onMerge={merge}
+        />
+      ) : (
+        <AmountFields
+          money={money}
+          setMoney={(next) =>
+            setValues((now) => ({ ...now, money: next(now.money) }))
+          }
+          example={saleExample(nameOf(values.category_id))}
+          known={known}
+          named={() => itemsOfNote(values.description, known)}
+          was={was("amount", formatVND(amountOf(saved.money) ?? 0))}
+          errors={errors}
+        >
           {editing ? null : (
-            <Button type="button" variant="outline" size="sm" onClick={split}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setParts(splitInTwo(values))}
+            >
               <Split aria-hidden />
               Tách nhiều nguồn thu
             </Button>
           )}
-        </>
+        </AmountFields>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -289,7 +324,11 @@ export function IncomeForm({
       {parts ? null : (
         <Field
           id="description"
-          label={LABELS.description}
+          label={
+            usual
+              ? `${LABELS.description} (không bắt buộc)`
+              : LABELS.description
+          }
           error={errors.description}
           was={was("description", saved.description)}
         >
@@ -298,10 +337,11 @@ export function IncomeForm({
             name="description"
             value={values.description}
             onChange={(event) => change({ description: event.target.value })}
-            placeholder="Ví dụ: Doanh thu nhà hàng ca sáng"
-            required
+            placeholder={usual || "Ví dụ: Doanh thu nhà hàng ca sáng"}
+            required={!usual}
             {...errorProps("description", errors.description)}
           />
+          <input type="hidden" name="default_description" value={usual} />
         </Field>
       )}
 
@@ -333,19 +373,19 @@ export function IncomeForm({
             ) : null}
           </div>
         ) : null}
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={pending || (editing && changed.length === 0)}
+        <SaveButton
+          pending={pending}
+          disabled={
+            (editing && changed.length === 0) || (!parts && isUnsettled(money))
+          }
+          amount={total}
         >
-          {pending
-            ? "Đang lưu..."
-            : editing
-              ? "Lưu thay đổi"
-              : parts
-                ? `Ghi ${parts.length} khoản thu`
-                : "Ghi khoản thu"}
-        </Button>
+          {editing
+            ? "Lưu thay đổi"
+            : parts
+              ? `Ghi ${parts.length} khoản thu`
+              : "Ghi khoản thu"}
+        </SaveButton>
       </FormFooter>
     </form>
   );

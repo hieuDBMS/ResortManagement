@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatPriceLine,
   formatQuantity,
+  goodsOf,
   itemAmount,
+  itemKey,
   itemsTotal,
   MAX_ITEMS,
   parseItems,
@@ -75,6 +78,24 @@ describe("parseQuantity", () => {
 it("formats a quantity with its unit", () => {
   expect(formatQuantity(item)).toBe("2 con");
   expect(formatQuantity({ quantity: 1.5, unit: "" })).toBe("1,5");
+});
+
+it("says what a line total is made of (FR-F25)", () => {
+  const plain = (text: string) => text.replace(/\s/g, " ");
+  expect(plain(formatPriceLine(item))).toBe("2 con × 20.000 ₫");
+  expect(plain(formatPriceLine({ quantity: 1, unit: "", unit_price: 0 }))).toBe(
+    "1 × 0 ₫",
+  );
+  // One discount is its total.
+  const discount = { name: "Giảm giá", quantity: 1, unit: "", unit_price: -5 };
+  expect(formatPriceLine(discount)).toBe("");
+  expect(goodsOf([item, discount])).toEqual([item]);
+});
+
+it("takes a name for the same whatever its capitals, never its accents", () => {
+  expect(itemKey("Trà Đá ")).toBe(itemKey("trà đá".normalize("NFD")));
+  expect(itemKey("Cá")).not.toBe(itemKey("Cà"));
+  expect(itemKey("Tôm", "kg")).not.toBe(itemKey("Tôm", "phần"));
 });
 
 describe("parseItems", () => {

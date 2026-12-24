@@ -36,7 +36,12 @@ import {
   type DayDetails,
   type DayTotal,
 } from "@/lib/finance/day-book";
-import { formatQuantity, itemAmount } from "@/lib/finance/items";
+import {
+  formatPriceLine,
+  goodsOf,
+  itemAmount,
+  type LineItem,
+} from "@/lib/finance/items";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -224,7 +229,7 @@ function Figure({
   );
 }
 
-/** The entries again, now with suppliers and items. */
+/** The entries again, now with items and suppliers. */
 function DetailedEntries({ day, book }: { day: DayTotal; book: DayBook }) {
   const details = book.details ? use(book.details) : null;
   return <Entries day={day} book={book} details={details} />;
@@ -255,7 +260,7 @@ function Entries({
         href={`/finance/incomes?month=${month}`}
         link="Mở danh sách thu"
       >
-        <Parts entries={entries} kind="income" />
+        <Parts entries={entries} kind="income" details={details} />
       </Side>
       <Side
         title="Chi"
@@ -289,7 +294,7 @@ function Entries({
       ) : null}
       {details === null && book.details ? (
         <p className="text-xs text-muted-foreground">
-          Chưa đọc được nhà cung cấp và từng món. Mở lại báo cáo để thử lại.
+          Chưa đọc được từng món và nhà cung cấp. Mở lại báo cáo để thử lại.
         </p>
       ) : null}
     </>
@@ -362,6 +367,7 @@ function Parts({
           <ul className="mt-0.5">
             {part.entries.map((entry) => {
               const bought = details?.bought[entry.id];
+              const items = bought?.items ?? details?.sold[entry.id] ?? [];
               return (
                 <Line
                   key={entry.id}
@@ -370,9 +376,7 @@ function Parts({
                   // One entry alone is the total above it.
                   amount={part.entries.length > 1 ? entry.amount : null}
                 >
-                  {bought && bought.items.length > 0 ? (
-                    <Items items={bought.items} />
-                  ) : null}
+                  {items.length > 0 ? <Items items={items} /> : null}
                 </Line>
               );
             })}
@@ -418,16 +422,16 @@ function Line({
   );
 }
 
-/** What was bought: a few items at once, a long list folded. */
-function Items({ items }: { items: DayDetails["bought"][string]["items"] }) {
+/** What was sold or bought, with prices: a few items at once, a long list folded. */
+function Items({ items }: { items: LineItem[] }) {
   const list = (
     <ul className="mt-1 space-y-0.5 border-l-2 pl-3 text-xs">
       {items.map((item, i) => (
         <li key={i} className="flex justify-between gap-3">
           <span className="min-w-0 break-words">
             {item.name}{" "}
-            <span className="text-muted-foreground">
-              {formatQuantity(item)}
+            <span className="inline-block text-muted-foreground tabular-nums">
+              {formatPriceLine(item)}
             </span>
           </span>
           <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -441,7 +445,7 @@ function Items({ items }: { items: DayDetails["bought"][string]["items"] }) {
   return (
     <details className="group">
       <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm text-xs font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2 [&::-webkit-details-marker]:hidden">
-        {items.length} món
+        {goodsOf(items).length} món
         <ChevronDown
           aria-hidden
           className="size-3.5 transition-transform group-open:rotate-180"

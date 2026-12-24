@@ -1,8 +1,8 @@
 import type { ColumnDatum } from "@/components/charts/column-chart";
 import { WEEKDAYS, weekdayOf } from "@/lib/calendar";
-import type { ExpenseItem } from "@/lib/finance/items";
+import type { LineItem } from "@/lib/finance/items";
 import { addDays, daysBetween, monthsOf } from "@/lib/finance/range";
-import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
+import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
 
 /**
  * The day book of the finance report (FR-D09): what came in and went out on every
@@ -211,15 +211,20 @@ export type UnpaidBill = Pick<
   "id" | "number" | "expense_date" | "amount" | "category" | "description"
 > & { supplier: string | null };
 
-/** What only the list of expenses knows: who was paid, for what, and what is still owed. */
+/** What the entries do not say: what was sold, who was paid and for what, what is owed. */
 export type DayDetails = {
+  /** By the id of the income; without those that list nothing (FR-F25). */
+  sold: SoldItems;
   /** By the id of the expense; without those that have neither. */
-  bought: Record<string, { supplier: string | null; items: ExpenseItem[] }>;
+  bought: Record<string, { supplier: string | null; items: LineItem[] }>;
   unpaid: UnpaidBill[];
 };
 
-export function dayDetails(expenses: ExpenseRow[]): DayDetails {
-  const details: DayDetails = { bought: {}, unpaid: [] };
+export function dayDetails(
+  expenses: ExpenseRow[],
+  sold: SoldItems,
+): DayDetails {
+  const details: DayDetails = { sold, bought: {}, unpaid: [] };
   for (const expense of expenses) {
     const supplier = expense.supplier_name;
     if (supplier || expense.items.length > 0) {

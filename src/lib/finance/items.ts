@@ -1,9 +1,12 @@
+import { formatUnitPrice } from "@/lib/format";
+
 /**
- * The items bought with an expense, each with its price (FR-E06, ADR 0006).
- * An expense either lists its items, and its amount is their total, or has no
- * items and only an amount. The database checks the same rule.
+ * What was bought with an expense (FR-E06) or sold with an income (FR-F25), each item
+ * with its price (ADR 0006, ADR 0024). A record either lists its items, and its
+ * amount is their total, or has no items and only an amount. The database checks
+ * the same rule.
  */
-export type ExpenseItem = {
+export type LineItem = {
   name: string;
   quantity: number;
   /** "kg", "con", "chai"; "" when not given. */
@@ -16,7 +19,7 @@ export type ExpenseItem = {
 };
 
 export const MAX_ITEMS = 100;
-const MAX_QUANTITY = 100_000;
+export const MAX_QUANTITY = 100_000;
 const MAX_PRICE = 100_000_000_000;
 
 /**
@@ -27,7 +30,7 @@ const MAX_PRICE = 100_000_000_000;
 export function itemAmount({
   quantity,
   unit_price,
-}: Pick<ExpenseItem, "quantity" | "unit_price">): number {
+}: Pick<LineItem, "quantity" | "unit_price">): number {
   const amount = Math.round(
     (Math.round(quantity * 100) * Math.abs(unit_price)) / 100,
   );
@@ -41,7 +44,7 @@ const roundPrice = (price: number) => Math.round(price * 1e6) / 1e6;
 export const priceFromAmount = (amount: number, quantity: number): number =>
   roundPrice(amount / quantity);
 
-export const itemsTotal = (items: ExpenseItem[]): number =>
+export const itemsTotal = (items: LineItem[]): number =>
   items.reduce((sum, item) => sum + itemAmount(item), 0);
 
 /** "1,5" or "1.5" → 1.5; null unless above 0 with at most two decimals. */
@@ -56,14 +59,31 @@ export function parseQuantity(value: string): number | null {
 export const formatQuantity = ({
   quantity,
   unit,
-}: Pick<ExpenseItem, "quantity" | "unit">): string =>
+}: Pick<LineItem, "quantity" | "unit">): string =>
   `${quantity.toLocaleString("vi-VN")} ${unit}`.trim();
 
-/** Checks the items sent by the expense form (a JSON list). */
+/** "3 × 15.000 ₫", "1,5 kg × 180.000 ₫": what the line total is made of. */
+export const formatPriceLine = (item: Omit<LineItem, "name">): string =>
+  // One discount is its total.
+  item.unit_price < 0 && item.quantity === 1
+    ? ""
+    : `${formatQuantity(item)} × ${formatUnitPrice(item.unit_price)}`;
+
+/** The same item only with the same name, accents included, and the same unit. */
+export const itemKey = (name: string, unit = ""): string =>
+  [name, unit]
+    .map((text) => text.normalize("NFC").trim().toLocaleLowerCase("vi"))
+    .join("\n");
+
+/** The items without the discounts: what a person counts. */
+export const goodsOf = (items: LineItem[]): LineItem[] =>
+  items.filter((item) => item.unit_price >= 0);
+
+/** Checks the items sent by the income or expense form (a JSON list). */
 export function parseItems(
   json: string,
 ):
-  | { items: ExpenseItem[]; error?: undefined }
+  | { items: LineItem[]; error?: undefined }
   | { items?: undefined; error: string } {
   let raw: unknown;
   try {
@@ -76,7 +96,7 @@ export function parseItems(
   }
   if (raw.length > MAX_ITEMS) return { error: `Tối đa ${MAX_ITEMS} món.` };
 
-  const items: ExpenseItem[] = [];
+  const items: LineItem[] = [];
   for (const [index, value] of raw.entries()) {
     const item = (value ?? {}) as Record<string, unknown>;
     const name = typeof item.name === "string" ? item.name.trim() : "";

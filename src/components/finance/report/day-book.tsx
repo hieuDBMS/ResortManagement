@@ -29,7 +29,7 @@ export type DayBook = {
   average: BookFacts["average"];
   /** Null for a long period: its days open in the report of their month. */
   entries: BookEntry[] | null;
-  /** Suppliers, items and unpaid bills, on their way; null when they failed to load. */
+  /** Items sold and bought, suppliers and unpaid bills, on their way; null when they failed. */
   details: Promise<DayDetails | null> | null;
 };
 

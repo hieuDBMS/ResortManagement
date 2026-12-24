@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { failed, readAll, type Loaded } from "@/lib/finance/queries";
 import type {
+  Dish,
   GuestPlace,
   MenuCategory,
   MenuItem,
@@ -62,6 +63,21 @@ export async function loadMenu(
     },
     error: null,
   };
+}
+
+/** What the guests can order, by its Vietnamese name. */
+export async function loadDishes(supabase: Client): Promise<Loaded<Dish[]>> {
+  const dishes = await readAll((from, to) =>
+    supabase
+      .from("menu_items")
+      .select("name:name->>vi, price", { count: "exact" })
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("id")
+      .range(from, to),
+  );
+  if (dishes.error) return failed(dishes.error, MENU_SETUP_MESSAGE);
+  return { data: dishes.data as Dish[], error: null };
 }
 
 /** The table or room of a QR code, or null for an unknown one. */

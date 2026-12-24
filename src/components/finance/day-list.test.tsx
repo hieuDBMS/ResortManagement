@@ -46,7 +46,8 @@ const income = (
     payment_method: "Tiền mặt",
     account: "Quỹ tiền mặt",
     void_reason: null,
-  }) as IncomeRow;
+    items: [],
+  }) as unknown as IncomeRow;
 
 const incomes = [
   income("1", "2026-12-22", 100_000),
@@ -60,6 +61,7 @@ const showIncomes = (rows = incomes) =>
     <IncomesView
       rows={rows}
       catalogs={catalogs}
+      dishes={[]}
       canEdit
       defaultDate="2026-12-22"
       today="2026-12-22"

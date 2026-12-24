@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Settings2 } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 
 import { deleteIncomes } from "@/app/(manager)/finance/actions";
 import {
@@ -13,6 +13,7 @@ import {
 import { EditorPart } from "@/components/finance/editor-part";
 import type { IncomeDefaults } from "@/components/finance/income-form";
 import { IncomeSources } from "@/components/finance/income-sources";
+import { ItemsTable, ItemsToggle } from "@/components/finance/items-table";
 import {
   ChipButton,
   chipOptions,
@@ -28,16 +29,20 @@ import { usePart } from "@/components/manager/use-part";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
+import { knownItems } from "@/lib/finance/sales";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
+import type { Dish } from "@/lib/menu/types";
 import { matchesAmount, matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
 const matches = (row: IncomeRow, query: string) =>
-  matchesSearch(`${row.number} ${row.description}`, query) ||
-  matchesAmount(row.amount, query);
+  matchesSearch(
+    `${row.number} ${row.description} ${row.items.map((item) => item.name).join(" ")}`,
+    query,
+  ) || matchesAmount(row.amount, query);
 const BAR = "bg-chart-1";
 /** A cancelled income counts for nothing. */
 const amountOf = (row: IncomeRow) => (row.void_reason ? 0 : row.amount);
@@ -46,23 +51,28 @@ const totalOf = (rows: IncomeRow[]) =>
 
 /**
  * Incomes under one heading per day, with search, filters and create / edit / delete
- * (FR-F03, FR-F06, FR-F12, FR-F23), and the list of their sources (FR-F24).
+ * (FR-F03, FR-F06, FR-F12, FR-F23), what was sold at which price (FR-F25), and the list
+ * of their sources (FR-F24).
  */
 export function IncomesView({
   rows,
   catalogs,
+  dishes,
   canEdit,
   defaultDate,
   today,
 }: {
   rows: IncomeRow[];
   catalogs: FinanceCatalogs;
+  /** The menu, to fill in names and prices. */
+  dishes: Dish[];
   canEdit: boolean;
   /** Date for a new income: today, or the last day of a past month. */
   defaultDate: string;
   today: string;
 }) {
   const editor = usePart(loadIncomeEditor, canEdit);
+  const known = useMemo(() => knownItems(dishes, rows), [dishes, rows]);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -75,6 +85,7 @@ export function IncomesView({
   const [source, setSource] = useState("");
   const [method, setMethod] = useState("");
   const [showVoid, setShowVoid] = useState(false);
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
   const posted = rows.filter((row) => !row.void_reason);
   const sources = chipOptions(
@@ -128,6 +139,14 @@ export function IncomesView({
     else setEditing(newIncome());
   }, editor.load);
 
+  function toggleItems(id: string) {
+    setOpenIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
   return (
     <div className={cn("space-y-3", canEdit && LIST_ABOVE_BUTTON)}>
       <div className="-mt-1 mb-2">
@@ -157,7 +176,7 @@ export function IncomesView({
         <div className="flex basis-full sm:flex-1 sm:basis-0">
           <SearchInput
             label="Tìm khoản thu"
-            placeholder="Tìm nội dung, số phiếu, số tiền"
+            placeholder="Tìm nội dung, tên món, số tiền"
             value={query}
             onValueChange={setQuery}
           />
@@ -205,6 +224,13 @@ export function IncomesView({
       <DataTable<IncomeRow>
         groups={groups}
         rowKey={(row) => row.id}
+        detail={(row) =>
+          openIds.has(row.id) && row.items.length > 0 ? (
+            <div className="max-w-2xl py-1 pr-2 sm:pl-8">
+              <ItemsTable items={row.items} />
+            </div>
+          ) : null
+        }
         empty="Không có khoản thu nào phù hợp."
         footer={
           <div className="flex justify-between">
@@ -260,6 +286,14 @@ export function IncomesView({
                     {row.description}
                   </span>
                 )}
+                {row.items.length > 0 ? (
+                  <ItemsToggle
+                    items={row.items}
+                    number={row.number}
+                    open={openIds.has(row.id)}
+                    onToggle={() => toggleItems(row.id)}
+                  />
+                ) : null}
                 {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">
                     Lý do hủy: {row.void_reason}
@@ -332,7 +366,8 @@ export function IncomesView({
       {editing ? (
         <EditorPart
           editor={editor}
-          catalogs={catalogs}
+          wide
+          catalogs={{ ...catalogs, known }}
           defaults={editing}
           onClose={() => setEditing(null)}
           onDone={(message) => {

@@ -72,6 +72,9 @@ export type MenuItem = {
   updated_at: string;
 };
 
+/** What whoever writes down an income needs of a dish (FR-F25). */
+export type Dish = { name: string; price: number };
+
 /** What a guest sees: active categories and dishes, in their order. */
 export type PublicMenu = { categories: MenuCategory[]; items: MenuItem[] };
 

@@ -63,6 +63,7 @@ describe("parseIncome (FR-F03)", () => {
       income_date: "2026-12-17",
       category_id: ID,
       amount: 6_240_000,
+      items: [],
       payment_method_id: ID,
       account_id: ID2,
       description: "Nhà hàng ca sáng",
@@ -76,6 +77,38 @@ describe("parseIncome (FR-F03)", () => {
         amount,
       ).toBe("Nhập số tiền lớn hơn 0.");
     }
+  });
+
+  const tea = { name: "Trà nóng", quantity: 1, unit: "", unit_price: 30_000 };
+
+  it("takes the amount from what was sold, never from the form (FR-F25)", () => {
+    const { data } = parseIncome(
+      form({ ...valid, items: JSON.stringify([tea, { ...tea, quantity: 2 }]) }),
+    );
+    expect(data).toMatchObject({ amount: 90_000 });
+    expect(data?.items).toHaveLength(2);
+    expect(parseIncome(form({ ...valid, items: "[]" })).errors).toEqual({
+      items: expect.stringMatching(/ít nhất một món/),
+    });
+  });
+
+  it("calls a list by the form's own words when nobody described it", () => {
+    const sold = {
+      ...valid,
+      description: " ",
+      default_description: "Thanh toán hóa đơn nhà hàng",
+      items: JSON.stringify([tea]),
+    };
+    expect(parseIncome(form(sold)).data?.description).toBe(
+      "Thanh toán hóa đơn nhà hàng",
+    );
+    expect(
+      parseIncome(form({ ...sold, description: "Tiệc cưới" })).data
+        ?.description,
+    ).toBe("Tiệc cưới");
+    expect(
+      parseIncome(form({ ...sold, default_description: "" })).errors,
+    ).toEqual({ description: "Nhập diễn giải." });
   });
 });
 
@@ -103,9 +136,27 @@ describe("parseIncomeParts (FR-F09)", () => {
       account_id: ID2,
     };
     expect(data).toEqual([
-      { ...shared, ...room },
-      { ...shared, ...food },
+      { ...shared, ...room, items: [] },
+      { ...shared, ...food, items: [] },
     ]);
+  });
+
+  it("keeps the items of each source, and says whose are wrong (FR-F25)", () => {
+    const night = { name: "Phòng VIP 2", quantity: 2, unit: "đêm" };
+    const items = [{ ...night, unit_price: 900_000 }];
+    const stay = { category_id: ID, description: "", items };
+    const { data } = parseIncomeParts(
+      split([{ ...stay, default_description: "Phòng VIP 2" }, food]),
+    );
+    expect(data).toMatchObject([
+      { amount: 1_800_000, items, description: "Phòng VIP 2" },
+      { amount: 675_000, items: [], description: "Đồ ăn" },
+    ]);
+    expect(
+      parseIncomeParts(
+        split([food, { ...stay, items: [{ ...night, unit_price: null }] }]),
+      ).errors?.parts,
+    ).toBe('Khoản 2: "Phòng VIP 2": nhập đơn giá.');
   });
 
   it("names the row that is wrong", () => {

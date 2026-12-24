@@ -2,16 +2,18 @@ import type { ReceiptLineKind } from "@/lib/domain";
 import {
   RECEIPT_LINE_KINDS,
   linesTotal,
-  lineAmount,
   type IncomePart,
   type ReceiptLine,
 } from "@/lib/finance/forms";
 import {
   itemAmount,
+  itemsTotal,
+  MAX_QUANTITY,
   priceFromAmount,
-  type ExpenseItem,
+  type LineItem,
 } from "@/lib/finance/items";
 import { isIsoDate } from "@/lib/finance/period";
+import { capitalize, describeSale, RESTAURANT_BILL } from "@/lib/finance/sales";
 import { RESTAURANT_SOURCE, ROOM_SOURCE } from "@/lib/finance/sources";
 import type { FinanceCatalogs, Option } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -90,7 +92,7 @@ export type RawScan = {
         description: string;
         quantity: number;
         unit_price: number;
-        /** "kg", "con" (FR-E06). */
+        /** "kg", "con", "đêm" (FR-E06, FR-F25). */
         unit?: string;
         /** Line total as written (FR-E07). */
         amount?: number;
@@ -177,14 +179,18 @@ export function scanSchema(kind: ScanKind, catalogs: FinanceCatalogs) {
                   "kind",
                   "description",
                   "quantity",
+                  "unit",
                   "unit_price",
+                  "amount",
                   "category",
                 ],
                 properties: {
                   kind: { type: "string", enum: RECEIPT_LINE_KINDS },
                   description: { type: "string" },
                   quantity: { type: "number" },
+                  unit: { type: "string" },
                   unit_price: { type: "integer" },
+                  amount: { type: "integer" },
                   category: choice(names(catalogs.incomeCategories)),
                 },
               },
@@ -258,11 +264,13 @@ export function scanPrompt(kind: ScanKind, today: string): string {
     '- payment_method: ghi chú viết tay được ưu tiên hơn phần in. "CK" đứng riêng là chuyển khoản, "TM" là tiền mặt; "CK" đi kèm số phần trăm là chiết khấu, không phải cách trả tiền. Không nhìn thấy chữ nào nói về cách trả tiền thì để "", và không ghi "CK" hay "TM" vào handwriting.',
     ...(kind === "income"
       ? [
-          `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). description: chép đúng tên món / dịch vụ, không kèm số lượng hay giá. kind: room (tiền phòng), service (dịch vụ, hàng hóa), discount (giảm giá, unit_price là số dương), other. unit_price là đơn giá đã gồm thuế nếu chứng từ chỉ ghi giá gồm thuế. Chiết khấu / giảm giá được in (kể cả ở phần tổng) phải ghi thành một dòng discount. Chỉ ghi các dòng được in; không thêm dòng cho giảm giá viết tay.`,
+          `- lines: MỌI dòng hàng / dịch vụ được in (tối đa ${MAX_LINES}), kể cả món miễn phí có giá 0. description: chép đúng và đủ tên món / dịch vụ như in, giữ nguyên dấu tiếng Việt, kể cả phần tên xuống dòng trong cùng một ô; không kèm số lượng hay giá. kind: room (tiền phòng), service (dịch vụ, hàng hóa), discount (giảm giá, tiền là số dương), other.`,
+          '- lines.quantity, unit_price, amount: số lượng (cột SL), đơn giá và thành tiền của dòng, chép độc lập đúng như in, KHÔNG tự tính lại; phần không có trên giấy thì để 0. unit: đơn vị nếu có ghi ("đêm", "kg", "phần"), không có thì "".',
+          "- Thuế, phí phục vụ cộng thêm ngoài giá các món là một dòng riêng, kind = other. Chiết khấu / giảm giá được in (kể cả ở phần tổng) là một dòng discount. Không thêm dòng cho giảm giá viết tay, cho dòng tổng, tiền nhận hay tiền thừa.",
           '- room: tên hoặc số phòng khách ở, thường in ở dòng "Bàn" trước dấu gạch ngang: "Bàn: VIP 2 - PHÒNG VIP" là "VIP 2", "Bàn: PHÒNG 2 - PHÒNG THƯỜNG" là "Phòng 2". Bàn ăn, "GROUP", "KHÁCH LẺ" không phải phòng: để "".',
           '- lines.category: nguồn thu của TỪNG dòng, vì một hóa đơn có thể gồm cả tiền phòng và đồ ăn. Lưu trú, thuê phòng, thêm giờ, trả phòng muộn, thêm người là tiền phòng. Món ăn, trái cây, và đồ uống gọi kèm món ăn là nhà hàng. Xét theo tên món, không theo tên bàn (bàn "Phòng VIP" không có nghĩa là tiền phòng). Dòng giảm giá để "".',
           // Without this a dish such as "Tôm sú nướng" could go to the sale of shrimp (FR-F24).
-          '- Nguồn thu có tên bắt đầu bằng "Bán" (ví dụ "Bán lúa", "Bán cá", "Bán tôm") chỉ dùng khi resort bán nông sản cho người mua, thường tính theo kg, tạ hoặc tấn. Món ăn làm từ cá, tôm hay gạo trong hóa đơn nhà hàng vẫn là nhà hàng. Bán nông sản thì summary ghi cả số lượng và đơn giá có trên chứng từ, ví dụ "Bán 50 kg tôm, 180.000 đồng một kg".',
+          '- Nguồn thu có tên bắt đầu bằng "Bán" (ví dụ "Bán lúa", "Bán cá", "Bán tôm") chỉ dùng khi resort bán nông sản cho người mua, thường tính theo kg, tạ hoặc tấn. Món ăn làm từ cá, tôm hay gạo trong hóa đơn nhà hàng vẫn là nhà hàng.',
         ]
       : [
           `- lines: các dòng hàng / dịch vụ (tối đa ${MAX_LINES}). Mỗi dòng là MỘT chuỗi "tên|số lượng|đơn vị|đơn giá|thành tiền", tiền là số nguyên bằng đồng viết liền, ví dụ "Giá hẹ|2|kg|14000|28000". Phần không ghi trên giấy thì để trống, ví dụ "Cà rốt||||9000". Tên chép đúng như ghi, không kèm số lượng hay giá.`,
@@ -306,8 +314,8 @@ export type ScanResult = {
   amount?: number;
   description?: string;
   supplier_name?: string;
-  /** What was bought, with prices; expenses only (FR-E06). */
-  items?: ExpenseItem[];
+  /** What was bought or sold, with prices (FR-E06, FR-F25). */
+  items?: LineItem[];
   category_id?: string;
   department_id?: string;
   payment_method_id?: string;
@@ -353,10 +361,6 @@ const clean = (value: unknown, max = 200) =>
   typeof value === "string"
     ? value.replace(/\s+/g, " ").trim().slice(0, max)
     : "";
-
-/** "lưu trú thêm giờ" → "Lưu trú thêm giờ"; the rest stays as read. */
-const capitalize = (text: string) =>
-  text.charAt(0).toLocaleUpperCase("vi-VN") + text.slice(1);
 
 const fold = (value: string) =>
   value
@@ -507,7 +511,7 @@ function readLines(raw: unknown): ReadLine[] {
     const quantity =
       typeof row.quantity === "number" &&
       row.quantity > 0 &&
-      row.quantity <= 10_000
+      row.quantity <= MAX_QUANTITY
         ? Math.round(row.quantity * 100) / 100
         : 1;
     const total =
@@ -519,7 +523,7 @@ function readLines(raw: unknown): ReadLine[] {
         : NaN;
     // The line total on the paper is what was paid: 6 at 32.000 for 190.000
     // becomes 31.666,67 each, so that nothing is lost (FR-E07).
-    if (written && written !== Math.round(quantity * price)) {
+    if (written && written !== itemAmount({ quantity, unit_price: price })) {
       price = priceFromAmount(written, quantity);
     }
     if (!description || !(price >= 0) || price > MAX_AMOUNT) continue;
@@ -531,42 +535,72 @@ function readLines(raw: unknown): ReadLine[] {
   return lines;
 }
 
+const toItems = (lines: ReadLine[]): LineItem[] =>
+  lines.map(({ kind, description, quantity, unit = "", unit_price }) => ({
+    name: description,
+    quantity,
+    unit,
+    unit_price: kind === "discount" ? -unit_price : unit_price,
+  }));
+
+/** Printed bills write their dishes without a capital. */
+const toSoldItems = (lines: ReadLine[]): LineItem[] =>
+  toItems(lines).map((item) => ({ ...item, name: capitalize(item.name) }));
+
+/** What one source brought in on a receipt; the source may be unknown. */
+type SourceShare = {
+  category_id: string | undefined;
+  amount: number;
+  items: LineItem[];
+};
+
 /**
  * Groups the lines by income source (FR-F09). Discounts are for the whole
  * receipt, so they are shared in proportion; the largest group takes the
- * rounding, and the groups always add up to `total`.
+ * rounding, and the groups always add up to `total`. So does the list of each
+ * group (FR-F25): its share of the discount is a line of its own.
  */
 function groupBySource(
   lines: ReadLine[],
   sources: Option[],
   total: number,
-): ScanPart[] {
-  const groups = new Map<string | undefined, ScanPart>();
+): SourceShare[] {
+  const groups = new Map<string | undefined, ReadLine[]>();
   for (const line of lines) {
-    const amount = lineAmount(line);
-    if (amount <= 0) continue;
+    if (line.kind === "discount") continue;
     const id = matchOption(sources, line.category);
-    const group = groups.get(id);
-    if (group) {
-      group.amount += amount;
-      group.description += `, ${line.description}`;
-    } else {
-      groups.set(id, {
-        category_id: id,
-        amount,
-        description: line.description,
+    groups.set(id, [...(groups.get(id) ?? []), line]);
+  }
+  const all = [...groups].map(([category_id, group]): SourceShare => ({
+    category_id,
+    amount: linesTotal(group),
+    items: toSoldItems(group),
+  }));
+  const shares = all.filter(({ amount }) => amount > 0);
+  if (shares.length === 0) return shares;
+  const largest = shares.reduce((a, b) => (b.amount > a.amount ? b : a));
+  // A free iced tea alone is no income of its own: it stays on the bill.
+  largest.items.push(
+    ...all.filter(({ amount }) => amount === 0).flatMap(({ items }) => items),
+  );
+
+  const gross = shares.reduce((sum, { amount }) => sum + amount, 0);
+  for (const share of shares) {
+    share.amount = Math.round(share.amount * (total / gross));
+  }
+  largest.amount += total - shares.reduce((sum, { amount }) => sum + amount, 0);
+  for (const { amount, items } of shares) {
+    const discount = amount - itemsTotal(items);
+    if (discount < 0) {
+      items.push({
+        name: "Giảm giá (chia theo tỷ lệ)",
+        quantity: 1,
+        unit: "",
+        unit_price: discount,
       });
     }
   }
-  const parts = [...groups.values()];
-  if (parts.length === 0) return parts;
-  const gross = parts.reduce((sum, part) => sum + part.amount, 0);
-  const largest = parts.reduce((a, b) => (b.amount > a.amount ? b : a));
-  for (const part of parts) {
-    part.amount = Math.round(part.amount * (total / gross));
-  }
-  largest.amount += total - parts.reduce((sum, part) => sum + part.amount, 0);
-  return parts;
+  return shares;
 }
 
 /**
@@ -583,11 +617,10 @@ function readRoom(value: unknown): string {
   return `Phòng ${name}`;
 }
 
-const RESTAURANT_BILL = "Thanh toán hóa đơn nhà hàng";
-
 /**
  * What was ordered: "Ghi chú: Lẩu hải sản, cà na x10", or "" when
  * no item was read. The same item on two lines is counted together.
+ * Only for a bill without any price: a list of items says it better (FR-F25).
  */
 function itemsNote(lines: ReadLine[]): string {
   const dishes = new Map<string, { name: string; quantity: number }>();
@@ -602,11 +635,6 @@ function itemsNote(lines: ReadLine[]): string {
     quantity === 1 ? name : `${name} x${quantity.toLocaleString("vi-VN")}`,
   );
   return `Ghi chú: ${note.join(", ")}`;
-}
-
-/** Every restaurant bill gets the same wording, then the dishes (FR-F11). */
-function restaurantDescription(lines: ReadLine[]): string {
-  return [RESTAURANT_BILL, itemsNote(lines)].filter(Boolean).join(" · ");
 }
 
 /**
@@ -791,15 +819,7 @@ export function normalizeScan(
       [capitalize(summary || seller), number ? `HĐ ${number}` : ""]
         .filter(Boolean)
         .join(" · ") || undefined;
-    if (lines.length > 0) {
-      result.items = lines.map((line) => ({
-        name: line.description,
-        quantity: line.quantity,
-        unit: line.unit ?? "",
-        unit_price:
-          line.kind === "discount" ? -line.unit_price : line.unit_price,
-      }));
-    }
+    if (lines.length > 0) result.items = toItems(lines);
     if (book) {
       warnings.push(...lineWarnings(scan.lines));
       result.book = {
@@ -836,7 +856,10 @@ export function normalizeScan(
         .filter(Boolean)
         .join(" · ");
 
-    const total = amount ?? linesTotal(lines);
+    const sum = linesTotal(lines);
+    const total = amount ?? sum;
+    // Without a single price there is nothing to add up, only names.
+    if (sum > 0) result.items = toSoldItems(lines);
     const parts = groupBySource(lines, catalogs.incomeCategories, total);
     if (parts.length === 1) {
       result.category_id ??= parts[0].category_id;
@@ -845,30 +868,21 @@ export function normalizeScan(
       const source = parts[0]?.category_id ?? result.category_id;
       result.description = describe(
         restaurantId && source === restaurantId
-          ? restaurantDescription(lines)
+          ? [RESTAURANT_BILL, result.items ? "" : itemsNote(lines)]
+              .filter(Boolean)
+              .join(" · ")
           : withRoom(summary, source),
       );
     } else {
       result.description = describe(withRoom(summary, result.category_id));
-      if (
-        linesTotal(lines) === total &&
-        parts.every((part) => part.amount > 0)
-      ) {
+      if (sum === total && parts.every((part) => part.amount > 0)) {
         result.parts = parts.map((part) => ({
           ...part,
           description:
             describe(
               restaurantId && part.category_id === restaurantId
-                ? restaurantDescription(
-                    lines.filter(
-                      (line) =>
-                        matchOption(
-                          catalogs.incomeCategories,
-                          line.category,
-                        ) === restaurantId,
-                    ),
-                  )
-                : withRoom(part.description.slice(0, 160), part.category_id),
+                ? RESTAURANT_BILL
+                : withRoom(describeSale("", part.items), part.category_id),
             ) ?? "",
         }));
         warnings.push(
@@ -948,7 +962,8 @@ export function incomeFieldsFromScan(scan: ScanResult) {
       payment_method_id: scan.payment_method_id,
     }),
     ...scannedAccount(scan),
-    // Always set, so a second scan clears the split of the first one.
+    // Always set, so a second scan clears the items and the split of the first one.
+    items: scan.items,
     parts: scan.parts,
   };
 }

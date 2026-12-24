@@ -264,11 +264,8 @@ describe("items of a scanned expense (FR-E06)", () => {
     expect(data.warnings).toEqual([]);
   });
 
-  it("has no items when only the total was read, nor for an income", () => {
+  it("has no items when only the total was read", () => {
     expect(scan({ lines: [] })).not.toHaveProperty("items");
-    expect(
-      normalizeScan(raw(), "income", catalogs, TODAY).data,
-    ).not.toHaveProperty("items");
   });
 
   it("asks for one short string per line of an expense (FR-F19)", () => {
@@ -621,12 +618,23 @@ describe("normalizeScan: one receipt, several income sources (FR-F09)", () => {
         category_id: "ic-room",
         amount: 1_625_000,
         description: "Lưu trú thêm giờ · CT 170008",
+        items: [
+          {
+            name: "Lưu trú thêm giờ",
+            quantity: 1,
+            unit: "",
+            unit_price: 1_625_000,
+          },
+        ],
       },
       {
         category_id: "ic-fb",
         amount: 675_000,
-        description:
-          "Thanh toán hóa đơn nhà hàng · Ghi chú: cà na x10, bưởi x5 · CT 170008",
+        description: "Thanh toán hóa đơn nhà hàng · CT 170008",
+        items: [
+          { name: "Cà na", quantity: 10, unit: "", unit_price: 50_000 },
+          { name: "Bưởi", quantity: 5, unit: "", unit_price: 35_000 },
+        ],
       },
     ]);
     expect(data.amount).toBe(2_300_000);
@@ -644,6 +652,29 @@ describe("normalizeScan: one receipt, several income sources (FR-F09)", () => {
       1_462_500, 607_500,
     ]);
     expect(data.warnings.join(" ")).toMatch(/chia theo tỷ lệ/);
+    // The list of each part says so too, or the database would refuse it (FR-F25).
+    for (const { amount, items } of data.parts!) {
+      expect(itemsTotal(items!)).toBe(amount);
+      expect(items!.at(-1)).toMatchObject({
+        name: "Giảm giá (chia theo tỷ lệ)",
+        unit_price: expect.any(Number),
+      });
+    }
+  });
+
+  it("keeps a free item with its source, or on the largest part (FR-F25)", () => {
+    const value = mixed();
+    value.lines.push(
+      line("trà đá", 1, 0, "Nhà hàng"),
+      line("nước chào", 2, 0, ""),
+    );
+    const names = scan(value).parts!.map((part) =>
+      part.items!.map((item) => item.name),
+    );
+    expect(names).toEqual([
+      ["Lưu trú thêm giờ", "Nước chào"],
+      ["Cà na", "Bưởi", "Trà đá"],
+    ]);
   });
 
   it("does not take a discount twice when the model already listed it", () => {
@@ -683,6 +714,7 @@ describe("normalizeScan: one receipt, several income sources (FR-F09)", () => {
     );
     const amounts = data.parts!.map((part) => part.amount);
     expect(amounts[0] + amounts[1]).toBe(100_000);
+    expect(data.parts!.map((part) => itemsTotal(part.items!))).toEqual(amounts);
   });
 
   it("leaves an unknown source for the person to pick", () => {
@@ -711,12 +743,13 @@ describe("normalizeScan: one receipt, several income sources (FR-F09)", () => {
     expect(wrong.warnings.join(" ")).toMatch(/chưa tách được/);
   });
 
-  it("a later scan of one source clears the split", () => {
-    expect(incomeFieldsFromScan(scan(mixed())).parts).toHaveLength(2);
-    expect(incomeFieldsFromScan(scan(raw({ lines: [] })))).toHaveProperty(
-      "parts",
-      undefined,
-    );
+  it("a later scan of one source clears the split and the items", () => {
+    const first = incomeFieldsFromScan(scan(mixed()));
+    expect(first.parts).toHaveLength(2);
+    expect(first.items).toHaveLength(3);
+    const second = incomeFieldsFromScan(scan(raw({ lines: [] })));
+    expect(second).toHaveProperty("parts", undefined);
+    expect(second).toHaveProperty("items", undefined);
   });
 });
 
@@ -742,17 +775,31 @@ describe("normalizeScan: income", () => {
     expect(data?.department_id).toBeUndefined();
   });
 
-  it("words every restaurant bill the same and notes the dishes (FR-F11)", () => {
+  it("words every restaurant bill the same; its list has the dishes (FR-F11, FR-F25)", () => {
+    const { data } = normalizeScan(correctedBill(), "income", catalogs, TODAY);
+    expect(data?.description).toBe(
+      "Thanh toán hóa đơn nhà hàng · Khách lẻ · CT 170011",
+    );
+    expect(data?.items?.map((item) => item.name)).toEqual([
+      "Lẩu hải sản",
+      "Thịt luộc rau rừng (nhỏ)",
+      "Giảm giá (ghi tay trên hóa đơn)",
+    ]);
+    expect(itemsTotal(data!.items!)).toBe(data!.amount);
+  });
+
+  it("notes the dishes when the bill shows none of their prices", () => {
     const bill = correctedBill();
     const beer = { kind: "service", quantity: 2, unit_price: 0 };
-    bill.lines.push(
+    bill.lines = [
+      { ...beer, quantity: 1, description: "Lẩu hải sản" },
       { ...beer, description: "Bia Tiger" },
       { ...beer, description: "bia tiger" },
-    );
+    ];
     const { data } = normalizeScan(bill, "income", catalogs, TODAY);
-    // The handwritten discount is not a dish.
+    expect(data?.items).toBeUndefined();
     expect(data?.description).toBe(
-      "Thanh toán hóa đơn nhà hàng · Ghi chú: Lẩu hải sản, Thịt luộc rau rừng (nhỏ), Bia Tiger x4 · Khách lẻ · CT 170011",
+      "Thanh toán hóa đơn nhà hàng · Ghi chú: Lẩu hải sản, Bia Tiger x4 · Khách lẻ · CT 170011",
     );
   });
 
@@ -842,7 +889,7 @@ describe("normalizeScan: room name on room income (FR-F15)", () => {
     });
     expect(parts?.map((part) => part.description)).toEqual([
       "Phòng VIP 2 · Phòng lưu trú · CT 170007",
-      "Thanh toán hóa đơn nhà hàng · Ghi chú: bưởi x5 · CT 170007",
+      "Thanh toán hóa đơn nhà hàng · CT 170007",
     ]);
   });
 

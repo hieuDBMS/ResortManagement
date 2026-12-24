@@ -68,9 +68,10 @@ export async function scanFinanceDocuments(
         base64: Buffer.from(await file.arrayBuffer()).toString("base64"),
       })),
     );
-    // The purchase book is wide, so its pages are often photographed sideways.
+    // The purchase book is wide and bills are laid side by side: both are often
+    // photographed sideways, and names lose their accents when read that way.
     const started = Date.now();
-    const files = kind === "expense" ? await uprightFiles(photos) : photos;
+    const files = await uprightFiles(photos);
     const turned = Date.now();
     const toStates = (receipts: unknown[]): ScanState[] => {
       const found = receipts.filter((raw) => !isEmptyDay(raw));

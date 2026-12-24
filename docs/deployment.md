@@ -185,6 +185,19 @@ closed: they are fixed once used.
 | 9 | **Bảng lương**: **Quy tắc**, then **Lương cứng** for two people | The total follows; the arrow of a person shows the calculation |
 | 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Lương cứng** are locked for that month |
 
+### Dishes with prices on incomes
+
+Apply the `income_items` migration (`npm run db:push`) **before** deploying the code that needs it
+(FR-F25, ADR 0024). It adds a column, a check and a function, and changes no income.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Khoản thu** → **Ghi khoản thu**: type the start of a dish, pick it, type the quantity | The price is filled in, the button carries the total |
+| 2 | Save, then open the prices under the income in the list | Quantity, unit price and amount of every dish |
+| 3 | **Từ ảnh**: a photo of a printed bill | Every line with its price; the total equals the one on the bill |
+| 4 | Open an older income | Still its total and description, nothing else changed |
+| 5 | **Báo cáo thu chi** → **Phân tích** | **Món đã bán** lists the dishes just written down |
+
 ### Report by day and appearance
 
 Needs no migration: the days are worked out from the incomes and expenses (ADR 0023), and income

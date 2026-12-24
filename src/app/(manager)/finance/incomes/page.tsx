@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs, getIncomes } from "@/lib/finance/data";
 import { dayFacts } from "@/lib/finance/day-groups";
 import { defaultDateFor } from "@/lib/finance/period";
+import { getDishes } from "@/lib/menu/data";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Khoản thu · Retreat Tây Ninh" };
@@ -40,10 +41,11 @@ export default function IncomesPage({ searchParams }: Props) {
 
 async function IncomesContent({ searchParams }: Props) {
   const { period, today } = await readPeriod(searchParams);
-  const [incomes, catalogs, user] = await Promise.all([
+  const [incomes, catalogs, user, dishes] = await Promise.all([
     getIncomes(period.key),
     getCatalogs(),
     getCurrentUser(),
+    getDishes(),
   ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   if (incomes.error !== null || catalogs.error !== null) {
@@ -66,6 +68,7 @@ async function IncomesContent({ searchParams }: Props) {
       <IncomesView
         rows={incomes.data}
         catalogs={catalogs.data}
+        dishes={user.isManager ? dishes : []}
         canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
         today={today}

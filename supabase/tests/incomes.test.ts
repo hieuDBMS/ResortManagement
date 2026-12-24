@@ -1,4 +1,7 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createDatabase } from "./database";
@@ -195,5 +198,179 @@ describe("sources of income (FR-F24)", () => {
       .catch(() => []);
     expect(gone).toHaveLength(0);
     expect(await change(manager, rice.id, "is_active = true")).toHaveLength(1);
+  });
+});
+
+describe("what was sold with an income (FR-F25)", () => {
+  type Item = {
+    name: string;
+    quantity: number;
+    unit: string;
+    unit_price: number;
+  };
+  type Total = {
+    source: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    amount: number;
+    times: number;
+  };
+  const item = (
+    name: string,
+    quantity: number,
+    unit_price: number,
+    unit = "",
+  ): Item => ({ name, quantity, unit, unit_price });
+  const sell = async (
+    items: Item[] | string,
+    amount: number,
+    { day = "2025-06-10", source = "Nhà hàng" } = {},
+  ) =>
+    (
+      await database.as<Row & { items: Item[] }>(
+        manager,
+        `insert into public.incomes
+          (income_date, category_id, amount, items, payment_method_id, account_id, description)
+        select $1, c.id, $2, $3::jsonb, m.id, m.default_account_id, 'Bán hàng'
+          from public.income_categories c, public.payment_methods m
+          where c.name = $4 and m.code = 'CASH'
+        returning ${COLUMNS}, items`,
+        [
+          day,
+          amount,
+          typeof items === "string" ? items : JSON.stringify(items),
+          source,
+        ],
+      )
+    )[0];
+  const totals = (
+    user: string | null,
+    from = "2025-06-01",
+    to = "2025-06-30",
+  ) =>
+    database.as<Total>(
+      user,
+      `select source, name, unit, quantity::float8, amount::float8, times::int
+        from public.sold_item_totals($1, $2)`,
+      [from, to],
+    );
+
+  // The second bill given for this requirement, with an iced tea for free.
+  const BILL = [
+    item("Lẩu cá lăng", 1, 550_000),
+    item("Cơm chiên tỏi trứng", 2, 90_000),
+    item("Sườn kho tiêu", 1, 180_000),
+    item("Cá lăng kho tộ", 1, 280_000),
+    item("Bò xào ớt chuông", 1, 220_000),
+    item("Trà đá", 1, 0),
+    item("Cafe đá", 2, 30_000),
+  ];
+
+  it("adds up to the amount, or the income is refused", async () => {
+    expect((await sell(BILL, 1_470_000)).items).toEqual(BILL);
+    const refused = expect.objectContaining({
+      message: expect.stringContaining("incomes_items_match_amount"),
+    });
+    await expect(sell(BILL, 1_470_001)).rejects.toEqual(refused);
+    await expect(sell("{}", 1)).rejects.toEqual(refused);
+    await expect(sell([item(" ", 1, 5)], 5)).rejects.toEqual(refused);
+
+    const row = await add();
+    await expect(
+      edit(manager, row, `items = '${JSON.stringify(BILL)}'`),
+    ).rejects.toEqual(refused);
+    const [saved] = await edit(
+      manager,
+      row,
+      `amount = 1470000, items = '${JSON.stringify(BILL)}'`,
+    );
+    expect(saved.amount).toBe(1_470_000);
+  });
+
+  it("is added up by source, name and unit, without cancelled incomes", async () => {
+    const day = { day: "2025-07-01" };
+    await sell(
+      [item("Trà đá", 2, 5_000), item("Giảm giá", 1, -3_000)],
+      7_000,
+      day,
+    );
+    await sell([item(" Trà đá", 1.5, 4_001)], 6_002, day);
+    await sell([item("Tôm", 2, 90_000)], 180_000, day);
+    await database.as(
+      manager,
+      "insert into public.income_categories (name) values ('Bán hải sản')",
+    );
+    await sell([item("Tôm", 30.5, 180_000, "kg")], 5_490_000, {
+      ...day,
+      source: "Bán hải sản",
+    });
+    await sell([item("Trà đá", 9, 5_000)], 45_000, { day: "2025-07-02" });
+    const wrong = await sell([item("Trà đá", 7, 5_000)], 35_000, day);
+    await edit(manager, wrong, "void_reason = 'Ghi nhầm'");
+
+    const sold = await totals(manager, "2025-07-01", "2025-07-01");
+    expect(
+      sold
+        .map((t) => [t.source, t.name, t.unit, t.quantity, t.amount, t.times])
+        .sort(([, , , , a], [, , , , b]) => Number(b) - Number(a)),
+    ).toEqual([
+      ["Bán hải sản", "Tôm", "kg", 30.5, 5_490_000, 1],
+      ["Nhà hàng", "Tôm", "", 2, 180_000, 1],
+      ["Nhà hàng", "Trà đá", "", 3.5, 16_002, 2],
+      ["Nhà hàng", "Giảm giá", "", 1, -3_000, 1],
+    ]);
+  });
+
+  it("is only added up for people who may read incomes", async () => {
+    await sell([item("Phở", 1, 50_000)], 50_000, { day: "2025-08-01" });
+    const of = (user: string | null) =>
+      totals(user, "2025-08-01", "2025-08-31");
+    expect(await of(manager)).toHaveLength(1);
+    const director = await database.createUser("giam-doc", "director");
+    expect(await of(director)).toHaveLength(1);
+    const cleaner = await database.createUser("buong-phong", "housekeeping");
+    expect(await of(cleaner)).toEqual([]);
+    await expect(of(null)).rejects.toThrow(/permission denied/);
+  });
+
+  it("leaves every income that is there already as it is", async () => {
+    // Back to the day before the migration, with incomes in the table.
+    await database.db.exec(`
+      drop function public.sold_item_totals(date, date);
+      alter table public.incomes drop column items;`);
+    await database.db.exec("delete from public.incomes where amount = 1470000");
+    const snapshot = async () => ({
+      incomes: (
+        await database.db.query(
+          `select to_jsonb(i) - 'items' as row from public.incomes i order by id`,
+        )
+      ).rows,
+      cash: await balance("Quỹ tiền mặt lễ tân"),
+      log: (
+        await database.db.query(
+          "select count(*)::int as n from public.audit_log",
+        )
+      ).rows,
+    });
+    const before = await snapshot();
+    expect(before.incomes.length).toBeGreaterThan(5);
+
+    await database.db.exec(
+      readFileSync(
+        join(
+          process.cwd(),
+          "supabase/migrations/20261224000000_income_items.sql",
+        ),
+        "utf8",
+      ),
+    );
+
+    // Not even the time of the last change: an open form can still be saved.
+    expect(await snapshot()).toEqual(before);
+    const { rows } = await database.db.query(
+      "select distinct items from public.incomes",
+    );
+    expect(rows).toEqual([{ items: [] }]);
   });
 });

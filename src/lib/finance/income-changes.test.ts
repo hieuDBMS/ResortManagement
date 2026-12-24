@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { startAmount, switchWay } from "@/lib/finance/amount-draft";
 import {
   changedFields,
   movedNote,
@@ -9,7 +10,7 @@ import {
 
 const saved: IncomeValues = {
   income_date: "2026-12-17",
-  amount: 1_000_000,
+  money: startAmount({ id: "i1", amount: 1_000_000, items: [] }),
   category_id: "room",
   payment_method_id: "cash",
   account_id: "fund",
@@ -23,8 +24,31 @@ describe("changedFields (FR-F06)", () => {
       changedFields(saved, { ...saved, description: " Phòng 101 " }),
     ).toEqual([]);
     expect(
-      changedFields(saved, { ...saved, amount: null, account_id: "bank" }),
+      changedFields(saved, {
+        ...saved,
+        money: { ...saved.money, total: null },
+        account_id: "bank",
+      }),
     ).toEqual(["amount", "account_id"]);
+  });
+
+  it("tells a list for the same amount from a new amount (FR-F25)", () => {
+    const night = { name: "Phòng 101", quantity: 2, unit: "đêm" };
+    const listed = switchWay(saved.money, [{ ...night, unit_price: 500_000 }]);
+    expect(changedFields(saved, { ...saved, money: listed })).toEqual([
+      "items",
+    ]);
+    // Not settled yet: the saved amount is still what counts.
+    const unsettled = switchWay(saved.money, [{ ...night, unit_price: 1 }]);
+    expect(changedFields(saved, { ...saved, money: unsettled })).toEqual([
+      "items",
+    ]);
+    expect(
+      changedFields(saved, {
+        ...saved,
+        money: { ...unsettled, expected: undefined },
+      }),
+    ).toEqual(["amount", "items"]);
   });
 });
 

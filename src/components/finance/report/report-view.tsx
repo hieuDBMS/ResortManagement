@@ -37,6 +37,7 @@ import { getCurrentUser } from "@/lib/auth";
 import {
   getBalances,
   getExpensesBetween,
+  getSoldItems,
   getUnpaidExpenses,
 } from "@/lib/finance/data";
 import { dayDetails, toBookEntry } from "@/lib/finance/day-book";
@@ -57,8 +58,11 @@ export async function ReportView({
   const unpaid = getUnpaidExpenses();
   const withDays = opensDays(range);
   const details = withDays
-    ? getExpensesBetween(range.from, range.to).then(({ data }) =>
-        data ? dayDetails(data) : null,
+    ? Promise.all([
+        getExpensesBetween(range.from, range.to),
+        getSoldItems(range.from, range.to),
+      ]).then(([bought, sold]) =>
+        bought.data && sold.data ? dayDetails(bought.data, sold.data) : null,
       )
     : null;
   const [loaded, user] = await Promise.all([

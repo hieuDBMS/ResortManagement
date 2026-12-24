@@ -102,8 +102,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   are shown one at a time (`ReportSection`). `day-book.ts` adds up days, for the calendar, the
   ledger and the sheet of one day; `DayBookProvider` keeps the open day in the address
   (`&day=`) without asking the server, and any part opens a day with `useDayOpener`.
-  `analysis.ts` has the flow of money, costs against income, the prices of items and which
-  sources only pay now and then (`occasionalSources`); `insights.ts` words what stands out.
+  `analysis.ts` has the flow of money, costs against income, what each source sold
+  (`soldBySource`), the prices of items bought and which sources only pay now and then
+  (`occasionalSources`); `insights.ts` words what stands out.
 - **Inventory** (FR-I01 to FR-I10, ADR 0014): the rules live in the database
   functions `post_stock_document()` and `void_stock_document()`; the movements
   they write are the only source of stock and value. `src/lib/inventory`:
@@ -171,16 +172,17 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Saving Gemini quota** (FR-F13, ADR 0004): `scan-reader.ts` returns `stop`
   for a limit, overload or bad key, and the queue then sends nothing more. A group answer that does not match the files
   is read again one by one. The browser remembers results per file until reload.
-- **Fast, accurate reading** (FR-F19, ADR 0004): for expenses,
-  `scan-upright.ts` shows the model four small copies of each photo, asks which
-  one is upright and turns the photo with `sharp`; if that fails the photo is
-  read as it is. Expense lines come back as short strings
+- **Fast, accurate reading** (FR-F19, ADR 0004): `scan-upright.ts` shows the
+  model four small copies of each photo, asks which one is upright and turns the
+  photo with `sharp`; if that fails the photo is read as it is. Expense lines come back as short strings
   ("Giá hẹ|2|kg|14000|28000") that `scan.ts` parses. When a model refuses or
   is silent for a few seconds, the other one is asked too and the first
   reading wins. `gemini.ts` makes the calls.
-- **Restaurant bills** (FR-F11): `scan.ts` words the description of a scanned
-  restaurant income itself (fixed text plus the dishes from the lines), so it
-  does not depend on the model's summary.
+- **Restaurant bills** (FR-F11, FR-F25): `scan.ts` words the description of a scanned
+  restaurant income itself (fixed text, guest and number), so it does not depend on the
+  model's summary. The lines become its items: the model copies quantity, unit price and
+  amount of each line apart, and `scan.ts` checks that they agree. Free dishes stay. The form
+  then puts accents right (`withKnownNames`): only for a dish known at the same price.
 - **Room charges** (FR-F15): the model copies the room from the "Bàn" line and
   `scan.ts` puts it first in the description of the room income only.
 - **Several receipts at once** (FR-F10): `useScanQueue` (client) keeps the
@@ -188,10 +190,14 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `SCAN_GROUP` (3) photos that fit 4 MB together, one request after another,
   so a save never waits for more than one. A PDF goes alone. The form is re-mounted for
   each receipt in turn; the queue lives only in the open sheet.
-- **Items bought** (FR-E06, FR-F17, ADR 0006): `scan.ts` turns the lines into
-  `ExpenseItem`s for the form. They are stored in `expenses.items` (JSON); a
-  check constraint keeps `amount` equal to their total. `items.ts` has the
-  math and the checks.
+- **Items bought and sold** (FR-E06, FR-F17, FR-F25, ADR 0006, ADR 0024): `scan.ts` turns
+  the lines into `LineItem`s for the form. They are stored in `expenses.items` and
+  `incomes.items` (JSON); a check constraint keeps `amount` equal to their total.
+  `items.ts` has the math and the checks, `amount-draft.ts` the list or total while a form is
+  filled in, `items-editor.tsx` the fields of both forms. `sales.ts` offers names with their
+  prices, from `getDishes()` and the incomes of the month, and words the description of a sale.
+  The report asks `sold_item_totals()` for sums; only a short period and the Excel file read
+  every line.
 - **Handwritten purchase book** (FR-F16): for expenses, the instructions ask for
   one receipt per day on the page, so each day becomes its own expense through
   the same path as several receipts in one photo.
@@ -212,7 +218,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   ones has no "Đọc lại", because that would repeat the others.
 - **Split incomes** (FR-F09): for an income the model also labels each line
   with an income source. `scan.ts` groups the lines into `parts` only when
-  they add up to the amount paid; `IncomeParts` edits them, and `saveIncome`
+  they add up to the amount paid, each with its items; `IncomeParts` edits them, and `saveIncome`
   inserts them in one statement (all or nothing). The incomes are not linked
   in the database; they share the receipt number in the description.
 - **Attendance** (FR-H01 to FR-H10, ADR 0016): `useMarks` holds the unsaved changes of

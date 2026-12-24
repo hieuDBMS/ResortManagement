@@ -3,9 +3,10 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 
 import { useSlow } from "@/components/manager/use-slow";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SELECT_CLASS } from "@/components/staff-fields";
-import { groupDigits } from "@/lib/format";
+import { formatVND, groupDigits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export { errorProps, Field } from "@/components/staff-fields";
@@ -34,7 +35,7 @@ export function NativeSelect({
 
 /**
  * VND amount with thousands separators while typing ("1.250.000"). The form
- * submits the digits only, under `name`.
+ * submits the digits only, under `name`; without a name it submits nothing.
  */
 export function MoneyInput({
   name,
@@ -47,7 +48,7 @@ export function MoneyInput({
   ComponentProps<"input">,
   "value" | "defaultValue" | "onChange" | "type"
 > & {
-  name: string;
+  name?: string;
   defaultValue?: number | null;
   /** Controlled value in VND; leave out for an uncontrolled field. */
   value?: number | null;
@@ -79,7 +80,7 @@ export function MoneyInput({
       >
         ₫
       </span>
-      <input type="hidden" name={name} value={digits} />
+      {name ? <input type="hidden" name={name} value={digits} /> : null}
     </div>
   );
 }
@@ -156,6 +157,36 @@ export function FormFooter({ children }: { children: ReactNode }) {
     <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       {children}
     </div>
+  );
+}
+
+/** Saves a record. The amount stands on it, in view however long the list of items is. */
+export function SaveButton({
+  pending,
+  disabled,
+  amount,
+  children,
+}: {
+  pending: boolean;
+  disabled?: boolean;
+  amount: number | null;
+  children: ReactNode;
+}) {
+  return (
+    <Button
+      type="submit"
+      className="w-full tabular-nums"
+      disabled={pending || disabled}
+    >
+      {pending ? (
+        "Đang lưu..."
+      ) : (
+        <span>
+          {children}
+          {amount ? ` · ${formatVND(amount)}` : null}
+        </span>
+      )}
+    </Button>
   );
 }
 

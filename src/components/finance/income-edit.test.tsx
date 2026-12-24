@@ -34,6 +34,7 @@ const row: IncomeRow = {
   income_date: "2026-12-17",
   amount: 1_000_000,
   description: "Phòng 101",
+  items: [],
   category_id: "room",
   category: "Tiền phòng",
   payment_method_id: "cash",
@@ -49,6 +50,7 @@ const show = (rows = [row], canEdit = true) =>
     <IncomesView
       rows={rows}
       catalogs={catalogs}
+      dishes={[]}
       canEdit={canEdit}
       defaultDate="2026-12-18"
       today="2026-12-18"
@@ -66,7 +68,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
-const save = () => screen.getByRole("button", { name: "Lưu thay đổi" });
+const save = () => screen.getByRole("button", { name: /^Lưu thay đổi/ });
 
 beforeEach(() => {
   saveIncome.mockReset();

@@ -60,6 +60,7 @@ const catalogs: FinanceCatalogs = {
 const view = {
   rows: [],
   catalogs,
+  dishes: [],
   canEdit: true,
   defaultDate: "2026-12-18",
   today: "2026-12-18",
@@ -95,12 +96,13 @@ async function openIncome() {
   await opened();
 }
 async function openExpense() {
-  render(<ExpensesView {...view} />);
+  const { rows, catalogs, canEdit, defaultDate, today } = view;
+  render(<ExpensesView {...{ rows, catalogs, canEdit, defaultDate, today }} />);
   fireEvent.click(screen.getByRole("button", { name: "Tạo khoản chi" }));
   await opened();
 }
 const save = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Ghi khoản thu" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Ghi khoản thu/ }));
 
 beforeEach(() => {
   vi.restoreAllMocks();

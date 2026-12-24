@@ -2,28 +2,26 @@
 
 import { useState } from "react";
 
-import {
-  blankItem,
-  draftTotal,
-  ExpenseItemsEditor,
-  toDraftItems,
-  type DraftItem,
-  type SentItem,
-} from "@/components/finance/expense-items";
 import { saveExpense, type FormState } from "@/app/(manager)/finance/actions";
 import {
   errorProps,
   Field,
   FormFooter,
   FormMessage,
-  MoneyInput,
   NativeSelect,
+  SaveButton,
   SlowNote,
 } from "@/components/finance/fields";
+import { AmountFields } from "@/components/finance/items-editor";
 import { useSubmit } from "@/components/finance/use-submit";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EXPENSE_STATUS } from "@/lib/domain";
+import {
+  amountOf,
+  isUnsettled,
+  startAmount,
+  type SentItem,
+} from "@/lib/finance/amount-draft";
 import {
   EDITABLE_EXPENSE_STATUSES,
   type EditableExpenseStatus,
@@ -70,21 +68,7 @@ export function ExpenseForm({
     onDone,
   );
   const [requestId] = useState(() => defaults.request_id || newRequestId());
-  const [total, setTotal] = useState<number | null>(defaults.amount ?? null);
-  const [items, setItems] = useState<DraftItem[]>(() =>
-    defaults.items?.length ? toDraftItems(defaults.items) : [blankItem()],
-  );
-  // A new expense starts as a list; one with only a total stays that way.
-  const [itemized, setItemized] = useState(
-    Boolean(defaults.items?.length) || defaults.amount === undefined,
-  );
-  // What the receipt or saved expense says; the items have to agree with it.
-  const [expected, setExpected] = useState(
-    // Editing prices is meant to change the total of a saved list.
-    defaults.id && defaults.items?.length ? undefined : defaults.amount,
-  );
-  const amount = itemized ? draftTotal(items) : total;
-  const unsettled = itemized && expected !== undefined && expected !== amount;
+  const [money, setMoney] = useState(() => startAmount(defaults));
   const [status, setStatus] = useState<EditableExpenseStatus>(
     EDITABLE_EXPENSE_STATUSES.includes(defaults.status as EditableExpenseStatus)
       ? (defaults.status as EditableExpenseStatus)
@@ -126,41 +110,13 @@ export function ExpenseForm({
         </Field>
       </div>
 
-      {itemized ? (
-        <ExpenseItemsEditor
-          items={items}
-          setItems={setItems}
-          expected={expected}
-          onAcceptTotal={() => setExpected(undefined)}
-          error={errors.items}
-        />
-      ) : (
-        <Field id="amount" label="Số tiền" error={errors.amount}>
-          <MoneyInput
-            id="amount"
-            name="amount"
-            value={total}
-            onValueChange={setTotal}
-            required
-            {...errorProps("amount", errors.amount)}
-          />
-        </Field>
-      )}
-      <Button
-        type="button"
-        variant="link"
-        size="sm"
-        className="h-auto px-0"
-        onClick={() => {
-          if (itemized) setTotal(expected ?? (amount || null));
-          else setExpected(total ?? undefined);
-          setItemized(!itemized);
-        }}
-      >
-        {itemized
-          ? "Chỉ ghi tổng tiền (lương, tiền điện...)"
-          : "Ghi chi tiết giá từng món"}
-      </Button>
+      <AmountFields
+        money={money}
+        setMoney={setMoney}
+        legend="Các món mua"
+        totalOnly="Chỉ ghi tổng tiền (lương, tiền điện...)"
+        errors={errors}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="category_id" label="Hạng mục" error={errors.category_id}>
@@ -263,17 +219,13 @@ export function ExpenseForm({
       <FormFooter>
         <FormMessage ok={state.ok} message={state.message} />
         <SlowNote pending={pending} />
-        <Button
-          type="submit"
-          className="w-full"
-          disabled={pending || unsettled}
+        <SaveButton
+          pending={pending}
+          disabled={isUnsettled(money)}
+          amount={amountOf(money)}
         >
-          {pending
-            ? "Đang lưu..."
-            : defaults.id
-              ? "Lưu thay đổi"
-              : "Tạo khoản chi"}
-        </Button>
+          {defaults.id ? "Lưu thay đổi" : "Tạo khoản chi"}
+        </SaveButton>
       </FormFooter>
     </form>
   );

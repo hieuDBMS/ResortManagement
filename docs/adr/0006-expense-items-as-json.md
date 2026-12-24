@@ -1,6 +1,6 @@
 # 0006. Store the items of an expense as JSON on the expense
 
-- Status: accepted
+- Status: accepted; incomes store their items in the same way since [ADR 0024](0024-income-items.md)
 - Date: 2026-12-18
 
 ## Context

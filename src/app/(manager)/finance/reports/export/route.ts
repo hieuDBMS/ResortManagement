@@ -2,7 +2,13 @@ import type { NextRequest } from "next/server";
 import writeXlsxFile from "write-excel-file/node";
 
 import { getCurrentUser } from "@/lib/auth";
-import { getBalances, getExpensesBetween } from "@/lib/finance/data";
+import {
+  getBalances,
+  getExpensesBetween,
+  getSoldItems,
+  getSoldTotals,
+} from "@/lib/finance/data";
+import { isRunning } from "@/lib/finance/range";
 import { readRange } from "@/lib/finance/read-period";
 import { loadFinanceReport } from "@/lib/finance/report-data";
 import { reportSheets } from "@/lib/finance/workbook";
@@ -23,15 +29,26 @@ export async function GET(request: NextRequest) {
   const { range, comparison, today } = await readRange(
     Promise.resolve(Object.fromEntries(request.nextUrl.searchParams)),
   );
-  const [report, expenses, earlier, balances] = await Promise.all([
-    loadFinanceReport(range, comparison, today),
-    getExpensesBetween(range.from, range.to),
-    comparison ? getExpensesBetween(comparison.from, comparison.to) : null,
-    getBalances(),
-  ]);
+  const [report, expenses, earlier, sold, soldNow, soldBefore, balances] =
+    await Promise.all([
+      loadFinanceReport(range, comparison, today),
+      getExpensesBetween(range.from, range.to),
+      comparison ? getExpensesBetween(comparison.from, comparison.to) : null,
+      getSoldItems(range.from, range.to),
+      // Up to today, as the days it is compared with.
+      getSoldTotals(range.from, isRunning(range, today) ? today : range.to),
+      comparison ? getSoldTotals(comparison.from, comparison.to) : null,
+      getBalances(),
+    ]);
   // A file with a part missing would look complete: none is better.
   const failed =
-    report.error ?? expenses.error ?? earlier?.error ?? balances.error;
+    report.error ??
+    expenses.error ??
+    earlier?.error ??
+    sold.error ??
+    soldNow.error ??
+    soldBefore?.error ??
+    balances.error;
   if (report.error !== null || expenses.error !== null || failed) {
     return new Response(failed, { status: 503 });
   }
@@ -43,6 +60,8 @@ export async function GET(request: NextRequest) {
       report: report.data,
       expenses: expenses.data,
       earlier: earlier?.data ?? null,
+      sold: sold.data!,
+      soldTotals: { now: soldNow.data!, before: soldBefore?.data ?? null },
       balances: balances.data!,
     }),
     {

@@ -1,30 +1,44 @@
+import {
+  amountOf,
+  isUnsettled,
+  itemsOf,
+  type AmountDraft,
+} from "@/lib/finance/amount-draft";
 import type { IncomeField } from "@/lib/finance/forms";
 import type { Option } from "@/lib/finance/types";
 import { monthPeriod } from "@/lib/finance/period";
 
 /** What the income form holds while it is filled in; ids are "" until chosen. */
-export type IncomeValues = Record<Exclude<IncomeField, "amount">, string> & {
-  amount: number | null;
-};
+export type IncomeValues = Record<
+  Exclude<IncomeField, "amount" | "items">,
+  string
+> & { money: AmountDraft };
 
 const FIELDS: IncomeField[] = [
   "income_date",
-  "amount",
   "category_id",
+  "amount",
+  "items",
   "payment_method_id",
   "account_id",
   "description",
 ];
 
+function plain({ money, ...values }: IncomeValues, name: IncomeField) {
+  if (name === "amount") {
+    // Items that do not add up to the saved amount yet are not meant to change it.
+    return isUnsettled(money) ? money.expected : amountOf(money);
+  }
+  if (name === "items") return JSON.stringify(itemsOf(money));
+  return values[name].trim();
+}
+
 /** The fields that saving would change; spaces around a text do not count. */
-export function changedFields(
+export const changedFields = (
   before: IncomeValues,
   now: IncomeValues,
-): IncomeField[] {
-  const plain = (value: string | number | null) =>
-    typeof value === "string" ? value.trim() : value;
-  return FIELDS.filter((name) => plain(before[name]) !== plain(now[name]));
-}
+): IncomeField[] =>
+  FIELDS.filter((name) => plain(before, name) !== plain(now, name));
 
 /**
  * The choices of a drop-down, with the one the record has now. A source, method

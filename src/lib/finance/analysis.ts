@@ -1,4 +1,4 @@
-import { itemAmount } from "@/lib/finance/items";
+import { itemAmount, itemKey } from "@/lib/finance/items";
 import {
   CAPITAL_CATEGORY,
   type BreakdownRow,
@@ -6,7 +6,7 @@ import {
 } from "@/lib/finance/report";
 import { daysBetween } from "@/lib/finance/range";
 import { BAR_SOURCE, RESTAURANT_SOURCE } from "@/lib/finance/sources";
-import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
+import type { ExpenseRow, FinanceEntry, SoldTotal } from "@/lib/finance/types";
 
 /**
  * The deeper part of the finance report (FR-D10): where the income came from and went,
@@ -226,10 +226,6 @@ export type ItemTotal = {
   count: number;
 };
 
-/** The same item only with the same name, accents included, and the same unit. */
-const itemKey = (name: string, unit: string) =>
-  `${name.trim().toLocaleLowerCase("vi")}\n${unit.trim().toLocaleLowerCase("vi")}`;
-
 /** Items of the paid expenses added up, the most money first. Discounts are no items. */
 export function itemTotals(expenses: ExpenseRow[]): ItemTotal[] {
   const totals = new Map<string, ItemTotal>();
@@ -309,6 +305,137 @@ export function priceChanges(
         : [{ name, unit, before: was, now: price, extra }],
     )
     .sort((a, b) => b.extra - a.extra);
+}
+
+/* --------------------------------------------------------- What was sold */
+
+export type SoldItem = ItemTotal & {
+  /** The same in the period compared with; null when that cannot be told. */
+  before: Pick<ItemTotal, "quantity" | "amount"> | null;
+};
+
+/** The items of one source of income (FR-F25). */
+export type SoldSource = {
+  source: string;
+  items: SoldItem[];
+  /** Money taken off the bills, above zero, and how many times. */
+  discount: { amount: number; count: number };
+  /** Income of the source, and the part of it whose items were written down. */
+  income: number;
+  listed: number;
+};
+
+type SoldIncome = { totals: SoldTotal[]; entries: FinanceEntry[] };
+
+/** Two periods that list their items this differently say nothing about one of them. */
+const MAX_COVERAGE_GAP = 0.2;
+
+/** Share of a source's income whose items were written down, from 0 to 1. */
+function coverage(
+  source: string,
+  { totals, entries }: SoldIncome,
+): Pick<SoldSource, "income" | "listed"> & { share: number } {
+  const add = (rows: { amount: number }[]) =>
+    rows.reduce((sum, { amount }) => sum + amount, 0);
+  const listed = add(totals.filter((row) => row.source === source));
+  const income = add(
+    entries.filter((e) => e.kind === "income" && e.category === source),
+  );
+  return { income, listed, share: income > 0 ? listed / income : 0 };
+}
+
+/** One line for an item however it was capitalised, named as it was written most. */
+function mergeSold(totals: SoldTotal[]): ItemTotal[] {
+  const merged = new Map<string, ItemTotal & { most: number }>();
+  for (const { name, unit, quantity, amount, times } of totals) {
+    const key = itemKey(name, unit);
+    const item = merged.get(key);
+    if (!item) {
+      merged.set(key, {
+        name,
+        unit,
+        quantity,
+        amount,
+        count: times,
+        most: times,
+      });
+      continue;
+    }
+    item.quantity += quantity;
+    item.amount += amount;
+    item.count += times;
+    if (times > item.most) Object.assign(item, { name, unit, most: times });
+  }
+  return [...merged.values()].map(
+    ({ name, unit, quantity, amount, count }) => ({
+      name,
+      unit,
+      quantity,
+      amount,
+      count,
+    }),
+  );
+}
+
+/**
+ * What each source sold, the source with the most lines first: its items by money, what was
+ * taken off, and how much of its income this covers. An item is set against the period
+ * before only when both periods list about the same share of their income: a month that
+ * began to write dishes down on its last day sold no fewer of them.
+ */
+export function soldBySource(
+  now: SoldIncome,
+  before: SoldIncome | null,
+): SoldSource[] {
+  const lines = new Map<string, number>();
+  for (const { source, times } of now.totals) {
+    lines.set(source, (lines.get(source) ?? 0) + times);
+  }
+  return [...lines]
+    .sort((a, b) => b[1] - a[1])
+    .map(([source]) => {
+      const goods = (side: SoldIncome, sign: 1 | -1) =>
+        side.totals.filter(
+          (row) => row.source === source && sign < 0 === row.amount < 0,
+        );
+      const { income, listed, share } = coverage(source, now);
+      const old = before && coverage(source, before);
+      const comparable =
+        old !== null &&
+        old.listed > 0 &&
+        Math.abs(old.share - share) <= MAX_COVERAGE_GAP;
+      const earlier = new Map(
+        comparable
+          ? mergeSold(goods(before!, 1)).map((i) => [
+              itemKey(i.name, i.unit),
+              i,
+            ])
+          : [],
+      );
+      return {
+        source,
+        items: mergeSold(goods(now, 1))
+          .sort((a, b) => b.amount - a.amount || b.quantity - a.quantity)
+          .map((item) => ({
+            ...item,
+            before: comparable
+              ? (earlier.get(itemKey(item.name, item.unit)) ?? {
+                  quantity: 0,
+                  amount: 0,
+                })
+              : null,
+          })),
+        discount: goods(now, -1).reduce(
+          (sum, row) => ({
+            amount: sum.amount - row.amount,
+            count: sum.count + row.times,
+          }),
+          { amount: 0, count: 0 },
+        ),
+        income,
+        listed,
+      };
+    });
 }
 
 /** The other side of a comparison holds records, so that a change means something. */

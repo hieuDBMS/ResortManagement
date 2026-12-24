@@ -104,3 +104,17 @@ second page has no date, but the next sheet shows beside it with 9/12 and 10/12.
   warning of their own.
 - A real page of 16/12 without its date column, next to 17/12, showed that "no
   date" alone is not enough: the date beside a page rules out that day.
+
+## Update 2026-12-24: photos of incomes are turned too (FR-F25)
+
+The dishes of an income are now kept with their prices, so their names matter. Measured with the
+owner's photo of three printed restaurant bills lying sideways (18 lines), once per setting.
+
+| Setting | Quantities, prices, amounts, dates, "CK" / "TM" | Names | Time |
+|---------|------------------------------------------------|-------|------|
+| Sideways photo, as before | all right | 5 of 18 wrong: accents ("Canh gà chiên" for "Cánh gà chiên"), and the second line of a name lost | 6.5 to 7 s |
+| Turned upright first, whole names asked for | all right | 1 of 18 wrong ("sả tế" for "sa tế") | 10.8 s |
+
+- Photos of incomes are turned upright like those of expenses, for one small request more.
+- The form puts the accents of a dish right that is known at the same price, from the menu or an
+  earlier income (`withKnownNames`). That corrected the last name.

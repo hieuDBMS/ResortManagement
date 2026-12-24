@@ -201,7 +201,7 @@ describe("heatOf", () => {
 });
 
 describe("dayDetails", () => {
-  it("keeps suppliers, items and what is still owed", () => {
+  it("keeps what was sold, suppliers, items and what is still owed", () => {
     const bill = (
       id: string,
       status: "paid" | "draft",
@@ -209,11 +209,15 @@ describe("dayDetails", () => {
       items: ExpenseRow["items"] = [],
     ) => ({ id, status, supplier_name, items, amount: 5 }) as ExpenseRow;
     const fish = { name: "Cá", quantity: 1, unit: "kg", unit_price: 5 };
-    const details = dayDetails([
-      bill("a", "paid", "Chị Hoa", [fish]),
-      bill("b", "paid", null),
-      bill("c", "draft", "Chị Hoa"),
-    ]);
+    const details = dayDetails(
+      [
+        bill("a", "paid", "Chị Hoa", [fish]),
+        bill("b", "paid", null),
+        bill("c", "draft", "Chị Hoa"),
+      ],
+      { i: [fish] },
+    );
+    expect(details.sold).toEqual({ i: [fish] });
     expect(details.bought).toEqual({
       a: { supplier: "Chị Hoa", items: [fish] },
       c: { supplier: "Chị Hoa", items: [] },

@@ -11,6 +11,8 @@ import type {
   IncomeRow,
   Option,
   PaymentMethodOption,
+  SoldItems,
+  SoldTotal,
 } from "@/lib/finance/types";
 import { isMissingSchema } from "@/lib/staff";
 import { isUnanswered } from "@/lib/supabase/unanswered";
@@ -140,7 +142,7 @@ export async function loadCatalogs(
 
 // ---------------------------------------------------------------- Incomes
 
-const INCOME_COLUMNS = `id, number, income_date, amount, description, category_id,
+const INCOME_COLUMNS = `id, number, income_date, amount, description, items, category_id,
   payment_method_id, account_id, void_reason, updated_at,
   income_categories (name), payment_methods (name), money_accounts (name)`;
 
@@ -177,6 +179,62 @@ export async function listIncomes(
   if (error) return failed(error);
   return {
     data: (data as RawIncome[]).map(toIncome),
+    error: null,
+  };
+}
+
+/** What was sold with the incomes of some days (FR-F25), by the id of the income. */
+export async function listSoldItems(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<Loaded<SoldItems>> {
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("incomes")
+      .select("id, items", { count: "exact" })
+      .gte("income_date", from)
+      .lte("income_date", to)
+      .is("voided_at", null)
+      .neq("items", "[]")
+      .order("id")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  const rows = data as Pick<IncomeRow, "id" | "items">[];
+  return {
+    data: Object.fromEntries(rows.map(({ id, items }) => [id, items])),
+    error: null,
+  };
+}
+
+/** The same added up by source, item and unit: a year holds too many lines to send. */
+export async function loadSoldTotals(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<Loaded<SoldTotal[]>> {
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .rpc(
+        "sold_item_totals",
+        { p_from: from, p_to: to },
+        { get: true, count: "exact" },
+      )
+      .order("source")
+      .order("name")
+      .order("unit")
+      .order("amount")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  return {
+    data: (data as SoldTotal[]).map((row) => ({
+      ...row,
+      quantity: Number(row.quantity),
+      amount: Number(row.amount),
+      times: Number(row.times),
+    })),
     error: null,
   };
 }

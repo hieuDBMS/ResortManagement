@@ -14,9 +14,11 @@ import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
   listIncomes,
+  listSoldItems,
   loadBalances,
   loadCatalogs,
   loadEntries,
+  loadSoldTotals,
   type Loaded,
 } from "@/lib/finance/queries";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -84,6 +86,24 @@ export async function getIncomes(month: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await listIncomes(await createClient(), monthPeriod(month));
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** What was sold with each income from `from` to `to` (FR-F25). */
+export async function getSoldItems(from: string, to: string) {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await listSoldItems(await createClient(), from, to);
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** The same added up by source, item and unit. */
+export async function getSoldTotals(from: string, to: string) {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await loadSoldTotals(await createClient(), from, to);
   cacheLife(lifeOf(result));
   return result;
 }

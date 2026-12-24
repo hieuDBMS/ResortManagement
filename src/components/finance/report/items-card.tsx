@@ -51,7 +51,7 @@ export function ItemsCard({
         </CardHeader>
         <TabsContent value="most">
           <CardContent>
-            <More
+            <MoreLines
               empty="Chưa có khoản chi nào ghi từng món."
               lines={items.map((item) => (
                 <li key={`${item.name}\n${item.unit}`} className="py-2.5">
@@ -87,7 +87,7 @@ export function ItemsCard({
         </TabsContent>
         <TabsContent value="price">
           <CardContent>
-            <More
+            <MoreLines
               empty={
                 changes === null
                   ? "Chọn một kỳ so sánh để thấy món nào đổi giá."
@@ -128,7 +128,14 @@ export function ItemsCard({
   );
 }
 
-function More({ lines, empty }: { lines: ReactNode[]; empty: string }) {
+/** The first lines of a list, and a button for the rest. */
+export function MoreLines({
+  lines,
+  empty,
+}: {
+  lines: ReactNode[];
+  empty: string;
+}) {
   const [all, setAll] = useState(false);
   if (lines.length === 0) {
     return (

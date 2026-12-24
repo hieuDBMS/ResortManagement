@@ -9,6 +9,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Incomes list what was sold, each dish with quantity, unit price and amount (FR-F25), as expenses
+  list what was bought. Names, units and prices are offered while typing, from the menu and earlier
+  incomes. A photo of a restaurant bill fills every line; several bills in one photo are still
+  one income each. The list of incomes opens the prices and finds an income by a dish.
+- "Món đã bán" in the report (FR-F25, FR-D10): the dishes that brought in most and those sold most
+  often, for each source, against the period before, with the discounts given. The Excel file has
+  every dish sold with its price, and their totals per source.
 - More sources of income (FR-F24): managers add their own, such as "Bán lúa", "Bán cá" and "Bán tôm",
   while writing down an income, from the list of incomes or from "Tìm nhanh", and rename or hide them.
   Receipts for farm produce are read into the right source.
@@ -187,7 +194,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with a reason; only the audit log keeps a copy (FR-F12, NFR-07). Needs the
   `delete_money_records` migration.
 - Restaurant bills read from a photo are described as "Thanh toán hóa đơn nhà
-  hàng", with a note of the dishes ordered and their quantities (FR-F11).
+  hàng" (FR-F11); their dishes are filled in with prices (FR-F25).
 - One photo can show several receipts: each is read and becomes its own income
   or expense, checked and saved one by one. A handwritten deposit ("đã cọc")
   gives a warning so that it is not counted twice (FR-F14).
@@ -273,6 +280,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Photos of incomes are turned upright before they are read, like those of expenses, so the names
+  of the dishes keep their accents; a name known from the menu puts a misread accent right (FR-F09, FR-F25).
 - The whole console is redesigned for every device and size (FR-M09): one frame, one style of cards,
   tables, tabs and forms, calmer colours and larger figures. On a phone the bar at the bottom floats
   and "Menu" opens a board of all screens (FR-M01, FR-M05); on a wide screen the menu folds to icons. A

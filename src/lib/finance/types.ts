@@ -3,7 +3,7 @@ import type {
   MoneyAccountKind,
   PaymentMethodKind,
 } from "@/lib/domain";
-import type { ExpenseItem } from "@/lib/finance/items";
+import type { LineItem } from "@/lib/finance/items";
 
 /**
  * Rows of the finance tables (migration 20261217020000_finance_core.sql),
@@ -37,6 +37,8 @@ export type IncomeRow = {
   income_date: string;
   amount: number;
   description: string;
+  /** What was sold; empty when only the total is known (FR-F25). */
+  items: LineItem[];
   category_id: string;
   payment_method_id: string;
   account_id: string;
@@ -48,6 +50,21 @@ export type IncomeRow = {
   account: string;
 };
 
+/** What was sold with incomes that list it, by the id of the income (FR-F25). */
+export type SoldItems = Record<string, LineItem[]>;
+
+/** One item of one source of income over some days, as `sold_item_totals()` adds it up. */
+export type SoldTotal = {
+  source: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  /** VND, below zero for a discount. */
+  amount: number;
+  /** On how many lines of the bills. */
+  times: number;
+};
+
 export type ExpenseRow = {
   id: string;
   number: string;
@@ -56,7 +73,7 @@ export type ExpenseRow = {
   description: string;
   supplier_name: string | null;
   /** What was bought; empty when only the total is known (FR-E06). */
-  items: ExpenseItem[];
+  items: LineItem[];
   status: ExpenseStatus;
   category_id: string;
   department_id: string;

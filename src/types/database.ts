@@ -615,6 +615,7 @@ export type Database = {
           description: string;
           id: string;
           income_date: string;
+          items: NonNullable<Json>;
           number: string;
           payment_method_id: string;
           updated_at: string;
@@ -632,6 +633,7 @@ export type Database = {
           description: string;
           id?: string;
           income_date: string;
+          items?: NonNullable<Json>;
           number?: string;
           payment_method_id: string;
           updated_at?: string;
@@ -648,6 +650,7 @@ export type Database = {
           description?: string;
           id?: string;
           income_date?: string;
+          items?: NonNullable<Json>;
           number?: string;
           payment_method_id?: string;
           updated_at?: string;
@@ -1895,6 +1898,17 @@ export type Database = {
       stock_quantity_text: {
         Args: { p_quantity: number; p_unit: string };
         Returns: string;
+      };
+      sold_item_totals: {
+        Args: { p_from: string; p_to: string };
+        Returns: {
+          amount: number;
+          name: string;
+          quantity: number;
+          source: string;
+          times: number;
+          unit: string;
+        }[];
       };
       stock_report: {
         Args: { p_from: string; p_to: string; p_warehouse?: string };

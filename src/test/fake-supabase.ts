@@ -71,7 +71,7 @@ export function fakeClient({
   return {
     from: vi.fn(() => pending.shift() ?? fakeQuery()),
     rpc: vi.fn((name: string) =>
-      Promise.resolve({
+      fakeQuery({
         data: ["is_manager", "can_approve_purchases"].includes(name)
           ? isManager
           : null,

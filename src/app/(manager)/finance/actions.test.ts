@@ -76,7 +76,29 @@ describe("saveIncome (FR-F03)", () => {
       message: "Đã ghi khoản thu.",
     });
     expect(server.from).toHaveBeenCalledWith("incomes");
-    expect(argOf(insert, "insert")).toMatchObject([{ amount: 1_000_000 }]);
+    expect(argOf(insert, "insert")).toMatchObject([
+      { amount: 1_000_000, items: [] },
+    ]);
+  });
+
+  it("saves what was sold, and clears it for a total only (FR-F25)", async () => {
+    const insert = fakeQuery({ data: [{ id: ID }] });
+    const update = fakeQuery({ data: [{ id: ID }] });
+    server = fakeClient({ isManager: true, queries: [insert, update] });
+    const items = [
+      { name: "Nước suối", quantity: 3, unit: "", unit_price: 15_000 },
+      { name: "Trà đá", quantity: 1, unit: "", unit_price: 0 },
+    ];
+
+    // The amount on the form is not trusted: the list decides.
+    await saveIncome(form({ ...income, items: JSON.stringify(items) }));
+    await saveIncome(form({ ...income, id: ID }));
+
+    expect(argOf(insert, "insert")).toMatchObject([{ amount: 45_000, items }]);
+    expect(argOf(update, "update")).toMatchObject({
+      amount: 1_000_000,
+      items: [],
+    });
   });
 
   it("updates only a record that is not cancelled", async () => {
@@ -92,7 +114,13 @@ describe("saveIncome (FR-F03)", () => {
 
   describe("over the version on screen (FR-F06)", () => {
     const SEEN = "2026-12-17T03:04:05.123456+00:00";
-    const row = { ...income, id: ID, amount: 1_000_000, voided_at: null };
+    const row = {
+      ...income,
+      id: ID,
+      amount: 1_000_000,
+      items: [],
+      voided_at: null,
+    };
     async function edit(...found: Array<Record<string, unknown> | null>) {
       const update = fakeQuery({ data: found.length > 0 ? [] : [{ id: ID }] });
       const read = fakeQuery({ data: found[0] });
@@ -120,6 +148,31 @@ describe("saveIncome (FR-F03)", () => {
 
     it("counts as saved when an earlier answer was lost", async () => {
       expect((await edit(row)).state.ok).toBe(true);
+    });
+
+    it("compares the items whatever the order of their keys (FR-F25)", async () => {
+      const item = { name: "Cơm", quantity: 2, unit: "", unit_price: 90_000 };
+      const save = async (stored: Record<string, unknown>) => {
+        server = fakeClient({
+          isManager: true,
+          queries: [
+            fakeQuery({ data: [] }),
+            fakeQuery({ data: { ...row, amount: 180_000, items: [stored] } }),
+          ],
+        });
+        return saveIncome(
+          form({
+            ...income,
+            id: ID,
+            updated_at: SEEN,
+            items: JSON.stringify([item]),
+          }),
+        );
+      };
+      // jsonb gives its keys back in an order of its own.
+      const { unit_price, ...rest } = item;
+      expect((await save({ unit_price, ...rest })).ok).toBe(true);
+      expect((await save({ ...item, name: "Cơm chiên" })).ok).toBeUndefined();
     });
 
     it("says so when the income is deleted or cancelled", async () => {
@@ -296,6 +349,7 @@ describe("saving again after a lost answer (NFR-10)", () => {
     income_date: income.income_date,
     category_id: ID,
     amount: 1_000_000,
+    items: [],
     payment_method_id: ID,
     account_id: ID2,
     description: income.description,

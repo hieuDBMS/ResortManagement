@@ -134,7 +134,7 @@ describe("IncomeForm with several income sources (FR-F09)", () => {
     expect(screen.getByLabelText("Số tiền khoản 2")).toHaveValue("675.000");
     expect(screen.queryByText(/Lệch/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Ghi 2 khoản thu" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ghi 2 khoản thu/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(saveIncome).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(sent().get("parts")))).toEqual(scanned.parts);
@@ -159,6 +159,7 @@ describe("IncomeForm with several income sources (FR-F09)", () => {
         onDone={vi.fn()}
       />,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Chỉ ghi tổng tiền" }));
     fireEvent.change(screen.getByLabelText("Số tiền"), {
       target: { value: "2300000" },
     });

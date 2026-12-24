@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 
 import { deleteExpenses } from "@/app/(manager)/finance/actions";
@@ -11,8 +11,8 @@ import {
   useRowSelection,
 } from "@/components/finance/delete-records";
 import type { ExpenseDefaults } from "@/components/finance/expense-form";
-import { ExpenseItemsTable } from "@/components/finance/expense-items";
 import { EditorPart } from "@/components/finance/editor-part";
+import { ItemsTable, ItemsToggle } from "@/components/finance/items-table";
 import { chipOptions, FilterChips } from "@/components/finance/list-parts";
 import {
   Notice,
@@ -262,7 +262,7 @@ export function ExpensesView({
         detail={(row) =>
           openIds.has(row.id) && row.items.length > 0 ? (
             <div className="max-w-2xl py-1 pr-2 sm:pl-8">
-              <ExpenseItemsTable items={row.items} />
+              <ItemsTable items={row.items} />
             </div>
           ) : null
         }
@@ -310,27 +310,12 @@ export function ExpensesView({
                     .join(" · ")}
                 </span>
                 {row.items.length > 0 ? (
-                  <button
-                    type="button"
-                    aria-expanded={openIds.has(row.id)}
-                    aria-label={`Giá ${row.items.length} món của ${row.number}`}
-                    onClick={() => toggleItems(row.id)}
-                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:-mb-2 pointer-coarse:min-h-10 stacked:max-w-full"
-                  >
-                    <ChevronDown
-                      aria-hidden
-                      className={cn(
-                        "size-3.5 shrink-0 transition-transform",
-                        openIds.has(row.id) && "rotate-180",
-                      )}
-                    />
-                    <span className="shrink-0 font-medium">
-                      {row.items.length} món:
-                    </span>
-                    <span className="truncate">
-                      {row.items.map((item) => item.name).join(", ")}
-                    </span>
-                  </button>
+                  <ItemsToggle
+                    items={row.items}
+                    number={row.number}
+                    open={openIds.has(row.id)}
+                    onToggle={() => toggleItems(row.id)}
+                  />
                 ) : null}
                 {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">

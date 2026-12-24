@@ -237,7 +237,9 @@ async function updateIncome(
   if (!record || record.voided_at) return NOT_FOUND;
   // The answer to an earlier save of this form was lost (ADR 0010).
   const names = Object.keys(values) as Array<keyof typeof values>;
-  return names.every((name) => record[name] === values[name])
+  return names.every(
+    (name) => canonical(record[name]) === canonical(values[name]),
+  )
     ? { ok: true, id, message }
     : CHANGED_BY_OTHERS;
 }

@@ -46,6 +46,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   still = false,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
@@ -71,6 +72,17 @@ function SheetContent({
           side === "bottom" && "inset-x-0 bottom-0 h-auto border-t",
           className,
         )}
+        onEscapeKeyDown={(event) => {
+          // Open suggestions close first; the sheet hears of the key before they do.
+          if (
+            document.activeElement?.matches(
+              '[role="combobox"][aria-expanded="true"]',
+            )
+          ) {
+            event.preventDefault();
+          }
+          onEscapeKeyDown?.(event);
+        }}
         {...props}
       >
         {children}
