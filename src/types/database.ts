@@ -1895,10 +1895,6 @@ export type Database = {
         Args: { p_new: string; p_old: string };
         Returns: undefined;
       };
-      stock_quantity_text: {
-        Args: { p_quantity: number; p_unit: string };
-        Returns: string;
-      };
       sold_item_totals: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -1909,6 +1905,10 @@ export type Database = {
           times: number;
           unit: string;
         }[];
+      };
+      stock_quantity_text: {
+        Args: { p_quantity: number; p_unit: string };
+        Returns: string;
       };
       stock_report: {
         Args: { p_from: string; p_to: string; p_warehouse?: string };
