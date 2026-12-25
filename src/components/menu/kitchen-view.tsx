@@ -26,6 +26,7 @@ import { setOrderingOpen, translateNotes } from "@/app/(manager)/menu/actions";
 import { NativeSelect } from "@/components/finance/fields";
 import { RESORT_NAME } from "@/components/manager/brand";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useWakeLock } from "@/components/manager/use-wake-lock";
 import { TicketPaper } from "@/components/menu/ticket-paper";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -254,22 +255,7 @@ export function KitchenView({
   }, [merge]);
 
   // The screen stays on while the kitchen works.
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    const request = () => {
-      if (document.hidden || !("wakeLock" in navigator)) return;
-      navigator.wakeLock
-        .request("screen")
-        .then((sentinel) => (lock = sentinel))
-        .catch(() => {});
-    };
-    request();
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      document.removeEventListener("visibilitychange", request);
-      void lock?.release();
-    };
-  }, []);
+  useWakeLock();
 
   // ------------------------------------------------------------ Status
   async function setStatus(

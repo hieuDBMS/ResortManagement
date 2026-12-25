@@ -9,6 +9,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- "Sổ cân cá" (FR-W01–W14): weighing the fish that a trader buys, basket by basket, on a phone at the
+  pond. The number of boxes goes up and down by itself: a full box is followed by the next one, an
+  emptied box disappears, and a basket taken back lowers the number again. It works without a
+  network and sends what it kept when the signal is back; nothing is recorded twice.
+- Each lot has its money (price per grade, small fish as a share or in kilos, one sum for all, empty
+  baskets and shrinkage taken off, deposit and costs), the trader's figures beside each box with the
+  likely reason of a difference, a check of the trader's scale, a message for Zalo, a slip to print
+  and "Ghi khoản thu".
+- Boxes can be merged, split at a basket or divided again for a whole lot; every change can be undone.
+  The weighings of the earlier app were moved over.
 - Incomes list what was sold, each dish with quantity, unit price and amount (FR-F25), as expenses
   list what was bought. Names, units and prices are offered while typing, from the menu and earlier
   incomes. A photo of a restaurant bill fills every line; several bills in one photo are still

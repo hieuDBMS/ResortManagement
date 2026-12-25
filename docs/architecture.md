@@ -32,6 +32,7 @@ and billing, and lets guests view and manage their reservations.
 | Attendance | Employee records, attendance symbols, holidays, days worked, closing a month |
 | Restaurant | QR menu, dishes, tables and rooms, guest orders, kitchen tickets (ADR 0021) |
 | Payroll | Fixed salaries, days off per month, overtime rates, pay worked out per month |
+| Fish weighing | Fish sold to traders: lots, boxes and baskets, the money of a lot, the trader's figures (ADR 0025) |
 | Expenses | Expense categories, expenses, budgets, payables              |
 | Finance  | Payment methods, money accounts, income, transfers, cash book, shifts |
 | Reports  | Dashboards and exports by period, payment method and category |
@@ -47,6 +48,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - A guest order records dishes for the kitchen only: no payment, income or stock. Its prices
   and names are copied from the menu when it is placed, and it changes only through the
   kitchen's status (ADR 0021).
+- The number of a box of fish is its place among the boxes that have baskets, worked out and never
+  stored. A closed lot takes no more weights or prices until it is opened again (ADR 0025).
+- A lot of fish is not an income: its money counts once a manager records it as one.
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -248,6 +252,16 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   JSON (`menu_items.options`, `src/lib/menu/options.ts`); the cart keeps the ids of the choices
   and `place_menu_order()` prices them through `menu_line_choices()` (ADR 0022). The guest's past
   orders come from `menu_order_status()`, which returns their lines (FR-Q17).
+- **Fish weighing** (FR-W01 to FR-W14, ADR 0025): `src/lib/fish`. The phone at the pond has no reliable
+  network, so the book lives in the browser first. `store.ts` holds an open lot, `keep.ts` writes every
+  unsent basket to `localStorage` as an item of its own before the screen shows it, and `send.ts` calls
+  `sync_fish_lot()` straight from the browser: it takes the changes, each of which may arrive twice or
+  late, and answers with what others changed since the last call. The same call every 10 seconds keeps a
+  second phone up to date. `boxes.ts` works out the numbers of the boxes and where the next basket goes,
+  `rearrange.ts` merges, splits and divides them, `money.ts` has the money and `compare.ts` the trader's
+  figures. The weighing page (`/fish/weigh`) is outside the console's layout and holds no figures, so
+  that the service worker can open the copy kept by `shell.ts` without a network. The income of a lot
+  is saved under the id of the lot, and a trigger ties the two.
 - **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
   request and redirects signed-out users away from protected routes.
 - **Supabase**: PostgreSQL holds all data, with row level security on every
@@ -269,6 +283,6 @@ The planned tables for every module, their migration order and the access
 of each role are in [database-plan.md](database-plan.md).
 Money is stored as integer VND (`bigint`). Balances are computed, never
 stored: fund balances from `finance_entries` (until `cash_transactions`
-and transfers exist), stock from `stock_movements`. Overlapping
+and transfers exist), stock from `stock_movements`, the kilos of a box from its baskets. Overlapping
 bookings are prevented by an exclusion constraint on `booking_rooms`. The
 final model is defined by the migrations in `supabase/migrations`.

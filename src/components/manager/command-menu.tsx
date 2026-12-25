@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CornerDownLeft,
+  Fish,
   Loader2,
   PackagePlus,
   Search,
@@ -67,6 +68,13 @@ const SHORTCUTS: Command[] = [
     group: "Thao tác",
     href: "/finance/expenses?new=1",
     icon: ArrowUpRight,
+    allowed: managers,
+  },
+  {
+    title: "Cân cá: đợt mới",
+    group: "Thao tác",
+    href: "/fish?new=1",
+    icon: Fish,
     allowed: managers,
   },
   {

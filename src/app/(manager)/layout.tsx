@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
+import { FishOutbox } from "@/components/fish/fish-outbox";
 import { AppearanceSync, SidebarToggle } from "@/components/manager/appearance";
 import { Brand, BrandMark } from "@/components/manager/brand";
 import { BrandScene } from "@/components/manager/brand-scene";
@@ -19,6 +20,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-1">
       <AppearanceSync />
+      <FishOutbox />
       <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 flex-col border-r bg-secondary/50 lg:flex print:hidden">
         <div
           data-festive-surface="header"

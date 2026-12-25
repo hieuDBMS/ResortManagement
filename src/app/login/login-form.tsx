@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearAttendanceDrafts } from "@/lib/attendance/draft";
 import { clearAllDrafts } from "@/lib/finance/drafts";
+import { forgetCopies } from "@/lib/fish/keep";
 import { clearInventoryDrafts } from "@/lib/inventory/document-draft";
 import { clearPurchaseDraft } from "@/lib/purchasing/draft";
 
@@ -25,6 +26,8 @@ export function LoginForm() {
     clearAttendanceDrafts();
     clearInventoryDrafts();
     clearPurchaseDraft();
+    // Fish that was weighed without a network waits for the next sign-in.
+    forgetCopies();
   }, []);
 
   return (

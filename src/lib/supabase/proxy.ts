@@ -10,6 +10,7 @@ export const PROTECTED_PREFIXES = [
   "/attendance",
   "/dashboard",
   "/finance",
+  "/fish",
   "/inventory",
   "/menu",
   "/orders",

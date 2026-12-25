@@ -80,6 +80,7 @@ src/
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
     m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
+    fish/weigh/        # weighing fish (FR-W02): outside the console's layout, opens without a network
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable (rows or day groups),
@@ -88,6 +89,7 @@ src/
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
                        # NoAccess / FinanceReadersOnly (a screen that a role may not read),
                        # useNewParam ("?new=" opens a form), AppearancePicker (light, dark, device),
+                       # useWakeLock (a screen that stays lit),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, TodayCard, "Cần xử lý" (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
@@ -97,6 +99,8 @@ src/
                        # payroll-*: overview, salaries and rules
     menu/              # guest menu (guest-*, dish, cart and order sheets), kitchen screen, menu editor
                        # with its options editor, QR places
+    fish/              # "Sổ cân cá": the list, a lot and its cards, weigh-screen (keypad),
+                       # FishOutbox (sends what a phone still holds, from any screen)
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view)
     finance/           # finance forms, tables, dialogs (client), period picker, lists by day (useDayGroups)
       report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx)
@@ -139,6 +143,9 @@ src/
                        # (options.ts), prices (money.ts),
                        # pictures (images.ts, image-upload.ts), queries and cached reads (data), form checks,
                        # translation (translate.ts), ticket and printing (ticket*.ts, escpos.ts, printer.ts)
+    fish/              # fish weighing (ADR 0025): the lot on this phone (store.ts, keep.ts, send.ts), numbers of
+                       # boxes and the next basket (boxes.ts), merging and splitting (rearrange.ts), money.ts,
+                       # the trader's figures (compare.ts), the page kept for later (shell.ts)
     stored.ts          # a value in localStorage read with useSyncExternalStore
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -304,6 +311,11 @@ text label (`StatusBadge`), never colour alone.
 - A dish's options (FR-Q16, ADR 0022) are JSON on the dish, checked by `is_menu_options()` and `readOptions()`.
   The phone sends only `"<group>/<choice>"` ids; `menu_line_choices()` checks them and adds their prices.
   A choice adds 0 or more: the dish's price is its cheapest form. A required single group starts on its first choice.
+- Fish weighing (FR-W01–W14, ADR 0025): managers write, whoever reads finance reads. Rows change only through
+  `sync_fish_lot()`, `split_fish_lot()` and `merge_fish_lots()`, never in a closed lot. A box has no stored
+  number: `boxViews()` counts those that have baskets. The phone chooses ids and versions, keeps a basket before
+  showing it (`keep.ts`) and resends by itself: only here, never for money. `/fish/weigh` must open without a
+  network: no server reads and no figures in it. A lot is no income until "Ghi khoản thu", saved under the lot's id.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`

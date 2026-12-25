@@ -558,6 +558,181 @@ export type Database = {
           },
         ];
       };
+      fish_baskets: {
+        Row: {
+          box_id: string;
+          changed_ms: number;
+          created_at: string;
+          deleted_at: string | null;
+          first_kg: number;
+          id: string;
+          kg: number;
+          updated_at: string;
+          weighed_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          box_id: string;
+          changed_ms: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          first_kg: number;
+          id: string;
+          kg: number;
+          updated_at?: string;
+          weighed_at: string;
+        };
+        Update: {
+          box_id?: string;
+          changed_ms?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          first_kg?: number;
+          id?: string;
+          kg?: number;
+          updated_at?: string;
+          weighed_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fish_baskets_box_id_fkey";
+            columns: ["box_id"];
+            isOneToOne: false;
+            referencedRelation: "fish_boxes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fish_boxes: {
+        Row: {
+          created_at: string;
+          grade: string;
+          id: string;
+          lot_id: string;
+          position: number;
+          price: number | null;
+          trader_baskets: number | null;
+          trader_kg: number | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          grade?: string;
+          id: string;
+          lot_id: string;
+          position: number;
+          price?: number | null;
+          trader_baskets?: number | null;
+          trader_kg?: number | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          grade?: string;
+          id?: string;
+          lot_id?: string;
+          position?: number;
+          price?: number | null;
+          trader_baskets?: number | null;
+          trader_kg?: number | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fish_boxes_lot_id_fkey";
+            columns: ["lot_id"];
+            isOneToOne: false;
+            referencedRelation: "fish_lots";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fish_lots: {
+        Row: {
+          advance: number;
+          box_rule: Database["public"]["Enums"]["fish_box_rule"];
+          box_size: number;
+          buyer_name: string | null;
+          buyer_phone: string | null;
+          checks: NonNullable<Json>;
+          closed_at: string | null;
+          cost: number;
+          created_at: string;
+          deleted_at: string | null;
+          id: string;
+          income_id: string | null;
+          lot_date: string;
+          note: string | null;
+          number: string;
+          pond: string | null;
+          pricing: NonNullable<Json>;
+          reset_at: string | null;
+          shrink_pct: number;
+          tare_kg: number;
+          updated_at: string;
+          vehicle: string | null;
+          fish_lot_json: Json | null;
+        };
+        ComputedFields: "fish_lot_json";
+        Insert: {
+          advance?: number;
+          box_rule?: Database["public"]["Enums"]["fish_box_rule"];
+          box_size?: number;
+          buyer_name?: string | null;
+          buyer_phone?: string | null;
+          checks?: NonNullable<Json>;
+          closed_at?: string | null;
+          cost?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          id: string;
+          income_id?: string | null;
+          lot_date: string;
+          note?: string | null;
+          number?: string;
+          pond?: string | null;
+          pricing?: NonNullable<Json>;
+          reset_at?: string | null;
+          shrink_pct?: number;
+          tare_kg?: number;
+          updated_at?: string;
+          vehicle?: string | null;
+        };
+        Update: {
+          advance?: number;
+          box_rule?: Database["public"]["Enums"]["fish_box_rule"];
+          box_size?: number;
+          buyer_name?: string | null;
+          buyer_phone?: string | null;
+          checks?: NonNullable<Json>;
+          closed_at?: string | null;
+          cost?: number;
+          created_at?: string;
+          deleted_at?: string | null;
+          id?: string;
+          income_id?: string | null;
+          lot_date?: string;
+          note?: string | null;
+          number?: string;
+          pond?: string | null;
+          pricing?: NonNullable<Json>;
+          reset_at?: string | null;
+          shrink_pct?: number;
+          tare_kg?: number;
+          updated_at?: string;
+          vehicle?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fish_lots_income_id_fkey";
+            columns: ["income_id"];
+            isOneToOne: false;
+            referencedRelation: "incomes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       holidays: {
         Row: {
           created_at: string;
@@ -1751,6 +1926,29 @@ export type Database = {
         Args: { p_amount: number; p_items: Json };
         Returns: boolean;
       };
+      fish_book: { Args: Record<PropertyKey, never>; Returns: Json };
+      fish_lot_json: {
+        Args: {
+          p_lot: Omit<
+            Database["public"]["Tables"]["fish_lots"]["Row"],
+            Database["public"]["Tables"]["fish_lots"]["ComputedFields"]
+          >;
+        };
+        Returns: Json;
+      };
+      fish_lot_stays_closed: {
+        Args: {
+          p_lot_id: string;
+          p_synced_lot_id: string;
+          p_synced_was_closed: boolean;
+        };
+        Returns: boolean;
+      };
+      is_fish_figure: {
+        Args: { p_max: number; p_value: Json };
+        Returns: boolean;
+      };
+      is_fish_pricing: { Args: { p_pricing: Json }; Returns: boolean };
       is_manager: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_menu_options: { Args: { p_options: Json }; Returns: boolean };
       is_menu_text: {
@@ -1807,6 +2005,10 @@ export type Database = {
           label: string;
           ordering_open: boolean;
         }[];
+      };
+      merge_fish_lots: {
+        Args: { p_from: string; p_into: string };
+        Returns: undefined;
       };
       next_doc_number: {
         Args: { p_date: string; p_prefix: string };
@@ -1906,6 +2108,10 @@ export type Database = {
           unit: string;
         }[];
       };
+      split_fish_lot: {
+        Args: { p_box_ids: string[]; p_lot_id: string; p_new_lot_id: string };
+        Returns: undefined;
+      };
       stock_quantity_text: {
         Args: { p_quantity: number; p_unit: string };
         Returns: string;
@@ -1931,6 +2137,16 @@ export type Database = {
           reason: string;
           value: number;
         }[];
+      };
+      sync_fish_lot: {
+        Args: {
+          p_baskets?: Json;
+          p_boxes?: Json;
+          p_lot?: Json;
+          p_lot_id: string;
+          p_since?: string;
+        };
+        Returns: Json;
       };
       take_stock: {
         Args: {
@@ -1967,6 +2183,7 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
+      fish_box_rule: "kg" | "baskets" | "manual";
       menu_order_status: "new" | "printed" | "done" | "cancelled";
       menu_place_kind: "table" | "room";
       overtime_kind: "normal" | "rest_day" | "holiday";
@@ -2123,6 +2340,7 @@ export const Constants = {
         "rejected",
         "void",
       ],
+      fish_box_rule: ["kg", "baskets", "manual"],
       menu_order_status: ["new", "printed", "done", "cancelled"],
       menu_place_kind: ["table", "room"],
       overtime_kind: ["normal", "rest_day", "holiday"],

@@ -11,6 +11,7 @@ import {
   Truck,
   BarChart3,
   Coins,
+  Fish,
   LayoutDashboard,
   QrCode,
   ShoppingCart,
@@ -69,6 +70,10 @@ export const MANAGER_NAV: NavGroup[] = [
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
       { title: "Đổi ngoại tệ", href: "/finance/exchange", icon: Coins },
     ],
+  },
+  {
+    title: "Nông trại",
+    items: [{ title: "Sổ cân cá", href: "/fish", icon: Fish }],
   },
   {
     title: "Kho",

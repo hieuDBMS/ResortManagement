@@ -1,11 +1,16 @@
 /**
- * Shows /offline.html when a page cannot be loaded at all (NFR-10, ADR 0010).
- * It never stores or answers anything else: figures always come from the
- * server, and requests that save data do not pass through here.
- * Change the version when offline.html changes.
+ * Shows /offline.html when a page cannot be loaded at all (NFR-10, ADR 0010), and opens the
+ * fish weighing page without a network (FR-W02, ADR 0025) from the copy that the page itself
+ * keeps (src/lib/fish/shell.ts). That page holds no figures. Nothing else is stored or
+ * answered here: figures always come from the server, and requests that save data do not
+ * pass through here. Change the version when offline.html changes.
  */
-const CACHE = "offline-v1";
+const CACHE = "offline-v2";
 const PAGE = "/offline.html";
+const SHELL = "fish-shell-v1";
+const WEIGH = "/fish/weigh";
+/** With a weak signal the copy opens instead of a blank page. */
+const PATIENCE_MS = 4000;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -21,7 +26,9 @@ self.addEventListener("activate", (event) => {
     (async () => {
       const names = await caches.keys();
       await Promise.all(
-        names.filter((name) => name !== CACHE).map((n) => caches.delete(n)),
+        names
+          .filter((name) => name !== CACHE && name !== SHELL)
+          .map((n) => caches.delete(n)),
       );
       // The request starts at once instead of waiting for this worker to start.
       await self.registration.navigationPreload?.enable();
@@ -32,16 +39,36 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.mode !== "navigate" || request.method !== "GET") return;
+  if (request.method !== "GET") return;
+  const { origin, pathname } = new URL(request.url);
+  if (origin !== self.location.origin) return;
+  if (pathname.startsWith("/_next/static/")) {
+    // Files of the kept page, which the browser may have thrown away.
+    event.respondWith(
+      fetch(request).catch(
+        async () => (await caches.match(request)) ?? Response.error(),
+      ),
+    );
+    return;
+  }
+  if (request.mode !== "navigate") return;
   // A file download: an error is better than a page saved as a spreadsheet.
-  if (new URL(request.url).pathname.endsWith("/export")) return;
-  event.respondWith(
-    (async () => {
-      try {
-        return (await event.preloadResponse) ?? (await fetch(request));
-      } catch {
-        return (await caches.match(PAGE)) ?? Response.error();
-      }
-    })(),
-  );
+  if (pathname.endsWith("/export")) return;
+  event.respondWith(open(event, pathname === WEIGH));
 });
+
+async function open(event, weighing) {
+  const load = (async () =>
+    (await event.preloadResponse) ?? (await fetch(event.request)))();
+  const kept = weighing ? await caches.match(WEIGH) : undefined;
+  try {
+    if (!kept) return await load;
+    load.catch(() => {});
+    return await Promise.race([
+      load,
+      new Promise((resolve) => setTimeout(resolve, PATIENCE_MS, kept)),
+    ]);
+  } catch {
+    return kept ?? (await caches.match(PAGE)) ?? Response.error();
+  }
+}

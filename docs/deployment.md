@@ -198,6 +198,21 @@ Apply the `income_items` migration (`npm run db:push`) **before** deploying the 
 | 4 | Open an older income | Still its total and description, nothing else changed |
 | 5 | **Báo cáo thu chi** → **Phân tích** | **Món đã bán** lists the dishes just written down |
 
+### Fish weighing book
+
+Apply the `fish_weighing` migration (`npm run db:push`) **before** deploying the code that needs it
+(FR-W01–W14, ADR 0025). It adds three tables, their functions and a trigger on new incomes, and changes no
+record that is already there.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | On a phone: **Sổ cân cá** → **Đợt cân mới**, a box is full at 100 kg, type baskets until 100 kg are passed | The box that is full stays as it is; the next basket goes into the next number by itself |
+| 2 | Take the last baskets back, then bring them back | The number goes down and up again; no empty number is left |
+| 3 | Switch the network off, weigh a few baskets, close the page and open it again, then switch the network on | "Chờ mạng" with the number of changes; the baskets are still there; then "Đã lưu", each basket once |
+| 4 | Open the lot: type the trader's kilos beside a box | The difference in kilos, with a likely reason |
+| 5 | **Ghi khoản thu** | An income with the kilos and prices as items; the lot shows its number |
+| 6 | As a receptionist or the director | The book can be read, nothing can be changed |
+
 ### Report by day and appearance
 
 Needs no migration: the days are worked out from the incomes and expenses (ADR 0023), and income

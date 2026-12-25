@@ -320,6 +320,22 @@ hosted project on 2026-12-21:
   written by a trigger.
 - Departments "Vườn" and "Ao tôm". Access: managers only; every write is in `audit_log`.
 
+### 5.12 What `fish_weighing` built
+
+See [ADR 0025](adr/0025-fish-weighing-on-the-phone-first.md). Migration `20261225000000_fish_weighing.sql`,
+applied to the hosted project on 2026-12-25:
+
+- `fish_lots`: one sale to a trader. Numbers `CC-yymm-0001`; when a box is full (`box_rule`,
+  `box_size`); prices as JSON checked by `is_fish_pricing()`; `closed_at` locks it, `deleted_at` puts it aside.
+- `fish_boxes`: only their order (`position`), grade, own price and the trader's figures. A box has no number.
+- `fish_baskets`: one weight each, with the first weight typed, the time and `changed_ms`, by which the
+  later of two versions wins. A basket taken out keeps its row.
+- Ids are chosen by the phone. `sync_fish_lot()` takes changes and answers with those of others,
+  `split_fish_lot()` and `merge_fish_lots()` move boxes between lots, `fish_book()` reads the list.
+- A trigger on `incomes` ties an income to the lot whose id it was saved under.
+- Access: whoever may read incomes reads the book, managers write through the functions alone;
+  changes and deletions are in `audit_log`, new boxes and baskets are not.
+
 ## 6. Diagram (core tables)
 
 ```mermaid
@@ -371,13 +387,14 @@ erDiagram
 | Chấm công `/attendance` | `attendance_month()`, `employees`, `attendance_codes`, `holidays` | via `save_attendance()`, `close_attendance()`, `reopen_attendance()`; `attendance_codes`, `holidays` |
 | Hồ sơ nhân viên `/attendance/employees` | `employees`, `departments` | `employees` |
 | Bảng lương `/attendance/payroll` | as `/attendance`, `payroll_month()` | `payroll_rules`, `employee_pay` |
+| Sổ cân cá `/fish`, `/fish/[id]`, `/fish/weigh` | `fish_book()`, `sync_fish_lot()` | via `sync_fish_lot()`, `split_fish_lot()`, `merge_fish_lots()`; `incomes` |
 | Tài khoản `/staff` | `profiles` | `profiles` (role, active) |
 | Cài đặt `/settings` | `app_settings`, `payment_methods`, `departments`, `warehouses`, `expense_categories` | same |
 
 ## 8. Testing
 
 - `supabase/tests` runs the migrations in PGlite as part of `npm test` and checks the
-  inventory rules and policies (ADR 0014) and those of purchase requests (ADR 0015). Still to be written, the same way: the no-overlap constraint,
+  inventory rules and policies (ADR 0014), those of purchase requests (ADR 0015) and of the fish weighing book (ADR 0025). Still to be written, the same way: the no-overlap constraint,
   check-in rules, negative stock, approval threshold, locked months, and the
   RLS policies of each role.
 - After each migration: `npm run db:types` and replace the matching types in
