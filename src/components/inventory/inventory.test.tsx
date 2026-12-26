@@ -47,6 +47,7 @@ vi.mock("next/navigation", async (original) => ({
 }));
 const sendScan = vi.fn();
 vi.mock("@/lib/finance/scan-client", () => ({
+  prepareScan: () => {},
   sendScan: (data: FormData) => sendScan(data),
 }));
 

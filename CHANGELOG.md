@@ -16,6 +16,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   with the income, expense or goods receipt; more can be added later, by camera or as PDF. "Xem hóa đơn"
   opens them from the lists, the report and the Excel file. Without a network they wait on the phone and
   are sent by themselves. They go straight from the phone to Google, which takes a few seconds.
+- Every receipt is read twice, by two models at the same time, and the readings are compared (FR-F28). A
+  date, an amount, a line or a way of paying that they read differently is shown with both values.
 - A record saved with a date of another month says where to find it (FR-F27). Before, an old invoice seemed
   to be lost, because the list shows the month of now.
 - Goods that are sold leave the stock by themselves (FR-I15): the drinks on a bill become a goods issue
@@ -303,6 +305,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Reading a receipt no longer waits for a slow upload (FR-F28): the photo goes straight from the phone to
+  Google, as it is, and is deleted there once it was read. Upright photos are read at once.
 - Photos of incomes are turned upright before they are read, like those of expenses, so the names
   of the dishes keep their accents; a name known from the menu puts a misread accent right (FR-F09, FR-F25).
 - The whole console is redesigned for every device and size (FR-M09): one frame, one style of cards,

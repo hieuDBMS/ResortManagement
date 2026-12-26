@@ -21,6 +21,7 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
   deleteExpenses: vi.fn(),
 }));
 vi.mock("@/lib/finance/scan-client", () => ({
+  prepareScan: vi.fn(),
   sendScan: vi.fn(),
 }));
 

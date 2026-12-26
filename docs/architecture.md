@@ -177,8 +177,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Lists and forms**: `RecordEditor` is the shared side sheet with scanning;
   `IncomeEditor` and `ExpenseEditor` add their form and are loaded on demand.
 - **Receipt scanning** (FR-F08): `ScanReceipt` (client) shrinks a photo to
-  2000 px JPEG and `sendScan` posts it, or a PDF, to the route
-  `/finance/scan` (`scanFinanceDocuments`: manager only, 4 MB). It is a route
+  2000 px JPEG and `sendScan` has it, or a PDF, read by the route
+  `/finance/scan` (manager only, 4 MB). It is a route
   and not a Server Action because Next.js runs Server Actions one after
   another and they cannot be given up on (FR-F20). Limits: 10 s for turning a
   photo, 42 s for reading, 55 s in the browser, 60 s `maxDuration`.
@@ -192,15 +192,22 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   a handwritten discount as a line and warns with the notes and both totals.
   Reading stores nothing: the photo is kept only with a record that was saved (FR-F26). Needs
   `GEMINI_API_KEY` on the server.
+- **The way of a photo to be read** (FR-F28, ADR 0028): opening the camera asks `/finance/scan/start` for an
+  address on Drive (`prepareScan`), the browser puts the photo there unchanged, and `/finance/scan` gets only
+  its id. `scan-drive.ts` takes files with the mark `use: scan` only, deletes them after reading, and
+  sweeps those left behind for an hour. When any of this fails, `sendScan` posts the photo itself.
+- **Two readings** (FR-F28, ADR 0028): `readReceipts` asks both models at once and gives both answers. The
+  first one waits for the other, 3 s when `provesItself()` holds and 9 s when not. `scan-check.ts` picks
+  the better reading and adds a warning for each difference.
 - **Saving Gemini quota** (FR-F13, ADR 0004): `scan-reader.ts` returns `stop`
   for a limit, overload or bad key, and the queue then sends nothing more. A group answer that does not match the files
   is read again one by one. The browser remembers results per file until reload.
 - **Fast, accurate reading** (FR-F19, ADR 0004): `scan-upright.ts` shows the
   model four small copies of each photo, asks which one is upright and turns the
   photo with `sharp`; if that fails the photo is read as it is. Expense lines come back as short strings
-  ("Giá hẹ|2|kg|14000|28000") that `scan.ts` parses. When a model refuses or
-  is silent for a few seconds, the other one is asked too and the first
-  reading wins. `gemini.ts` makes the calls.
+  ("Giá hẹ|2|kg|14000|28000") that `scan.ts` parses. A single photo is
+  read while its direction is asked, and again only when it had to be turned. When a model refuses or
+  is silent, the other one's reading is used. `gemini.ts` makes the calls.
 - **Restaurant bills** (FR-F11, FR-F25): `scan.ts` words the description of a scanned
   restaurant income itself (fixed text, guest and number), so it does not depend on the
   model's summary. The lines become its items: the model copies quantity, unit price and

@@ -535,6 +535,43 @@ function readLines(raw: unknown): ReadLine[] {
   return lines;
 }
 
+/**
+ * Whether the figures of a reading prove each other: every quantity × price is its line's
+ * total, and the lines add up to what was paid. A single line of one piece shows the same
+ * figure three times, so it proves nothing. Neither does a total changed by hand.
+ */
+export function provesItself(raw: unknown): boolean {
+  const scan = (raw ?? {}) as Partial<RawScan>;
+  const total = readAmount(scan.total_amount);
+  const printed = readAmount(scan.printed_total) ?? total;
+  const lines: unknown[] = Array.isArray(scan.lines) ? scan.lines : [];
+  if (total === undefined || printed !== total || lines.length > MAX_LINES) {
+    return false;
+  }
+  let sum = 0;
+  let evidence = lines.length > 1;
+  for (const line of lines) {
+    const row =
+      typeof line === "string"
+        ? parseExpenseLine(line)
+        : ((line ?? {}) as Record<string, unknown>);
+    const amount = Math.abs(Number(row.amount));
+    if (row.kind === "discount") {
+      sum -= amount;
+      continue;
+    }
+    const quantity = Number(row.quantity);
+    if (!(quantity > 0)) return false;
+    // Written out like this, a missing figure (NaN) is no proof either.
+    if (!(Math.abs(quantity * Number(row.unit_price) - amount) <= 1)) {
+      return false;
+    }
+    if (quantity !== 1) evidence = true;
+    sum += amount;
+  }
+  return evidence && Math.round(sum) === total;
+}
+
 const toItems = (lines: ReadLine[]): LineItem[] =>
   lines.map(({ kind, description, quantity, unit = "", unit_price }) => ({
     name: description,
@@ -685,6 +722,9 @@ function lineWarnings(raw: unknown): string[] {
   }
   return warnings;
 }
+
+/** Ends the warnings that a figure may be wrong; the form shows those more clearly. */
+export const LOOK_AGAIN = "Xem lại ảnh.";
 
 export const NOT_READABLE =
   "Không đọc được hóa đơn từ ảnh này. Hãy chụp lại rõ hơn, đủ sáng và thẳng, hoặc nhập tay.";

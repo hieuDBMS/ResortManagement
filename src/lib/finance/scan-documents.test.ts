@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { scanFinanceDocuments } from "@/lib/finance/scan-documents";
+import {
+  scanFinanceDocuments,
+  scanFromDrive,
+} from "@/lib/finance/scan-documents";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { fakeClient, fakeQuery, type FakeClient } from "@/test/fake-supabase";
 
@@ -9,6 +12,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: () => server }));
 vi.mock("server-only", () => ({}));
 
 const readReceipts = vi.fn();
+const takeScans = vi.fn();
+vi.mock("@/lib/finance/scan-drive", () => ({
+  takeScans: (...args: unknown[]) => takeScans(...args),
+}));
 const uprightFiles = vi.fn(async (files: unknown[]) => files);
 vi.mock("@/lib/finance/scan-upright", () => ({
   uprightFiles: (files: unknown[]) => uprightFiles(files),
@@ -109,9 +116,60 @@ describe("scanFinanceDocuments (FR-F08)", () => {
       uprightFiles.mockResolvedValueOnce([turned]);
       readReceipts.mockResolvedValue({ data: [[answer]] });
       await scanFinanceDocuments(form(photo(), kind));
-      expect(readReceipts.mock.calls[0][0].files).toEqual([turned]);
+      // It was being read as it was meanwhile (FR-F28): that reading does not count.
+      const [asItWas, upright] = readReceipts.mock.calls;
+      expect(asItWas[0].signal.aborted).toBe(true);
+      expect(upright[0].files).toEqual([turned]);
+      expect(readReceipts).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("does not wait for the direction of an upright photo (FR-F28)", async () => {
+    readReceipts.mockResolvedValue({ data: [[answer]] });
+    let direction: (files: unknown[]) => void = () => {};
+    uprightFiles.mockImplementationOnce(
+      (files) => new Promise((resolve) => (direction = () => resolve(files))),
+    );
+    const state = scanFinanceDocuments(form(photo()));
+    await vi.waitFor(() => expect(readReceipts).toHaveBeenCalledTimes(1));
+    direction([]);
+    expect((await state).results?.[0][0].ok).toBe(true);
+    expect(readReceipts).toHaveBeenCalledTimes(1);
+    expect(readReceipts.mock.calls[0][0].signal.aborted).toBe(false);
+  });
+
+  it("tells what two readings differ in (FR-F28)", async () => {
+    readReceipts.mockResolvedValue({
+      data: [[answer]],
+      second: [[{ ...answer, total_amount: 1_260_000 }]],
+    });
+    const { results } = await scanFinanceDocuments(form(photo()));
+    expect(results?.[0][0].data).toMatchObject({ amount: 1_200_000 });
+    expect(results?.[0][0].data?.warnings[0]).toMatch(
+      /1\.200\.000.+1\.260\.000/,
+    );
+  });
+
+  it("reads photos that lie on Drive the same way (FR-F28)", async () => {
+    readReceipts.mockResolvedValue({ data: [[answer]] });
+    const sent = [{ id: "s-1", type: "image/jpeg" }];
+    takeScans.mockResolvedValueOnce([photo()]);
+    const state = await scanFromDrive("expense", sent);
+    expect(state?.results?.[0][0].data?.amount).toBe(1_200_000);
+    expect(takeScans).toHaveBeenCalledWith(sent);
+
+    server = fakeClient({ isManager: true, queries: catalogQueries() });
+    takeScans.mockResolvedValueOnce(null);
+    expect(await scanFromDrive("expense", sent)).toBeNull();
+
+    takeScans.mockClear();
+    server = fakeClient({ isManager: false });
+    expect(await scanFromDrive("expense", sent)).toEqual({
+      message: NO_PERMISSION,
+      stop: true,
+    });
+    expect(takeScans).not.toHaveBeenCalled();
+  });
 
   it("returns form values read from the photo, without saving anything", async () => {
     readReceipts.mockResolvedValue({ data: [[answer]] });

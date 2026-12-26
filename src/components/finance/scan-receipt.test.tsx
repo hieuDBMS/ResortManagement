@@ -16,6 +16,7 @@ let perPhoto: Record<string, number> = {};
 /** File names of each request. */
 let requests: string[][] = [];
 vi.mock("@/lib/finance/scan-client", () => ({
+  prepareScan: () => {},
   sendScan: async (formData: FormData) => {
     if (offline) {
       return {

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
+import { putOnDrive } from "@/lib/drive/upload-client";
 import { shrinkImage } from "@/lib/photo";
 import {
   dropFile,
@@ -173,25 +174,6 @@ const askJson = <Answer>(path: string, body: unknown) =>
     ASK_WAIT_MS,
   );
 
-/** Puts a picture on Drive; its id there, or nothing when Google's answer was not heard. */
-async function putOnDrive(
-  address: string,
-  bytes: ArrayBuffer,
-  type: string,
-): Promise<string | undefined> {
-  try {
-    const response = await fetch(address, {
-      method: "PUT",
-      headers: { "Content-Type": type },
-      body: bytes,
-      signal: AbortSignal.timeout(UPLOAD_WAIT_MS),
-    });
-    return ((await response.json()) as { id?: string }).id;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Straight from this phone to Google, which takes about a tenth of the time that it takes
  * through our server (ADR 0026). Our server only gives the address and writes it down.
@@ -209,7 +191,7 @@ async function send(file: WaitingFile): Promise<KeepAnswer> {
   } satisfies StartRequest);
   if (!("upload" in place) || !place.upload) return place as KeepAnswer;
 
-  const onDrive = await putOnDrive(place.upload, bytes, type);
+  const onDrive = await putOnDrive(place.upload, bytes, type, UPLOAD_WAIT_MS);
   if (!onDrive && !navigator.onLine) return later(NO_NETWORK);
   const answer = await askJson<KeepAnswer>("/done", {
     ...picture,

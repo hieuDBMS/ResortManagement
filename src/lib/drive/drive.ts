@@ -257,33 +257,99 @@ export function saveToDrive(
 }
 
 /**
- * An address that takes this one file, once, from a page of `origin`: Google stands much
- * closer to the resort than our server does (ADR 0026). Whoever has the address can do
- * nothing else with it, and Google refuses a file of another size.
+ * An address that takes one file, once, from a page of `origin`: Google stands much closer
+ * to the resort than our server does (ADR 0026). Whoever has it can do nothing else with it.
  */
-export function openUpload(
+async function uploadAddress(
+  about: string,
+  origin: string | null,
+  headers: Record<string, string> = {},
+): Promise<string> {
+  const response = await call(`${UPLOAD_URL}?uploadType=resumable&fields=id`, {
+    method: "POST",
+    headers: {
+      ...headers,
+      "Content-Type": "application/json; charset=UTF-8",
+      // Without it the browser may send the file, but not read the answer.
+      ...(origin ? { Origin: origin } : {}),
+    },
+    body: about,
+  });
+  const address = response.headers.get("location");
+  if (!address) throw new DriveError("unavailable", "No upload address");
+  return address;
+}
+
+/** An address for the picture of a bill; Google refuses a file of another size. */
+export const openUpload = (
   file: DriveFile & { size: number },
   origin: string | null,
-): Promise<string> {
-  return inMonth(file.month, async (parent) => {
-    const response = await call(
-      `${UPLOAD_URL}?uploadType=resumable&fields=id`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json; charset=UTF-8",
-          "X-Upload-Content-Type": file.type,
-          "X-Upload-Content-Length": String(file.size),
-          // Without it the browser may send the file, but not read the answer.
-          ...(origin ? { Origin: origin } : {}),
-        },
-        body: metadata(file, parent),
-      },
-    );
-    const address = response.headers.get("location");
-    if (!address) throw new DriveError("unavailable", "No upload address");
-    return address;
+): Promise<string> =>
+  inMonth(file.month, (parent) =>
+    uploadAddress(metadata(file, parent), origin, {
+      "X-Upload-Content-Type": file.type,
+      "X-Upload-Content-Length": String(file.size),
+    }),
+  );
+
+// ------------------------------------------------ Photos that are only read (FR-F28)
+
+/** The mark of a photo that lies on Drive only until it was read. */
+const SCAN_MARK = { use: "scan" };
+
+/** An address for a photo to be read. It is asked for before the photo is taken. */
+export const openScanUpload = (
+  month: string,
+  origin: string | null,
+): Promise<string> =>
+  inMonth(month, (parent) =>
+    uploadAddress(
+      JSON.stringify({
+        name: "Ảnh đang đọc (tự xóa)",
+        parents: [parent],
+        appProperties: SCAN_MARK,
+      }),
+      origin,
+    ),
+  );
+
+/**
+ * A photo to be read, exactly as the browser sent it: at most `limit` bytes, with its real
+ * size. Null when Drive has no such photo, also when the id is one of a kept picture.
+ */
+export async function takeScan(
+  id: string,
+  limit: number,
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; size: number } | null> {
+  const address = `${FILES_URL}/${encodeURIComponent(id)}`;
+  // Both at once: somebody waits for it.
+  const content = call(`${address}?alt=media`, {
+    headers: { Range: `bytes=0-${limit - 1}` },
+  }).then((response) => response.arrayBuffer());
+  content.catch(() => {});
+  const about = await aboutFile(id);
+  if (about?.trashed || about?.appProperties?.use !== SCAN_MARK.use) {
+    return null;
+  }
+  return { bytes: new Uint8Array(await content), size: Number(about.size) };
+}
+
+/** Photos that were never read, because the app was closed on the way. */
+export async function leftScans(before: Date): Promise<string[]> {
+  const search = new URLSearchParams({
+    q: `appProperties has { key='use' and value='${SCAN_MARK.use}' } and createdTime < '${before.toISOString()}' and trashed=false`,
+    pageSize: "50",
+    fields: "files(id)",
   });
+  const answer = (await (await call(`${FILES_URL}?${search}`)).json()) as {
+    files?: Array<{ id: string }>;
+  };
+  return (answer.files ?? []).map(({ id }) => id);
+}
+
+/** Not into the bin: nobody misses the copy of a photo that was only read. */
+export async function deleteScan(id: string): Promise<void> {
+  await call(`${FILES_URL}/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export type FileOnDrive = {
@@ -302,7 +368,7 @@ type About = {
   name: string;
   size?: string;
   trashed?: boolean;
-  appProperties?: { picture?: string };
+  appProperties?: { picture?: string; use?: string };
 };
 
 /** What Drive says about one file; null when there is none. */

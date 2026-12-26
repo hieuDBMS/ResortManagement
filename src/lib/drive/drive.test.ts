@@ -163,6 +163,73 @@ describe("openUpload (ADR 0026)", () => {
   });
 });
 
+describe("photos that are only read (FR-F28)", () => {
+  const about = (change: object = {}) =>
+    json({ id: "s-1", size: "5", appProperties: { use: "scan" }, ...change });
+  const holds = (file: () => Response) => {
+    answer = (url, init) => {
+      if (url.includes("alt=media")) return new Response("12345");
+      return url.includes("/files/s-1") ? file() : willing(url, init);
+    };
+  };
+
+  it("get an address with a mark of their own", async () => {
+    answer = (url, init) =>
+      url.includes("uploadType=resumable")
+        ? new Response(null, { headers: { Location: "https://up/2" } })
+        : willing(url, init);
+    const { openScanUpload } = await drive();
+    expect(await openScanUpload("2026-12", "https://app.example")).toBe(
+      "https://up/2",
+    );
+    const { init } = to("/upload/")[0];
+    expect(init.headers).toMatchObject({ Origin: "https://app.example" });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      parents: ["folder-1"],
+      appProperties: { use: "scan" },
+    });
+  });
+
+  it("come back as they were sent, with their real size", async () => {
+    holds(about);
+    const { takeScan } = await drive();
+    const taken = await takeScan("s-1", 100);
+    expect(taken?.size).toBe(5);
+    expect(new TextDecoder().decode(taken?.bytes)).toBe("12345");
+    expect(to("alt=media")[0].init.headers).toMatchObject({
+      Range: "bytes=0-99",
+    });
+  });
+
+  it("are never one of the pictures that are kept", async () => {
+    const { takeScan } = await drive();
+    for (const file of [
+      () => about({ appProperties: { picture: PICTURE } }),
+      () => about({ appProperties: undefined }),
+      () => about({ trashed: true }),
+      () => refusal(404, "notFound"),
+    ]) {
+      holds(file);
+      expect(await takeScan("s-1", 100)).toBeNull();
+    }
+  });
+
+  it("are deleted for good, and found when they were left behind", async () => {
+    answer = (url, init) =>
+      url.includes("?q=")
+        ? json({ files: [{ id: "s-1" }, { id: "s-2" }] })
+        : willing(url, init);
+    const { leftScans, deleteScan } = await drive();
+    const before = new Date("2026-12-26T08:00:00Z");
+    expect(await leftScans(before)).toEqual(["s-1", "s-2"]);
+    const search = new URL(to("?q=")[0].url).searchParams.get("q");
+    expect(search).toContain("value='scan'");
+    expect(search).toContain("createdTime < '2026-12-26T08:00:00.000Z'");
+    await deleteScan("s-1");
+    expect(asked.at(-1)).toMatchObject({ init: { method: "DELETE" } });
+  });
+});
+
 describe("findOnDrive (ADR 0026)", () => {
   const about = {
     id: "f1",

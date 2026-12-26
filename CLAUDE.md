@@ -128,7 +128,8 @@ src/
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
                        # scan-reader.ts reads, gemini.ts calls the API,
-                       # scan-client.ts sends, scan-documents.ts answers,
+                       # scan-client.ts sends (over Drive, scan-drive.ts), scan-documents.ts answers,
+                       # scan-check.ts compares the readings of two models,
                        # scan-pages.ts joins the pages of one day),
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
@@ -271,6 +272,8 @@ text label (`StatusBadge`), never colour alone.
   stands on its own, and the invoice tables were dropped.
 - A scanned receipt (FR-F08) only fills a form; the manager saves it.
   Handwriting on the receipt wins over print (amount, payment method).
+- Two models read every photo at once (FR-F28, ADR 0028) and `scan-check.ts` compares them. Never send a smaller
+  photo or drop the second reading to save time; a warning that a figure may be wrong ends with `LOOK_AGAIN`.
 - "CK" on a receipt is a bank transfer, "TM" is cash; only "CK" with a percentage is a discount.
 - Several files picked together (FR-F10), or several receipts in one photo
   (FR-F14), are separate receipts (except FR-F22), each checked and saved on its own; never save a batch without the manager's check.

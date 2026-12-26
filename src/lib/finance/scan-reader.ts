@@ -11,6 +11,7 @@ import {
   receiptsPrompt,
   receiptsSchema,
   scanPrompt,
+  provesItself,
   type ScanKind,
   type ScanMediaType,
 } from "@/lib/finance/scan";
@@ -27,10 +28,12 @@ const TIMEOUT_MS = 35_000;
 /** For all tries together; the browser gives up a little later (FR-F20). */
 const DEADLINE_MS = 42_000;
 
-/** With no answer after this long, the other model is asked as well. */
-const STALL_MS = 3_500;
+/** How long one answer waits for the other, when its own figures add up. */
+const SURE_WAIT_MS = 3_000;
+/** The same when they do not: a wrong amount costs more than a few seconds. */
+const DOUBT_WAIT_MS = 9_000;
 /** More time for each further photo in the request. */
-const STALL_PER_FILE_MS = 2_500;
+const WAIT_PER_FILE_MS = 2_500;
 
 /** Wait before the last try, when both models are overloaded. */
 const RETRY_DELAY_MS = 2_000;
@@ -43,7 +46,12 @@ export type ReceiptFile = { mediaType: ScanMediaType; base64: string };
  */
 export type ReadResult =
   /** The receipts found in each file, in the order of the files (FR-F14). */
-  | { data: unknown[][]; error?: undefined }
+  | {
+      data: unknown[][];
+      /** The same files as the other model read them, to compare (FR-F28). */
+      second?: unknown[][];
+      error?: undefined;
+    }
   | { data?: undefined; error: string; stop: boolean };
 
 export const SCAN_NOT_CONFIGURED =
@@ -82,17 +90,22 @@ function parseAnswers(text: string, count: number): unknown[][] | null {
   return byFile.every((found) => found.length > 0) ? byFile : null;
 }
 
-/** Reads the files in one request; each holds one or more receipts. */
+/**
+ * Reads the files with both models, one request each; every file holds one or more
+ * receipts. `signal` gives up on a reading that is no longer wanted.
+ */
 export async function readReceipts({
   kind,
   files,
   catalogs,
   today,
+  signal: given,
 }: {
   kind: ScanKind;
   files: ReceiptFile[];
   catalogs: FinanceCatalogs;
   today: string;
+  signal?: AbortSignal;
 }): Promise<ReadResult> {
   const apiKey = geminiKey();
   if (!apiKey) return failed(SCAN_NOT_CONFIGURED, true);
@@ -126,10 +139,13 @@ export async function readReceipts({
     process.env.GEMINI_MODEL?.trim() ||
     (kind === "expense" ? FAST_MODEL : DEFAULT_SCAN_MODEL);
   const other = main === FAST_MODEL ? DEFAULT_SCAN_MODEL : FAST_MODEL;
-  return firstAnswer(
+  return bothAnswers(
     (model, signal) => readOnce({ ...request, model, signal }, files.length),
-    [main, other, main],
-    STALL_MS + STALL_PER_FILE_MS * (files.length - 1),
+    [main, other],
+    (data) =>
+      (data.flat().every(provesItself) ? SURE_WAIT_MS : DOUBT_WAIT_MS) +
+      WAIT_PER_FILE_MS * (files.length - 1),
+    given,
   );
 }
 
@@ -191,56 +207,62 @@ async function readOnce(
 }
 
 /**
- * Asks the main model; when it refuses, or is silent for `stallMs`, asks the
- * other one too and takes whichever reads the receipts first. When both fail
- * and the main one was overloaded, it gets one last try. Reading saves
- * nothing, so asking twice is safe.
+ * Asks both models at once (FR-F28). Whichever answers first waits a little for the other:
+ * shortly when its figures prove themselves, longer when they do not. A model that is slow or
+ * refuses is done without, so each still stands in for the other. When both fail and the main
+ * one was overloaded, it gets one last try. Reading saves nothing, so asking twice is safe.
  */
-function firstAnswer(
+function bothAnswers(
   ask: (model: string, signal: AbortSignal) => Promise<Attempt>,
-  models: [main: string, other: string, main: string],
-  stallMs: number,
+  [main, other]: [string, string],
+  waitMs: (data: unknown[][]) => number,
+  given?: AbortSignal,
 ): Promise<ReadResult> {
   return new Promise((resolve) => {
-    const others = new AbortController();
+    const rest = new AbortController();
+    const attempts: { main?: Attempt; other?: Attempt } = {};
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let next = 0;
-    let pending = 0;
-    let done = false;
-    let main: Attempt | undefined;
+    let retried = false;
 
     const finish = (result: ReadResult) => {
-      done = true;
       clearTimeout(timer);
       clearTimeout(deadline);
-      others.abort();
+      given?.removeEventListener("abort", stop);
+      rest.abort();
       resolve(result);
     };
-    const start = async () => {
-      clearTimeout(timer);
-      const turn = next++;
-      pending += 1;
-      if (turn === 0) timer = setTimeout(start, stallMs);
-      const attempt = await ask(models[turn], others.signal);
-      pending -= 1;
-      if (done) return;
-      if (attempt.result.data) return finish(attempt.result);
-      // Only the main model's word counts when the receipt was not read.
-      if (turn !== 1) {
-        main = attempt;
-        if (!attempt.refused) return finish(attempt.result);
+    const stop = () => finish(failed(SCAN_FAILED));
+    const start = async (which: "main" | "other", model: string) => {
+      const attempt = await ask(model, rest.signal);
+      if (rest.signal.aborted) return;
+      attempts[which] = attempt;
+      const [first, second] = [attempts.main, attempts.other];
+      const data = first?.result.data ?? second?.result.data;
+      if (first && second) {
+        if (data) {
+          return finish({
+            data,
+            second: first.result.data && second.result.data,
+          });
+        }
+        // Only the main model's word counts when the receipt was not read.
+        if (first.refused !== "overloaded" || retried) {
+          return finish(first.result);
+        }
+        retried = true;
+        attempts.main = undefined;
+        timer = setTimeout(() => void start("main", main), RETRY_DELAY_MS);
+      } else if (data) {
+        timer = setTimeout(() => finish({ data }), waitMs(data));
       }
-      if (pending > 0 || !main) return;
-      clearTimeout(timer);
-      if (next === 1) void start();
-      else if (next === 2 && main.refused === "overloaded") {
-        timer = setTimeout(start, RETRY_DELAY_MS);
-      } else finish(main.result);
     };
     const deadline = setTimeout(
       () => finish(failed(SCAN_BUSY, true)),
       DEADLINE_MS,
     );
-    void start();
+    if (given?.aborted) return stop();
+    given?.addEventListener("abort", stop);
+    void start("main", main);
+    void start("other", other);
   });
 }

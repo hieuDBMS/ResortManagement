@@ -18,6 +18,8 @@ import {
 import { StatusBadge } from "@/components/manager/status-badge";
 import { Button } from "@/components/ui/button";
 import type { Labelled } from "@/lib/domain";
+import { LOOK_AGAIN } from "@/lib/finance/scan";
+import { prepareScan } from "@/lib/finance/scan-client";
 import { formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -98,7 +100,10 @@ export function ScanReceipt({
           className="max-sm:flex-1"
           size="sm"
           disabled={busy}
-          onClick={() => cameraRef.current?.click()}
+          onClick={() => {
+            prepareScan();
+            cameraRef.current?.click();
+          }}
         >
           <Camera aria-hidden />
           Chụp hóa đơn
@@ -109,7 +114,10 @@ export function ScanReceipt({
           className="max-sm:flex-1"
           size="sm"
           disabled={busy}
-          onClick={() => fileRef.current?.click()}
+          onClick={() => {
+            prepareScan();
+            fileRef.current?.click();
+          }}
         >
           <FileUp aria-hidden />
           Chọn ảnh / PDF
@@ -235,7 +243,16 @@ export function ScanReceipt({
               {result && result.warnings.length > 0 ? (
                 <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
                   {result.warnings.map((warning) => (
-                    <li key={warning}>{warning}</li>
+                    <li
+                      key={warning}
+                      // A figure that may be wrong stands out from the notes.
+                      className={cn(
+                        warning.endsWith(LOOK_AGAIN) &&
+                          "text-sm font-medium text-foreground",
+                      )}
+                    >
+                      {warning}
+                    </li>
                   ))}
                 </ul>
               ) : null}
