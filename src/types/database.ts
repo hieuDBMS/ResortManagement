@@ -1751,13 +1751,6 @@ export type Database = {
             foreignKeyName: "stock_documents_income_id_fkey";
             columns: ["income_id"];
             isOneToOne: false;
-            referencedRelation: "finance_entries";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "stock_documents_income_id_fkey";
-            columns: ["income_id"];
-            isOneToOne: false;
             referencedRelation: "incomes";
             referencedColumns: ["id"];
           },
@@ -2226,6 +2219,10 @@ export type Database = {
         Args: { p_changes: Json; p_month: string };
         Returns: Json;
       };
+      set_income_stock: {
+        Args: { p_income: string; p_lines: Json };
+        Returns: Json;
+      };
       set_menu_item_available: {
         Args: { p_available: boolean; p_id: string };
         Returns: undefined;
@@ -2288,10 +2285,6 @@ export type Database = {
       stock_quantity_text: {
         Args: { p_quantity: number; p_unit: string };
         Returns: string;
-      };
-      set_income_stock: {
-        Args: { p_income: string; p_lines: Json };
-        Returns: Json;
       };
       stock_report: {
         Args: { p_from: string; p_to: string; p_warehouse?: string };
