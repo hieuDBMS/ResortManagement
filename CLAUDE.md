@@ -294,6 +294,8 @@ text label (`StatusBadge`), never colour alone.
   same name with accents (`matchSale`); anything alike is asked, and `sale_items` keeps the answer.
 - Photos of bills (FR-F26, ADR 0026) are in the owner's Google Drive, scope `drive.file`; the database keeps only whose they
   are. Show one through `/finance/receipts/<id>`, never by a Drive link. Without the `GOOGLE_` values the app says so and works.
+  The browser sends a photo straight to Google (`start`, then `done`): uploads to Vercel are slow from the resort, so put
+  no large body through our server.
 - "Xóa" deletes incomes and expenses for good, one or many (FR-F12, ADR 0005);
   never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
 - Stock changes only through `post_stock_document()` and `void_stock_document()`

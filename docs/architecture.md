@@ -117,8 +117,10 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (`PeriodPaper`), `workbook-day.ts` writes the same parts into the Excel file. A report of one day lists
   its entries where a longer one has its days (`OneDay`).
 - **Photos of bills** (FR-F26, ADR 0026): `src/lib/receipts/outbox.ts` keeps the pictures of a saved record on
-  the phone and posts them to `/finance/receipts`; `store.ts` checks the bytes and the record, writes the file
-  with `src/lib/drive/drive.ts` and its rows in `receipt_files` and `receipt_links`.
+  the phone. `/finance/receipts/start` gives it an address on Drive, it sends the picture there by itself, and
+  `/finance/receipts/done` checks what arrived and writes its rows in `receipt_files` and `receipt_links`
+  (`store.ts`, with `src/lib/drive/drive.ts`). A browser that cannot reach Google posts the picture to
+  `/finance/receipts` instead.
   `/finance/receipts/<id>` streams a picture back, `/finance/bill/<record>` is the page that reports and Excel
   files link to. `usePictures` gives a list its badge, menu entry and dialog; `PictureOutbox` in the header
   says what still waits. Google is called with plain `fetch`, without a library.

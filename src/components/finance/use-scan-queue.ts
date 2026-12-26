@@ -16,6 +16,14 @@ import { shrinkImage } from "@/lib/photo";
 /** Most files in one batch; they are read a few at a time. */
 export const MAX_BATCH = 20;
 
+/** Adds what is to be told after the last receipt of a batch; every sentence once. */
+export const addNotes = (
+  notes: string[],
+  ...more: Array<string | undefined>
+): string[] => [
+  ...new Set([...notes, ...more.filter((note) => note !== undefined)]),
+];
+
 export type ScanItem = {
   id: number;
   file: File;

@@ -12,15 +12,40 @@ export const billPath = (id: string) => `/finance/bill/${id}`;
 /** One picture itself. */
 export const receiptPath = (id: string) => `/finance/receipts/${id}`;
 
-/** What the server says to a picture that was sent (POST /finance/receipts). */
+/** What the server says to a picture that was sent. */
 export type KeepAnswer =
   | { ok: true; problem?: undefined }
   | {
       ok?: undefined;
-      /** `later`: sending it again can help. `refused`: it never will. */
-      problem: "later" | "refused";
+      /**
+       * `later`: sending it again can help. `refused`: it never will. `missing`: it did
+       * not arrive on Drive, so it can still go through our server.
+       */
+      problem: "later" | "refused" | "missing";
       message: string;
     };
+
+/** Which picture a phone speaks of, and the records that it belongs to. */
+export type PictureRequest = {
+  id: string;
+  owner: ReceiptOwner;
+  records: string[];
+};
+
+/** POST /finance/receipts/start: a place on Drive for a picture. */
+export type StartRequest = PictureRequest & {
+  type: string;
+  size: number;
+  /** It was tried before, so it can be there already. */
+  again: boolean;
+};
+/** `upload` is where the browser puts it; otherwise there is nothing left to do. */
+export type StartAnswer =
+  | (KeepAnswer & { upload?: undefined })
+  | { ok?: undefined; problem?: undefined; upload: string };
+
+/** POST /finance/receipts/done: Google has it, under this id if the answer arrived. */
+export type DoneRequest = PictureRequest & { file?: string };
 
 /** The pictures of the records in a list, and whether more can be kept. */
 export type PictureBook = {

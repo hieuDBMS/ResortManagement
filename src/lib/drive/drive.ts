@@ -153,6 +153,9 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
+/** Gets the permission for the requests that follow, while the database is asked. */
+export const warmDrive = () => void accessToken().catch(() => {});
+
 /** Ids of folders that were found or made, by their key. */
 const folders = new Map<string, string>();
 
@@ -163,7 +166,7 @@ const folders = new Map<string, string>();
 async function folder(
   key: string,
   name: string,
-  parent?: string,
+  parent?: () => Promise<string>,
 ): Promise<string> {
   const known = folders.get(key);
   if (known) return known;
@@ -178,13 +181,14 @@ async function folder(
   };
   let id = found.files?.[0]?.id;
   if (!id) {
+    const parents = parent ? { parents: [await parent()] } : {};
     const made = await call(`${FILES_URL}?fields=id`, {
       method: "POST",
       ...json({
         name,
         mimeType: FOLDER_TYPE,
         appProperties: { folder: key },
-        ...(parent ? { parents: [parent] } : {}),
+        ...parents,
       }),
     });
     id = ((await made.json()) as { id: string }).id;
@@ -193,43 +197,161 @@ async function folder(
   return id;
 }
 
-export type DriveFile = {
-  name: string;
-  type: string;
-  bytes: Uint8Array<ArrayBuffer>;
-  /** "2026-12": the folder that it goes into. */
-  month: string;
-};
-
-async function upload(file: DriveFile): Promise<string> {
-  const root = await folder("receipts", ROOT_NAME);
-  const parent = await folder(`receipts-${file.month}`, file.month, root);
-  const boundary = `retreat-${crypto.randomUUID()}`;
-  const about = JSON.stringify({ name: file.name, parents: [parent] });
-  const body = new Blob([
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${about}\r\n`,
-    `--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`,
-    file.bytes,
-    `\r\n--${boundary}--`,
-  ]);
-  const response = await call(`${UPLOAD_URL}?uploadType=multipart&fields=id`, {
-    method: "POST",
-    headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-    body,
-  });
-  return ((await response.json()) as { id: string }).id;
-}
-
-/** Puts a file into the folder of its month and returns its id on Drive. */
-export async function saveToDrive(file: DriveFile): Promise<string> {
+/** Does something in the folder of a month, "2026-12". */
+async function inMonth<T>(
+  month: string,
+  work: (parent: string) => Promise<T>,
+): Promise<T> {
+  const find = () =>
+    // The folder above it matters only while there is none for the month.
+    folder(`receipts-${month}`, month, () => folder("receipts", ROOT_NAME));
   try {
-    return await upload(file);
+    return await work(await find());
   } catch (error) {
     // The folder that this server remembers was deleted for good: look or make it again.
     if (!(error instanceof DriveError) || error.problem !== "gone") throw error;
     folders.clear();
-    return upload(file);
+    return work(await find());
   }
+}
+
+export type DriveFile = {
+  /** The app's own id of the picture: a mark on the file, to find it again. */
+  picture: string;
+  name: string;
+  type: string;
+  /** "2026-12": the folder that it goes into. */
+  month: string;
+};
+
+const aboutFile = ({ name, type, picture }: DriveFile, parent: string) =>
+  JSON.stringify({
+    name,
+    mimeType: type,
+    parents: [parent],
+    appProperties: { picture },
+  });
+
+/** Puts a file into the folder of its month and returns its id on Drive. */
+export function saveToDrive(
+  file: DriveFile & { bytes: Uint8Array<ArrayBuffer> },
+): Promise<string> {
+  return inMonth(file.month, async (parent) => {
+    const boundary = `retreat-${crypto.randomUUID()}`;
+    const body = new Blob([
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${aboutFile(file, parent)}\r\n`,
+      `--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`,
+      file.bytes,
+      `\r\n--${boundary}--`,
+    ]);
+    const response = await call(
+      `${UPLOAD_URL}?uploadType=multipart&fields=id`,
+      {
+        method: "POST",
+        headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+        body,
+      },
+    );
+    return ((await response.json()) as { id: string }).id;
+  });
+}
+
+/**
+ * An address that takes this one file, once, from a page of `origin`: Google stands much
+ * closer to the resort than our server does (ADR 0026). Whoever has the address can do
+ * nothing else with it, and Google refuses a file of another size.
+ */
+export function openUpload(
+  file: DriveFile & { size: number },
+  origin: string | null,
+): Promise<string> {
+  return inMonth(file.month, async (parent) => {
+    const response = await call(
+      `${UPLOAD_URL}?uploadType=resumable&fields=id`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "X-Upload-Content-Type": file.type,
+          "X-Upload-Content-Length": String(file.size),
+          // Without it the browser may send the file, but not read the answer.
+          ...(origin ? { Origin: origin } : {}),
+        },
+        body: aboutFile(file, parent),
+      },
+    );
+    const address = response.headers.get("location");
+    if (!address) throw new DriveError("unavailable", "No upload address");
+    return address;
+  });
+}
+
+export type FileOnDrive = {
+  id: string;
+  name: string;
+  size: number;
+  /** Its first bytes: what it really is. */
+  head: Uint8Array;
+};
+
+/** What the first bytes of a file are needed for ends within these. */
+const HEAD_BYTES = 16;
+
+/**
+ * The file with the mark of this picture; null when Drive has none. `id` is what a browser
+ * says that Google called it: only believed when the mark is right.
+ */
+export async function findOnDrive(
+  picture: string,
+  id?: string,
+): Promise<FileOnDrive | null> {
+  type About = { id: string; name: string; size?: string };
+  const fields = "id,name,size,trashed,appProperties";
+  let about: About | undefined;
+  if (id) {
+    const file = await call(
+      `${FILES_URL}/${encodeURIComponent(id)}?fields=${fields}`,
+    )
+      .then(
+        (response) =>
+          response.json() as Promise<
+            About & {
+              trashed?: boolean;
+              appProperties?: { picture?: string };
+            }
+          >,
+      )
+      .catch((error: unknown) => {
+        if (error instanceof DriveError && error.problem === "gone")
+          return null;
+        throw error;
+      });
+    // It went into a folder that the owner has put into the bin: look for a new one.
+    if (file?.trashed) folders.clear();
+    else if (file?.appProperties?.picture === picture) about = file;
+  } else {
+    const search = new URLSearchParams({
+      q: `appProperties has { key='picture' and value='${picture}' } and trashed=false`,
+      orderBy: "createdTime",
+      pageSize: "1",
+      fields: "files(id,name,size)",
+    });
+    const found = (await (await call(`${FILES_URL}?${search}`)).json()) as {
+      files?: About[];
+    };
+    about = found.files?.[0];
+  }
+  if (!about) return null;
+  const start = await call(
+    `${FILES_URL}/${encodeURIComponent(about.id)}?alt=media`,
+    { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` } },
+  );
+  return {
+    id: about.id,
+    name: about.name,
+    size: Number(about.size ?? 0),
+    head: new Uint8Array(await start.arrayBuffer()).subarray(0, HEAD_BYTES),
+  };
 }
 
 /** The file itself, to be passed on as it arrives. */

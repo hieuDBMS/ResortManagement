@@ -9,17 +9,22 @@ import {
   waitingFiles,
   type WaitingFile,
 } from "@/lib/receipts/outbox-files";
+import { typeOfBytes } from "@/lib/receipts/picture";
 import {
   receiptPath,
+  type DoneRequest,
   type KeepAnswer,
+  type PictureRequest,
   type Receipt,
   type ReceiptOwner,
+  type StartAnswer,
+  type StartRequest,
 } from "@/lib/receipts/types";
 import { newRequestId } from "@/lib/request-id";
 
 /**
- * Sends pictures of bills to the server, one after another, while the person goes on
- * working (FR-F26, ADR 0026). A picture is kept on this phone until the server has it, and
+ * Sends pictures of bills to Google Drive, one after another, while the person goes on
+ * working (FR-F26, ADR 0026). A picture is kept on this phone until it is in the book, and
  * is sent again by itself: unlike money, sending it twice changes nothing.
  */
 
@@ -73,11 +78,17 @@ export const useOutbox = (): Outbox =>
     () => EMPTY,
   );
 
+/** Ids of pictures that were never sent: any other can be on Drive already. */
+const unsent = new Set<string>();
+
 /** One id for a file however often it is used: a photo of two receipts is one picture. */
 const ids = new WeakMap<File, string>();
 function idOf(file: File): string {
-  const id = ids.get(file) ?? newRequestId();
+  const known = ids.get(file);
+  if (known) return known;
+  const id = newRequestId();
   ids.set(file, id);
+  unsent.add(id);
   return id;
 }
 
@@ -118,27 +129,28 @@ export async function keepPictures(
   void sendPictures();
 }
 
-/** Longest wait for one picture; the server gives up at 60 seconds. */
-const SEND_WAIT_MS = 58_000;
+/** Longest wait for an answer of our server; it gives up at 30 or 60 seconds itself. */
+const ASK_WAIT_MS = 30_000;
+const SERVER_WAIT_MS = 58_000;
+/** Longest wait for Google to have the picture, also with a weak signal. */
+const UPLOAD_WAIT_MS = 120_000;
 const NO_NETWORK = "Đang mất mạng. Ảnh nằm trong máy, có mạng sẽ tự gửi.";
 const NO_ANSWER = "Máy chủ chưa nhận được ảnh. Sẽ tự gửi lại.";
 const SIGNED_OUT = "Phiên đăng nhập đã hết. Đăng nhập lại để gửi ảnh.";
 
-async function send(file: WaitingFile): Promise<KeepAnswer> {
-  const later = (message: string): KeepAnswer => ({
-    problem: "later",
-    message,
-  });
-  const formData = new FormData();
-  formData.set("id", file.id);
-  formData.set("owner", file.owner);
-  formData.set("records", file.records.join(","));
-  formData.set("file", new Blob([file.bytes], { type: file.type }), file.name);
+const later = (message: string): KeepAnswer => ({ problem: "later", message });
+
+/** What our server answers, or why it does not. */
+async function ask<Answer>(
+  path: string,
+  init: RequestInit,
+  waitMs: number,
+): Promise<Answer | KeepAnswer> {
   try {
-    const response = await fetch("/finance/receipts", {
+    const response = await fetch(`/finance/receipts${path}`, {
       method: "POST",
-      body: formData,
-      signal: AbortSignal.timeout(SEND_WAIT_MS),
+      signal: AbortSignal.timeout(waitMs),
+      ...init,
     });
     // The proxy sends a signed-out user to the sign-in page.
     if (response.redirected) return later(SIGNED_OUT);
@@ -146,10 +158,72 @@ async function send(file: WaitingFile): Promise<KeepAnswer> {
       return { problem: "refused", message: "Tệp quá lớn (tối đa 4 MB)." };
     }
     if (!response.ok) return later(NO_ANSWER);
-    return (await response.json()) as KeepAnswer;
+    return (await response.json()) as Answer;
   } catch {
     return later(navigator.onLine ? NO_ANSWER : NO_NETWORK);
   }
+}
+const askJson = <Answer>(path: string, body: unknown) =>
+  ask<Answer>(
+    path,
+    {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    ASK_WAIT_MS,
+  );
+
+/** Puts a picture on Drive; its id there, or nothing when Google's answer was not heard. */
+async function putOnDrive(
+  address: string,
+  bytes: ArrayBuffer,
+  type: string,
+): Promise<string | undefined> {
+  try {
+    const response = await fetch(address, {
+      method: "PUT",
+      headers: { "Content-Type": type },
+      body: bytes,
+      signal: AbortSignal.timeout(UPLOAD_WAIT_MS),
+    });
+    return ((await response.json()) as { id?: string }).id;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Straight from this phone to Google, which takes about a tenth of the time that it takes
+ * through our server (ADR 0026). Our server only gives the address and writes it down.
+ */
+async function send(file: WaitingFile): Promise<KeepAnswer> {
+  const { id, owner, records, bytes, name } = file;
+  const picture: PictureRequest = { id, owner, records };
+  const type = typeOfBytes(new Uint8Array(bytes)) ?? file.type;
+  const again = !unsent.delete(id);
+  const place = await askJson<StartAnswer>("/start", {
+    ...picture,
+    type,
+    size: bytes.byteLength,
+    again,
+  } satisfies StartRequest);
+  if (!("upload" in place) || !place.upload) return place as KeepAnswer;
+
+  const onDrive = await putOnDrive(place.upload, bytes, type);
+  if (!onDrive && !navigator.onLine) return later(NO_NETWORK);
+  const answer = await askJson<KeepAnswer>("/done", {
+    ...picture,
+    file: onDrive,
+  } satisfies DoneRequest);
+  if (answer.problem !== "missing") return answer;
+
+  // Google cannot be reached from here (a filter on the network): the longer way.
+  const formData = new FormData();
+  formData.set("id", id);
+  formData.set("owner", owner);
+  formData.set("records", records.join(","));
+  formData.set("file", new Blob([bytes], { type }), name);
+  return ask<KeepAnswer>("", { body: formData }, SERVER_WAIT_MS);
 }
 
 /** Waits between attempts; the last one again and again. */

@@ -98,6 +98,20 @@ describe("saveIncome (FR-F03)", () => {
     ]);
   });
 
+  it("says where to find an income of another month (FR-F27)", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: [{ id: ID }] })],
+    });
+    const state = await saveIncome(
+      form({ ...income, income_date: "2025-11-17" }),
+    );
+    expect(state).toMatchObject({
+      ok: true,
+      elsewhere: "Ngày 17/11/2025: xem ở danh sách tháng 11/2025.",
+    });
+  });
+
   it("saves what was sold, and clears it for a total only (FR-F25)", async () => {
     const insert = fakeQuery({ data: [{ id: ID }] });
     const update = fakeQuery({ data: [{ id: ID }] });

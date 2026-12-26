@@ -419,6 +419,21 @@ describe("a photographed receipt", () => {
     expect(sent(1).id).not.toBe(sent(0).id);
     expect(onDone).toHaveBeenCalledWith("Đã lưu 2 phiếu nhập.");
   });
+
+  it("says in which month an old invoice is found, before and after saving", async () => {
+    const elsewhere = "Ngày 17/11/2026: xem ở danh sách tháng 11/2026.";
+    postDocument.mockResolvedValue({ ok: true, message: "Đã ghi", elsewhere });
+    open("receipt");
+    const old = { ...SCAN, date: "2026-11-17", items: SCAN.items!.slice(0, 1) };
+    await scan([old, { ...old, document_number: "0124" }]);
+    expect(screen.getByLabelText("Ngày")).toHaveValue("2026-11-17");
+    expect(
+      screen.getByText(/nằm ở danh sách tháng 11\/2026.*số tồn đầu/),
+    ).toBeInTheDocument();
+    await click(save(/Lưu phiếu nhập/));
+    await click(save(/Lưu phiếu nhập/));
+    expect(onDone).toHaveBeenCalledWith(`Đã lưu 2 phiếu nhập. ${elsewhere}`);
+  });
 });
 
 describe("deleting an item", () => {

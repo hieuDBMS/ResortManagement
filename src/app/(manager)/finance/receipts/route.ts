@@ -10,8 +10,9 @@ const BROKEN: KeepAnswer = {
 };
 
 /**
- * Takes the picture of a bill (FR-F26). A route and not a Server Action: pictures are sent
- * in the background, and a slow one must not hold up the next save (ADR 0026).
+ * Takes the picture of a bill (FR-F26) from a browser that could not put it on Google Drive
+ * by itself (./start, ADR 0026). A route and not a Server Action: pictures are sent in the
+ * background, and a slow one must not hold up the next save.
  */
 export async function POST(request: Request) {
   let formData: FormData;

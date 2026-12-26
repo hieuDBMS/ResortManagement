@@ -22,6 +22,7 @@ import {
   sameName,
 } from "@/lib/finance/sources";
 import type { LineItem } from "@/lib/finance/items";
+import { elsewhereNote, todayInResort } from "@/lib/finance/period";
 import { takeSoldGoods, type SoldIncome } from "@/lib/inventory/sale-sync";
 import { parseSaleLinks } from "@/lib/inventory/sales";
 import { dropUnused, picturesOf } from "@/lib/receipts/store";
@@ -47,6 +48,8 @@ export type FormState = {
   note?: string;
   /** Saved, but something that goes with it was not done, such as the stock (FR-I15). */
   warning?: string;
+  /** The list of another month has it (`elsewhereNote`). */
+  elsewhere?: string;
 };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -106,6 +109,12 @@ async function insertOnce(
   message: string,
 ): Promise<FormState> {
   const ids = requestId ? recordIds(requestId, rows.length) : [];
+  // The parts of one receipt have one date.
+  const note = elsewhereNote(
+    String(rows[0][table === "incomes" ? "income_date" : "expense_date"]),
+    todayInResort(),
+  );
+  const elsewhere = note ? { elsewhere: note } : {};
   const { data, error } = await supabase
     .from(table)
     // Checked by parseIncome / parseExpense; the two tables share no type.
@@ -116,7 +125,7 @@ async function insertOnce(
   if (!error) {
     refreshFinanceScreens();
     const saved = ids.length > 0 ? ids : data.map(({ id }) => id);
-    return { ok: true, id: saved[0], ids: saved, message };
+    return { ok: true, id: saved[0], ids: saved, message, ...elsewhere };
   }
   if (error.code !== "23505" || !requestId) {
     return { message: financeErrorMessage(error) };

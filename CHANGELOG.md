@@ -15,7 +15,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Photos of bills are kept (FR-F26), in the owner's Google Drive. The photo that filled in a form stays
   with the income, expense or goods receipt; more can be added later, by camera or as PDF. "Xem hóa đơn"
   opens them from the lists, the report and the Excel file. Without a network they wait on the phone and
-  are sent by themselves.
+  are sent by themselves. They go straight from the phone to Google, which takes a few seconds.
+- A record saved with a date of another month says where to find it (FR-F27). Before, an old invoice seemed
+  to be lost, because the list shows the month of now.
 - Goods that are sold leave the stock by themselves (FR-I15): the drinks on a bill become a goods issue
   when the income is saved. The form shows what will leave and asks once about names that it does not
   know. Changing or deleting the income puts the stock right again. "Món trừ kho" in the list of incomes

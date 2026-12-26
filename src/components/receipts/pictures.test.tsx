@@ -15,7 +15,7 @@ vi.mock("@/lib/photo", () => ({ shrinkImage: async (file: File) => file }));
 const PICTURE = { id: "p1", name: "bill.jpg", mime_type: "image/jpeg" };
 /** What was sent stays known while the page is open: each test has its own record. */
 const billOf = (id: string) => ({ id, title: "PC-1 · Nước đá" });
-let sent: FormData[];
+let sent: Array<{ records: string[] }>;
 
 function List({
   book,
@@ -44,8 +44,11 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => "blob:picture");
   URL.revokeObjectURL = vi.fn();
   window.confirm = vi.fn(() => true);
-  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
-    sent.push(init.body as FormData);
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (url === "https://up/1") return Response.json({ id: "drive-file-1" });
+    if (url.endsWith("/start"))
+      return Response.json({ upload: "https://up/1" });
+    sent.push(JSON.parse(init.body as string));
     return Response.json({ ok: true });
   });
 });
@@ -71,7 +74,7 @@ describe("photos of bills in a list (FR-F26)", () => {
       target: { files: [new File(["x"], "bill.png", { type: "image/png" })] },
     });
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].get("records")).toBe("r7");
+    expect(sent[0].records).toEqual(["r7"]);
     expect(await screen.findByAltText("Ảnh hóa đơn 1")).toBeInTheDocument();
   });
 

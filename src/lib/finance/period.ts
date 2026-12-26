@@ -65,6 +65,17 @@ export function monthPeriod(key: string): Period {
   };
 }
 
+/**
+ * Where to find a record that was saved with a date of another month: lists show the month
+ * of now, so without this it looks as if it was never saved. Empty for this month.
+ */
+export function elsewhereNote(date: string, today: string): string {
+  const month = date.slice(0, 7);
+  if (month === today.slice(0, 7)) return "";
+  const [year, number, day] = date.split("-");
+  return `Ngày ${day}/${number}/${year}: xem ở danh sách ${monthPeriod(month).label.toLowerCase()}.`;
+}
+
 /** Reads `?month=`; anything invalid or missing means the month of `today`. */
 export function parsePeriod(
   value: string | string[] | undefined,

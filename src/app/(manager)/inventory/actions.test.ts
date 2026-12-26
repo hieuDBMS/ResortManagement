@@ -160,6 +160,10 @@ describe("documents", () => {
     const plain = await post({ data: { ...saved, expense_number: null } });
     expect(plain?.message).toBe("Đã ghi phiếu nhập NK-2601-0001.");
     expect(updateTag.mock.calls).toEqual([[INVENTORY_TAG]]);
+    // Its date is not of this month: the list on screen does not show it (FR-F27).
+    expect(plain?.elsewhere).toBe(
+      "Ngày 02/01/2026: xem ở danh sách tháng 1/2026.",
+    );
 
     const both = await post({
       data: { ...saved, expense_number: "PC-2601-0002" },

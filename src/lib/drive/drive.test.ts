@@ -27,7 +27,9 @@ async function drive() {
   return import("@/lib/drive/drive");
 }
 
+const PICTURE = "6c1f8a52-0d9e-4c7b-9a51-3a8f7e2b1c40";
 const FILE = {
+  picture: PICTURE,
   name: "2026-12-24 Chi.jpg",
   type: "image/jpeg",
   bytes: Uint8Array.from([0xff, 0xd8, 0xff]),
@@ -67,6 +69,8 @@ describe("saveToDrive (FR-F26)", () => {
     ]);
     const body = await (to("/upload/")[0].init.body as Blob).text();
     expect(body).toContain('"name":"2026-12-24 Chi.jpg"');
+    // The mark by which it is found when nobody heard that it arrived.
+    expect(body).toContain(`"appProperties":{"picture":"${PICTURE}"}`);
     expect(body).toContain("Content-Type: image/jpeg");
   });
 
@@ -78,7 +82,8 @@ describe("saveToDrive (FR-F26)", () => {
     const { saveToDrive } = await drive();
     await saveToDrive(FILE);
     await saveToDrive(FILE);
-    expect(to("?q=")).toHaveLength(2);
+    // Only the one of the month: what it lies in does not matter then.
+    expect(to("?q=")).toHaveLength(1);
     expect(to("fields=id").every(({ url }) => url.includes("/upload/"))).toBe(
       true,
     );
@@ -106,6 +111,114 @@ describe("saveToDrive (FR-F26)", () => {
       url.includes("/upload/") ? refusal(status, reason) : willing(url, init);
     const { saveToDrive } = await drive();
     await expect(saveToDrive(FILE)).rejects.toMatchObject({ problem });
+  });
+});
+
+describe("openUpload (ADR 0026)", () => {
+  it("asks for an address that takes this one file from a page of the app", async () => {
+    answer = (url, init) =>
+      url.includes("uploadType=resumable")
+        ? new Response(null, { headers: { Location: "https://up/1" } })
+        : willing(url, init);
+    const { openUpload } = await drive();
+    const address = await openUpload(
+      { ...FILE, size: 913_000 },
+      "https://app.example",
+    );
+    expect(address).toBe("https://up/1");
+    const { init } = to("/upload/")[0];
+    expect(init.headers).toMatchObject({
+      Origin: "https://app.example",
+      "X-Upload-Content-Type": "image/jpeg",
+      "X-Upload-Content-Length": "913000",
+    });
+    expect(JSON.parse(init.body as string)).toEqual({
+      name: FILE.name,
+      mimeType: "image/jpeg",
+      parents: ["folder-1"],
+      appProperties: { picture: PICTURE },
+    });
+  });
+
+  it("looks only for the folder of the month once that is there", async () => {
+    answer = (url, init) => {
+      if (url.includes("/upload/")) {
+        return new Response(null, { headers: { Location: "https://up/1" } });
+      }
+      return url.includes("receipts-2026-12")
+        ? json({ files: [{ id: "month" }] })
+        : willing(url, init);
+    };
+    const { openUpload } = await drive();
+    await openUpload({ ...FILE, size: 1 }, null);
+    expect(to("?q=")).toHaveLength(1);
+    expect(to("/upload/")[0].init.headers).not.toHaveProperty("Origin");
+  });
+
+  it("says so when Google gives no address", async () => {
+    const { openUpload } = await drive();
+    await expect(openUpload({ ...FILE, size: 1 }, null)).rejects.toMatchObject({
+      problem: "unavailable",
+    });
+  });
+});
+
+describe("findOnDrive (ADR 0026)", () => {
+  const about = {
+    id: "f1",
+    name: "Bàn 5.jpg",
+    size: "913000",
+    appProperties: { picture: PICTURE },
+  };
+  /** A Drive with one file; it is not asked for more than the first bytes. */
+  const holding =
+    (file: Record<string, unknown>) => (url: string, init: RequestInit) => {
+      if (url.includes("alt=media")) return new Response("0123456789abcdefXYZ");
+      if (url.includes("/files/")) return json(file);
+      return url.includes("picture")
+        ? json({ files: [file] })
+        : willing(url, init);
+    };
+
+  it("finds a file by its mark, with the bytes that say what it is", async () => {
+    answer = holding(about);
+    const { findOnDrive } = await drive();
+    const found = await findOnDrive(PICTURE);
+    expect(found).toMatchObject({ id: "f1", name: "Bàn 5.jpg", size: 913_000 });
+    expect(new TextDecoder().decode(found?.head)).toBe("0123456789abcdef");
+    expect(to("alt=media")[0].init.headers).toMatchObject({
+      Range: "bytes=0-15",
+    });
+  });
+
+  it("believes an id only when the file has the mark", async () => {
+    const { findOnDrive } = await drive();
+    answer = holding(about);
+    expect(await findOnDrive(PICTURE, "f1")).toMatchObject({ id: "f1" });
+    answer = holding({ ...about, appProperties: { picture: "another" } });
+    expect(await findOnDrive(PICTURE, "f1")).toBeNull();
+    answer = holding({ ...about, appProperties: undefined });
+    expect(await findOnDrive(PICTURE, "f1")).toBeNull();
+    answer = holding({ ...about, trashed: true });
+    expect(await findOnDrive(PICTURE, "f1")).toBeNull();
+  });
+
+  it("tells a file that is not there from a Drive that does not answer", async () => {
+    const { findOnDrive } = await drive();
+    expect(await findOnDrive(PICTURE)).toBeNull();
+    answer = (url, init) =>
+      url.includes("/files/") ? refusal(404, "notFound") : willing(url, init);
+    expect(await findOnDrive(PICTURE, "f1")).toBeNull();
+    answer = (url, init) =>
+      url.includes("/files")
+        ? refusal(500, "backendError")
+        : willing(url, init);
+    await expect(findOnDrive(PICTURE, "f1")).rejects.toMatchObject({
+      problem: "unavailable",
+    });
+    await expect(findOnDrive(PICTURE)).rejects.toMatchObject({
+      problem: "unavailable",
+    });
   });
 });
 

@@ -14,7 +14,7 @@ import {
 import type { EditorProps } from "@/components/finance/record-editor";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
-import { useScanQueue } from "@/components/finance/use-scan-queue";
+import { addNotes, useScanQueue } from "@/components/finance/use-scan-queue";
 import { useSubmit } from "@/components/finance/use-submit";
 import { CountLines, countSummary } from "@/components/inventory/count-lines";
 import { DocumentLineCard } from "@/components/inventory/document-lines";
@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cashDefaults } from "@/lib/finance/forms";
+import { monthPeriod } from "@/lib/finance/period";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 import {
@@ -167,6 +168,8 @@ export function DocumentEditor({
     line?: number;
   } | null>(null);
   const [newSupplier, setNewSupplier] = useState<string | null>(null);
+  /** In which other month the saved ones are, over all receipts (FR-F27). */
+  const [notes, setNotes] = useState<string[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
   const { state, pending, sent, onSubmit, errors } = useSubmit(
@@ -175,16 +178,26 @@ export function DocumentEditor({
       if (catalogs.keepsPictures && result.id) {
         void keepPictures(queue.photos, "document", [result.id]);
       }
-      advance("saved", result.message);
+      advance("saved", result.message, result.elsewhere);
     },
   );
 
   /** After a save or a skip: the next receipt of the batch, or close. */
-  function advance(status: "saved" | "skipped", message?: string) {
+  function advance(
+    status: "saved" | "skipped",
+    message?: string,
+    elsewhere?: string,
+  ) {
     if (!replaces) clearStored(type);
+    const left = addNotes(notes, elsewhere);
+    setNotes(left);
     const { done, saved } = queue.finish(queue.shown?.id, status);
-    if (done) onDone(saved > 0 ? `Đã lưu ${saved} phiếu nhập.` : message);
-    else setDraft(newDraft({ type }, catalogs));
+    if (!done) {
+      setDraft(newDraft({ type }, catalogs));
+      return;
+    }
+    const what = saved > 0 ? `Đã lưu ${saved} phiếu nhập.` : message;
+    onDone([what, ...left].filter(Boolean).join(" ") || undefined);
   }
 
   // Another photo was read: it fills the form once, then it can be corrected.
@@ -542,6 +555,16 @@ export function DocumentEditor({
                 onChange={(event) => set({ doc_date: event.target.value })}
                 {...errorProps("doc_date", errors.doc_date)}
               />
+              {draft.doc_date &&
+              draft.doc_date.slice(0, 7) !== today.slice(0, 7) ? (
+                <p className="text-xs text-muted-foreground">
+                  Phiếu sẽ nằm ở danh sách{" "}
+                  {monthPeriod(draft.doc_date.slice(0, 7)).label.toLowerCase()}.
+                  {draft.reason === "purchase" && !replaces
+                    ? " Hàng đã đếm trong số tồn đầu thì không nhập lại."
+                    : ""}
+                </p>
+              ) : null}
             </Field>
           ) : null}
         </div>

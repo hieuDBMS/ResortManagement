@@ -377,6 +377,7 @@ migrations. To undo a migration, write a new one that reverses it.
 | Đăng ký or **Thêm nhân viên** says the secret key is missing | Add `SUPABASE_SECRET_KEY` for that environment and redeploy |
 | Sign-in says the tables are missing | Migrations were not applied to this project; run `npm run db:push` |
 | Sign-in works but you are sent back to `/login` | The account is pending, locked or `guest`; check `public.profiles` |
+| A photo of a bill keeps waiting | Tap the picture sign in the header: it says why (Drive full, access taken back, no network). It is tried again by itself every 5 minutes at most |
 | Old Supabase values still used | `NEXT_PUBLIC_*` was changed without a redeploy |
 
 ## 8. Running on the free plans

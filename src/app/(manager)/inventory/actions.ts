@@ -6,7 +6,7 @@ import type { FormState } from "@/app/(manager)/finance/actions";
 import { managerClient } from "@/lib/auth";
 import { FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
 import { parseIds, requestIdOf } from "@/lib/finance/forms";
-import { isIsoDate, todayInResort } from "@/lib/finance/period";
+import { elsewhereNote, isIsoDate, todayInResort } from "@/lib/finance/period";
 import {
   INVENTORY_NO_PERMISSION,
   inventoryErrorMessage,
@@ -274,6 +274,7 @@ export async function postDocument(formData: FormData): Promise<FormState> {
     expense_number: string | null;
   };
   const edited = parsed.data.replaces !== null;
+  const elsewhere = elsewhereNote(parsed.data.doc_date, todayInResort());
   // Editing can also have deleted the expense of the old version.
   if (saved.expense_number || edited) updateTag(FINANCE_TAG);
   return {
@@ -282,6 +283,7 @@ export async function postDocument(formData: FormData): Promise<FormState> {
     message:
       `${edited ? "Đã sửa, thay bằng" : "Đã ghi"} ${DOCUMENT_LABELS[parsed.data.type].title.toLowerCase()} ${saved.number}` +
       (saved.expense_number ? ` và khoản chi ${saved.expense_number}.` : "."),
+    ...(elsewhere ? { elsewhere } : {}),
   };
 }
 

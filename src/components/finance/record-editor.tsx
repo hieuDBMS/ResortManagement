@@ -6,7 +6,7 @@ import type { FormState } from "@/app/(manager)/finance/actions";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
 import { useDraft } from "@/components/finance/use-draft";
-import { useScanQueue } from "@/components/finance/use-scan-queue";
+import { addNotes, useScanQueue } from "@/components/finance/use-scan-queue";
 import { Button } from "@/components/ui/button";
 import { draftOf, type Draft } from "@/lib/finance/drafts";
 import type { ScanKind, ScanResult } from "@/lib/finance/scan";
@@ -69,16 +69,16 @@ export function RecordEditor<Defaults extends { id?: string }>({
     filled: Boolean(shown?.result),
   });
   const { restored } = draft;
-  /** What went with a saved record and was not done, over all receipts (FR-I15). */
+  /**
+   * What to know about the saved records, over all receipts: goods that did not leave the
+   * stock (FR-I15), another month (FR-F27).
+   */
   const [warnings, setWarnings] = useState<string[]>([]);
 
   /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
   function advance(status: "saved" | "skipped", state?: FormState) {
     draft.clear();
-    const left =
-      state?.warning && !warnings.includes(state.warning)
-        ? [...warnings, state.warning]
-        : warnings;
+    const left = addNotes(warnings, state?.warning, state?.elsewhere);
     setWarnings(left);
     const records = state?.ids ?? (state?.id ? [state.id] : []);
     if (status === "saved" && queue.photos.length > 0 && records.length > 0) {
