@@ -5,10 +5,10 @@
 
 ## Context
 
-Reading a receipt (FR-F08) took 21 seconds on the website for a photo of 0.4 MB, and longer for a larger one.
-The reading itself takes 4 to 6 seconds: the rest was the photo on its way to our server, which is slow from
-the resort whatever the page, while Google takes 0.9 MB in 2 seconds (ADR 0026). The manager asked for speed,
-but not at the price of a wrong figure.
+Reading a receipt (FR-F08) took 21 seconds on the website for a photo of 0.4 MB: about 8 on the way to our
+server, 8 to find out which way up the photo was, and 4 to read it. The way to our server is slow from the
+resort whatever the page, and takes longer still for a larger photo, while Google takes 0.9 MB in 2 seconds
+(ADR 0026). The manager asked for speed, but not at the price of a wrong figure.
 
 ## Decision
 
@@ -47,6 +47,7 @@ tilted, a sideways and a blurred print, and one in a handwriting font):
 | `gemini-3.1-flash-lite` | 2.0 to 2.9 s per reading |
 | `gemini-3.5-flash-lite` | 4.0 to 5.6 s per reading |
 | Direction and both readings together | 4.0 to 6.0 s upright, 6.3 s turned |
+| The same invoice on the website | 21.0 s before; 9.7, 8.8 and 9.9 s after, of which 2.6 to 4.0 s for both readings |
 
 - The sample is small, and no reading of a photo is ever certain. The second reading makes a silent mistake
   much less likely; the manager's look at the form stays the last check.
