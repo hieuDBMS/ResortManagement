@@ -292,7 +292,7 @@ that tests and previews never touch real guests and bookings.
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | production publishable key | Production |
    | `SUPABASE_SECRET_KEY` | production secret key, marked **Sensitive** | Production |
    | `GEMINI_API_KEY` | Gemini key for reading receipts, marked **Sensitive** | Production |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN` | from section 3.4, the last two marked **Sensitive** | Production |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN` | from section 3.4, of the type **Secret** | Production |
    | the first three names | values of the **test** project | Preview (and Development) |
 
 5. The functions run in Singapore (`sin1`, set in `vercel.json`), next to the
@@ -322,16 +322,19 @@ Supabase **Site URL** (section 2, step 5).
 
 The photos go to the Drive of whoever does these steps (FR-F26, ADR 0026). Use the owner's Google account.
 
-1. Open <https://console.cloud.google.com/auth/overview/personal>, choose **Desktop app**, accept the terms and
-   continue. **Personal mode** matters: an ordinary project in "Testing" loses its access after 7 days.
+1. Open <https://console.cloud.google.com/auth/overview/personal>, choose **Create a new project** and
+   **Desktop app**, accept the terms and continue. **Personal mode** matters: an ordinary project in
+   "Testing" loses its access after 7 days.
 2. **Download JSON**. The secret is not shown again after the window is closed.
-3. Turn on the **Google Drive API** for the same project, under **APIs & Services → Library**.
-4. Run `npm run drive:connect -- --client "<path of the JSON file>"`. The browser opens; allow access to
-   the files that the app makes. The three `GOOGLE_...` values are written to `.env.local`.
+3. Run `npm run drive:connect -- --client "<path of the JSON file>"`. The browser opens; choose the account
+   that did step 1 and allow access to the files that the app makes. When the default browser is signed in
+   to another account, paste the printed address into the right one.
+4. The **Google Drive API** of a new project is off: the command opens its page. Press **Enable** and wait;
+   the command goes on by itself and writes the three `GOOGLE_...` values to `.env.local`.
 5. Copy the three values to Vercel (section 3.1, step 4) and redeploy. Delete the JSON file.
 
 Without these values the app works and says that no photo is kept. When Google takes the access back
-(after 6 months without use, or when it is removed under "Third-party apps" of the account), run step 4
+(after 6 months without use, or when it is removed under "Third-party apps" of the account), run step 3
 again; photos wait on the phones until then.
 
 ## 4. First manager (once)

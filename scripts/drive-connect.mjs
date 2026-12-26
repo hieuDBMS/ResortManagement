@@ -171,17 +171,34 @@ const answer = await askOwner()
   .then(exchange)
   .catch((error) => fail(error.message));
 
-// Shows whose Drive it is, and that the Drive API is on, before anything is written.
-const about = await fetch(
-  "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress),storageQuota(limit,usage)",
-  { headers: { Authorization: `Bearer ${answer.access_token}` } },
-);
-const drive = await about.json();
-if (!about.ok) {
-  fail(
-    `Google Drive chưa dùng được: ${drive.error?.message ?? about.status}. Hãy bật Google Drive API trong Google Cloud rồi chạy lại.`,
-  );
+/** Whose Drive it is and how full. Waits until the Drive API of the project is turned on. */
+async function readDrive() {
+  // An OAuth client's id starts with the number of its project.
+  const page = `https://console.cloud.google.com/apis/library/drive.googleapis.com?project=${client.id.split("-")[0]}`;
+  const end = Date.now() + WAIT_MINUTES * 60_000;
+  for (let asked = false; ; asked = true) {
+    const about = await fetch(
+      "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress),storageQuota(limit,usage)",
+      { headers: { Authorization: `Bearer ${answer.access_token}` } },
+    );
+    const drive = await about.json();
+    if (about.ok) return drive;
+    const off = drive.error?.errors?.[0]?.reason === "accessNotConfigured";
+    if (!off || Date.now() > end) {
+      fail(
+        `Google Drive chưa dùng được: ${drive.error?.message ?? about.status}`,
+      );
+    }
+    if (!asked) {
+      console.log(
+        `Google Drive API chưa bật. Hãy bấm “Enable” (Bật) ở trang vừa mở, lệnh này sẽ tự làm tiếp:\n\n${page}\n`,
+      );
+      openBrowser(page);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+  }
 }
+const drive = await readDrive();
 
 writeEnv({
   GOOGLE_CLIENT_ID: client.id,
