@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   DoneRequest,
@@ -94,7 +94,13 @@ describe("the queue of pictures (FR-F26)", () => {
     });
     expect(uploads[0].init.credentials).toBeUndefined();
     expect(received).toEqual([
-      { id, owner: "expense", records: [RECORD], file: "drive-file-1" },
+      {
+        id,
+        owner: "expense",
+        records: [RECORD],
+        file: "drive-file-1",
+        again: false,
+      },
     ]);
     expect(through).toEqual([]);
     expect(box.now().waiting).toEqual([]);
@@ -125,7 +131,12 @@ describe("the queue of pictures (FR-F26)", () => {
     await settled();
     // It might have arrived without an answer: that is asked first.
     expect(received).toEqual([
-      { id: started[0].id, owner: "income", records: [RECORD] },
+      {
+        id: started[0].id,
+        owner: "income",
+        records: [RECORD],
+        again: false,
+      },
     ]);
     expect(through).toHaveLength(1);
     expect(through[0].get("id")).toBe(started[0].id);
@@ -154,6 +165,52 @@ describe("the queue of pictures (FR-F26)", () => {
     expect(received).toEqual([]);
     expect(box.now().message).toMatch(/mất mạng/);
     online.mockRestore();
+  });
+
+  describe("with several windows of the app open", () => {
+    const locks = (request: unknown) =>
+      Object.defineProperty(navigator, "locks", {
+        value: { request },
+        configurable: true,
+      });
+    type Work = () => Promise<void>;
+    afterEach(() => Reflect.deleteProperty(navigator, "locks"));
+
+    it("waits until the other window has sent, and shows what that one sent", async () => {
+      let free = () => {};
+      const turn = new Promise<void>((resolve) => (free = resolve));
+      locks((_name: string, _options: object, work: Work) => turn.then(work));
+      const box = await outbox();
+      await box.keepPictures([photo("a.jpg"), photo("b.jpg")], "income", [
+        RECORD,
+      ]);
+      await settled();
+      expect(started).toEqual([]);
+      expect(box.now().waiting).toHaveLength(2);
+
+      // The other window has sent the first one: it is no longer on this phone.
+      const [first, second] = box.now().waiting;
+      const { dropFile } = await import("@/lib/receipts/outbox-files");
+      await dropFile(first.key);
+      free();
+      await settled();
+      expect(started.map(({ id }) => id)).toEqual([second.id]);
+      expect(box.now().waiting).toEqual([]);
+      expect(
+        box.shownPictures(RECORD, undefined, box.now()).map(({ id }) => id),
+      ).toEqual([first.id, second.id]);
+    });
+
+    it("does not wait for ever for a window that fell asleep", async () => {
+      locks(async () => {
+        throw new DOMException("too long", "TimeoutError");
+      });
+      const box = await outbox();
+      await box.keepPictures([photo()], "income", [RECORD]);
+      await settled();
+      expect(received).toHaveLength(1);
+      expect(box.now().waiting).toEqual([]);
+    });
   });
 
   it("keeps it while the server does not answer, and sends it again by itself", async () => {

@@ -214,6 +214,7 @@ async function send(file: WaitingFile): Promise<KeepAnswer> {
   const answer = await askJson<KeepAnswer>("/done", {
     ...picture,
     file: onDrive,
+    again,
   } satisfies DoneRequest);
   if (answer.problem !== "missing") return answer;
 
@@ -236,13 +237,20 @@ const settled = new Set<string>();
 
 /** The queue as this phone has it, also after the app was closed. */
 async function readWaiting(): Promise<WaitingFile[]> {
+  const shown = state.waiting;
   const files = (await waitingFiles()).filter(({ key }) => !settled.has(key));
-  const known = new Map(state.waiting.map((picture) => [picture.key, picture]));
-  const waiting = files.map((file) => known.get(file.key) ?? describe(file));
-  // Sent by another tab.
-  for (const { key, preview } of state.waiting) {
-    if (!files.some((file) => file.key === key)) URL.revokeObjectURL(preview);
+  const isKept = ({ key }: WaitingPicture) =>
+    files.some((file) => file.key === key);
+  for (const picture of shown) {
+    // Sent by another window of the app.
+    if (!isKept(picture) && !settled.has(picture.key)) finish(picture);
   }
+  const known = new Map(state.waiting.map((picture) => [picture.key, picture]));
+  const waiting = [
+    ...files.map((file) => known.get(file.key) ?? describe(file)),
+    // Taken while the queue was read.
+    ...state.waiting.filter((one) => !shown.includes(one) && !isKept(one)),
+  ];
   if (waiting.length > 0 || state.waiting.length > 0) set({ waiting });
   return files;
 }
@@ -263,6 +271,31 @@ function finish(picture: WaitingPicture) {
   URL.revokeObjectURL(preview);
 }
 
+/** Longest wait for another window that sends: it can have fallen asleep over it. */
+const TURN_WAIT_MS = 180_000;
+
+/**
+ * One window of the app at a time: two would send the same pictures, and share the network
+ * for it. Without locks (an old browser) each sends; the server keeps one copy.
+ */
+async function inTurn(work: () => Promise<void>): Promise<void> {
+  if (!("locks" in navigator)) return work();
+  let started = false;
+  try {
+    await navigator.locks.request(
+      "receipts",
+      { signal: AbortSignal.timeout(TURN_WAIT_MS) },
+      () => {
+        started = true;
+        return work();
+      },
+    );
+  } catch (error) {
+    if (started) throw error;
+    await work();
+  }
+}
+
 let running = false;
 
 /** Sends everything that waits. Safe to call at any time, also twice. */
@@ -270,6 +303,10 @@ export async function sendPictures(): Promise<void> {
   if (running) return;
   running = true;
   clearTimeout(timer);
+  await inTurn(sendWaiting).finally(() => (running = false));
+}
+
+async function sendWaiting(): Promise<void> {
   let problem: string | undefined;
   try {
     // Those added while sending are read in the next round.
@@ -304,7 +341,6 @@ export async function sendPictures(): Promise<void> {
       }
     }
   } finally {
-    running = false;
     if (state.sending || state.message !== problem) {
       set({ sending: false, message: problem });
     }

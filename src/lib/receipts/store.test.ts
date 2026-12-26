@@ -429,6 +429,21 @@ describe("finishReceipt (ADR 0026)", () => {
     ]);
   });
 
+  it("bins the copy of an attempt that arrived after all", async () => {
+    findOnDrive
+      .mockResolvedValueOnce(onDrive("drive-file-1"))
+      // By its mark, the oldest: the one of the attempt before.
+      .mockResolvedValueOnce(onDrive("drive-file-0"));
+    server = fakeClient({
+      isManager: true,
+      queries: [...looks(), fakeQuery(), fakeQuery()],
+    });
+    expect(await finishReceipt({ ...DONE, again: true })).toEqual({ ok: true });
+    await afterwards();
+    expect(findOnDrive).toHaveBeenLastCalledWith(PICTURE, undefined);
+    expect(removeFromDrive.mock.calls).toEqual([["drive-file-0"]]);
+  });
+
   it("keeps nothing for a record that was deleted meanwhile", async () => {
     findOnDrive.mockResolvedValue(onDrive("drive-file-1"));
     server = fakeClient({ isManager: true, queries: looks([]) });

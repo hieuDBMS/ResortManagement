@@ -241,13 +241,17 @@ export async function startReceipt(
 
 /** Last step: the browser says that Google has the picture. Looks, then writes it down. */
 export async function finishReceipt(said: Said): Promise<KeepAnswer> {
-  const read = await readBill(said);
-  if (read.answer) return read.answer;
-  const { bill } = read;
   const claimed =
     typeof said.file === "string" && /^[\w-]{10,200}$/.test(said.file)
       ? said.file
       : undefined;
+  const [id] = parseIds([String(said.id ?? "")]) ?? [];
+  // Asked while the database answers; nothing is done with it before `readBill` agrees.
+  const looking = id ? findOnDrive(id, claimed) : Promise.resolve(null);
+  looking.catch(() => {});
+  const read = await readBill(said);
+  if (read.answer) return read.answer;
+  const { bill } = read;
   const deleted = bill.records.length === 0;
   if (deleted || bill.kept) {
     // Another page of the same phone may have sent it as well: only one copy stays.
@@ -255,8 +259,12 @@ export async function finishReceipt(said: Said): Promise<KeepAnswer> {
     return deleted ? { ok: true } : tie(bill);
   }
   try {
-    const there = await findOnDrive(bill.id, claimed);
-    if (there) return await accept(bill, there);
+    const there = await looking;
+    if (there) {
+      // The attempt before may have arrived just after it was looked for.
+      if (said.again === true) binStray({ ...bill, kept: there.id });
+      return await accept(bill, there);
+    }
     return { problem: "missing", message: "Google Drive chưa nhận được ảnh." };
   } catch (error) {
     return later(driveMessage(error));

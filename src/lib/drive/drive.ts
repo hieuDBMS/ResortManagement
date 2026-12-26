@@ -224,7 +224,7 @@ export type DriveFile = {
   month: string;
 };
 
-const aboutFile = ({ name, type, picture }: DriveFile, parent: string) =>
+const metadata = ({ name, type, picture }: DriveFile, parent: string) =>
   JSON.stringify({
     name,
     mimeType: type,
@@ -239,7 +239,7 @@ export function saveToDrive(
   return inMonth(file.month, async (parent) => {
     const boundary = `retreat-${crypto.randomUUID()}`;
     const body = new Blob([
-      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${aboutFile(file, parent)}\r\n`,
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata(file, parent)}\r\n`,
       `--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`,
       file.bytes,
       `\r\n--${boundary}--`,
@@ -277,7 +277,7 @@ export function openUpload(
           // Without it the browser may send the file, but not read the answer.
           ...(origin ? { Origin: origin } : {}),
         },
-        body: aboutFile(file, parent),
+        body: metadata(file, parent),
       },
     );
     const address = response.headers.get("location");
@@ -297,6 +297,43 @@ export type FileOnDrive = {
 /** What the first bytes of a file are needed for ends within these. */
 const HEAD_BYTES = 16;
 
+type About = {
+  id: string;
+  name: string;
+  size?: string;
+  trashed?: boolean;
+  appProperties?: { picture?: string };
+};
+
+/** What Drive says about one file; null when there is none. */
+async function aboutFile(id: string): Promise<About | null> {
+  try {
+    const fields = "id,name,size,trashed,appProperties";
+    const response = await call(
+      `${FILES_URL}/${encodeURIComponent(id)}?fields=${fields}`,
+    );
+    return (await response.json()) as About;
+  } catch (error) {
+    if (error instanceof DriveError && error.problem === "gone") return null;
+    throw error;
+  }
+}
+
+async function headOf(id: string): Promise<Uint8Array> {
+  const response = await call(
+    `${FILES_URL}/${encodeURIComponent(id)}?alt=media`,
+    { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` } },
+  );
+  return new Uint8Array(await response.arrayBuffer()).subarray(0, HEAD_BYTES);
+}
+
+const found = ({ id, name, size }: About, head: Uint8Array): FileOnDrive => ({
+  id,
+  name,
+  size: Number(size ?? 0),
+  head,
+});
+
 /**
  * The file with the mark of this picture; null when Drive has none. `id` is what a browser
  * says that Google called it: only believed when the mark is right.
@@ -305,53 +342,29 @@ export async function findOnDrive(
   picture: string,
   id?: string,
 ): Promise<FileOnDrive | null> {
-  type About = { id: string; name: string; size?: string };
-  const fields = "id,name,size,trashed,appProperties";
-  let about: About | undefined;
   if (id) {
-    const file = await call(
-      `${FILES_URL}/${encodeURIComponent(id)}?fields=${fields}`,
-    )
-      .then(
-        (response) =>
-          response.json() as Promise<
-            About & {
-              trashed?: boolean;
-              appProperties?: { picture?: string };
-            }
-          >,
-      )
-      .catch((error: unknown) => {
-        if (error instanceof DriveError && error.problem === "gone")
-          return null;
-        throw error;
-      });
+    // Both at once: somebody waits for it.
+    const head = headOf(id);
+    head.catch(() => {});
+    const file = await aboutFile(id);
     // It went into a folder that the owner has put into the bin: look for a new one.
     if (file?.trashed) folders.clear();
-    else if (file?.appProperties?.picture === picture) about = file;
-  } else {
-    const search = new URLSearchParams({
-      q: `appProperties has { key='picture' and value='${picture}' } and trashed=false`,
-      orderBy: "createdTime",
-      pageSize: "1",
-      fields: "files(id,name,size)",
-    });
-    const found = (await (await call(`${FILES_URL}?${search}`)).json()) as {
-      files?: About[];
-    };
-    about = found.files?.[0];
+    else if (file?.appProperties?.picture === picture) {
+      return found(file, await head);
+    }
+    return null;
   }
-  if (!about) return null;
-  const start = await call(
-    `${FILES_URL}/${encodeURIComponent(about.id)}?alt=media`,
-    { headers: { Range: `bytes=0-${HEAD_BYTES - 1}` } },
-  );
-  return {
-    id: about.id,
-    name: about.name,
-    size: Number(about.size ?? 0),
-    head: new Uint8Array(await start.arrayBuffer()).subarray(0, HEAD_BYTES),
+  const search = new URLSearchParams({
+    q: `appProperties has { key='picture' and value='${picture}' } and trashed=false`,
+    orderBy: "createdTime",
+    pageSize: "1",
+    fields: "files(id,name,size)",
+  });
+  const answer = (await (await call(`${FILES_URL}?${search}`)).json()) as {
+    files?: About[];
   };
+  const [file] = answer.files ?? [];
+  return file ? found(file, await headOf(file.id)) : null;
 }
 
 /** The file itself, to be passed on as it arrives. */

@@ -45,7 +45,7 @@ export type StartAnswer =
   | { ok?: undefined; problem?: undefined; upload: string };
 
 /** POST /finance/receipts/done: Google has it, under this id if the answer arrived. */
-export type DoneRequest = PictureRequest & { file?: string };
+export type DoneRequest = PictureRequest & { file?: string; again: boolean };
 
 /** The pictures of the records in a list, and whether more can be kept. */
 export type PictureBook = {

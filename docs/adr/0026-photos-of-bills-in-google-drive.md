@@ -33,8 +33,9 @@ photos to go to their own Google Drive.
   carries the id of its photo, so one whose answer was lost is found again instead of sent twice. The way
   through our server stays, for a network that lets nobody reach Google.
 - **Photos leave the phone after the record is saved.** `src/lib/receipts/outbox.ts` keeps them in IndexedDB,
-  sends them one by one and tries again by itself. Saving money never waits for a photo and never fails because
-  of one. Sending twice is harmless: the phone chooses the id of the photo.
+  sends them one by one, from one window of the app at a time, and tries again by itself. Saving money never
+  waits for a photo and never fails because of one. Sending twice is harmless: the phone chooses the id of the
+  photo.
 - **A deleted record puts its photos into the bin of Drive**, where they stay for 30 days, unless another
   record still uses them.
 
