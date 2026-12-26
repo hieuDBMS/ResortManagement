@@ -198,6 +198,22 @@ Apply the `income_items` migration (`npm run db:push`) **before** deploying the 
 | 4 | Open an older income | Still its total and description, nothing else changed |
 | 5 | **Báo cáo thu chi** → **Phân tích** | **Món đã bán** lists the dishes just written down |
 
+### Sold goods, photos of bills, reports by day and week
+
+Apply the migrations `sales_from_stock` and `receipt_files` (`npm run db:push`) **before** deploying the code
+that needs them (FR-I15, FR-F26, FR-D12, ADR 0026, ADR 0027). They add three tables, two settings, a column on
+stock documents, functions and triggers, and change no record. Sales leave the stock from the day of the
+migration on; the day can be changed in **Khoản thu** → **Món trừ kho**.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Khoản thu** → photo of a bill with drinks | Under the form: what leaves the stock and what is left; a name that looks alike is asked about |
+| 2 | Save it | "Đã trừ kho ..."; **Phiếu kho** has a goods issue "Bán hàng" with the same quantities |
+| 3 | Change the quantity of a drink, then delete the income | The stock follows both times and ends where it was |
+| 4 | Row → "..." → **Xem ảnh hóa đơn** (Drive connected, section 3.4) | The photo of the bill; it is also in Drive under the month |
+| 5 | Switch the network off, add a photo, switch it on | The header counts it, then it is sent by itself |
+| 6 | **Báo cáo thu chi** → period → **Ngày**, **Tuần** → **In / PDF** and **Xuất Excel** | Funds, incomes, expenses and stock; the balances match **Tài khoản quỹ** |
+
 ### Fish weighing book
 
 Apply the `fish_weighing` migration (`npm run db:push`) **before** deploying the code that needs it
@@ -276,7 +292,8 @@ that tests and previews never touch real guests and bookings.
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | production publishable key | Production |
    | `SUPABASE_SECRET_KEY` | production secret key, marked **Sensitive** | Production |
    | `GEMINI_API_KEY` | Gemini key for reading receipts, marked **Sensitive** | Production |
-   | the same three names | values of the **test** project | Preview (and Development) |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN` | from section 3.4, the last two marked **Sensitive** | Production |
+   | the first three names | values of the **test** project | Preview (and Development) |
 
 5. The functions run in Singapore (`sin1`, set in `vercel.json`), next to the
    database. If the Supabase project is in another region, change it there:
@@ -300,6 +317,22 @@ npx vercel --prod
 
 To use your own domain, add it under **Settings → Domains**, then update the
 Supabase **Site URL** (section 2, step 5).
+
+### 3.4 Google Drive for the photos of bills (once)
+
+The photos go to the Drive of whoever does these steps (FR-F26, ADR 0026). Use the owner's Google account.
+
+1. Open <https://console.cloud.google.com/auth/overview/personal>, choose **Desktop app**, accept the terms and
+   continue. **Personal mode** matters: an ordinary project in "Testing" loses its access after 7 days.
+2. **Download JSON**. The secret is not shown again after the window is closed.
+3. Turn on the **Google Drive API** for the same project, under **APIs & Services → Library**.
+4. Run `npm run drive:connect -- --client "<path of the JSON file>"`. The browser opens; allow access to
+   the files that the app makes. The three `GOOGLE_...` values are written to `.env.local`.
+5. Copy the three values to Vercel (section 3.1, step 4) and redeploy. Delete the JSON file.
+
+Without these values the app works and says that no photo is kept. When Google takes the access back
+(after 6 months without use, or when it is removed under "Third-party apps" of the account), run step 4
+again; photos wait on the phones until then.
 
 ## 4. First manager (once)
 

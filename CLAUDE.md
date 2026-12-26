@@ -63,6 +63,7 @@ npm run test:e2e       # sign-up / approval / RLS check against the Supabase in 
 npm run test:e2e:finance  # incomes, expenses, reports, RLS on that Supabase; deletes its data
 npm run test:e2e:menu  # QR menu: orders, kitchen, Realtime, pictures, 150 guests at once; deletes its data
 npm run user:create -- --email a@b.vn --password "..." --role manager --name "..."
+npm run drive:connect -- --client <file.json>  # the owner's Google Drive for photos of bills (docs/deployment.md 3.4)
 ```
 
 Server Actions are unit-tested with the fake client in `src/test/fake-supabase.ts`.
@@ -99,11 +100,14 @@ src/
                        # payroll-*: overview, salaries and rules
     menu/              # guest menu (guest-*, dish, cart and order sheets), kitchen screen, menu editor
                        # with its options editor, QR places
+    receipts/          # photos of bills (FR-F26): usePictures gives a list its badge, menu entry and dialog,
+                       # bill-view, PictureOutbox (header: what still waits on this phone)
     fish/              # "Sổ cân cá": the list, a lot and its cards, weigh-screen (keypad),
                        # FishOutbox (sends what a phone still holds, from any screen)
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view)
     finance/           # finance forms, tables, dialogs (client), period picker, lists by day (useDayGroups)
-      report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx)
+      report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx),
+                       # a day or a week on paper (period-paper.tsx, FR-D12)
       exchange/        # currency converter, rates refreshed while open
   festive/             # holiday themes (FR-M07, ADR 0018): core/ picks the theme, components/ has the places
                        # it decorates, music/ is the player, themes/<id>/ is one theme; see its README.md
@@ -129,11 +133,13 @@ src/
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
-                       # (analysis.ts), what stands out (insights.ts), Excel file (workbook.ts;
+                       # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
+                       # (period-sheet.ts, period-sheet-data.ts, funds.ts, workbook-day.ts), Excel file (workbook.ts;
                        # workbook-chart.ts and workbook-sheet-xml.ts write Excel's XML, export-client.ts downloads)
     inventory/         # stock: queries, cached reads (data), form checks, levels and units (stock.ts),
                        # a document being filled in (document-draft.ts), from a photo (receipt-scan.ts),
-                       # items from Excel (import.ts, import-template.ts), report and Excel (report.ts, workbook.ts)
+                       # items from Excel (import.ts, import-template.ts), report and Excel (report.ts, workbook.ts),
+                       # goods sold with an income (sales.ts matches, sale-sync.ts takes them)
     purchasing/        # purchase requests: pasted text (paste.ts), product links (link-client.ts asks,
                        # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts),
                        # what the bell tells (alerts.ts, seen.ts)
@@ -146,6 +152,9 @@ src/
     fish/              # fish weighing (ADR 0025): the lot on this phone (store.ts, keep.ts, send.ts), numbers of
                        # boxes and the next basket (boxes.ts), merging and splitting (rearrange.ts), money.ts,
                        # the trader's figures (compare.ts), the page kept for later (shell.ts)
+    drive/             # drive.ts: the only file that talks to Google Drive (server only)
+    receipts/          # photos of bills: outbox.ts on the phone, store.ts on the server, cached reads (data)
+    photo.ts           # makes a photo smaller before it is sent
     stored.ts          # a value in localStorage read with useSyncExternalStore
     env.ts             # reads and validates public Supabase env vars
     supabase/
@@ -219,6 +228,7 @@ text label (`StatusBadge`), never colour alone.
 - Wrap placeholders in `Loading` (explains a long wait). Insert money records through
   `insertOnce` with the form's `request_id`; tell "no answer" from "refused" with
   `isUnanswered`. Use `useOfflineGuard` on a form with `action={...}` (ADR 0010).
+- Photos of bills are not money: `outbox.ts` resends them by itself, after the record is saved. Saving never waits for one.
 - Never resend a Server Action automatically, and do not enable
   `experimental.useOffline`: the manager must see what happens to money (ADR 0009, 0010). Catch a failed
   call (`useSubmit`) so the form stays. Check `serverReachable()` before a
@@ -279,6 +289,11 @@ text label (`StatusBadge`), never colour alone.
   by the database; compute it with `src/lib/finance/items.ts`. No items = total only. Never turn an old
   description into items, and never link a sold dish to `menu_items`: a bill keeps what was charged.
   Dishes sold are added up by `sold_item_totals()`; say how much of the income they cover.
+- Sold goods (FR-I15, ADR 0027): an income has at most one goods issue, written only by `set_income_stock()` through
+  `sale-sync.ts`, after the income is saved; a shortage never stops the income. An item is matched by itself only on the
+  same name with accents (`matchSale`); anything alike is asked, and `sale_items` keeps the answer.
+- Photos of bills (FR-F26, ADR 0026) are in the owner's Google Drive, scope `drive.file`; the database keeps only whose they
+  are. Show one through `/finance/receipts/<id>`, never by a Drive link. Without the `GOOGLE_` values the app says so and works.
 - "Xóa" deletes incomes and expenses for good, one or many (FR-F12, ADR 0005);
   never remove the `audit_log` entry. `void_reason` marks older cancelled ones.
 - Stock changes only through `post_stock_document()` and `void_stock_document()`

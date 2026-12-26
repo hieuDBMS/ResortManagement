@@ -50,6 +50,14 @@ export function DaysPart({
   );
 }
 
+/** A report of one day: what came in beside what went out. */
+export const OneDaySkeleton = () => (
+  <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+    <Skeleton className="h-104 rounded-2xl" />
+    <Skeleton className="h-60 rounded-2xl" />
+  </div>
+);
+
 export function DaysSkeleton() {
   return (
     <>

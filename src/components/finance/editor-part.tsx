@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import type { EditorProps } from "@/components/finance/record-editor";
 import {
   RecordSheetLoading,
   SheetAlreadyOpen,
@@ -13,12 +12,12 @@ import type { usePart } from "@/components/manager/use-part";
  * An open editor whose code may still be on its way (usePart). When it arrives
  * the form takes the place of the waiting sheet without sliding in again.
  */
-export function EditorPart<Catalogs, Defaults>({
+export function EditorPart<Props extends { onClose: () => void }>({
   editor: { Part, failed, load },
   wide,
   ...props
-}: EditorProps<Catalogs, Defaults> & {
-  editor: ReturnType<typeof usePart<EditorProps<Catalogs, Defaults>>>;
+}: Props & {
+  editor: ReturnType<typeof usePart<Props>>;
   wide?: boolean;
 }) {
   const [waited] = useState(Part === null);
@@ -34,7 +33,7 @@ export function EditorPart<Catalogs, Defaults>({
   }
   return (
     <SheetAlreadyOpen value={waited}>
-      <Part {...props} />
+      <Part {...(props as unknown as Props)} />
     </SheetAlreadyOpen>
   );
 }

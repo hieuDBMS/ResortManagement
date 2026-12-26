@@ -2,9 +2,10 @@ import writeXlsxFile from "write-excel-file/node";
 
 import { getCurrentUser } from "@/lib/auth";
 import { parseIds } from "@/lib/finance/forms";
+import { linksFeature } from "@/lib/finance/workbook-links";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
 import { getRequest } from "@/lib/purchasing/data";
-import { linksFeature, requestSheets } from "@/lib/purchasing/workbook";
+import { requestSheets } from "@/lib/purchasing/workbook";
 
 /** One purchase request as an Excel file (FR-P05). */
 export async function GET(

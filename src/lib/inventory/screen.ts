@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { DocumentCatalogs } from "@/components/inventory/document-editor";
+import { driveReady } from "@/lib/drive/drive";
 import { getCatalogs, getToday } from "@/lib/finance/data";
 import type { Loaded } from "@/lib/finance/queries";
 import {
@@ -27,6 +28,7 @@ export async function getDocumentCatalogs(): Promise<Loaded<DocumentCatalogs>> {
       suppliers: suppliers.data!,
       finance: finance.data!,
       today,
+      keepsPictures: driveReady(),
     },
     error: null,
   };

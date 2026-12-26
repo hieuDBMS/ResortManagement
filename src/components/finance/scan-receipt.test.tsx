@@ -42,6 +42,14 @@ vi.mock("@/lib/finance/scan-client", () => ({
     return { results };
   },
 }));
+vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
+/** The photos that go to Drive, each with the records it was read into. */
+const keepPictures = vi.fn();
+vi.mock("@/lib/receipts/outbox", async (original) => ({
+  ...(await original<typeof import("@/lib/receipts/outbox")>()),
+  keepPictures: (files: File[], ...rest: unknown[]) =>
+    keepPictures(files.map((one) => one.name).join(" "), ...rest),
+}));
 vi.mock("@/app/(manager)/finance/actions", () => ({
   saveIncome: (...args: unknown[]) => saveIncome(...args),
   saveExpense: (...args: unknown[]) => saveExpense(...args),
@@ -115,6 +123,62 @@ beforeEach(() => {
   // Not in jsdom.
   URL.createObjectURL = () => `blob:${++clock}`;
   URL.revokeObjectURL = () => {};
+});
+
+describe("the photos of saved receipts (FR-F26)", () => {
+  const pictures = { ready: true, byRecord: {} };
+  beforeEach(() => keepPictures.mockReset());
+
+  it("keeps the photo with every record of its receipt", async () => {
+    scanFinanceDocument.mockResolvedValue(income(500_000, "Bàn 5"));
+    saveIncome.mockResolvedValue({ ok: true, id: "i1", ids: ["i1", "i2"] });
+    render(<IncomesView {...view} pictures={pictures} />);
+    fireEvent.click(screen.getByRole("button", { name: "Ghi khoản thu" }));
+    await opened();
+    pick([photo("ban-5.png")]);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Số tiền")).toHaveValue("500.000"),
+    );
+    expect(keepPictures).not.toHaveBeenCalled();
+    save();
+    await waitFor(() =>
+      expect(keepPictures.mock.calls).toEqual([
+        ["ban-5.png", "income", ["i1", "i2"]],
+      ]),
+    );
+  });
+
+  it("keeps a photo that could not be read, for what was typed in", async () => {
+    scanFinanceDocument.mockResolvedValue({ message: "Không đọc được." });
+    saveExpense.mockResolvedValue({ ok: true, id: "e1" });
+    const { rows, catalogs, canEdit, defaultDate, today } = view;
+    render(
+      <ExpensesView
+        {...{ rows, catalogs, canEdit, defaultDate, today, pictures }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tạo khoản chi" }));
+    await opened();
+    pick([photo("mo.png")]);
+    await screen.findByText("Không đọc được.");
+    fireEvent.submit(document.querySelector("form")!);
+    await waitFor(() =>
+      expect(keepPictures.mock.calls).toEqual([["mo.png", "expense", ["e1"]]]),
+    );
+  });
+
+  it("sends nothing until Drive is connected", async () => {
+    scanFinanceDocument.mockResolvedValue(income(500_000, "Bàn 5"));
+    saveIncome.mockResolvedValue({ ok: true, id: "i1", message: "Đã ghi." });
+    await openIncome();
+    pick([photo("ban-5.png")]);
+    await waitFor(() =>
+      expect(screen.getByLabelText("Số tiền")).toHaveValue("500.000"),
+    );
+    save();
+    await screen.findByText("Đã ghi.");
+    expect(keepPictures).not.toHaveBeenCalled();
+  });
 });
 
 describe("ScanReceipt with one file (FR-F08)", () => {

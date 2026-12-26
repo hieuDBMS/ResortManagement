@@ -33,7 +33,7 @@ export function ItemsToggle({
       aria-expanded={open}
       aria-label={`Giá ${goods.length} món của ${number}`}
       onClick={onToggle}
-      className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:-mb-2 pointer-coarse:min-h-10 stacked:max-w-full"
+      className="flex max-w-80 min-w-0 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:-mb-2 pointer-coarse:min-h-10 stacked:max-w-full"
     >
       <ChevronDown
         aria-hidden

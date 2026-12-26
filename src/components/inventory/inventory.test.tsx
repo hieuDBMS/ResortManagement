@@ -29,6 +29,7 @@ const postDocument = vi.fn();
 const voidDocument = vi.fn();
 const deleteEntry = vi.fn();
 const setInUse = vi.fn();
+vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/inventory/actions", () => ({
   postDocument: (data: FormData) => postDocument(data),
   voidDocument: (...args: unknown[]) => voidDocument(...args),

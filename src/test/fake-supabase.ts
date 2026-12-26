@@ -12,6 +12,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
   const query = {
     calls,
     maybeSingle: vi.fn(() => Promise.resolve({ error: null, ...result })),
+    single: vi.fn(() => Promise.resolve({ error: null, ...result })),
     then(
       resolve: (value: Result) => unknown,
       reject?: (reason: unknown) => unknown,
@@ -33,6 +34,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
     "is",
     "in",
     "not",
+    "or",
     "gte",
     "lte",
     "order",

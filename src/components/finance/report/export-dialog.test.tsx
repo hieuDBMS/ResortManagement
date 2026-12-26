@@ -79,6 +79,35 @@ describe("ExportDialog", () => {
     ).toBeEnabled();
   });
 
+  it("downloads one day and one week, and shows their sheet for paper (FR-D12)", async () => {
+    answer("file", 200, { "Content-Type": XLSX });
+    open();
+    pickTab("Ngày");
+    fireEvent.click(screen.getByRole("button", { name: "Hôm qua" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("số dư cuối ngày");
+    expect(
+      screen.getByRole("link", { name: "Xem bản in, lưu PDF" }),
+    ).toHaveAttribute(
+      "href",
+      "/finance/reports/sheet?date=2026-12-18&compare=yoy",
+    );
+    download();
+    await screen.findByText(/Đã tải báo cáo Ngày 18\/12\/2026/);
+
+    // An answer can be read once only.
+    answer("file", 200, { "Content-Type": XLSX });
+    pickTab("Tuần");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tuần 07/12 – 13/12/2026" }),
+    );
+    download();
+    await screen.findByText(/Đã tải báo cáo Tuần 07\/12/);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      "/finance/reports/export?date=2026-12-18&compare=yoy",
+      "/finance/reports/export?week=2026-12-07&compare=yoy",
+    ]);
+  });
+
   it("says what went wrong and saves no file", async () => {
     answer("Máy chủ dữ liệu quá chậm", 503);
     open();

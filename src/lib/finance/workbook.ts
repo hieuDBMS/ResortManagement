@@ -1,9 +1,4 @@
-import type {
-  Cell,
-  FileContent,
-  Row,
-  SheetOptions,
-} from "write-excel-file/node";
+import type { Cell, Row } from "write-excel-file/node";
 
 import { WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { EXPENSE_STATUS } from "@/lib/domain";
@@ -24,6 +19,7 @@ import {
   type Comparison,
   type ReportRange,
 } from "@/lib/finance/range";
+import { type PeriodSheet } from "@/lib/finance/period-sheet";
 import {
   breakdown,
   byAccount,
@@ -40,21 +36,45 @@ import type {
   SoldItems,
   SoldTotal,
 } from "@/lib/finance/types";
-import type { SheetChart } from "@/lib/finance/workbook-chart";
-import { formatDate, formatVND, percentChange } from "@/lib/format";
+import {
+  across,
+  bars,
+  CHANGE,
+  changeRatio,
+  day,
+  EXPENSE,
+  EXPENSE_GROUP,
+  finished,
+  GRAY,
+  HEAD,
+  heading,
+  headRow,
+  INCOME,
+  INCOME_GROUP,
+  LINE,
+  link,
+  money,
+  number,
+  PERCENT,
+  quantity,
+  ratio,
+  sumOf,
+  text,
+  TOTAL,
+  widths,
+  type Bars,
+  type ReportSheet,
+  type Style,
+} from "@/lib/finance/workbook-cells";
+import { fundsSheet, linesSheet, stockSheet } from "@/lib/finance/workbook-day";
+import { formatDate, formatVND } from "@/lib/format";
+import { RESORT_NAME } from "@/lib/resort";
 
 /**
  * The Excel file of the finance report (FR-D08). Amounts and dates are real
  * numbers and dates, so the accountant can sum and filter them. Totals are
  * values, not formulas: the preview of a phone shows a formula as empty.
  */
-
-export type ReportSheet = SheetOptions<FileContent> & {
-  sheet: string;
-  data: Row[];
-  columns: Array<{ width: number }>;
-  chart?: SheetChart;
-};
 
 export type WorkbookInput = {
   range: ReportRange;
@@ -89,132 +109,17 @@ export type WorkbookInput = {
   /** The same added up, to today, and in the period compared with. */
   soldTotals: { now: SoldTotal[]; before: SoldTotal[] | null };
   balances: AccountBalance[];
+  /** Pictures of the bill, by the id of the income or expense (FR-F26). */
+  photos: Record<string, readonly unknown[]>;
+  /** Address of the page that shows those of one record. */
+  billUrl: (id: string) => string;
+  /** Of one day or one week (FR-D12): it has sheets of its own. */
+  sheet: PeriodSheet | null;
 };
-
-type Style = {
-  fontWeight?: "bold";
-  backgroundColor?: string;
-  textColor?: string;
-  fontSize?: number;
-  align?: "left" | "center" | "right";
-  wrap?: boolean;
-  alignVertical?: "top" | "center" | "bottom";
-  columnSpan?: number;
-  bottomBorderStyle?: "thin";
-  bottomBorderColor?: string;
-};
-
-const INCOME = "#2A78D6";
-const EXPENSE = "#EB6834";
-const INK = "#1F2937";
-const GRAY = "#6B7280";
-
-const MONEY = '#,##0;[Red]-#,##0;"–"';
-const CHANGE = '+#,##0;-#,##0;"–"';
-const PERCENT = "0.0%";
-const CHANGE_PERCENT = "+0.0%;-0.0%;0.0%";
-
-const HEAD: Style = {
-  fontWeight: "bold",
-  backgroundColor: INK,
-  textColor: "#FFFFFF",
-  wrap: true,
-  alignVertical: "center",
-};
-const LINE: Style = {
-  bottomBorderStyle: "thin",
-  bottomBorderColor: "#E5E7EB",
-};
-const TOTAL: Style = { fontWeight: "bold", backgroundColor: "#F3F4F6" };
-const INCOME_GROUP: Style = {
-  fontWeight: "bold",
-  backgroundColor: "#DCE9F9",
-};
-const EXPENSE_GROUP: Style = {
-  fontWeight: "bold",
-  backgroundColor: "#FCE4DA",
-};
-
-// Characters XML does not allow would make Excel refuse the whole file.
-const NOT_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
-
-/** Always text, so that "=1+1" in a description is never run as a formula. */
-const text = (value: string | null | undefined, style: Style = {}): Cell => ({
-  ...style,
-  value: (value ?? "").replace(NOT_XML, ""),
-  type: String,
-});
-const number = (value: number, format: string, style: Style = {}): Cell => ({
-  align: "right",
-  ...style,
-  value,
-  type: Number,
-  format,
-});
-const money = (value: number, style?: Style) => number(value, MONEY, style);
-const quantity = (value: number, style?: Style) => {
-  const rounded = Math.round(value * 100) / 100;
-  return number(
-    rounded,
-    Number.isInteger(rounded) ? "#,##0" : "#,##0.##",
-    style,
-  );
-};
-const day = (value: string, style: Style = {}): Cell => ({
-  align: "left",
-  ...style,
-  value: new Date(`${value}T00:00:00Z`),
-  type: Date,
-  format: "dd/mm/yyyy",
-});
-const ratio = (value: number | null, format = PERCENT, style?: Style) =>
-  value === null
-    ? text("–", { align: "right", ...style })
-    : number(value, format, style);
-
-/** The change in percent; without a base there is none, only something new. */
-const changeRatio = (current: number, previous: number, style?: Style) =>
-  previous === 0 && current !== 0
-    ? text("Mới", { align: "right", ...style })
-    : ratio(percentChange(current, previous), CHANGE_PERCENT, style);
-
-/** One cell across `count` columns. */
-const across = (cell: Cell, count: number): Row => [
-  { ...(cell as object), columnSpan: count } as Cell,
-  ...Array.from({ length: count - 1 }, () => null),
-];
-
-const heading = (title: string, note: string): Row[] => [
-  [text(title, { fontWeight: "bold", fontSize: 14, textColor: INK })],
-  [text(note, { textColor: GRAY })],
-];
-
-/** "!" for names that end in numbers: the columns of amounts sit right. */
-const headRow = (names: string[]): Row =>
-  names.map((name) =>
-    name.startsWith("!")
-      ? text(name.slice(1), { ...HEAD, align: "right" })
-      : text(name, HEAD),
-  );
-
-const widths = (...list: number[]) => list.map((width) => ({ width }));
-const sumOf = (rows: Array<{ amount: number }>) =>
-  rows.reduce((sum, row) => sum + row.amount, 0);
-
-type Bars = NonNullable<ReportSheet["conditionalFormatting"]>;
-const bars = (column: number, from: number, to: number, color: string): Bars =>
-  to > from
-    ? [
-        {
-          cellRange: { from: { row: from, column }, to: { row: to, column } },
-          dataBar: { color },
-        },
-      ]
-    : [];
 
 /** Every sheet of the file, most important first. */
 export function reportSheets(input: WorkbookInput): ReportSheet[] {
-  const { range, report, expenses, sold } = input;
+  const { range, report, expenses, sold, sheet: period } = input;
   const bought = new Map(expenses.map((row) => [row.id, row]));
   const incomes = report.entries.filter((e) => e.kind === "income");
   const paid = report.entries.filter((e) => e.kind === "expense");
@@ -245,6 +150,22 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
       ["Hạng mục", 24, (entry) => entry.category],
     ],
   );
+  if (period) {
+    return [
+      fundsSheet({ ...input, sheet: period, resort: RESORT_NAME }),
+      linesSheet(period, "income", input.billUrl),
+      linesSheet(period, "expense", input.billUrl),
+      ...(period.stock && period.stock.length > 0
+        ? [stockSheet(period, period.stock)]
+        : []),
+      ...(soldItems ? [soldItems] : []),
+      ...(boughtItems ? [boughtItems] : []),
+      ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
+      ...(range.kind === "week"
+        ? [analysisSheet(input, "income"), analysisSheet(input, "expense")]
+        : []),
+    ].map(finished);
+  }
   const deeper = deeperSheet(input);
   const months = monthsOf(range);
 
@@ -255,9 +176,9 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
     analysisSheet(input, "income"),
     analysisSheet(input, "expense"),
     ...(deeper ? [deeper] : []),
-    incomeSheet(range.label, incomes, sold),
+    incomeSheet(input, incomes),
     ...(soldItems ? [soldItems] : []),
-    expenseSheet(range.label, paid, bought),
+    expenseSheet(input, paid, bought),
     ...(boughtItems ? [boughtItems] : []),
     ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
     ...(months.length > 1
@@ -267,18 +188,8 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
         })
       : []),
   ];
-  return sheets.map((sheet) => ({ ...sheet, data: sheet.data.map(spaced) }));
+  return sheets.map(finished);
 }
-
-/** Text right after a number would touch it: the one ends where the other starts. */
-const spaced = (row: Row): Row =>
-  row.map((cell, i) => {
-    const before = row[i - 1] as Style | null | undefined;
-    const style = cell as Style | null;
-    return style && before?.align === "right" && style.align !== "right"
-      ? ({ ...style, align: "left", indent: 1 } as Cell)
-      : cell;
-  });
 
 /** Rows left free for the chart, a little more than its height. */
 const CHART_ROWS = 19;
@@ -488,7 +399,7 @@ function matrixSheet({ range, report }: WorkbookInput): ReportSheet {
     data: [
       ...heading(
         "Thu chi theo tháng",
-        range.kind === "month"
+        ["day", "week", "month"].includes(range.kind)
           ? `${months.length} tháng, đến ${range.label.toLowerCase()}. Đơn vị: đồng.`
           : `${range.label}. Đơn vị: đồng.`,
       ),
@@ -965,10 +876,16 @@ function listSheet(
 const itemCount = (items: LineItem[] | undefined) =>
   number(goodsOf(items ?? []).length, '0;-0;"–"');
 
-const incomeSheet = (label: string, entries: FinanceEntry[], sold: SoldItems) =>
+/** A link to the pictures of the bill, where there are any. */
+const billCell = (
+  { photos, billUrl }: Pick<WorkbookInput, "photos" | "billUrl">,
+  id: string,
+): Cell => (photos[id]?.length ? link("Xem hóa đơn", billUrl(id)) : text(""));
+
+const incomeSheet = (input: WorkbookInput, entries: FinanceEntry[]) =>
   listSheet(
     "Khoản thu",
-    `Khoản thu ${label}`,
+    `Khoản thu ${input.range.label}`,
     [
       ["Ngày", 13],
       ["Số phiếu", 16],
@@ -978,6 +895,7 @@ const incomeSheet = (label: string, entries: FinanceEntry[], sold: SoldItems) =>
       ["Phương thức", 18],
       ["Vào quỹ", 26],
       ["!Số món", 10],
+      ["Hóa đơn", 14],
     ],
     5,
     sumOf(entries),
@@ -989,18 +907,19 @@ const incomeSheet = (label: string, entries: FinanceEntry[], sold: SoldItems) =>
       money(e.amount),
       text(e.payment_method),
       text(e.account),
-      itemCount(sold[e.id]),
+      itemCount(input.sold[e.id]),
+      billCell(input, e.id),
     ]),
   );
 
 const expenseSheet = (
-  label: string,
+  input: WorkbookInput,
   entries: FinanceEntry[],
   bought: Map<string, ExpenseRow>,
 ) =>
   listSheet(
     "Khoản chi",
-    `Khoản chi ${label}`,
+    `Khoản chi ${input.range.label}`,
     [
       ["Ngày", 13],
       ["Số phiếu", 16],
@@ -1013,6 +932,7 @@ const expenseSheet = (
       ["Chi từ quỹ", 26],
       ["!Số món", 10],
       ["Người ghi", 22],
+      ["Hóa đơn", 14],
     ],
     5,
     sumOf(entries),
@@ -1030,6 +950,7 @@ const expenseSheet = (
         text(e.account),
         itemCount(row?.items),
         text(row?.created_by_name),
+        billCell(input, e.id),
       ];
     }),
   );

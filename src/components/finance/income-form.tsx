@@ -22,6 +22,7 @@ import {
   type PartDefaults,
 } from "@/components/finance/income-parts";
 import { AmountFields } from "@/components/finance/items-editor";
+import { SaleStockPanel } from "@/components/finance/sale-stock";
 import { SourceSelect } from "@/components/finance/source-select";
 import { useSubmit } from "@/components/finance/use-submit";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,12 @@ import {
 } from "@/lib/finance/sales";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
+import {
+  withLinks,
+  type SaleDocument,
+  type SaleLink,
+  type SaleStock,
+} from "@/lib/inventory/sales";
 import { newRequestId } from "@/lib/request-id";
 
 export type IncomeDefaults = Partial<
@@ -97,12 +104,18 @@ const LABELS: Record<IncomeField, string> = {
 export function IncomeForm({
   catalogs,
   known = [],
+  stock,
+  saleDocument,
   defaults,
   onDone,
 }: {
   catalogs: FinanceCatalogs;
   /** Dishes and what was sold before, offered with their price. */
   known?: KnownItem[];
+  /** What sold goods are taken from (FR-I15); null while there is no stock to read. */
+  stock?: SaleStock | null;
+  /** What the income that is edited has taken already. */
+  saleDocument?: SaleDocument;
   defaults: IncomeDefaults;
   onDone: (state: FormState) => void;
 }) {
@@ -126,6 +139,8 @@ export function IncomeForm({
   const [parts, setParts] = useState<DraftPart[] | null>(() =>
     defaults.parts ? toDraftParts(defaults.parts.map(named)) : null,
   );
+  /** What a line of the bill is in the stock, as answered in this form. */
+  const [choices, setChoices] = useState<SaleLink[]>([]);
   const { state, pending, onSubmit, errors } = useSubmit(saveIncome, (result) =>
     onDone(
       editing
@@ -158,6 +173,14 @@ export function IncomeForm({
   const total = parts
     ? parts.reduce((sum, part) => sum + (amountOf(part.money) ?? 0), 0)
     : amount;
+  const sold = parts
+    ? parts.flatMap(({ money: part }) =>
+        part.itemized ? finishedItems(part.items) : [],
+      )
+    : money.itemized
+      ? finishedItems(money.items)
+      : [];
+  const answered = editing && choices.length > 0;
 
   function merge() {
     if (!parts) return;
@@ -173,7 +196,7 @@ export function IncomeForm({
     <form
       onSubmit={onSubmit}
       // Read by RecordEditor before it closes.
-      data-changed={changed.length > 0 || undefined}
+      data-changed={changed.length > 0 || answered || undefined}
       className="space-y-4 px-4"
     >
       <input type="hidden" name="id" value={defaults.id ?? ""} />
@@ -345,6 +368,17 @@ export function IncomeForm({
         </Field>
       )}
 
+      {stock ? (
+        <SaleStockPanel
+          sold={sold}
+          stock={stock}
+          document={saleDocument}
+          date={values.income_date}
+          choices={choices}
+          onChoose={(link) => setChoices((now) => withLinks(now, [link]))}
+        />
+      ) : null}
+
       <FormFooter>
         <FormMessage ok={state.ok} message={state.message} />
         <SlowNote pending={pending} />
@@ -355,17 +389,23 @@ export function IncomeForm({
               role="status"
               className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
             >
-              {changed.length > 0
-                ? `Đã đổi: ${changed.map((name) => LABELS[name]).join(", ")}`
+              {changed.length > 0 || answered
+                ? `Đã đổi: ${[
+                    ...changed.map((name) => LABELS[name]),
+                    ...(answered ? ["Món trừ kho"] : []),
+                  ].join(", ")}`
                 : "Chưa có thay đổi"}
             </p>
-            {changed.length > 0 ? (
+            {changed.length > 0 || answered ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 disabled={pending}
-                onClick={() => setValues(saved)}
+                onClick={() => {
+                  setValues(saved);
+                  setChoices([]);
+                }}
               >
                 <RotateCcw aria-hidden />
                 Hoàn tác
@@ -376,7 +416,8 @@ export function IncomeForm({
         <SaveButton
           pending={pending}
           disabled={
-            (editing && changed.length === 0) || (!parts && isUnsettled(money))
+            (editing && changed.length === 0 && !answered) ||
+            (!parts && isUnsettled(money))
           }
           amount={total}
         >

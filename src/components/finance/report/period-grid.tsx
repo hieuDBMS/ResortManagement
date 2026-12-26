@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
+import { DayGrid } from "@/components/finance/report/day-grid";
 import { Button } from "@/components/ui/button";
 import {
   parseRange,
@@ -14,18 +15,31 @@ import { cn } from "@/lib/utils";
 /** Years shown at once when picking a year. */
 const YEARS = 6;
 
-/** A calendar of months, quarters or years: one tap picks the period. */
+type Props<Kind> = {
+  kind: Kind;
+  value: ReportRange;
+  today: string;
+  onPick: (range: ReportRange) => void;
+};
+
+/** A calendar of days, weeks, months, quarters or years: one tap picks the period. */
 export function PeriodGrid({
+  kind,
+  ...props
+}: Props<Exclude<RangeKind, "custom">>) {
+  return kind === "day" || kind === "week" ? (
+    <DayGrid kind={kind} {...props} />
+  ) : (
+    <YearGrid kind={kind} {...props} />
+  );
+}
+
+function YearGrid({
   kind,
   value,
   today,
   onPick,
-}: {
-  kind: Exclude<RangeKind, "custom">;
-  value: ReportRange;
-  today: string;
-  onPick: (range: ReportRange) => void;
-}) {
+}: Props<"month" | "quarter" | "year">) {
   const [year, setYear] = useState(Number(value.to.slice(0, 4)));
   const years = Array.from({ length: YEARS }, (_, i) => year - YEARS + 1 + i);
   const step = kind === "year" ? YEARS : 1;

@@ -13,8 +13,10 @@ import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs, getIncomes } from "@/lib/finance/data";
 import { dayFacts } from "@/lib/finance/day-groups";
 import { defaultDateFor } from "@/lib/finance/period";
+import { getSaleDocuments, getSaleStock } from "@/lib/inventory/data";
 import { getDishes } from "@/lib/menu/data";
 import { can } from "@/lib/permissions";
+import { getPictureBook } from "@/lib/receipts/data";
 
 export const metadata: Metadata = { title: "Khoản thu · Retreat Tây Ninh" };
 
@@ -41,12 +43,16 @@ export default function IncomesPage({ searchParams }: Props) {
 
 async function IncomesContent({ searchParams }: Props) {
   const { period, today } = await readPeriod(searchParams);
-  const [incomes, catalogs, user, dishes] = await Promise.all([
-    getIncomes(period.key),
-    getCatalogs(),
-    getCurrentUser(),
-    getDishes(),
-  ]);
+  const [incomes, catalogs, user, dishes, stock, sold, pictures] =
+    await Promise.all([
+      getIncomes(period.key),
+      getCatalogs(),
+      getCurrentUser(),
+      getDishes(),
+      getSaleStock(),
+      getSaleDocuments(period.key),
+      getPictureBook("income", period.from, period.to),
+    ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   if (incomes.error !== null || catalogs.error !== null) {
     return <LoadError message={(incomes.error ?? catalogs.error)!} />;
@@ -69,6 +75,10 @@ async function IncomesContent({ searchParams }: Props) {
         rows={incomes.data}
         catalogs={catalogs.data}
         dishes={user.isManager ? dishes : []}
+        // Without the stock the list of incomes still works; it only says nothing of it.
+        stock={sold.error === null ? stock.data : null}
+        saleDocuments={sold.data ?? []}
+        pictures={pictures}
         canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
         today={today}

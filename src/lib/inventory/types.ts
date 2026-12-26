@@ -183,10 +183,15 @@ export const ISSUE_REASONS = {
   other: "Khác",
 } as const;
 
+/** Goods that left with an income (FR-I15): only the income writes and changes it. */
+export const SALE_REASON = "sale";
+
 /** Words for the reason of a document; "" for a transfer or a count. */
 export function reasonLabel(type: StockDocumentType, reason: string | null) {
   const labels: Record<string, string> =
-    type === "receipt" ? RECEIPT_REASONS : ISSUE_REASONS;
+    type === "receipt"
+      ? RECEIPT_REASONS
+      : { ...ISSUE_REASONS, [SALE_REASON]: "Bán hàng" };
   return (reason && labels[reason]) || "";
 }
 

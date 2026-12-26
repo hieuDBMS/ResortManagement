@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
 import { RecordSheet } from "@/components/finance/record-sheet";
@@ -19,6 +19,8 @@ export type EditorProps<Catalogs, Defaults> = {
   onClose: () => void;
   /** Everything is saved; `message` says what was. */
   onDone: (message?: string) => void;
+  /** The photos that a saved receipt was read from, for its records (FR-F26). */
+  onPictures?: (files: File[], recordIds: string[]) => void;
 };
 
 /**
@@ -35,6 +37,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
   fieldsFromDraft,
   onClose,
   onDone,
+  onPictures,
   children,
   ...sheet
 }: {
@@ -47,6 +50,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
   wide?: boolean;
   onClose: () => void;
   onDone: (message?: string) => void;
+  onPictures?: (files: File[], recordIds: string[]) => void;
   /** The form. Use `key` as its React key: it starts again for each receipt. */
   children: (form: {
     key: string | number;
@@ -65,12 +69,33 @@ export function RecordEditor<Defaults extends { id?: string }>({
     filled: Boolean(shown?.result),
   });
   const { restored } = draft;
+  /** What went with a saved record and was not done, over all receipts (FR-I15). */
+  const [warnings, setWarnings] = useState<string[]>([]);
 
   /** After a save or skip: the next receipt of the batch, or close (FR-F10). */
-  function advance(status: "saved" | "skipped", message?: string) {
+  function advance(status: "saved" | "skipped", state?: FormState) {
     draft.clear();
+    const left =
+      state?.warning && !warnings.includes(state.warning)
+        ? [...warnings, state.warning]
+        : warnings;
+    setWarnings(left);
+    const records = state?.ids ?? (state?.id ? [state.id] : []);
+    if (status === "saved" && queue.photos.length > 0 && records.length > 0) {
+      onPictures?.(queue.photos, records);
+    }
     const { done, saved } = queue.finish(shown?.id, status);
-    if (done) onDone(saved > 0 ? `Đã lưu ${saved} hóa đơn.` : message);
+    if (!done) return;
+    onDone(
+      [
+        ...(saved > 0
+          ? [`Đã lưu ${saved} hóa đơn.`]
+          : [state?.message, state?.note]),
+        ...left,
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
+    );
   }
 
   return (
@@ -117,7 +142,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
                 : restored
                   ? { ...defaults, ...fieldsFromDraft(restored) }
                   : defaults,
-              onDone: (state) => advance("saved", state.message),
+              onDone: (state) => advance("saved", state),
             })}
       </div>
     </RecordSheet>

@@ -67,6 +67,22 @@ describe("ReportPeriod", () => {
     opened("quarter=2025-Q3");
   });
 
+  it("opens one day from a month (FR-D12)", () => {
+    period("month=2026-11");
+    openDialog(/Tháng 11\/2026/);
+    pickKind("Ngày");
+    pick("Thứ Ba, 17/11/2026");
+    opened("date=2026-11-17");
+  });
+
+  it("opens the week that a day is in", () => {
+    period("date=2026-12-10");
+    openDialog(/10\/12/);
+    pickKind("Tuần");
+    pick("Tuần 30/11 – 06/12/2026");
+    opened("week=2026-11-30");
+  });
+
   it("goes back to the current period", () => {
     period("quarter=2026-Q1&compare=yoy");
     openDialog(/Quý 1\/2026/);

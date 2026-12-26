@@ -10,8 +10,10 @@ import type {
   SoldItems,
   SoldTotal,
 } from "@/lib/finance/types";
-import { reportSheets, type ReportSheet } from "@/lib/finance/workbook";
+import { reportSheets } from "@/lib/finance/workbook";
+import type { ReportSheet } from "@/lib/finance/workbook-cells";
 import { chartFeature } from "@/lib/finance/workbook-chart";
+import { linksFeature } from "@/lib/finance/workbook-links";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
 
 const { getEntries } = vi.hoisted(() => ({ getEntries: vi.fn() }));
@@ -152,6 +154,9 @@ async function sheetsOf(
         balance: 14_750_000,
       },
     ],
+    photos: { "4": [{}] },
+    billUrl: (id) => `https://retreat.example/finance/bill/${id}`,
+    sheet: null,
   });
 }
 
@@ -259,8 +264,20 @@ describe("reportSheets", () => {
     expect(rowOf(named("Món đã bán"), "Tổng cộng")?.[6]).toBe(3_000_000);
     // Two items; a discount is none.
     const incomes = values(named("Khoản thu"));
-    expect(incomes[3].at(-1)).toBe("Số món");
-    expect(incomes.slice(4).map((row) => row.at(-1))).toEqual([0, 0, 2]);
+    expect(incomes[3].at(-2)).toBe("Số món");
+    expect(incomes.slice(4).map((row) => row.at(-2))).toEqual([0, 0, 2]);
+  });
+
+  it("links an income to the pictures of its bill (FR-F26)", () => {
+    const sheet = named("Khoản thu");
+    expect(values(sheet)[3].at(-1)).toBe("Hóa đơn");
+    expect(values(sheet)[6].at(-1)).toBe("Xem hóa đơn");
+    expect(sheet.links).toEqual([
+      { cell: "I7", url: "https://retreat.example/finance/bill/4" },
+    ]);
+    // The library would not know this property.
+    expect(sheet.data[6].at(-1)).not.toHaveProperty("href");
+    expect(named("Khoản chi").links).toBeUndefined();
   });
 
   it("adds the items sold up by source (FR-F25)", () => {
@@ -370,7 +387,7 @@ describe("reportSheets", () => {
     expect(empty[0].chart).toBeUndefined();
     for (const list of [sheets, empty]) {
       const file = await writeXlsxFile(list, {
-        features: [chartFeature, sheetXmlFeature],
+        features: [chartFeature, linksFeature, sheetXmlFeature],
       }).toBuffer();
       expect(file.subarray(0, 2).toString()).toBe("PK");
     }

@@ -3,6 +3,7 @@ import { WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import type { LineItem } from "@/lib/finance/items";
 import { addDays, daysBetween, monthsOf } from "@/lib/finance/range";
 import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
+import type { Photos } from "@/lib/receipts/types";
 
 /**
  * The day book of the finance report (FR-D09): what came in and went out on every
@@ -218,13 +219,23 @@ export type DayDetails = {
   /** By the id of the expense; without those that have neither. */
   bought: Record<string, { supplier: string | null; items: LineItem[] }>;
   unpaid: UnpaidBill[];
+  /** Records of which the bill was photographed (FR-F26), by id. */
+  photos: Record<string, number>;
 };
 
 export function dayDetails(
   expenses: ExpenseRow[],
   sold: SoldItems,
+  photos: Photos = {},
 ): DayDetails {
-  const details: DayDetails = { sold, bought: {}, unpaid: [] };
+  const details: DayDetails = {
+    sold,
+    bought: {},
+    unpaid: [],
+    photos: Object.fromEntries(
+      Object.entries(photos).map(([id, pictures]) => [id, pictures.length]),
+    ),
+  };
   for (const expense of expenses) {
     const supplier = expense.supplier_name;
     if (supplier || expense.items.length > 0) {

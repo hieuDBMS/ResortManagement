@@ -11,6 +11,7 @@ import { ScreenTitle } from "@/components/manager/screen-title";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
 import { UserMenu, UserMenuSkeleton } from "@/components/manager/user-menu";
 import { RequestAlerts } from "@/components/purchasing/request-alerts";
+import { PictureOutbox } from "@/components/receipts/picture-outbox";
 import { FestiveMenu } from "@/festive/components/festive-menu";
 import { FestiveTrim } from "@/festive/components/festive-parts";
 import { getCurrentUser } from "@/lib/auth";
@@ -55,6 +56,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           </Suspense>
           <div className="flex-1" />
           <LiveStatus />
+          <PictureOutbox />
           <div className="max-sm:hidden">
             <FestiveMenu />
           </div>

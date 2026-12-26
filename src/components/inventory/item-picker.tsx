@@ -10,8 +10,12 @@ import { cn } from "@/lib/utils";
 
 const MAX_SHOWN = 30;
 
-export type PickerOption = {
-  item: Item;
+/** What is known of an item that can be picked; the code and category may be missing. */
+export type PickedItem = Pick<Item, "id" | "name"> &
+  Partial<Pick<Item, "sku" | "category">>;
+
+export type PickerOption<T extends PickedItem = Item> = {
+  item: T;
   /** Shown on the right, e.g. what is in stock. */
   hint: string;
   disabled?: boolean;
@@ -22,7 +26,7 @@ export type PickerOption = {
  * document. Works with the arrow keys and Enter, so many lines can be entered
  * without the mouse.
  */
-export function ItemPicker({
+export function ItemPicker<T extends PickedItem = Item>({
   options,
   onPick,
   onCreate,
@@ -30,8 +34,8 @@ export function ItemPicker({
   label = "Thêm mặt hàng",
   placeholder = "Tìm và thêm mặt hàng (tên hoặc mã)",
 }: {
-  options: PickerOption[];
-  onPick: (item: Item) => void;
+  options: PickerOption<T>[];
+  onPick: (item: T) => void;
   /** Offers to add an item that is not in the catalogue yet. */
   onCreate?: (name: string) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -47,7 +51,10 @@ export function ItemPicker({
   const found = open
     ? options
         .filter(({ item }) =>
-          matchesSearch(`${item.name} ${item.sku} ${item.category}`, query),
+          matchesSearch(
+            `${item.name} ${item.sku ?? ""} ${item.category ?? ""}`,
+            query,
+          ),
         )
         .slice(0, MAX_SHOWN)
     : [];
@@ -159,7 +166,7 @@ export function ItemPicker({
                     {item.name}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {item.sku} · {item.category}
+                    {[item.sku, item.category].filter(Boolean).join(" · ")}
                   </span>
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">

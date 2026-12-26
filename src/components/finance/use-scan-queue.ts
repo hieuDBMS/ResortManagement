@@ -11,45 +11,10 @@ import {
 import { sendScan } from "@/lib/finance/scan-client";
 import { joinDays, withTyped } from "@/lib/finance/scan-pages";
 import type { Draft } from "@/lib/finance/drafts";
+import { shrinkImage } from "@/lib/photo";
 
 /** Most files in one batch; they are read a few at a time. */
 export const MAX_BATCH = 20;
-
-/** Longest side sent to the model; enough for small print on a receipt. */
-const MAX_SIDE = 2000;
-
-/**
- * Shrinks a photo to MAX_SIDE and re-encodes it as JPEG, so a 12 MP phone
- * picture uploads in well under a megabyte. PDFs and files the browser
- * cannot decode are sent as they are.
- */
-export async function shrinkImage(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    return file;
-  }
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  if (scale === 1 && file.size < 1_500_000 && file.type !== "image/heic") {
-    bitmap.close();
-    return file;
-  }
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.85),
-  );
-  return blob
-    ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", {
-        type: "image/jpeg",
-      })
-    : file;
-}
 
 export type ScanItem = {
   id: number;
@@ -378,12 +343,16 @@ export function useScanQueue(kind: ScanKind, typed: () => Draft | null) {
 
   const { items, shown } = queue;
   const batch = items.length > 1;
+  /** One photo that could not be read is still the photo of what is typed in. */
+  const current = shown ?? (batch ? undefined : items[0]);
   return {
     kind,
     items,
     shown,
     batch,
     limited,
+    /** The photos or PDF files of the receipt in the form (FR-F26). */
+    photos: current ? [...filesOf([current])] : [],
     /** Receipts of a batch that are neither saved nor skipped. */
     left: batch ? items.filter(isOpen).length : 0,
     /** A batch is being read and no receipt is ready for the form yet. */

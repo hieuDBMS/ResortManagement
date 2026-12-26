@@ -1,0 +1,423 @@
+import type { Cell, Row } from "write-excel-file/node";
+
+import {
+  dayTitle,
+  paidInto,
+  type PeriodSheet,
+  type SheetSide,
+} from "@/lib/finance/period-sheet";
+import type { Comparison } from "@/lib/finance/range";
+import type { FinanceReport } from "@/lib/finance/report-data";
+import {
+  across,
+  bars,
+  CHANGE,
+  changeRatio,
+  EXPENSE,
+  EXPENSE_GROUP,
+  GRAY,
+  HEAD,
+  heading,
+  headRow,
+  INCOME,
+  INCOME_GROUP,
+  INK,
+  LINE,
+  link,
+  money,
+  number,
+  PERCENT,
+  text,
+  TOTAL,
+  widths,
+  type Bars,
+  type ReportSheet,
+  type Style,
+} from "@/lib/finance/workbook-cells";
+import { formatDate } from "@/lib/format";
+import { reportTotals, type ReportLine } from "@/lib/inventory/report";
+
+/**
+ * The first sheets of the Excel file of one day or one week (FR-D12): the funds, every
+ * income and expense in the column of the fund it went through, with a link to the
+ * picture of its bill, and the stock.
+ */
+
+const COLUMNS = 5;
+const note = (value: string): Row =>
+  across(text(value, { textColor: GRAY, wrap: true }), COLUMNS);
+
+/** Rows left free for the chart of a week. */
+const CHART_ROWS = 17;
+
+export function fundsSheet({
+  sheet,
+  report: { compared, insights, incomeBy, expenseBy, entries },
+  comparison,
+  today,
+  resort,
+}: {
+  sheet: PeriodSheet;
+  report: Pick<
+    FinanceReport,
+    "compared" | "insights" | "incomeBy" | "expenseBy" | "entries"
+  >;
+  comparison: Comparison;
+  today: string;
+  /** Name of the resort, above the title. */
+  resort: string;
+}): ReportSheet {
+  const { funds, total, unit, days, unpaid } = sheet;
+  const title = heading(
+    sheet.title,
+    `${sheet.subtitle}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
+  );
+  const fund = (name: string, row: PeriodSheet["total"], style: Style): Row => [
+    text(name, style),
+    money(row.opening, style),
+    money(row.income, { ...style, textColor: INCOME }),
+    money(row.expense, { ...style, textColor: EXPENSE }),
+    money(row.closing, { ...style, fontWeight: "bold" }),
+  ];
+  const data: Row[] = [
+    [text(resort, { fontWeight: "bold", textColor: GRAY })],
+    ...title,
+    [],
+    headRow([
+      "Quỹ",
+      `!Số dư đầu ${unit}`,
+      "!Thu",
+      "!Chi",
+      `!Số dư cuối ${unit}`,
+    ]),
+    ...funds.map((row) => fund(row.name, row, LINE)),
+    fund("Tổng các quỹ", total, TOTAL),
+  ];
+  if (unpaid.count > 0) {
+    data.push(
+      note(
+        `Chưa tính ${unpaid.count} khoản đã ghi nhưng chưa chi, ở trang "Chưa chi".`,
+      ),
+    );
+  }
+
+  if (compared) {
+    const before = compared.previous;
+    const known = before.income > 0 || before.expense > 0;
+    data.push(
+      [],
+      headRow([
+        "So sánh",
+        `!${unit === "ngày" ? "Ngày này" : "Tuần này"}`,
+        `!${compared.label.charAt(0).toUpperCase()}${compared.label.slice(1)}`,
+        "!Tăng / giảm",
+        "!%",
+      ]),
+    );
+    for (const [name, key, style] of [
+      ["Tổng thu", "income", LINE],
+      ["Tổng chi", "expense", LINE],
+      ["Còn lại (thu − chi)", "net", TOTAL],
+    ] as const) {
+      const now = compared.current[key];
+      data.push([
+        text(name, style),
+        money(now, style),
+        money(before[key], style),
+        number(now - before[key], CHANGE, style),
+        changeRatio(now, before[key], style),
+      ]);
+    }
+    if (!known) data.push(note(`Chưa ghi khoản nào ${compared.label}.`));
+    else if (unit === "tuần" && comparison) {
+      data.push(
+        note(
+          `So sánh cùng số ngày: ${formatDate(comparison.from)} – ${formatDate(comparison.to)}.`,
+        ),
+      );
+    }
+  }
+
+  if (insights.length > 0) {
+    data.push([], across(text("Điểm cần chú ý", HEAD), COLUMNS));
+    for (const { title: what, detail } of insights) {
+      data.push(
+        across(text(`${what}. ${detail}`, { ...LINE, wrap: true }), COLUMNS),
+      );
+    }
+  }
+
+  const formatting: Bars = [];
+  let chart: ReportSheet["chart"];
+  if (unit === "tuần" && entries.length > 0) {
+    const chartAt = data.length + 2;
+    if (days.length > 1) {
+      data.push(...Array.from({ length: CHART_ROWS }, () => []));
+    }
+    data.push(
+      [],
+      headRow(["Từng ngày", "!Thu", "!Chi", "!Còn lại", "!Số dư cuối ngày"]),
+    );
+    const first = data.length + 1;
+    for (const { date, income, expense, closing } of days) {
+      data.push([
+        text(dayTitle(date), LINE),
+        money(income, LINE),
+        money(expense, LINE),
+        money(income - expense, LINE),
+        money(closing, LINE),
+      ]);
+    }
+    data.push([
+      text("Cả tuần", TOTAL),
+      money(total.income, TOTAL),
+      money(total.expense, TOTAL),
+      money(total.income - total.expense, TOTAL),
+      money(total.closing, TOTAL),
+    ]);
+    if (days.length > 1) {
+      chart = {
+        title: "Thu và chi theo ngày",
+        anchor: { row: chartAt, column: 1 },
+        width: 760,
+        height: 280,
+        rows: { from: first, to: first + days.length - 1 },
+        labels: {
+          column: "A",
+          values: days.map(({ date }) => dayTitle(date)),
+        },
+        series: [
+          {
+            name: "Thu",
+            color: INCOME.slice(1),
+            column: "B",
+            values: days.map(({ income }) => income),
+          },
+          {
+            name: "Chi",
+            color: EXPENSE.slice(1),
+            column: "C",
+            values: days.map(({ expense }) => expense),
+          },
+        ],
+      };
+    }
+  }
+
+  for (const [name, rows, color] of [
+    ["Thu theo nguồn", incomeBy.category, "#9DC3F0"],
+    ["Chi theo hạng mục", expenseBy.category, "#F5B79E"],
+  ] as const) {
+    const present = rows.filter((row) => row.value !== 0);
+    if (present.length === 0) continue;
+    data.push([], headRow([name, "!Số tiền", "!Tỷ trọng", "!Số khoản", "!"]));
+    const first = data.length + 1;
+    for (const row of present) {
+      data.push([
+        text(row.label, LINE),
+        money(row.value, LINE),
+        number(row.share, PERCENT, LINE),
+        number(row.count, "#,##0", LINE),
+        text("", LINE),
+      ]);
+    }
+    formatting.push(...bars(2, first, data.length, color));
+  }
+
+  return {
+    sheet: "Báo cáo quỹ",
+    data,
+    columns: widths(34, 20, 20, 20, 22),
+    showGridLines: false,
+    ...(chart ? { chart } : {}),
+    // The library refuses an empty list.
+    ...(formatting.length > 0 ? { conditionalFormatting: formatting } : {}),
+  };
+}
+
+const NUMBER_CELL: Style = { align: "center", alignVertical: "top" };
+
+/** Every income or expense, with one column of amounts for every fund it went through. */
+export function linesSheet(
+  sheet: PeriodSheet,
+  kind: "income" | "expense",
+  /** Address of the pictures of a record, or null to leave the links out. */
+  billUrl: (id: string) => string,
+): ReportSheet {
+  const { total, days, columns }: SheetSide = sheet[kind];
+  const income = kind === "income";
+  const count = days.reduce((sum, day) => sum + day.lines.length, 0);
+  const names = [
+    "STT",
+    "Số phiếu",
+    "Nội dung",
+    income ? "Nguồn thu" : "Hạng mục",
+    ...columns.map(({ name }) => `!${name}`),
+    ...(columns.length === 1 ? [] : ["!Tổng cộng"]),
+    "Hóa đơn",
+    income ? "Phương thức" : "Nhà cung cấp · Bộ phận",
+    "Các món",
+  ];
+  const TOP: Style = { ...LINE, alignVertical: "top" };
+  /** The amounts of one or many lines, then their sum when it is not the only column. */
+  const amounts = (
+    valueOf: (column: SheetSide["columns"][number]) => number,
+    sum: number,
+    style: Style,
+  ): Cell[] => [
+    ...columns.map((column) => money(valueOf(column), style)),
+    ...(columns.length === 1 ? [] : [money(sum, style)]),
+  ];
+  const data: Row[] = [
+    ...heading(
+      income ? "Chi tiết thu tiền" : "Chi tiết chi tiền",
+      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. ${count} khoản. Đơn vị: đồng.`,
+    ),
+    headRow(names),
+  ];
+  let position = 0;
+  for (const day of days) {
+    if (sheet.unit === "tuần") {
+      const style = income ? INCOME_GROUP : EXPENSE_GROUP;
+      data.push([
+        ...across(text(dayTitle(day.date), style), 4),
+        ...amounts(
+          (column) =>
+            day.lines.reduce((sum, line) => sum + paidInto(line, column), 0),
+          day.total,
+          style,
+        ),
+        text("", style),
+        text("", style),
+        text("", style),
+      ]);
+    }
+    for (const line of day.lines) {
+      position += 1;
+      data.push([
+        number(position, "0", { ...TOP, ...NUMBER_CELL }),
+        text(line.number, TOP),
+        text(line.description, { ...TOP, wrap: true }),
+        text(line.category, { ...TOP, wrap: true }),
+        ...amounts((column) => paidInto(line, column), line.amount, TOP),
+        line.photos > 0
+          ? link("Xem hóa đơn", billUrl(line.id), TOP)
+          : text("", TOP),
+        text(line.party, { ...TOP, wrap: true }),
+        text(line.detail, { ...TOP, wrap: true }),
+      ]);
+    }
+  }
+  if (count === 0) {
+    data.push([
+      text("", LINE),
+      ...across(
+        text(
+          `${sheet.unit === "ngày" ? "Ngày" : "Tuần"} này không có khoản ${income ? "thu" : "chi"} nào.`,
+          { ...LINE, textColor: GRAY },
+        ),
+        names.length - 1,
+      ),
+    ]);
+  }
+  data.push([
+    ...across(text("Tổng cộng", TOTAL), 4),
+    ...amounts(
+      (column) =>
+        days
+          .flatMap((day) => day.lines)
+          .reduce((sum, line) => sum + paidInto(line, column), 0),
+      total,
+      TOTAL,
+    ),
+    // Without a line there is no fund either, and so no column of amounts.
+    text("", TOTAL),
+    text("", TOTAL),
+    text("", TOTAL),
+  ]);
+  return {
+    sheet: income ? "Chi tiết thu" : "Chi tiết chi",
+    data,
+    columns: widths(
+      6,
+      16,
+      40,
+      20,
+      ...columns.map(() => 18),
+      ...(columns.length === 1 ? [] : [18]),
+      14,
+      26,
+      46,
+    ),
+    stickyRowsCount: 3,
+    orientation: "landscape",
+    showGridLines: false,
+  };
+}
+
+const stockNumber = (value: number, style: Style = LINE): Cell =>
+  number(
+    value,
+    Number.isInteger(value)
+      ? '#,##0;[Red]-#,##0;"–"'
+      : '#,##0.###;[Red]-#,##0.###;"–"',
+    style,
+  );
+
+/** Opening stock, in, out and closing stock of every item, by category. */
+export function stockSheet(
+  sheet: PeriodSheet,
+  lines: ReportLine[],
+): ReportSheet {
+  const { unit } = sheet;
+  const SPAN = 7;
+  const data: Row[] = [
+    ...heading(
+      "Báo cáo hàng tồn",
+      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. Tất cả kho, giá trị theo giá vốn (đồng).`,
+    ),
+    headRow([
+      "Mặt hàng",
+      "Đơn vị",
+      `!Tồn đầu ${unit}`,
+      "!Nhập",
+      "!Xuất",
+      `!Tồn cuối ${unit}`,
+      "!Giá trị tồn cuối",
+    ]),
+  ];
+  const GROUP: Style = {
+    fontWeight: "bold",
+    backgroundColor: "#E8EDF3",
+    textColor: INK,
+  };
+  for (const category of new Set(lines.map((line) => line.category))) {
+    const own = lines.filter((line) => line.category === category);
+    data.push([
+      ...across(text(category, GROUP), SPAN - 1),
+      money(reportTotals(own).closing, GROUP),
+    ]);
+    for (const line of own) {
+      data.push([
+        text(line.name, LINE),
+        text(line.unit, LINE),
+        stockNumber(line.opening_quantity),
+        stockNumber(line.in_quantity),
+        stockNumber(line.out_quantity),
+        stockNumber(line.closing_quantity, { ...LINE, fontWeight: "bold" }),
+        money(line.closing_value, LINE),
+      ]);
+    }
+  }
+  data.push([
+    ...across(text("Tổng giá trị hàng tồn", TOTAL), SPAN - 1),
+    money(reportTotals(lines).closing, TOTAL),
+  ]);
+  return {
+    sheet: "Hàng tồn",
+    data,
+    columns: widths(36, 10, 15, 13, 13, 15, 20),
+    stickyRowsCount: 3,
+    showGridLines: false,
+  };
+}

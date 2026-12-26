@@ -1,8 +1,8 @@
 import { FestiveBrand } from "@/festive/components/festive-parts";
+import { RESORT_NAME } from "@/lib/resort";
 import { cn } from "@/lib/utils";
 
-/** The resort's name, everywhere it is written out. */
-export const RESORT_NAME = "Retreat Tây Ninh";
+export { RESORT_NAME };
 
 /**
  * The logo: núi Bà Đen in the morning sun behind a sugar palm (thốt nốt), the

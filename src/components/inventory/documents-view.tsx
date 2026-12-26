@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Copy, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Paperclip, Pencil, Trash2 } from "lucide-react";
 import { useDeferredValue, useState, useTransition } from "react";
 
 import { voidDocument } from "@/app/(manager)/inventory/actions";
@@ -20,6 +20,7 @@ import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useNewParam } from "@/components/manager/use-new-param";
 import { useRowLimit } from "@/components/manager/use-row-limit";
+import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,9 +41,11 @@ import {
   DOCUMENT_STATUS,
   DOCUMENT_TYPES,
   reasonLabel,
+  SALE_REASON,
   type StockDocument,
   type StockDocumentType,
 } from "@/lib/inventory/types";
+import { NO_PICTURES, type PictureBook } from "@/lib/receipts/types";
 import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +62,11 @@ function titleOf(doc: StockDocument): string {
     .join(" · ");
 }
 
+const billOf = (doc: StockDocument) => ({
+  id: doc.id,
+  title: `${doc.number} · ${titleOf(doc)}`,
+});
+
 const matches = (doc: StockDocument, query: string) =>
   matchesSearch(
     `${doc.number} ${titleOf(doc)} ${doc.warehouse} ${doc.note ?? ""} ${doc.lines.map((l) => `${l.item} ${l.sku}`).join(" ")}`,
@@ -71,10 +79,13 @@ type Filter = "all" | StockDocumentType | "deleted";
 export function DocumentsView({
   rows,
   catalogs,
+  pictures: pictureBook = NO_PICTURES,
   canEdit,
 }: {
   rows: StockDocument[];
   catalogs: DocumentCatalogs;
+  /** Photos of the bills of goods received (FR-F26). */
+  pictures?: PictureBook;
   canEdit: boolean;
 }) {
   const [notice, setNotice] = useState<string>();
@@ -84,6 +95,7 @@ export function DocumentsView({
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<StockDocument | null>(null);
   const documents = useDocumentEditor(catalogs, canEdit, setNotice);
+  const pictures = usePictures("document", pictureBook, canEdit);
   // "?new=receipt", from the overview and the quick search.
   useNewParam((what) => {
     const type = DOCUMENT_TYPES.find((name) => name === what);
@@ -118,18 +130,21 @@ export function DocumentsView({
   /** A count compares with one moment: it is deleted and done again. */
   function actionsFor(doc: StockDocument): RowAction[] {
     const actions: RowAction[] = [];
-    if (doc.type !== "count" && !doc.void_reason) {
+    // What was sold is put right in the income: the goods follow it (FR-I15).
+    const own = doc.type !== "count" && doc.reason !== SALE_REASON;
+    if (own && !doc.void_reason) {
       actions.push({
         label: "Sửa",
         onSelect: () => documents.open({ ...editOf(doc), type: doc.type }),
       });
     }
-    if (doc.type !== "count") {
+    if (own) {
       actions.push({
         label: "Sao chép thành phiếu mới",
         onSelect: () => documents.open({ ...copyOf(doc), type: doc.type }),
       });
     }
+    if (doc.type === "receipt") actions.push(pictures.action(billOf(doc)));
     if (!doc.void_reason) {
       actions.push({
         label: "Xóa",
@@ -233,25 +248,28 @@ export function DocumentsView({
                   >
                     {titleOf(doc)}
                   </span>
-                  <button
-                    type="button"
-                    aria-expanded={openIds.has(doc.id)}
-                    aria-label={`${doc.lines.length} mặt hàng của ${doc.number}`}
-                    onClick={() => toggle(doc.id)}
-                    className="flex max-w-80 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @5xl/table:max-w-lg pointer-coarse:min-h-10 stacked:max-w-full"
-                  >
-                    <ChevronDown
-                      aria-hidden
-                      className={cn(
-                        "size-3.5 shrink-0 transition-transform",
-                        openIds.has(doc.id) && "rotate-180",
-                      )}
-                    />
-                    <span className="line-clamp-1 stacked:line-clamp-2">
-                      {doc.lines.length} mặt hàng:{" "}
-                      {doc.lines.map((line) => line.item).join(", ")}
-                    </span>
-                  </button>
+                  <span className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      aria-expanded={openIds.has(doc.id)}
+                      aria-label={`${doc.lines.length} mặt hàng của ${doc.number}`}
+                      onClick={() => toggle(doc.id)}
+                      className="flex max-w-80 min-w-0 items-center gap-1 rounded-sm py-0.5 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @5xl/table:max-w-lg pointer-coarse:min-h-10 stacked:max-w-full"
+                    >
+                      <ChevronDown
+                        aria-hidden
+                        className={cn(
+                          "size-3.5 shrink-0 transition-transform",
+                          openIds.has(doc.id) && "rotate-180",
+                        )}
+                      />
+                      <span className="line-clamp-1 stacked:line-clamp-2">
+                        {doc.lines.length} mặt hàng:{" "}
+                        {doc.lines.map((line) => line.item).join(", ")}
+                      </span>
+                    </button>
+                    {pictures.badge(billOf(doc))}
+                  </span>
                 </span>
               </span>
             ),
@@ -313,6 +331,7 @@ export function DocumentsView({
       {more}
 
       {documents.editor}
+      {pictures.dialog}
       {deleting ? (
         <DeleteDocumentDialog
           doc={deleting}
@@ -330,6 +349,8 @@ export function DocumentsView({
 const ACTION_ICON: Record<string, typeof Copy> = {
   Sửa: Pencil,
   Xóa: Trash2,
+  "Thêm ảnh hóa đơn": Paperclip,
+  "Xem ảnh hóa đơn": Paperclip,
 };
 
 /** What a document says, line by line, and what can be done with it. */

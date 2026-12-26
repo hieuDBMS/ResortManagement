@@ -3,7 +3,7 @@
 import { updateTag } from "next/cache";
 
 import { managerClient } from "@/lib/auth";
-import { CATALOG_TAG, FINANCE_TAG } from "@/lib/cache";
+import { CATALOG_TAG, FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
   parseExpense,
@@ -21,6 +21,10 @@ import {
   orderOfNew,
   sameName,
 } from "@/lib/finance/sources";
+import type { LineItem } from "@/lib/finance/items";
+import { takeSoldGoods, type SoldIncome } from "@/lib/inventory/sale-sync";
+import { parseSaleLinks } from "@/lib/inventory/sales";
+import { dropUnused, picturesOf } from "@/lib/receipts/store";
 import type { createClient } from "@/lib/supabase/server";
 
 /**
@@ -37,6 +41,12 @@ export type FormState = {
   errors?: FieldErrors<string>;
   /** Id of the saved record. */
   id?: string;
+  /** Ids of all records of the form, in its order: one receipt can be several (FR-F09). */
+  ids?: string[];
+  /** What else was done with the save, such as taking goods from the stock (FR-I15). */
+  note?: string;
+  /** Saved, but something that goes with it was not done, such as the stock (FR-I15). */
+  warning?: string;
 };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -105,7 +115,8 @@ async function insertOnce(
     .select("id");
   if (!error) {
     refreshFinanceScreens();
-    return { ok: true, id: data[0]?.id, message };
+    const saved = ids.length > 0 ? ids : data.map(({ id }) => id);
+    return { ok: true, id: saved[0], ids: saved, message };
   }
   if (error.code !== "23505" || !requestId) {
     return { message: financeErrorMessage(error) };
@@ -123,11 +134,14 @@ async function insertOnce(
       Object.keys(row).every((k) => canonical(record[k]) === canonical(row[k]))
     );
   });
-  return same ? { ok: true, id: ids[0], message } : SAVED_DIFFERENTLY;
+  return same ? { ok: true, id: ids[0], ids, message } : SAVED_DIFFERENTLY;
 }
 
 /** Ids per DELETE: they travel in the URL, which has a length limit. */
 const DELETE_BATCH = 100;
+
+/** Incomes whose goods are taken at one tap: each is a statement of its own. */
+const STOCK_BATCH = 50;
 
 /** Deletes one or more records for good (FR-F12). */
 async function deleteRecords(
@@ -142,10 +156,16 @@ async function deleteRecords(
 
   let deleted = 0;
   for (let i = 0; i < wanted.length; i += DELETE_BATCH) {
+    const batch = wanted.slice(i, i + DELETE_BATCH);
+    const pictures = await picturesOf(
+      supabase,
+      table === "incomes" ? "income" : "expense",
+      batch,
+    );
     const { data, error } = await supabase
       .from(table)
       .delete()
-      .in("id", wanted.slice(i, i + DELETE_BATCH))
+      .in("id", batch)
       .select("id");
     if (error) {
       const message = financeErrorMessage(error);
@@ -154,10 +174,14 @@ async function deleteRecords(
       return { message: `Mới xóa được ${deleted} ${noun}. ${message}` };
     }
     deleted += data.length;
+    // Their pictures leave the Drive with them (FR-F26).
+    await dropUnused(supabase, pictures);
   }
 
   if (deleted === 0) return NOT_FOUND;
   refreshFinanceScreens();
+  // The goods of a deleted income went back into the stock (FR-I15).
+  if (table === "incomes") updateTag(INVENTORY_TAG);
   const missing = wanted.length - deleted;
   return {
     ok: true,
@@ -170,7 +194,7 @@ async function deleteRecords(
 // ---------------------------------------------------------------- Incomes
 
 /**
- * Records an income (FR-F03).
+ * Records an income (FR-F03), then takes what was sold out of the stock (FR-I15).
  * A new income with "parts" is recorded as one income per source (FR-F09).
  */
 export async function saveIncome(formData: FormData): Promise<FormState> {
@@ -185,20 +209,94 @@ export async function saveIncome(formData: FormData): Promise<FormState> {
   const { id, ...values } = parsed.data;
 
   if (!id) {
-    return insertOnce(
+    const state = await insertOnce(
       supabase,
       "incomes",
       [values],
       requestIdOf(formData),
       "Đã ghi khoản thu.",
     );
+    return withStock(supabase, state, [values], formData);
   }
-  return updateIncome(
+  const state = await updateIncome(
     supabase,
     id,
     values,
     String(formData.get("updated_at") ?? ""),
   );
+  return withStock(supabase, state, [values], formData, true);
+}
+
+/**
+ * The answer to a saved income, with what happened to the stock. Money comes first: the
+ * income stays when the goods cannot be taken, and the list offers it again.
+ */
+async function withStock(
+  supabase: Client,
+  state: FormState,
+  rows: Array<{ income_date: string; items: LineItem[] }>,
+  formData: FormData,
+  /** An edit may have taken goods before, also when nothing is listed now. */
+  edited = false,
+): Promise<FormState> {
+  const ids = state.ids ?? (state.id ? [state.id] : []);
+  if (!state.ok || ids.length !== rows.length) return state;
+  const incomes = rows
+    .map((row, i): SoldIncome => ({
+      id: ids[i],
+      income_date: row.income_date,
+      items: row.items,
+    }))
+    .filter(({ items }) => edited || items.length > 0);
+  if (incomes.length === 0) return state;
+
+  const sent = formData.get("sale_links");
+  const taken = await takeSoldGoods(
+    supabase,
+    incomes,
+    (typeof sent === "string" && parseSaleLinks(sent)) || [],
+  );
+  updateTag(INVENTORY_TAG);
+  return {
+    ...state,
+    ...(taken.goods > 0 ? { note: `Đã trừ kho ${taken.goods} mặt hàng.` } : {}),
+    ...(taken.problem ? { warning: `Chưa trừ kho: ${taken.problem}` } : {}),
+  };
+}
+
+/** Takes the goods of incomes out of the stock that did not leave it yet (FR-I15). */
+export async function takeStock(ids: string[]): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION };
+  const wanted = parseIds(ids);
+  if (!wanted) return { message: "Chọn ít nhất một khoản thu." };
+  const { data, error } = await supabase
+    .from("incomes")
+    .select("id, income_date, items")
+    .in("id", wanted.slice(0, STOCK_BATCH))
+    .is("voided_at", null)
+    // Goods leave in the order in which they were sold.
+    .order("income_date")
+    .order("number");
+  if (error) return { message: financeErrorMessage(error) };
+  if (data.length === 0) return NOT_FOUND;
+  const taken = await takeSoldGoods(supabase, data as unknown as SoldIncome[]);
+  updateTag(INVENTORY_TAG);
+  if (taken.problem) {
+    return {
+      message:
+        (taken.settled > 0
+          ? `Đã trừ kho ${taken.settled} khoản thu, còn ${taken.failed} khoản chưa trừ được. `
+          : "Chưa trừ kho. ") + taken.problem,
+    };
+  }
+  const later = wanted.length - STOCK_BATCH;
+  return {
+    ok: true,
+    message:
+      `Đã trừ kho ${taken.settled} khoản thu.` +
+      (later > 0 ? ` Còn ${later} khoản, hãy bấm thêm lần nữa.` : ""),
+  };
 }
 
 /**
@@ -251,13 +349,14 @@ async function saveIncomeParts(
 ): Promise<FormState> {
   const parsed = parseIncomeParts(formData);
   if (parsed.errors) return { errors: parsed.errors };
-  return insertOnce(
+  const state = await insertOnce(
     supabase,
     "incomes",
     parsed.data,
     requestIdOf(formData),
     `Đã ghi ${parsed.data.length} khoản thu.`,
   );
+  return withStock(supabase, state, parsed.data, formData);
 }
 
 export async function deleteIncomes(ids: string[]): Promise<FormState> {

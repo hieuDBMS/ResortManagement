@@ -22,7 +22,8 @@
     "db:types": "supabase gen types typescript --local > src/types/database.ts",
     "db:push": "supabase db push --remote",
     "db:types:remote": "supabase gen types typescript --remote=umiovadbcaortydomoqu > src/types/database.ts && prettier --write src/types/database.ts",
-    "user:create": "node --env-file=.env.local scripts/create-user.mjs"
+    "user:create": "node --env-file=.env.local scripts/create-user.mjs",
+    "drive:connect": "node scripts/drive-connect.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",

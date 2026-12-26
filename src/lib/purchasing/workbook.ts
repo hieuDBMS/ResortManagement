@@ -1,10 +1,6 @@
-import type {
-  Feature,
-  FileContent,
-  Row,
-  SheetOptions,
-} from "write-excel-file/node";
+import type { FileContent, Row, SheetOptions } from "write-excel-file/node";
 
+import type { SheetLinks } from "@/lib/finance/workbook-links";
 import { formatDate, formatDateTime } from "@/lib/format";
 import {
   lineAmount,
@@ -19,12 +15,11 @@ import {
  * (ADR 0011), and links that open the product page.
  */
 
-type Links = Array<{ cell: string; url: string }>;
 export type RequestSheet = SheetOptions<FileContent> & {
   sheet: string;
   data: Row[];
   columns: Array<{ width: number }>;
-  links: Links;
+  links: SheetLinks;
 };
 
 const MONEY = "#,##0";
@@ -98,7 +93,7 @@ export function requestSheets(request: PurchaseRequest): RequestSheet[] {
     ].map((value) => ({ value, ...HEAD })),
   ];
 
-  const links: Links = [];
+  const links: SheetLinks = [];
   const items = request.items.map((item, index): Row => {
     if (item.url) {
       links.push({ cell: `G${top.length + index + 1}`, url: item.url });
@@ -154,50 +149,3 @@ export function requestSheets(request: PurchaseRequest): RequestSheet[] {
     },
   ];
 }
-
-const escapeXml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
-const linksOf = (options: object) => (options as { links?: Links }).links ?? [];
-const HYPERLINK =
-  "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
-
-/**
- * Links on cells, which write-excel-file has no option for. A HYPERLINK formula
- * is empty in phone previews and refuses addresses over 255 characters.
- */
-export const linksFeature: Feature<FileContent | string> = {
-  files: {
-    transform: {
-      "xl/worksheets/sheet{id}.xml": {
-        transform: (xml, options) => {
-          const links = linksOf(options);
-          if (links.length === 0) return xml;
-          const list = `<hyperlinks>${links
-            .map(
-              ({ cell }, i) => `<hyperlink ref="${cell}" r:id="link${i + 1}"/>`,
-            )
-            .join("")}</hyperlinks>`;
-          // The order of the parts is fixed: links come before the page setup.
-          const next = xml.search(
-            /<(?:printOptions|pageMargins|pageSetup|headerFooter|drawing|legacyDrawing)[\s>/]|<\/worksheet>/,
-          );
-          return xml.slice(0, next) + list + xml.slice(next);
-        },
-      },
-      "xl/worksheets/_rels/sheet{id}.xml.rels": {
-        insert: (options) =>
-          linksOf(options)
-            .map(
-              ({ url }, i) =>
-                `<Relationship Id="link${i + 1}" Type="${HYPERLINK}" Target="${escapeXml(url)}" TargetMode="External"/>`,
-            )
-            .join("") || undefined,
-      },
-    },
-  },
-};

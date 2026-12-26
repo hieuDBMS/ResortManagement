@@ -14,6 +14,9 @@ export const FINANCE_TAG = "finance";
  */
 export const INVENTORY_TAG = "inventory";
 
+/** Which pictures of bills belong to which record (FR-F26); the pictures are on Drive. */
+export const RECEIPTS_TAG = "receipts";
+
 /** Purchase requests (FR-P01). */
 export const PURCHASING_TAG = "purchasing";
 

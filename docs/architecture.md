@@ -45,6 +45,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - Check-in is only possible on or after the booking start date, for a confirmed booking.
 - A room must be marked clean before it can be assigned to a new guest.
 - Stock on hand can never go negative; stock changes only through posted stock documents (ADR 0014).
+- Goods on an income leave the stock as one goods issue that belongs to it, and come back when it is deleted.
+  A shortage never stops an income: its goods are taken later (FR-I15, ADR 0027).
 - A guest order records dishes for the kitchen only: no payment, income or stock. Its prices
   and names are copied from the menu when it is placed, and it changes only through the
   kitchen's status (ADR 0021).
@@ -97,7 +99,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   within the income form, `IncomeSources` shows the whole list. `sources.ts` has the three names
   that code looks up, which cannot be renamed, and the farm's sources that are offered.
 - **Finance report** (FR-D05 to FR-D10, ADR 0023): `range.ts` reads the period, the
-  comparison and the part from the URL (`?month=`, `?quarter=`, `?year=`, `?from=&to=`,
+  comparison and the part from the URL (`?date=`, `?week=`, `?month=`, `?quarter=`, `?year=`, `?from=&to=`,
   `&compare=`, `&view=`); `report-data.ts` works out every figure from one read of
   `finance_entries`, for the screen and for the Excel file (`workbook.ts`,
   ADR 0011, served by `finance/reports/export/route.ts` for any period picked in
@@ -109,6 +111,20 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `analysis.ts` has the flow of money, costs against income, what each source sold
   (`soldBySource`), the prices of items bought and which sources only pay now and then
   (`occasionalSources`); `insights.ts` words what stands out.
+- **A day or a week on paper** (FR-D12): `period-sheet.ts` puts together the funds (`funds.ts`: the balance now
+  minus what was written down after the period), the entries under their funds and the stock report;
+  `period-sheet-data.ts` reads for it. `/finance/reports/sheet` shows it for the screen and for A4
+  (`PeriodPaper`), `workbook-day.ts` writes the same parts into the Excel file. A report of one day lists
+  its entries where a longer one has its days (`OneDay`).
+- **Photos of bills** (FR-F26, ADR 0026): `src/lib/receipts/outbox.ts` keeps the pictures of a saved record on
+  the phone and posts them to `/finance/receipts`; `store.ts` checks the bytes and the record, writes the file
+  with `src/lib/drive/drive.ts` and its rows in `receipt_files` and `receipt_links`.
+  `/finance/receipts/<id>` streams a picture back, `/finance/bill/<record>` is the page that reports and Excel
+  files link to. `usePictures` gives a list its badge, menu entry and dialog; `PictureOutbox` in the header
+  says what still waits. Google is called with plain `fetch`, without a library.
+- **Goods sold** (FR-I15, ADR 0027): `src/lib/inventory/sales.ts` matches the lines of an income with items
+  (`planSale`), for the form (`SaleStockPanel`) and on the server; `sale-sync.ts` sends the result to
+  `set_income_stock()` after an income was saved. `sale_items` remembers the choices.
 - **Inventory** (FR-I01 to FR-I10, ADR 0014): the rules live in the database
   functions `post_stock_document()` and `void_stock_document()`; the movements
   they write are the only source of stock and value. `src/lib/inventory`:
@@ -172,7 +188,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   form is re-mounted with them; nothing is saved until the manager saves.
   Handwriting wins over print (amount paid, payment method); `scan.ts` adds
   a handwritten discount as a line and warns with the notes and both totals.
-  The app does not store the image. Needs `GEMINI_API_KEY` on the server.
+  Reading stores nothing: the photo is kept only with a record that was saved (FR-F26). Needs
+  `GEMINI_API_KEY` on the server.
 - **Saving Gemini quota** (FR-F13, ADR 0004): `scan-reader.ts` returns `stop`
   for a limit, overload or bad key, and the queue then sends nothing more. A group answer that does not match the files
   is read again one by one. The browser remembers results per file until reload.

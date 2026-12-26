@@ -50,6 +50,34 @@ describe("parseRange", () => {
     });
   });
 
+  it("reads a day and a week, whatever day of the week is given (FR-D12)", () => {
+    expect(parseRange({ date: "2026-12-01" }, TODAY)).toEqual({
+      kind: "day",
+      from: "2026-12-01",
+      to: "2026-12-01",
+      label: "Ngày 01/12/2026",
+      query: "date=2026-12-01",
+      prev: "date=2026-11-30",
+      next: "date=2026-12-02",
+    });
+    // A Sunday still belongs to the week that began on Monday.
+    for (const week of ["2026-12-14", "2026-12-18", "2026-12-20"]) {
+      expect(parseRange({ week }, TODAY)).toMatchObject({
+        kind: "week",
+        from: "2026-12-14",
+        to: "2026-12-20",
+        label: "Tuần 14/12 – 20/12/2026",
+        query: "week=2026-12-14",
+        prev: "week=2026-12-07",
+        next: "week=2026-12-21",
+      });
+    }
+    expect(parseRange({ week: "2027-01-01" }, TODAY).label).toBe(
+      "Tuần 28/12/2026 – 03/01/2027",
+    );
+    expect(parseRange({ date: "2026-02-30" }, TODAY).kind).toBe("month");
+  });
+
   it("falls back to this month for anything invalid", () => {
     for (const bad of [
       {},
@@ -136,6 +164,34 @@ describe("comparisonOf", () => {
       from: "2026-11-21",
       to: "2026-11-30",
       label: "10 ngày trước đó",
+    });
+  });
+
+  it("compares a day with the day before or the same weekday (FR-D12)", () => {
+    const day = parseRange({ date: "2026-12-18" }, TODAY);
+    expect(comparisonOf(day, "previous", TODAY)).toMatchObject({
+      from: "2026-12-17",
+      to: "2026-12-17",
+    });
+    expect(comparisonOf(day, "week", TODAY)).toEqual({
+      from: "2026-12-11",
+      to: "2026-12-11",
+      label: "Thứ Sáu tuần trước",
+    });
+    // One day of last year says little: the address may still ask for it.
+    expect(comparisonOf(day, "yoy", TODAY)?.from).toBe("2026-12-17");
+  });
+
+  it("compares a running week with as many days of the week before", () => {
+    const week = parseRange({ week: "2026-12-14" }, TODAY);
+    expect(comparisonOf(week, "previous", TODAY)).toMatchObject({
+      from: "2026-12-07",
+      to: "2026-12-11",
+    });
+    const past = parseRange({ week: "2026-12-07" }, TODAY);
+    expect(comparisonOf(past, "previous", TODAY)).toMatchObject({
+      from: "2026-11-30",
+      to: "2026-12-06",
     });
   });
 

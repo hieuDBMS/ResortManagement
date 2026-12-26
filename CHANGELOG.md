@@ -9,6 +9,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Reports by day and by week (FR-D12): the balance of every fund before and after, every income and
+  expense under its fund, and the stock before, in, out and after. On screen, on a sheet of A4 or as PDF,
+  and as an Excel file. A week also has the totals of every day.
+- Photos of bills are kept (FR-F26), in the owner's Google Drive. The photo that filled in a form stays
+  with the income, expense or goods receipt; more can be added later, by camera or as PDF. "Xem hóa đơn"
+  opens them from the lists, the report and the Excel file. Without a network they wait on the phone and
+  are sent by themselves.
+- Goods that are sold leave the stock by themselves (FR-I15): the drinks on a bill become a goods issue
+  when the income is saved. The form shows what will leave and asks once about names that it does not
+  know. Changing or deleting the income puts the stock right again. "Món trừ kho" in the list of incomes
+  keeps the choices.
 - "Sổ cân cá" (FR-W01–W14): weighing the fish that a trader buys, basket by basket, on a phone at the
   pond. The number of boxes goes up and down by itself: a full box is followed by the next one, an
   emptied box disappears, and a basket taken back lowers the number again. It works without a

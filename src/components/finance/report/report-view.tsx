@@ -9,7 +9,12 @@ import {
   DayBookProvider,
   type DayBook,
 } from "@/components/finance/report/day-book";
-import { DaysPart, DaysSkeleton } from "@/components/finance/report/days-part";
+import { OneDay } from "@/components/finance/report/day-sheet";
+import {
+  DaysPart,
+  DaysSkeleton,
+  OneDaySkeleton,
+} from "@/components/finance/report/days-part";
 import {
   MonthsPart,
   MonthsSkeleton,
@@ -45,6 +50,7 @@ import { opensDays } from "@/lib/finance/range";
 import { readRange, type MonthSearchParams } from "@/lib/finance/read-period";
 import { loadFinanceReport } from "@/lib/finance/report-data";
 import { can } from "@/lib/permissions";
+import { getPhotos } from "@/lib/receipts/data";
 
 /** The finance report (FR-D05 – FR-D10) for the period in the URL, all its parts. */
 export async function ReportView({
@@ -61,8 +67,15 @@ export async function ReportView({
     ? Promise.all([
         getExpensesBetween(range.from, range.to),
         getSoldItems(range.from, range.to),
-      ]).then(([bought, sold]) =>
-        bought.data && sold.data ? dayDetails(bought.data, sold.data) : null,
+        getPhotos("income", range.from, range.to),
+        getPhotos("expense", range.from, range.to),
+      ]).then(([bought, sold, ofIncomes, ofExpenses]) =>
+        bought.data && sold.data
+          ? dayDetails(bought.data, sold.data, {
+              ...ofIncomes.data,
+              ...ofExpenses.data,
+            })
+          : null,
       )
     : null;
   const [loaded, user] = await Promise.all([
@@ -109,8 +122,12 @@ export async function ReportView({
         </ReportSection>
         {!empty ? (
           <>
-            <ReportSection part="ngay">
-              <DaysPart report={report} range={range} today={today} />
+            <ReportSection part="ngay" kind={range.kind}>
+              {range.kind === "day" ? (
+                <OneDay book={book} />
+              ) : (
+                <DaysPart report={report} range={range} today={today} />
+              )}
             </ReportSection>
             <ReportSection part="phan-tich">
               <AnalysisPart
@@ -162,6 +179,7 @@ export function ReportSkeleton() {
             "phan-tich": <AnalysisSkeleton />,
             thang: <MonthsSkeleton />,
           }}
+          oneDay={<OneDaySkeleton />}
         />
       </Suspense>
     </Loading>

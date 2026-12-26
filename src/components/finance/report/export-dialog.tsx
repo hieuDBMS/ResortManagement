@@ -3,7 +3,9 @@
 import { Check, Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
+import { KindTabs } from "@/components/finance/report/kind-tabs";
 import { PeriodGrid } from "@/components/finance/report/period-grid";
+import { NavLink } from "@/components/manager/nav-link";
 import { useSlow } from "@/components/manager/use-slow";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,20 +16,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadReport } from "@/lib/finance/export-client";
 import {
+  isSheetPeriod,
+  PAPER_PATH,
   rangeAt,
   reportQuery,
   type CompareMode,
-  type RangeKind,
   type ReportRange,
 } from "@/lib/finance/range";
 
-const KINDS: Array<{ kind: RangeKind; name: string }> = [
-  { kind: "month", name: "Tháng" },
-  { kind: "quarter", name: "Quý" },
-  { kind: "year", name: "Năm" },
+/** What the file of a day or a week holds, in the order of the paper report (FR-D12). */
+const sheetContents = (unit: "ngày" | "tuần") => [
+  `Quỹ: số dư đầu ${unit}, thu, chi, số dư cuối ${unit}`,
+  "Chi tiết thu và chi, chia cột theo quỹ, có đường dẫn xem hóa đơn",
+  `Hàng tồn: đầu ${unit}, nhập, xuất, cuối ${unit}`,
+  unit === "ngày"
+    ? "Từng món đã bán, đã mua và khoản chưa chi"
+    : "Từng ngày trong tuần có biểu đồ, món đã bán, đã mua, phân tích thu chi",
 ];
 
 const CONTENTS = [
@@ -44,7 +50,10 @@ type Props = {
   today: string;
 };
 
-/** Picks a month, quarter or year and downloads its Excel file (FR-D08). */
+/**
+ * Picks a day, week, month, quarter or year and downloads its Excel file (FR-D08), or
+ * opens the sheet for paper of a day or a week (FR-D12).
+ */
 export function ExportDialog(props: Props) {
   const [open, setOpen] = useState(false);
   return (
@@ -63,35 +72,36 @@ export function ExportDialog(props: Props) {
           <DialogDescription>Chọn kỳ cần xuất.</DialogDescription>
         </DialogHeader>
         {/* Mounted on opening: starts again from the period on screen. */}
-        <ExportForm {...props} />
-        {/* Beside "Excel" on a wide screen. */}
-        <Button
-          variant="outline"
-          className="sm:hidden"
-          onClick={() => {
+        <ExportForm
+          {...props}
+          onPrint={() => {
             setOpen(false);
             // Once the dialog is gone, or it would be on the paper.
             setTimeout(() => window.print(), 100);
           }}
-        >
-          <Printer aria-hidden />
-          In hoặc lưu PDF kỳ đang xem
-        </Button>
+          onLeave={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-function ExportForm({ shown, compare, today }: Props) {
+function ExportForm({
+  shown,
+  compare,
+  today,
+  onPrint,
+  onLeave,
+}: Props & {
+  /** Prints the period on screen. */
+  onPrint: () => void;
+  onLeave: () => void;
+}) {
   const [range, setRange] = useState(shown);
   const [state, setState] = useState<"idle" | "working" | "done">("idle");
   const [error, setError] = useState<string>();
   const working = state === "working";
   const slow = useSlow(working, 5000);
-  const kinds =
-    shown.kind === "custom"
-      ? [...KINDS, { kind: "custom" as const, name: "Đang xem" }]
-      : KINDS;
 
   const pick = (next: ReportRange) => {
     setRange(next);
@@ -109,28 +119,23 @@ function ExportForm({ shown, compare, today }: Props) {
 
   return (
     <div className="min-w-0 space-y-4">
-      <Tabs
+      <KindTabs
+        label="Loại kỳ xuất"
         value={range.kind}
+        custom={shown.kind === "custom" ? "Đang xem" : undefined}
+        disabled={working}
         onValueChange={(kind) =>
           pick(
             kind === shown.kind
               ? shown
               : rangeAt(
-                  kind as RangeKind,
+                  kind,
                   // From a running year to this month, not to December.
                   range.to > today && range.from <= today ? today : range.to,
                 ),
           )
         }
-      >
-        <TabsList className="w-full" aria-label="Loại kỳ xuất">
-          {kinds.map(({ kind, name }) => (
-            <TabsTrigger key={kind} value={kind} disabled={working}>
-              {name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      />
 
       {range.kind === "custom" ? (
         <p className="text-sm">{range.label}</p>
@@ -150,12 +155,15 @@ function ExportForm({ shown, compare, today }: Props) {
       <div className="rounded-lg bg-muted/60 p-3 text-xs">
         <p className="mb-1.5 font-medium">Trong tệp có:</p>
         <ul className="space-y-1 text-muted-foreground">
-          {[
-            ...CONTENTS,
-            ...(range.kind === "month"
-              ? []
-              : ["Mỗi tháng một trang chi tiết riêng"]),
-          ].map((line) => (
+          {(isSheetPeriod(range)
+            ? sheetContents(range.kind === "day" ? "ngày" : "tuần")
+            : [
+                ...CONTENTS,
+                ...(range.kind === "month"
+                  ? []
+                  : ["Mỗi tháng một trang chi tiết riêng"]),
+              ]
+          ).map((line) => (
             <li key={line} className="flex gap-2">
               <Check aria-hidden className="mt-0.5 size-3 shrink-0" />
               {line}
@@ -190,6 +198,27 @@ function ExportForm({ shown, compare, today }: Props) {
             ? "Thử lại"
             : `Tải Excel ${range.label}`}
       </Button>
+      {isSheetPeriod(range) ? (
+        <Button asChild variant="outline" className="w-full">
+          <NavLink
+            href={`${PAPER_PATH}?${reportQuery(range.query, compare)}`}
+            onClick={onLeave}
+          >
+            <Printer aria-hidden />
+            Xem bản in, lưu PDF
+          </NavLink>
+        </Button>
+      ) : (
+        // Beside "Excel" on a wide screen.
+        <Button
+          variant="outline"
+          className="w-full sm:hidden"
+          onClick={onPrint}
+        >
+          <Printer aria-hidden />
+          In hoặc lưu PDF kỳ đang xem
+        </Button>
+      )}
     </div>
   );
 }

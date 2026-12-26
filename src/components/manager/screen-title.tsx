@@ -6,7 +6,11 @@ import { Suspense } from "react";
 import { RESORT_NAME } from "@/components/manager/brand";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
 
-const SCREENS = MANAGER_NAV.flatMap((group) => group.items);
+const SCREENS = [
+  ...MANAGER_NAV.flatMap((group) => group.items),
+  // Opened from a report or a file, not from the menu.
+  { href: "/finance/bill", title: "Ảnh hóa đơn" },
+];
 
 /**
  * On a phone the name of the screen stands in the bar at the top, beside the logo,

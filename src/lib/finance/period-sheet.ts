@@ -1,0 +1,184 @@
+import { WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
+import { MONEY_ACCOUNT_KIND } from "@/lib/domain";
+import { closingByDay, type Fund, type FundLine } from "@/lib/finance/funds";
+import { formatQuantity, goodsOf, type LineItem } from "@/lib/finance/items";
+import type { ReportRange } from "@/lib/finance/range";
+import type { FinanceReport } from "@/lib/finance/report-data";
+import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
+import { formatDate } from "@/lib/format";
+import type { ReportLine } from "@/lib/inventory/report";
+
+/**
+ * The report of one day or one week (FR-D12): what the funds held, every income and
+ * expense with the way it was paid, and what is left in the stock. The Excel file and the
+ * page for paper are made of this, so they cannot disagree.
+ */
+
+export type SheetLine = {
+  id: string;
+  date: string;
+  number: string;
+  description: string;
+  /** "2 lon Bia Tiger, 1 Lẩu cá lăng"; "" when only a total is known. */
+  detail: string;
+  category: string;
+  /** How an income was paid; whom an expense went to and for which department. */
+  party: string;
+  account_id: string;
+  account: string;
+  amount: number;
+  /** How many pictures of the bill there are (FR-F26). */
+  photos: number;
+};
+
+/** The incomes or expenses of one day. */
+export type SheetDay = { date: string; total: number; lines: SheetLine[] };
+
+/** One column of amounts: a fund, or all funds of one kind when there are many. */
+export type MoneyColumn = { name: string; accounts: ReadonlySet<string> };
+
+export type SheetSide = {
+  total: number;
+  days: SheetDay[];
+  columns: MoneyColumn[];
+};
+
+export type PeriodSheet = {
+  title: string;
+  /** "Thứ Bảy", or "Từ thứ Hai 21/12 đến Chủ Nhật 27/12". */
+  subtitle: string;
+  /** "ngày" or "tuần": "Số dư đầu ngày". */
+  unit: "ngày" | "tuần";
+  funds: Fund[];
+  total: FundLine;
+  income: SheetSide;
+  expense: SheetSide;
+  /** Every day with what all funds held in the evening; one day needs no such list. */
+  days: Array<{
+    date: string;
+    income: number;
+    expense: number;
+    closing: number;
+  }>;
+  /** Written down and not paid yet: not in any total above. */
+  unpaid: { count: number; amount: number };
+  /** Goods that lie in the stock or moved; null when it could not be read. */
+  stock: ReportLine[] | null;
+};
+
+const MOST_COLUMNS = 4;
+
+/** "2 lon Bia Tiger, 1,5 kg Tôm sú" */
+export const itemsText = (items: LineItem[] | undefined): string =>
+  goodsOf(items ?? [])
+    .map((item) => `${formatQuantity(item)} ${item.name}`)
+    .join(", ");
+
+export const dayTitle = (date: string): string =>
+  `${WEEKDAY_NAMES[weekdayOf(date)]}, ${formatDate(date)}`;
+
+/** The funds that the money of these lines went through, the usual order of the funds. */
+function moneyColumns(lines: SheetLine[], funds: Fund[]): MoneyColumn[] {
+  const used = new Set(lines.map((line) => line.account_id));
+  const own = funds.filter((fund) => used.has(fund.id));
+  if (own.length <= MOST_COLUMNS) {
+    return own.map(({ id, name }) => ({ name, accounts: new Set([id]) }));
+  }
+  return [...new Set(own.map((fund) => fund.kind))].map((kind) => ({
+    name: MONEY_ACCOUNT_KIND[kind],
+    accounts: new Set(own.filter((f) => f.kind === kind).map((f) => f.id)),
+  }));
+}
+
+function side(lines: SheetLine[], funds: Fund[]): SheetSide {
+  const days = new Map<string, SheetDay>();
+  for (const line of lines) {
+    const day = days.get(line.date) ?? { date: line.date, total: 0, lines: [] };
+    day.total += line.amount;
+    day.lines.push(line);
+    days.set(line.date, day);
+  }
+  return {
+    total: lines.reduce((sum, { amount }) => sum + amount, 0),
+    days: [...days.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    columns: moneyColumns(lines, funds),
+  };
+}
+
+export const paidInto = (line: SheetLine, column: MoneyColumn): number =>
+  column.accounts.has(line.account_id) ? line.amount : 0;
+
+export function periodSheet({
+  range,
+  report,
+  expenses,
+  sold,
+  funds: { funds, total },
+  photos,
+  stock,
+}: {
+  range: ReportRange;
+  report: Pick<FinanceReport, "entries" | "days">;
+  expenses: ExpenseRow[];
+  sold: SoldItems;
+  funds: { funds: Fund[]; total: FundLine };
+  /** Pictures of the bill by the id of the income or expense. */
+  photos: Record<string, readonly unknown[]>;
+  stock: ReportLine[] | null;
+}): PeriodSheet {
+  const bought = new Map(expenses.map((row) => [row.id, row]));
+  const lineOf = (entry: FinanceEntry): SheetLine => {
+    const row = bought.get(entry.id);
+    return {
+      id: entry.id,
+      date: entry.entry_date,
+      number: entry.number,
+      description: entry.description,
+      detail: itemsText(entry.kind === "income" ? sold[entry.id] : row?.items),
+      category: entry.category,
+      party:
+        entry.kind === "income"
+          ? (entry.payment_method ?? "")
+          : [row?.supplier_name, entry.department].filter(Boolean).join(" · "),
+      account_id: entry.account_id,
+      account: entry.account,
+      amount: entry.amount,
+      photos: photos[entry.id]?.length ?? 0,
+    };
+  };
+  const of = (kind: FinanceEntry["kind"]) =>
+    side(
+      report.entries.filter((entry) => entry.kind === kind).map(lineOf),
+      funds,
+    );
+  const unpaid = expenses.filter(
+    (row) =>
+      !row.void_reason &&
+      ["draft", "pending_approval", "approved"].includes(row.status),
+  );
+  const closing = closingByDay(total.opening, report.days);
+  const unit = range.kind === "day" ? "ngày" : "tuần";
+  return {
+    title: `Báo cáo ${range.label.toLowerCase()}`,
+    subtitle:
+      range.kind === "day"
+        ? WEEKDAY_NAMES[weekdayOf(range.from)]
+        : `Từ ${dayTitle(range.from)} đến ${dayTitle(range.to)}`,
+    unit,
+    funds,
+    total,
+    income: of("income"),
+    expense: of("expense"),
+    days: report.days.map(({ date, income, expense }) => ({
+      date,
+      income,
+      expense,
+      closing: closing.get(date)!,
+    })),
+    unpaid: {
+      count: unpaid.length,
+      amount: unpaid.reduce((sum, row) => sum + row.amount, 0),
+    },
+    stock,
+  };
+}

@@ -2,19 +2,16 @@ import type { NextRequest } from "next/server";
 import writeXlsxFile from "write-excel-file/node";
 
 import { getCurrentUser } from "@/lib/auth";
-import {
-  getBalances,
-  getExpensesBetween,
-  getSoldItems,
-  getSoldTotals,
-} from "@/lib/finance/data";
+import { getExpensesBetween, getSoldTotals } from "@/lib/finance/data";
+import { loadReportParts } from "@/lib/finance/period-sheet-data";
 import { isRunning } from "@/lib/finance/range";
 import { readRange } from "@/lib/finance/read-period";
-import { loadFinanceReport } from "@/lib/finance/report-data";
 import { reportSheets } from "@/lib/finance/workbook";
 import { chartFeature } from "@/lib/finance/workbook-chart";
+import { linksFeature } from "@/lib/finance/workbook-links";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
 import { can } from "@/lib/permissions";
+import { billPath } from "@/lib/receipts/types";
 
 /**
  * The report as an Excel file, for the same query string as the screen. A
@@ -29,27 +26,17 @@ export async function GET(request: NextRequest) {
   const { range, comparison, today } = await readRange(
     Promise.resolve(Object.fromEntries(request.nextUrl.searchParams)),
   );
-  const [report, expenses, earlier, sold, soldNow, soldBefore, balances] =
-    await Promise.all([
-      loadFinanceReport(range, comparison, today),
-      getExpensesBetween(range.from, range.to),
-      comparison ? getExpensesBetween(comparison.from, comparison.to) : null,
-      getSoldItems(range.from, range.to),
-      // Up to today, as the days it is compared with.
-      getSoldTotals(range.from, isRunning(range, today) ? today : range.to),
-      comparison ? getSoldTotals(comparison.from, comparison.to) : null,
-      getBalances(),
-    ]);
+  const [parts, earlier, soldNow, soldBefore] = await Promise.all([
+    loadReportParts(range, comparison, today),
+    comparison ? getExpensesBetween(comparison.from, comparison.to) : null,
+    // Up to today, as the days it is compared with.
+    getSoldTotals(range.from, isRunning(range, today) ? today : range.to),
+    comparison ? getSoldTotals(comparison.from, comparison.to) : null,
+  ]);
   // A file with a part missing would look complete: none is better.
   const failed =
-    report.error ??
-    expenses.error ??
-    earlier?.error ??
-    sold.error ??
-    soldNow.error ??
-    soldBefore?.error ??
-    balances.error;
-  if (report.error !== null || expenses.error !== null || failed) {
+    parts.error ?? earlier?.error ?? soldNow.error ?? soldBefore?.error;
+  if (parts.error !== null || failed) {
     return new Response(failed, { status: 503 });
   }
   const file = await writeXlsxFile(
@@ -57,15 +44,13 @@ export async function GET(request: NextRequest) {
       range,
       comparison,
       today,
-      report: report.data,
-      expenses: expenses.data,
+      ...parts.data,
       earlier: earlier?.data ?? null,
-      sold: sold.data!,
       soldTotals: { now: soldNow.data!, before: soldBefore?.data ?? null },
-      balances: balances.data!,
+      billUrl: (id) => new URL(billPath(id), request.nextUrl.origin).href,
     }),
     {
-      features: [chartFeature, sheetXmlFeature],
+      features: [chartFeature, linksFeature, sheetXmlFeature],
       fontFamily: "Arial",
       fontSize: 10,
     },

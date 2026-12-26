@@ -9,6 +9,7 @@ import type {
   IncomeRow,
 } from "@/lib/finance/types";
 
+vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/finance/actions", () => ({}));
 vi.mock("@/lib/finance/scan-client", () => ({}));
 let params = new URLSearchParams();

@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Paperclip,
+} from "lucide-react";
 import {
   Fragment,
   Suspense,
@@ -43,6 +49,7 @@ import {
   type LineItem,
 } from "@/lib/finance/items";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
+import { billPath } from "@/lib/receipts/types";
 import { cn } from "@/lib/utils";
 
 /** More items than this start folded. */
@@ -102,7 +109,11 @@ export function DaySheet({
                 pending && "opacity-60 delay-150",
               )}
             >
-              <Figures day={day} average={book.average} />
+              <Figures
+                day={day}
+                // One day is its own average.
+                average={book.days.length > 1 ? book.average : undefined}
+              />
               <Suspense fallback={<Entries day={day} book={book} />}>
                 <DetailedEntries day={day} book={book} />
               </Suspense>
@@ -120,6 +131,19 @@ export function DaySheet({
         ) : null}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** A report of one day shows its entries where longer ones show their days (FR-D12). */
+export function OneDay({ book }: { book: DayBook }) {
+  const day = book.days[0];
+  if (!day) return null;
+  return (
+    <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
+      <Suspense fallback={<Entries day={day} book={book} />}>
+        <DetailedEntries day={day} book={book} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -164,7 +188,7 @@ function Figures({
   average,
 }: {
   day: DayTotal;
-  average: DayBook["average"];
+  average?: DayBook["average"];
 }) {
   const net = netOf(day);
   return (
@@ -172,19 +196,19 @@ function Figures({
       <Figure
         label="Thu"
         amount={day.income}
-        average={average.income}
+        average={average?.income}
         color="var(--chart-1)"
       />
       <Figure
         label="Chi"
         amount={day.expense}
-        average={average.expense}
+        average={average?.expense}
         color="var(--chart-2)"
       />
       <Figure
         label="Chênh lệch"
         amount={net}
-        average={average.income - average.expense}
+        average={average && average.income - average.expense}
       />
     </dl>
   );
@@ -198,7 +222,7 @@ function Figure({
 }: {
   label: string;
   amount: number;
-  average: number;
+  average?: number;
   color?: string;
 }) {
   return (
@@ -222,9 +246,11 @@ function Figure({
       >
         {formatCompactVND(amount)}
       </dd>
-      <dd className="truncate text-xs text-muted-foreground">
-        TB {formatCompactVND(Math.round(average))}
-      </dd>
+      {average !== undefined ? (
+        <dd className="truncate text-xs text-muted-foreground">
+          TB {formatCompactVND(Math.round(average))}
+        </dd>
+      ) : null}
     </div>
   );
 }
@@ -287,6 +313,7 @@ function Entries({
                 name={bill.description || bill.category}
                 meta={[bill.supplier, bill.number]}
                 amount={bill.amount}
+                bill={details?.photos[bill.id] ? billPath(bill.id) : undefined}
               />
             ))}
           </ul>
@@ -375,6 +402,9 @@ function Parts({
                   meta={[bought?.supplier, entry.payment_method, entry.number]}
                   // One entry alone is the total above it.
                   amount={part.entries.length > 1 ? entry.amount : null}
+                  bill={
+                    details?.photos[entry.id] ? billPath(entry.id) : undefined
+                  }
                 >
                   {items.length > 0 ? <Items items={items} /> : null}
                 </Line>
@@ -391,11 +421,14 @@ function Line({
   name,
   meta,
   amount,
+  bill,
   children,
 }: {
   name: string;
   meta: Array<string | null | undefined>;
   amount: number | null;
+  /** The page with the photos of its bill. */
+  bill?: string;
   children?: ReactNode;
 }) {
   return (
@@ -412,6 +445,15 @@ function Line({
               </Fragment>
             ))}
           </p>
+          {bill ? (
+            <NavLink
+              href={bill}
+              className="flex w-fit items-center gap-1 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2"
+            >
+              <Paperclip aria-hidden className="size-3.5" />
+              Xem hóa đơn
+            </NavLink>
+          ) : null}
         </div>
         {amount !== null ? (
           <span className="shrink-0 tabular-nums">{formatVND(amount)}</span>

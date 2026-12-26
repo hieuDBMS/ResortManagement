@@ -17,6 +17,7 @@ import {
 } from "@/components/finance/report/day-book";
 import { DayCalendar } from "@/components/finance/report/day-calendar";
 import { DayLedger } from "@/components/finance/report/day-ledger";
+import { OneDay } from "@/components/finance/report/day-sheet";
 import {
   bookFacts,
   dayTotals,
@@ -103,6 +104,7 @@ const DETAILS: DayDetails = {
       supplier: "Đại lý Tư",
     },
   ],
+  photos: { "PC-1": 2 },
 };
 
 const days = dayTotals(ENTRIES, "2026-12-01", "2026-12-03");
@@ -215,6 +217,27 @@ describe("a day of the report", () => {
       "href",
       "/finance/reports?month=2026-12&view=ngay&day=2026-12-01",
     );
+  });
+});
+
+describe("a report of one day (FR-D12)", () => {
+  it("lists the entries without an average, which would be the day itself", async () => {
+    const days = dayTotals(
+      ENTRIES.filter((e) => e.entry_date === "2026-12-01"),
+      "2026-12-01",
+      "2026-12-01",
+    );
+    await act(async () => {
+      render(<OneDay book={bookOf({ days })} />);
+    });
+    expect(screen.getByRole("region", { name: "Thu" })).toHaveTextContent(
+      "Khách lẻ",
+    );
+    expect(screen.getByRole("region", { name: "Chi" })).toHaveTextContent(
+      "Đi chợ",
+    );
+    expect(screen.queryByText("Thay ổ khóa")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^TB/)).not.toBeInTheDocument();
   });
 });
 

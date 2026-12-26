@@ -7,7 +7,9 @@ import { monthPeriod } from "@/lib/finance/period";
 import type { Loaded } from "@/lib/finance/queries";
 import {
   listDocuments,
+  listSaleDocuments,
   loadInventoryCatalogs,
+  loadSaleStock,
   loadStock,
   loadStockReport,
   loadSuppliers,
@@ -51,6 +53,27 @@ export async function getDocuments(month: string) {
   "use cache: private";
   cacheTag(INVENTORY_TAG, FINANCE_TAG);
   const result = await listDocuments(await createClient(), monthPeriod(month));
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** What decides which goods a bill takes, with what is left of them (FR-I15). */
+export async function getSaleStock() {
+  "use cache: private";
+  cacheTag(INVENTORY_TAG);
+  const result = await loadSaleStock(await createClient());
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** Goods issues of the incomes of one month, `month` as "2026-12". */
+export async function getSaleDocuments(month: string) {
+  "use cache: private";
+  cacheTag(INVENTORY_TAG);
+  const result = await listSaleDocuments(
+    await createClient(),
+    monthPeriod(month),
+  );
   cacheLife(lifeOf(result));
   return result;
 }

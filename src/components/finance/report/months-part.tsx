@@ -49,7 +49,7 @@ export function MonthsPart({
         <CardHeader>
           <CardTitle>Bảng thu chi theo tháng</CardTitle>
           <CardDescription>
-            {range.kind === "month"
+            {["day", "week", "month"].includes(range.kind)
               ? `6 tháng, đến ${range.label.toLowerCase()}.`
               : `${range.label}. Chỉ tính các ngày trong kỳ.`}
           </CardDescription>

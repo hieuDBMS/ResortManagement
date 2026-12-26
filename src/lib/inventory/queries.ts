@@ -3,6 +3,12 @@ import "server-only";
 import { failed, readAll, type Loaded } from "@/lib/finance/queries";
 import { INVENTORY_SETUP_MESSAGE } from "@/lib/inventory/errors";
 import type {
+  SaleDocument,
+  SaleItem,
+  SaleLink,
+  SaleStock,
+} from "@/lib/inventory/sales";
+import type {
   Balance,
   CatalogEntry,
   DocumentLine,
@@ -230,6 +236,120 @@ export async function listDocuments(
   );
   if (error) return fail(error);
   return { data: (data as RawDocument[]).map(toDocument), error: null };
+}
+
+/** What decides which goods a bill takes (FR-I15): items, choices, warehouse, start day. */
+export async function loadSaleStock(
+  supabase: Client,
+): Promise<Loaded<SaleStock>> {
+  const [items, balances, links, settings, warehouses] = await Promise.all([
+    readAll((from, to) =>
+      supabase
+        .from("items")
+        .select("id, name, sku, base_unit, units, is_active", {
+          count: "exact",
+        })
+        .order("name")
+        .order("id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      supabase
+        .from("stock_balances")
+        .select("item_id, warehouse_id, quantity, value", { count: "exact" })
+        .order("item_id")
+        .order("warehouse_id")
+        .range(from, to),
+    ),
+    readAll((from, to) =>
+      supabase
+        .from("sale_items")
+        .select("key, name, unit, item_id, quantity", { count: "exact" })
+        .order("key")
+        .range(from, to),
+    ),
+    supabase
+      .from("app_settings")
+      .select("sale_warehouse_id, sale_stock_from")
+      .eq("id", 1)
+      .single(),
+    supabase
+      .from("warehouses")
+      .select("id, name")
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("name"),
+  ]);
+  const error =
+    items.error ??
+    balances.error ??
+    links.error ??
+    settings.error ??
+    warehouses.error;
+  if (error) return fail(error);
+  const chosen = settings.data!.sale_warehouse_id;
+  const active = warehouses.data ?? [];
+  return {
+    data: {
+      items: items.data as SaleItem[],
+      balances: balances.data as Balance[],
+      links: links.data as SaleLink[],
+      // The same choice as set_income_stock().
+      warehouses: active,
+      warehouse: active.find(({ id }) => id === chosen) ?? active[0] ?? null,
+      from: settings.data!.sale_stock_from,
+    },
+    error: null,
+  };
+}
+
+const SALE_DOCUMENT_COLUMNS =
+  "id, number, income_id, doc_date, lines:stock_document_lines (item_id, quantity:base_quantity)";
+
+/** The goods issues that belong to incomes, by the days they were sold. */
+export async function listSaleDocuments(
+  supabase: Client,
+  period: { from: string; to: string },
+): Promise<Loaded<SaleDocument[]>> {
+  const { data, error } = await readAll((from, to) =>
+    supabase
+      .from("stock_documents")
+      .select(SALE_DOCUMENT_COLUMNS, { count: "exact" })
+      .not("income_id", "is", null)
+      .is("voided_at", null)
+      .gte("doc_date", period.from)
+      .lte("doc_date", period.to)
+      .order("id")
+      .range(from, to),
+  );
+  if (error) return fail(error);
+  return { data: data as SaleDocument[], error: null };
+}
+
+/** The goods issues of some incomes: ids travel in the address, so 100 at a time. */
+export async function listSaleDocumentsOf(
+  supabase: Client,
+  incomeIds: string[],
+): Promise<Loaded<SaleDocument[]>> {
+  const batches = Array.from(
+    { length: Math.ceil(incomeIds.length / 100) },
+    (_, i) => incomeIds.slice(i * 100, (i + 1) * 100),
+  );
+  const results = await Promise.all(
+    batches.map((ids) =>
+      supabase
+        .from("stock_documents")
+        .select(SALE_DOCUMENT_COLUMNS)
+        .in("income_id", ids)
+        .is("voided_at", null),
+    ),
+  );
+  const error = results.find((result) => result.error)?.error;
+  if (error) return fail(error);
+  return {
+    data: results.flatMap((result) => (result.data ?? []) as SaleDocument[]),
+    error: null,
+  };
 }
 
 /** Movements shown on the stock card of an item. */

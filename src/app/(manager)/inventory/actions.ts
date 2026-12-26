@@ -5,14 +5,15 @@ import { updateTag } from "next/cache";
 import type { FormState } from "@/app/(manager)/finance/actions";
 import { managerClient } from "@/lib/auth";
 import { FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
-import { requestIdOf } from "@/lib/finance/forms";
-import { todayInResort } from "@/lib/finance/period";
+import { parseIds, requestIdOf } from "@/lib/finance/forms";
+import { isIsoDate, todayInResort } from "@/lib/finance/period";
 import {
   INVENTORY_NO_PERMISSION,
   inventoryErrorMessage,
 } from "@/lib/inventory/errors";
 import { parseDocument, parseItem, parseSupplier } from "@/lib/inventory/forms";
 import { MAX_IMPORT_ROWS, type NewItem } from "@/lib/inventory/import";
+import { parseSaleLinks, type SaleLink } from "@/lib/inventory/sales";
 import { DOCUMENT_LABELS } from "@/lib/inventory/types";
 
 /**
@@ -138,6 +139,40 @@ export async function setInUse(
     null,
     inUse ? "Đã dùng lại." : "Đã ngừng dùng. Dữ liệu cũ giữ nguyên.",
   );
+}
+
+/**
+ * How sold goods leave the stock (FR-I15): what the lines of a bill are, the warehouse,
+ * and the day from which bills take goods by themselves.
+ */
+export async function saveSaleRules(rules: {
+  links: SaleLink[];
+  warehouse_id: string;
+  from: string;
+}): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return NO_PERMISSION;
+  const links = parseSaleLinks(JSON.stringify(rules.links));
+  if (!links) return { message: "Lựa chọn bị lỗi. Tải lại trang." };
+  const warehouse = parseIds([rules.warehouse_id])?.[0];
+  if (!warehouse) return { message: "Chọn kho." };
+  if (!isIsoDate(rules.from)) return { message: "Chọn ngày bắt đầu." };
+
+  const settings = await supabase
+    .from("app_settings")
+    .update({ sale_warehouse_id: warehouse, sale_stock_from: rules.from })
+    .eq("id", 1)
+    .select("id");
+  if (settings.error) return { message: inventoryErrorMessage(settings.error) };
+  if (settings.data.length !== 1) return NOT_FOUND;
+  if (links.length > 0) {
+    const { error } = await supabase
+      .from("sale_items")
+      .upsert(links, { onConflict: "key" });
+    if (error) return { message: inventoryErrorMessage(error) };
+  }
+  updateTag(INVENTORY_TAG);
+  return { ok: true, message: "Đã lưu món trừ kho." };
 }
 
 /**

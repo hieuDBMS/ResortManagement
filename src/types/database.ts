@@ -44,6 +44,8 @@ export type Database = {
           approval_threshold: number;
           id: number;
           resort_name: string;
+          sale_stock_from: string;
+          sale_warehouse_id: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -51,15 +53,27 @@ export type Database = {
           approval_threshold?: number;
           id?: number;
           resort_name?: string;
+          sale_stock_from?: string;
+          sale_warehouse_id?: string | null;
           updated_at?: string;
         };
         Update: {
           approval_threshold?: number;
           id?: number;
           resort_name?: string;
+          sale_stock_from?: string;
+          sale_warehouse_id?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "app_settings_sale_warehouse_id_fkey";
+            columns: ["sale_warehouse_id"];
+            isOneToOne: false;
+            referencedRelation: "warehouses";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       attendance_codes: {
         Row: {
@@ -1450,6 +1464,148 @@ export type Database = {
           },
         ];
       };
+      receipt_files: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          drive_id: string;
+          id: string;
+          mime_type: string;
+          name: string;
+          size: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          drive_id: string;
+          id: string;
+          mime_type: string;
+          name: string;
+          size: number;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          drive_id?: string;
+          id?: string;
+          mime_type?: string;
+          name?: string;
+          size?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "receipt_files_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      receipt_links: {
+        Row: {
+          created_at: string;
+          document_id: string | null;
+          expense_id: string | null;
+          file_id: string;
+          id: string;
+          income_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          document_id?: string | null;
+          expense_id?: string | null;
+          file_id: string;
+          id?: string;
+          income_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          document_id?: string | null;
+          expense_id?: string | null;
+          file_id?: string;
+          id?: string;
+          income_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "receipt_links_document_id_fkey";
+            columns: ["document_id"];
+            isOneToOne: false;
+            referencedRelation: "stock_documents";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_links_expense_id_fkey";
+            columns: ["expense_id"];
+            isOneToOne: false;
+            referencedRelation: "expenses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_links_file_id_fkey";
+            columns: ["file_id"];
+            isOneToOne: false;
+            referencedRelation: "receipt_files";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "receipt_links_income_id_fkey";
+            columns: ["income_id"];
+            isOneToOne: false;
+            referencedRelation: "incomes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      sale_items: {
+        Row: {
+          item_id: string | null;
+          key: string;
+          name: string;
+          quantity: number;
+          unit: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          item_id?: string | null;
+          key: string;
+          name: string;
+          quantity?: number;
+          unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          item_id?: string | null;
+          key?: string;
+          name?: string;
+          quantity?: number;
+          unit?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "sale_items_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       stock_document_lines: {
         Row: {
           base_quantity: number;
@@ -1518,6 +1674,7 @@ export type Database = {
           department_id: string | null;
           doc_date: string;
           id: string;
+          income_id: string | null;
           note: string | null;
           number: string;
           reason: string | null;
@@ -1539,6 +1696,7 @@ export type Database = {
           department_id?: string | null;
           doc_date: string;
           id?: string;
+          income_id?: string | null;
           note?: string | null;
           number: string;
           reason?: string | null;
@@ -1559,6 +1717,7 @@ export type Database = {
           department_id?: string | null;
           doc_date?: string;
           id?: string;
+          income_id?: string | null;
           note?: string | null;
           number?: string;
           reason?: string | null;
@@ -1586,6 +1745,20 @@ export type Database = {
             columns: ["department_id"];
             isOneToOne: false;
             referencedRelation: "departments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_income_id_fkey";
+            columns: ["income_id"];
+            isOneToOne: false;
+            referencedRelation: "finance_entries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "stock_documents_income_id_fkey";
+            columns: ["income_id"];
+            isOneToOne: false;
+            referencedRelation: "incomes";
             referencedColumns: ["id"];
           },
           {
@@ -2115,6 +2288,10 @@ export type Database = {
       stock_quantity_text: {
         Args: { p_quantity: number; p_unit: string };
         Returns: string;
+      };
+      set_income_stock: {
+        Args: { p_income: string; p_lines: Json };
+        Returns: Json;
       };
       stock_report: {
         Args: { p_from: string; p_to: string; p_warehouse?: string };

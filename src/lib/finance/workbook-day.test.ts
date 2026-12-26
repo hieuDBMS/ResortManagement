@@ -1,0 +1,420 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import writeXlsxFile from "write-excel-file/node";
+
+import { closingByDay, fundsOf } from "@/lib/finance/funds";
+import { periodSheet } from "@/lib/finance/period-sheet";
+import { comparisonOf, parseRange } from "@/lib/finance/range";
+import { inRange } from "@/lib/finance/report";
+import type {
+  AccountBalance,
+  ExpenseRow,
+  FinanceEntry,
+} from "@/lib/finance/types";
+import { reportSheets } from "@/lib/finance/workbook";
+import type { ReportSheet } from "@/lib/finance/workbook-cells";
+import { chartFeature } from "@/lib/finance/workbook-chart";
+import { linksFeature } from "@/lib/finance/workbook-links";
+import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
+import type { ReportLine } from "@/lib/inventory/report";
+
+/** The Excel file of a day or a week (FR-D12). */
+
+const { getEntries } = vi.hoisted(() => ({ getEntries: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/finance/data", () => ({ getEntries }));
+
+const TODAY = "2026-12-24";
+
+const entry = (
+  id: string,
+  kind: "income" | "expense",
+  entry_date: string,
+  amount: number,
+  fund: "cash" | "company" | "own" = "cash",
+): FinanceEntry => ({
+  id,
+  kind,
+  number: `P-${id}`,
+  entry_date,
+  amount,
+  category: kind === "income" ? "Nhà hàng" : "Thực phẩm",
+  department: kind === "income" ? null : "Bếp",
+  payment_method: fund === "cash" ? "Tiền mặt" : "Chuyển khoản",
+  account_id: fund,
+  account: fund,
+  description: `Khoản ${id}`,
+});
+const ALL = [
+  entry("1", "income", "2026-12-21", 5_000_000),
+  entry("2", "income", "2026-12-23", 2_000_000, "company"),
+  entry("3", "expense", "2026-12-23", 700_000),
+  entry("4", "income", "2026-12-23", 300_000),
+  entry("5", "income", "2026-12-24", 1_000_000),
+];
+const balance = (id: string, name: string, now: number): AccountBalance => ({
+  id,
+  name,
+  kind: id === "cash" ? "cash" : "bank",
+  bank_name: null,
+  account_no: null,
+  opening_balance: 0,
+  is_active: true,
+  total_in: 0,
+  total_out: 0,
+  balance: now,
+});
+/** As of now, after entry 5. */
+const BALANCES = [
+  balance("cash", "Quỹ tiền mặt", 6_600_000),
+  balance("company", "TK công ty", 12_000_000),
+  balance("own", "TK cá nhân", 0),
+];
+const EXPENSES = [
+  {
+    id: "3",
+    supplier_name: "Chợ",
+    items: [{ name: "Tôm", quantity: 2, unit: "kg", unit_price: 350_000 }],
+    status: "paid",
+    void_reason: null,
+    amount: 700_000,
+    expense_date: "2026-12-23",
+  },
+  {
+    id: "9",
+    number: "P-9",
+    items: [],
+    status: "draft",
+    void_reason: null,
+    amount: 90_000,
+    expense_date: "2026-12-23",
+  },
+] as unknown as ExpenseRow[];
+const STOCK = [
+  {
+    item_id: "a",
+    name: "Bia Tiger",
+    sku: "T",
+    category: "Đồ uống",
+    unit: "lon",
+    opening_quantity: 30,
+    opening_value: 0,
+    in_quantity: 24,
+    in_value: 0,
+    out_quantity: 7.5,
+    out_value: 0,
+    closing_quantity: 46.5,
+    closing_value: 600_000,
+  },
+] satisfies ReportLine[];
+
+describe("fundsOf", () => {
+  const day = (date: string) =>
+    fundsOf(
+      BALANCES,
+      inRange(ALL, date, date),
+      ALL.filter((e) => e.entry_date > date),
+    );
+
+  it("works back from the balance now", () => {
+    const { funds, total } = day("2026-12-23");
+    expect(funds).toEqual([
+      {
+        id: "cash",
+        name: "Quỹ tiền mặt",
+        kind: "cash",
+        opening: 6_000_000,
+        income: 300_000,
+        expense: 700_000,
+        closing: 5_600_000,
+      },
+      {
+        id: "company",
+        name: "TK công ty",
+        kind: "bank",
+        opening: 10_000_000,
+        income: 2_000_000,
+        expense: 0,
+        closing: 12_000_000,
+      },
+    ]);
+    expect(total).toEqual({
+      opening: 16_000_000,
+      income: 2_300_000,
+      expense: 700_000,
+      closing: 17_600_000,
+    });
+  });
+
+  it("starts a day with what the day before ended with", () => {
+    for (const [before, after] of [
+      ["2026-12-21", "2026-12-22"],
+      ["2026-12-22", "2026-12-23"],
+      ["2026-12-23", "2026-12-24"],
+    ]) {
+      expect(day(after).total.opening).toBe(day(before).total.closing);
+    }
+    expect(day(TODAY).total.closing).toBe(18_600_000);
+  });
+
+  it("gives what is left every evening", () => {
+    const days = [
+      { date: "a", income: 5, expense: 1 },
+      { date: "b", income: 0, expense: 2 },
+    ];
+    expect([...closingByDay(10, days)]).toEqual([
+      ["a", 14],
+      ["b", 12],
+    ]);
+  });
+});
+
+async function fileOf(
+  params: Record<string, string>,
+  stock: ReportLine[] | null = STOCK,
+) {
+  const { loadFinanceReport } = await import("@/lib/finance/report-data");
+  getEntries.mockImplementation(async (from: string, to: string) => ({
+    data: inRange(ALL, from, to),
+    error: null,
+  }));
+  const range = parseRange(params, TODAY);
+  const comparison = comparisonOf(range, "previous", TODAY);
+  const report = (await loadFinanceReport(range, comparison, TODAY)).data!;
+  const sold = {
+    "2": [
+      { name: "Bia Tiger", quantity: 2, unit: "lon", unit_price: 20_000 },
+      { name: "Lẩu", quantity: 1, unit: "", unit_price: 1_960_000 },
+    ],
+  };
+  const photos = { "2": [{}, {}] };
+  const expenses = EXPENSES.filter(
+    (e) => e.expense_date >= range.from && e.expense_date <= range.to,
+  );
+  const sheet = periodSheet({
+    range,
+    report,
+    expenses,
+    sold,
+    funds: fundsOf(
+      BALANCES,
+      report.entries,
+      ALL.filter((e) => e.entry_date > range.to),
+    ),
+    photos,
+    stock,
+  });
+  const sheets = reportSheets({
+    range,
+    comparison,
+    today: TODAY,
+    report,
+    expenses,
+    earlier: [],
+    sold,
+    soldTotals: { now: [], before: [] },
+    balances: BALANCES,
+    photos,
+    billUrl: (id) => `https://retreat.example/finance/bill/${id}`,
+    sheet,
+  });
+  return { sheet, sheets };
+}
+type Plain = { value?: unknown } | null;
+const rowsOf = (sheet: ReportSheet) =>
+  sheet.data.map((row) => row.map((cell) => (cell as Plain)?.value));
+
+describe("the file of one day", () => {
+  let sheets: ReportSheet[];
+  const rows = (name: string) =>
+    rowsOf(sheets.find(({ sheet }) => sheet === name)!);
+  const row = (name: string, label: string) =>
+    rows(name).find((cells) => cells[0] === label);
+
+  beforeEach(async () => {
+    ({ sheets } = await fileOf({ date: "2026-12-23" }));
+  });
+
+  it("has the four parts of the paper report, then the items", () => {
+    expect(sheets.map(({ sheet }) => sheet)).toEqual([
+      "Báo cáo quỹ",
+      "Chi tiết thu",
+      "Chi tiết chi",
+      "Hàng tồn",
+      "Món đã bán",
+      "Món đã mua",
+      "Chưa chi",
+    ]);
+  });
+
+  it("starts with the funds from morning to evening", () => {
+    const [resort, title, note] = rows("Báo cáo quỹ");
+    expect([resort[0], title[0]]).toEqual([
+      "Retreat Tây Ninh",
+      "Báo cáo ngày 23/12/2026",
+    ]);
+    expect(note[0]).toContain("Thứ Tư. Xuất ngày 24/12/2026");
+    expect(row("Báo cáo quỹ", "Quỹ")).toEqual([
+      "Quỹ",
+      "Số dư đầu ngày",
+      "Thu",
+      "Chi",
+      "Số dư cuối ngày",
+    ]);
+    expect(row("Báo cáo quỹ", "Tổng các quỹ")).toEqual([
+      "Tổng các quỹ",
+      16_000_000,
+      2_300_000,
+      700_000,
+      17_600_000,
+    ]);
+    // Nothing was written down the day before.
+    expect(rows("Báo cáo quỹ").flat()).toContain(
+      "Chưa ghi khoản nào ngày 22/12/2026.",
+    );
+  });
+
+  it("puts every income in the column of its fund, with its bill", () => {
+    const [, , head, ...lines] = rows("Chi tiết thu");
+    expect(head).toEqual([
+      "STT",
+      "Số phiếu",
+      "Nội dung",
+      "Nguồn thu",
+      "Quỹ tiền mặt",
+      "TK công ty",
+      "Tổng cộng",
+      "Hóa đơn",
+      "Phương thức",
+      "Các món",
+    ]);
+    expect(lines[0].slice(4)).toEqual([
+      0,
+      2_000_000,
+      2_000_000,
+      "Xem hóa đơn",
+      "Chuyển khoản",
+      "2 lon Bia Tiger, 1 Lẩu",
+    ]);
+    expect(lines.at(-1)!.slice(4, 7)).toEqual([300_000, 2_000_000, 2_300_000]);
+    expect(sheets[1].links).toEqual([
+      { cell: "H4", url: "https://retreat.example/finance/bill/2" },
+    ]);
+  });
+
+  it("needs no total beside one fund", () => {
+    const [, , head, line, total] = rows("Chi tiết chi");
+    expect(head.slice(4, 6)).toEqual(["Quỹ tiền mặt", "Hóa đơn"]);
+    expect(line.slice(2)).toEqual([
+      "Khoản 3",
+      "Thực phẩm",
+      700_000,
+      "",
+      "Chợ · Bếp",
+      "2 kg Tôm",
+    ]);
+    expect(total[4]).toBe(700_000);
+  });
+
+  it("shows the stock from morning to evening", () => {
+    expect(rows("Hàng tồn").slice(2, 5)).toEqual([
+      [
+        "Mặt hàng",
+        "Đơn vị",
+        "Tồn đầu ngày",
+        "Nhập",
+        "Xuất",
+        "Tồn cuối ngày",
+        "Giá trị tồn cuối",
+      ],
+      [
+        "Đồ uống",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        600_000,
+      ],
+      ["Bia Tiger", "lon", 30, 24, 7.5, 46.5, 600_000],
+    ]);
+  });
+});
+
+describe("the file of one week", () => {
+  it("adds every day with what was left in the evening, and a chart", async () => {
+    const { sheets } = await fileOf({ week: "2026-12-21" });
+    expect(sheets.map(({ sheet }) => sheet)).toEqual([
+      "Báo cáo quỹ",
+      "Chi tiết thu",
+      "Chi tiết chi",
+      "Hàng tồn",
+      "Món đã bán",
+      "Món đã mua",
+      "Chưa chi",
+      "Phân tích thu",
+      "Phân tích chi",
+    ]);
+    const [funds, incomes] = sheets;
+    const rows = rowsOf(funds);
+    const first = rows.findIndex((row) => row[0] === "Từng ngày") + 1;
+    expect(rows.slice(first, first + 5)).toEqual([
+      ["Thứ Hai, 21/12/2026", 5_000_000, 0, 5_000_000, 16_000_000],
+      ["Thứ Ba, 22/12/2026", 0, 0, 0, 16_000_000],
+      ["Thứ Tư, 23/12/2026", 2_300_000, 700_000, 1_600_000, 17_600_000],
+      ["Thứ Năm, 24/12/2026", 1_000_000, 0, 1_000_000, 18_600_000],
+      ["Cả tuần", 8_300_000, 700_000, 7_600_000, 18_600_000],
+    ]);
+    // The chart points to these rows, counted from 1.
+    expect(funds.chart!.rows).toEqual({ from: first + 1, to: first + 4 });
+    expect(rows[first - 1].slice(1, 3)).toEqual(["Thu", "Chi"]);
+
+    // One heading for every day that has incomes, with its total.
+    const headings = rowsOf(incomes).filter((row) =>
+      /^Thứ/.test(String(row[0])),
+    );
+    expect(headings.map((row) => [row[0], row[6]])).toEqual([
+      ["Thứ Hai, 21/12/2026", 5_000_000],
+      ["Thứ Tư, 23/12/2026", 2_300_000],
+      ["Thứ Năm, 24/12/2026", 1_000_000],
+    ]);
+  });
+});
+
+it("groups the columns by kind of fund when there are many", () => {
+  const many = Array.from({ length: 5 }, (_, i) => ({
+    ...balance(i === 0 ? "cash" : `bank${i}`, `Quỹ ${i}`, 100),
+  }));
+  const entries = many.map(({ id }, i) => ({
+    ...entry(String(i), "income", "2026-12-23", 10 * (i + 1)),
+    account_id: id,
+  }));
+  const sheet = periodSheet({
+    range: parseRange({ date: "2026-12-23" }, TODAY),
+    report: { entries, days: [] },
+    expenses: [],
+    sold: {},
+    funds: fundsOf(many, entries, []),
+    photos: {},
+    stock: null,
+  });
+  expect(sheet.income.columns.map(({ name }) => name)).toEqual([
+    "Tiền mặt",
+    "Ngân hàng",
+  ]);
+});
+
+it("can be written as a file, also for a day without anything", async () => {
+  for (const [params, stock] of [
+    [{ date: "2026-12-23" }, STOCK],
+    [{ week: "2026-12-21" }, STOCK],
+    [{ date: "2026-12-22" }, []],
+    [{ week: "2030-01-07" }, null],
+  ] as const) {
+    const { sheets } = await fileOf(params, stock && [...stock]);
+    const file = await writeXlsxFile(sheets, {
+      features: [chartFeature, linksFeature, sheetXmlFeature],
+    }).toBuffer();
+    expect(file.subarray(0, 2).toString()).toBe("PK");
+  }
+});

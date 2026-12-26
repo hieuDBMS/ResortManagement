@@ -1,9 +1,9 @@
 "use client";
 
-import { Plus, Settings2 } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
+import { PackageMinus, Plus, Settings2 } from "lucide-react";
+import { useDeferredValue, useMemo, useState, useTransition } from "react";
 
-import { deleteIncomes } from "@/app/(manager)/finance/actions";
+import { deleteIncomes, takeStock } from "@/app/(manager)/finance/actions";
 import {
   DeleteDialog,
   LIST_ABOVE_BUTTON,
@@ -20,29 +20,46 @@ import {
   FilterChips,
 } from "@/components/finance/list-parts";
 import { Notice, RowActions } from "@/components/finance/record-sheet";
+import {
+  StockTakenLine,
+  StockToTake,
+} from "@/components/finance/sale-stock-list";
 import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useNewParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
+import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
 import { knownItems } from "@/lib/finance/sales";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
+import {
+  saleState,
+  type SaleDocument,
+  type SaleStock,
+} from "@/lib/inventory/sales";
 import type { Dish } from "@/lib/menu/types";
+import { NO_PICTURES, type PictureBook } from "@/lib/receipts/types";
 import { matchesAmount, matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
+const loadSaleItems = () =>
+  import("@/components/finance/sale-items-sheet").then((m) => m.SaleItemsSheet);
 const matches = (row: IncomeRow, query: string) =>
   matchesSearch(
     `${row.number} ${row.description} ${row.items.map((item) => item.name).join(" ")}`,
     query,
   ) || matchesAmount(row.amount, query);
+const billOf = (row: IncomeRow) => ({
+  id: row.id,
+  title: `${row.number} · ${row.description}`,
+});
 const BAR = "bg-chart-1";
 /** A cancelled income counts for nothing. */
 const amountOf = (row: IncomeRow) => (row.void_reason ? 0 : row.amount);
@@ -58,6 +75,9 @@ export function IncomesView({
   rows,
   catalogs,
   dishes,
+  stock = null,
+  saleDocuments = [],
+  pictures: pictureBook = NO_PICTURES,
   canEdit,
   defaultDate,
   today,
@@ -66,16 +86,25 @@ export function IncomesView({
   catalogs: FinanceCatalogs;
   /** The menu, to fill in names and prices. */
   dishes: Dish[];
+  /** What sold goods are taken from (FR-I15); null when it could not be read. */
+  stock?: SaleStock | null;
+  /** The goods that left with the incomes of this month. */
+  saleDocuments?: SaleDocument[];
+  /** Photos of the bills (FR-F26). */
+  pictures?: PictureBook;
   canEdit: boolean;
   /** Date for a new income: today, or the last day of a past month. */
   defaultDate: string;
   today: string;
 }) {
   const editor = usePart(loadIncomeEditor, canEdit);
+  const saleItems = usePart(loadSaleItems, false);
+  const pictures = usePictures("income", pictureBook, canEdit);
   const known = useMemo(() => knownItems(dishes, rows), [dishes, rows]);
   const [editing, setEditing] = useState<IncomeDefaults | null>(null);
   const [deleting, setDeleting] = useState<IncomeRow[] | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [saleItemsOpen, setSaleItemsOpen] = useState(false);
   const [notice, setNotice] = useState<string>();
   /** The income edited last: its row says so, where the person is looking. */
   const [editedId, setEditedId] = useState<string>();
@@ -88,6 +117,37 @@ export function IncomesView({
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
 
   const posted = rows.filter((row) => !row.void_reason);
+  const documentOf = useMemo(
+    () => new Map(saleDocuments.map((doc) => [doc.income_id, doc])),
+    [saleDocuments],
+  );
+  /** Incomes whose goods are still in the book of the stock. */
+  const toTake = useMemo(
+    () =>
+      new Set(
+        stock
+          ? rows.flatMap((row) =>
+              !row.void_reason &&
+              saleState(row, stock, documentOf.get(row.id)) === "pending"
+                ? [row.id]
+                : [],
+            )
+          : [],
+      ),
+    [rows, stock, documentOf],
+  );
+  const [taking, startTaking] = useTransition();
+  function take(ids: string[]) {
+    startTaking(async () => {
+      try {
+        setNotice((await takeStock(ids)).message);
+      } catch {
+        setNotice(
+          "Mất kết nối khi đang trừ kho. Hãy bấm lại, kho không bị trừ hai lần.",
+        );
+      }
+    });
+  }
   const sources = chipOptions(
     posted,
     (row) => row.category_id,
@@ -163,6 +223,18 @@ export function IncomesView({
               Thêm, sửa nguồn thu
             </ChipButton>
           ) : null}
+          {canEdit && stock ? (
+            <ChipButton
+              onMouseEnter={saleItems.load}
+              onClick={() => {
+                saleItems.load();
+                setSaleItemsOpen(true);
+              }}
+            >
+              <PackageMinus aria-hidden className="size-3.5" />
+              Món trừ kho
+            </ChipButton>
+          ) : null}
         </FilterChips>
         <FilterChips
           label="Lọc theo phương thức"
@@ -215,6 +287,13 @@ export function IncomesView({
         ) : null}
       </div>
       <Notice message={notice} />
+      {canEdit && toTake.size > 0 ? (
+        <StockToTake
+          count={toTake.size}
+          pending={taking}
+          onTake={() => take([...toTake])}
+        />
+      ) : null}
       <SelectionBar
         rows={selection.selected}
         onClear={selection.clear}
@@ -228,6 +307,10 @@ export function IncomesView({
           openIds.has(row.id) && row.items.length > 0 ? (
             <div className="max-w-2xl py-1 pr-2 sm:pl-8">
               <ItemsTable items={row.items} />
+              <StockTakenLine
+                document={documentOf.get(row.id)}
+                items={stock?.items ?? []}
+              />
             </div>
           ) : null
         }
@@ -286,12 +369,22 @@ export function IncomesView({
                     {row.description}
                   </span>
                 )}
-                {row.items.length > 0 ? (
-                  <ItemsToggle
-                    items={row.items}
-                    number={row.number}
-                    open={openIds.has(row.id)}
-                    onToggle={() => toggleItems(row.id)}
+                <span className="flex items-center gap-3 empty:hidden">
+                  {row.items.length > 0 ? (
+                    <ItemsToggle
+                      items={row.items}
+                      number={row.number}
+                      open={openIds.has(row.id)}
+                      onToggle={() => toggleItems(row.id)}
+                    />
+                  ) : null}
+                  {pictures.badge(billOf(row))}
+                </span>
+                {toTake.has(row.id) ? (
+                  <StatusBadge
+                    tone="warning"
+                    label="Chưa trừ kho"
+                    className="self-start"
                   />
                 ) : null}
                 {row.void_reason ? (
@@ -349,6 +442,10 @@ export function IncomesView({
                     ...(row.void_reason
                       ? []
                       : [{ label: "Sửa", onSelect: () => edit(row) }]),
+                    pictures.action(billOf(row)),
+                    ...(toTake.has(row.id)
+                      ? [{ label: "Trừ kho", onSelect: () => take([row.id]) }]
+                      : []),
                     {
                       label: "Xóa",
                       destructive: true,
@@ -367,9 +464,15 @@ export function IncomesView({
         <EditorPart
           editor={editor}
           wide
-          catalogs={{ ...catalogs, known }}
+          catalogs={{
+            ...catalogs,
+            known,
+            stock,
+            saleDocument: editing.id ? documentOf.get(editing.id) : undefined,
+          }}
           defaults={editing}
           onClose={() => setEditing(null)}
+          onPictures={pictures.keep}
           onDone={(message) => {
             setEditedId(editing.id);
             setEditing(null);
@@ -378,8 +481,23 @@ export function IncomesView({
         />
       ) : null}
 
+      {pictures.dialog}
+
       {sourcesOpen ? (
         <IncomeSources {...catalogs} onClose={() => setSourcesOpen(false)} />
+      ) : null}
+
+      {saleItemsOpen && stock ? (
+        <EditorPart
+          editor={saleItems}
+          stock={stock}
+          sold={posted.flatMap((row) => row.items)}
+          onClose={() => setSaleItemsOpen(false)}
+          onDone={(message) => {
+            setSaleItemsOpen(false);
+            setNotice(message);
+          }}
+        />
       ) : null}
 
       {deleting ? (

@@ -3,6 +3,10 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import {
+  CURRENT_PERIOD,
+  KindTabs,
+} from "@/components/finance/report/kind-tabs";
 import { PeriodGrid } from "@/components/finance/report/period-grid";
 import { useReportAddress } from "@/components/finance/report/use-report-address";
 import { NavIcon, NavLink } from "@/components/manager/nav-link";
@@ -17,37 +21,33 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dayMonth } from "@/lib/calendar";
 import { todayInResort } from "@/lib/finance/period";
 import {
   addDays,
+  compareModesOf,
   comparisonOf,
   customRange,
   isRunning,
   rangeAt,
   type CompareMode,
-  type RangeKind,
   type ReportRange,
 } from "@/lib/finance/range";
 import { cn } from "@/lib/utils";
 
-const KINDS: Array<{ kind: RangeKind; name: string }> = [
-  { kind: "month", name: "Tháng" },
-  { kind: "quarter", name: "Quý" },
-  { kind: "year", name: "Năm" },
-  { kind: "custom", name: "Tùy chọn" },
-];
+const COMPARE: Record<CompareMode, string> = {
+  previous: "Kỳ trước",
+  week: "Tuần trước",
+  yoy: "Năm trước",
+  none: "Không so",
+};
 
-const COMPARE: Array<{ mode: CompareMode; name: string }> = [
-  { mode: "previous", name: "Kỳ trước" },
-  { mode: "yoy", name: "Năm trước" },
-  { mode: "none", name: "Không so" },
-];
-
-/** The previous year and "the same time last year" are the same thing. */
-export const compareModes = (range: ReportRange) =>
-  range.kind === "year" ? COMPARE.filter((c) => c.mode !== "yoy") : COMPARE;
+/** What the period can be compared with, by name. */
+export const compareModes = ({ kind }: ReportRange) =>
+  compareModesOf(kind).map((mode) => ({
+    mode,
+    name: kind === "day" && mode === "previous" ? "Hôm trước" : COMPARE[mode],
+  }));
 
 /** Custom dates in few characters; the year only where it is not this one. */
 const shortLabel = ({ kind, from, to, label }: ReportRange, today: string) =>
@@ -159,6 +159,9 @@ function PeriodForm({
   const shown =
     kind === range.kind ? range : rangeAt(kind, running ? today : range.to);
   const modes = compareModes(range);
+  const chosen = modes.some(({ mode }) => mode === compare)
+    ? compare
+    : "previous";
 
   const submitDates = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -170,15 +173,12 @@ function PeriodForm({
 
   return (
     <div className="min-w-0 space-y-4">
-      <Tabs value={kind} onValueChange={(next) => setKind(next as RangeKind)}>
-        <TabsList className="w-full" aria-label="Loại kỳ">
-          {KINDS.map(({ kind: id, name }) => (
-            <TabsTrigger key={id} value={id}>
-              {name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <KindTabs
+        label="Loại kỳ"
+        value={kind}
+        onValueChange={setKind}
+        custom="Tùy chọn"
+      />
 
       {kind === "custom" ? (
         <div className="space-y-3">
@@ -228,18 +228,16 @@ function PeriodForm({
             today={today}
             onPick={(next) => onPick(next.query)}
           />
-          {kind !== range.kind || !running ? (
+          {/* A calendar of days has buttons for today and this week of its own. */}
+          {kind !== "day" &&
+          kind !== "week" &&
+          (kind !== range.kind || !running) ? (
             <Button
               variant="outline"
               className="w-full"
               onClick={() => onPick(rangeAt(kind, today).query)}
             >
-              Xem{" "}
-              {
-                { month: "tháng này", quarter: "quý này", year: "năm nay" }[
-                  kind
-                ]
-              }
+              Xem {CURRENT_PERIOD[kind]}
             </Button>
           ) : null}
         </>
@@ -253,7 +251,7 @@ function PeriodForm({
         </p>
         <div className="grid auto-cols-fr grid-flow-col gap-2">
           {modes.map(({ mode, name }) => {
-            const picked = mode === compare;
+            const picked = mode === chosen;
             return (
               <Button
                 key={mode}

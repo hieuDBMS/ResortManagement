@@ -86,10 +86,10 @@ export async function loadFinanceReport(
     lastDay,
   );
 
-  // One month alone makes a poor table: show the half year it ends.
-  const oneMonth = range.kind === "month";
-  const matrixMonths = oneMonth
-    ? monthsEndingAt(monthPeriod(range.from.slice(0, 7)), 6)
+  // One month alone, or less, makes a poor table: show the half year it ends.
+  const short = ["day", "week", "month"].includes(range.kind);
+  const matrixMonths = short
+    ? monthsEndingAt(monthPeriod(lastDay.slice(0, 7)), 6)
     : monthsOf({
         from: range.from,
         // Keep a future month only when something is recorded in it.
@@ -159,7 +159,7 @@ export async function loadFinanceReport(
         income: topEntries(entries, "income", 5),
         expense: topEntries(entries, "expense", 5),
       },
-      matrix: monthMatrix(oneMonth ? all : entries, matrixMonths),
+      matrix: monthMatrix(short ? all : entries, matrixMonths),
     },
     error: null,
   } as const;

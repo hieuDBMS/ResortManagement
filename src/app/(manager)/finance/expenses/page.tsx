@@ -19,6 +19,7 @@ import { defaultDateFor } from "@/lib/finance/period";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
+import { getPictureBook } from "@/lib/receipts/data";
 
 export const metadata: Metadata = { title: "Khoản chi · Retreat Tây Ninh" };
 
@@ -54,10 +55,11 @@ const sum = (rows: ExpenseRow[]) =>
 
 async function ExpensesContent({ searchParams }: Props) {
   const { period, today } = await readPeriod(searchParams);
-  const [expenses, catalogs, user] = await Promise.all([
+  const [expenses, catalogs, user, pictures] = await Promise.all([
     getExpenses(period.key),
     getCatalogs(),
     getCurrentUser(),
+    getPictureBook("expense", period.from, period.to),
   ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   if (expenses.error !== null || catalogs.error !== null) {
@@ -95,6 +97,7 @@ async function ExpensesContent({ searchParams }: Props) {
       <ExpensesView
         rows={expenses.data}
         catalogs={catalogs.data}
+        pictures={pictures}
         canEdit={user.isManager}
         defaultDate={defaultDateFor(period, today)}
         today={today}

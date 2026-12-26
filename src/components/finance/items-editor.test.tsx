@@ -15,6 +15,7 @@ import { ExpensesView } from "@/components/finance/expenses-view";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 
 const saveExpense = vi.fn();
+vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/finance/actions", () => ({
   saveExpense: (...args: unknown[]) => saveExpense(...args),
   deleteExpenses: vi.fn(),

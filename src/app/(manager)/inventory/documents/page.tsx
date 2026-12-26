@@ -15,6 +15,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { getDocuments } from "@/lib/inventory/data";
 import { getDocumentCatalogs } from "@/lib/inventory/screen";
+import { getPictureBook } from "@/lib/receipts/data";
 
 export const metadata: Metadata = { title: "Phiếu kho · Retreat Tây Ninh" };
 
@@ -49,10 +50,11 @@ export default function DocumentsPage({ searchParams }: Props) {
 async function DocumentsContent({ searchParams }: Props) {
   await prefetch();
   const { period } = await readPeriod(searchParams);
-  const [documents, catalogs, user] = await Promise.all([
+  const [documents, catalogs, user, pictures] = await Promise.all([
     getDocuments(period.key),
     getDocumentCatalogs(),
     getCurrentUser(),
+    getPictureBook("document", period.from, period.to),
   ]);
   if (documents.error !== null || catalogs.error !== null) {
     return (
@@ -66,6 +68,7 @@ async function DocumentsContent({ searchParams }: Props) {
     <DocumentsView
       rows={documents.data}
       catalogs={catalogs.data}
+      pictures={pictures}
       canEdit={user.isManager}
     />
   );

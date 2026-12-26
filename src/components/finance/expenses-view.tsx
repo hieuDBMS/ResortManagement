@@ -25,12 +25,14 @@ import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useNewParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
+import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
 import { cashDefaults } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
+import { NO_PICTURES, type PictureBook } from "@/lib/receipts/types";
 import { matchesAmount, matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +56,10 @@ const matches = (row: ExpenseRow, query: string) =>
     `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`,
     query,
   ) || matchesAmount(row.amount, query);
+const billOf = (row: ExpenseRow) => ({
+  id: row.id,
+  title: `${row.number} · ${row.description}`,
+});
 const BAR = "bg-chart-2";
 const totalOf = (rows: ExpenseRow[], status: ExpenseStatus) =>
   rows.reduce((sum, row) => sum + (row.status === status ? row.amount : 0), 0);
@@ -65,17 +71,21 @@ const totalOf = (rows: ExpenseRow[], status: ExpenseStatus) =>
 export function ExpensesView({
   rows,
   catalogs,
+  pictures: pictureBook = NO_PICTURES,
   canEdit,
   defaultDate,
   today,
 }: {
   rows: ExpenseRow[];
   catalogs: FinanceCatalogs;
+  /** Photos of the bills (FR-F26). */
+  pictures?: PictureBook;
   canEdit: boolean;
   defaultDate: string;
   today: string;
 }) {
   const editor = usePart(loadExpenseEditor, canEdit);
+  const pictures = usePictures("expense", pictureBook, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
@@ -172,6 +182,7 @@ export function ExpensesView({
     if (row.status !== "void") {
       actions.push({ label: "Sửa", onSelect: () => edit(row) });
     }
+    actions.push(pictures.action(billOf(row)));
     actions.push({
       label: "Xóa",
       destructive: true,
@@ -309,14 +320,17 @@ export function ExpensesView({
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {row.items.length > 0 ? (
-                  <ItemsToggle
-                    items={row.items}
-                    number={row.number}
-                    open={openIds.has(row.id)}
-                    onToggle={() => toggleItems(row.id)}
-                  />
-                ) : null}
+                <span className="flex items-center gap-3 empty:hidden">
+                  {row.items.length > 0 ? (
+                    <ItemsToggle
+                      items={row.items}
+                      number={row.number}
+                      open={openIds.has(row.id)}
+                      onToggle={() => toggleItems(row.id)}
+                    />
+                  ) : null}
+                  {pictures.badge(billOf(row))}
+                </span>
                 {row.void_reason ? (
                   <span className="text-xs text-muted-foreground">
                     Lý do: {row.void_reason}
@@ -387,12 +401,15 @@ export function ExpensesView({
           catalogs={catalogs}
           defaults={editing}
           onClose={() => setEditing(null)}
+          onPictures={pictures.keep}
           onDone={(message) => {
             setEditing(null);
             setNotice(message);
           }}
         />
       ) : null}
+
+      {pictures.dialog}
 
       {deleting ? (
         <DeleteDialog

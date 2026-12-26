@@ -67,6 +67,7 @@ import {
   type StockDocumentType,
   type Supplier,
 } from "@/lib/inventory/types";
+import { keepPictures } from "@/lib/receipts/outbox";
 import { newRequestId } from "@/lib/request-id";
 import { cn } from "@/lib/utils";
 
@@ -76,6 +77,8 @@ export type DocumentCatalogs = InventoryCatalogs & {
   suppliers: Supplier[];
   finance: FinanceCatalogs;
   today: string;
+  /** Google Drive is connected: photos of a receipt are kept (FR-F26). */
+  keepsPictures?: boolean;
 };
 
 export type DocumentDefaults = Partial<DocumentDraft> & {
@@ -168,7 +171,12 @@ export function DocumentEditor({
   const pickerRef = useRef<HTMLInputElement>(null);
   const { state, pending, sent, onSubmit, errors } = useSubmit(
     postDocument,
-    (result) => advance("saved", result.message),
+    (result) => {
+      if (catalogs.keepsPictures && result.id) {
+        void keepPictures(queue.photos, "document", [result.id]);
+      }
+      advance("saved", result.message);
+    },
   );
 
   /** After a save or a skip: the next receipt of the batch, or close. */

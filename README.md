@@ -120,6 +120,7 @@ rollback and troubleshooting.
 | `npm run db:push`               | Apply migrations to the linked hosted project |
 | `npm run db:types:remote`       | Regenerate TypeScript types from the hosted DB |
 | `npm run user:create -- ...`    | Create a confirmed staff account with a role  |
+| `npm run drive:connect`         | Connect the Google Drive that keeps photos of bills |
 | `npm run test:e2e`              | Check sign-up, approval and RLS on Supabase   |
 | `npm run test:e2e:finance`      | Check finance rules on Supabase, then clean up |
 | `npm run test:e2e:menu`         | Check the QR menu on Supabase, then clean up  |

@@ -6,6 +6,7 @@ import {
   postDocument,
   saveCatalogEntry,
   saveItem,
+  saveSaleRules,
   saveSupplier,
   setInUse,
   voidDocument,
@@ -61,6 +62,7 @@ it("lets only managers write", async () => {
     await deleteEntry("items", BEER.id),
     await setInUse("items", BEER.id, false),
     await importItems([{ ...BEER }]),
+    await saveSaleRules({ links: [], warehouse_id: MAIN, from: "2026-01-01" }),
   ]) {
     expect(state).toEqual({ message: INVENTORY_NO_PERMISSION });
   }
@@ -209,5 +211,44 @@ describe("documents", () => {
       p_reason: "nhập nhầm",
       p_delete_expense: false,
     });
+  });
+});
+
+describe("what sold goods take from the stock (FR-I15)", () => {
+  const link = {
+    key: "made up",
+    name: "Tiger",
+    unit: "Két",
+    item_id: BEER.id,
+    quantity: 24,
+  };
+  const rules = { links: [link], warehouse_id: MAIN, from: "2026-01-01" };
+
+  it("saves the settings and the choices, with a key of its own", async () => {
+    const settings = fakeQuery({ data: [{ id: 1 }] });
+    const links = fakeQuery();
+    server = fakeClient({ isManager: true, queries: [settings, links] });
+    expect((await saveSaleRules(rules)).ok).toBe(true);
+    expect(argOf(settings, "update")).toEqual({
+      sale_warehouse_id: MAIN,
+      sale_stock_from: "2026-01-01",
+    });
+    expect(links.calls).toEqual([
+      ["upsert", [{ ...link, key: "tiger\nkét" }], { onConflict: "key" }],
+    ]);
+    expect(updateTag).toHaveBeenCalledWith(INVENTORY_TAG);
+  });
+
+  it("refuses what makes no sense without touching the database", async () => {
+    for (const wrong of [
+      { ...rules, warehouse_id: "kho" },
+      { ...rules, from: "hôm qua" },
+      { ...rules, links: [{ ...link, quantity: -1 }] },
+    ]) {
+      const state = await saveSaleRules(wrong);
+      expect(state.ok).toBeUndefined();
+      expect(state.message).toBeTruthy();
+    }
+    expect(server.from).not.toHaveBeenCalled();
   });
 });

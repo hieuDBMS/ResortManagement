@@ -6,6 +6,7 @@ import {
   saveExpense,
   saveIncome,
   saveIncomeSource,
+  takeStock,
 } from "@/app/(manager)/finance/actions";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import {
@@ -23,6 +24,18 @@ const updateTag = vi.fn();
 vi.mock("next/cache", () => ({
   updateTag: (...a: unknown[]) => updateTag(...a),
 }));
+
+const takeSoldGoods = vi.fn();
+vi.mock("@/lib/inventory/sale-sync", () => ({
+  takeSoldGoods: (...a: unknown[]) => takeSoldGoods(...a),
+}));
+const picturesOf = vi.fn();
+const dropUnused = vi.fn();
+vi.mock("@/lib/receipts/store", () => ({
+  picturesOf: (...a: unknown[]) => picturesOf(...a),
+  dropUnused: (...a: unknown[]) => dropUnused(...a),
+}));
+const NOTHING_TAKEN = { goods: 0, settled: 0, failed: 0, problem: null };
 
 const ID = "6c1f8a52-0d9e-4c7b-9a51-3a8f7e2b1c40";
 const ID2 = "0b2e7d14-5f3a-4e61-8c09-1d4a6b7c8e92";
@@ -45,6 +58,9 @@ const income = {
 beforeEach(() => {
   server = fakeClient({ isManager: true });
   updateTag.mockClear();
+  takeSoldGoods.mockReset().mockResolvedValue(NOTHING_TAKEN);
+  picturesOf.mockReset().mockResolvedValue([]);
+  dropUnused.mockReset();
 });
 
 describe("only managers write finance records", () => {
@@ -53,7 +69,7 @@ describe("only managers write finance records", () => {
     for (const action of [saveIncome, saveExpense]) {
       expect(await action(form({}))).toEqual({ message: NO_PERMISSION });
     }
-    for (const action of [deleteIncomes, deleteExpenses]) {
+    for (const action of [deleteIncomes, deleteExpenses, takeStock]) {
       expect(await action([ID])).toEqual({ message: NO_PERMISSION });
     }
     expect(
@@ -73,6 +89,7 @@ describe("saveIncome (FR-F03)", () => {
     expect(state).toEqual({
       ok: true,
       id: ID,
+      ids: [ID],
       message: "Đã ghi khoản thu.",
     });
     expect(server.from).toHaveBeenCalledWith("incomes");
@@ -197,7 +214,145 @@ describe("saveIncome (FR-F03)", () => {
   });
 });
 
+describe("goods that are sold leave the stock (FR-I15)", () => {
+  const items = [
+    { name: "Bia Tiger", quantity: 2, unit: "lon", unit_price: 20_000 },
+  ];
+  const sold = { ...income, items: JSON.stringify(items) };
+  const inserted = () =>
+    fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: [{ id: ID }] })],
+    });
+
+  it("takes them after the income is saved, with the choices of the form", async () => {
+    server = inserted();
+    takeSoldGoods.mockResolvedValue({ ...NOTHING_TAKEN, goods: 1, settled: 1 });
+    const link = {
+      key: "bia tiger\nlon",
+      name: "Bia Tiger",
+      unit: "lon",
+      item_id: ID2,
+      quantity: 1,
+    };
+    const state = await saveIncome(
+      form({ ...sold, sale_links: JSON.stringify([link]) }),
+    );
+    expect(state).toMatchObject({
+      ok: true,
+      message: "Đã ghi khoản thu.",
+      note: "Đã trừ kho 1 mặt hàng.",
+    });
+    expect(takeSoldGoods).toHaveBeenCalledWith(
+      server,
+      [{ id: ID, income_date: "2026-12-17", items }],
+      [link],
+    );
+    expect(updateTag).toHaveBeenCalledWith("inventory");
+  });
+
+  it("keeps the income when there is not enough, and says so", async () => {
+    server = inserted();
+    takeSoldGoods.mockResolvedValue({
+      ...NOTHING_TAKEN,
+      failed: 1,
+      problem: "Kho chính chỉ còn 1 lon.",
+    });
+    expect(await saveIncome(form(sold))).toMatchObject({
+      ok: true,
+      message: "Đã ghi khoản thu.",
+      warning: "Chưa trừ kho: Kho chính chỉ còn 1 lon.",
+    });
+  });
+
+  it("asks nothing for an income without a list, unless it is an edit", async () => {
+    server = inserted();
+    await saveIncome(form(income));
+    expect(takeSoldGoods).not.toHaveBeenCalled();
+    server = inserted();
+    await saveIncome(form({ ...income, id: ID }));
+    expect(takeSoldGoods).toHaveBeenCalledWith(
+      server,
+      [{ id: ID, income_date: "2026-12-17", items: [] }],
+      [],
+    );
+  });
+
+  it("does not touch the stock when the income was not saved", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ error: { code: "P0001", message: "Không." } })],
+    });
+    await saveIncome(form(sold));
+    expect(takeSoldGoods).not.toHaveBeenCalled();
+  });
+
+  it("gives every part of a receipt its own goods", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: [{ id: ID }, { id: ID2 }] })],
+    });
+    const parts = [
+      { category_id: ID, amount: 500_000, description: "Phòng" },
+      { category_id: ID2, items, description: "Đồ uống" },
+    ];
+    await saveIncome(form({ ...income, parts: JSON.stringify(parts) }));
+    expect(takeSoldGoods.mock.calls[0][1]).toEqual([
+      { id: ID2, income_date: "2026-12-17", items },
+    ]);
+  });
+
+  it("takes what was left behind later, the oldest first", async () => {
+    const rows = [{ id: ID, income_date: "2026-12-17", items }];
+    const read = fakeQuery({ data: rows });
+    server = fakeClient({ isManager: true, queries: [read] });
+    takeSoldGoods.mockResolvedValue({ ...NOTHING_TAKEN, goods: 1, settled: 1 });
+    expect(await takeStock([ID])).toEqual({
+      ok: true,
+      message: "Đã trừ kho 1 khoản thu.",
+    });
+    expect(argOf(read, "order")).toBe("income_date");
+    expect(takeSoldGoods).toHaveBeenCalledWith(server, rows);
+
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: rows })],
+    });
+    takeSoldGoods.mockResolvedValue({
+      ...NOTHING_TAKEN,
+      settled: 1,
+      failed: 2,
+      problem: "Kho chính chỉ còn 1 lon.",
+    });
+    const state = await takeStock([ID]);
+    expect(state.ok).toBeUndefined();
+    expect(state.message).toBe(
+      "Đã trừ kho 1 khoản thu, còn 2 khoản chưa trừ được. Kho chính chỉ còn 1 lon.",
+    );
+  });
+
+  it("shows the goods that came back with a deleted income", async () => {
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: [{ id: ID }] })],
+    });
+    await deleteIncomes([ID]);
+    expect(updateTag).toHaveBeenCalledWith("inventory");
+  });
+});
+
 describe("deleting one or more records (FR-F12)", () => {
+  it("lets the pictures of the bills go with them (FR-F26)", async () => {
+    picturesOf.mockResolvedValue(["picture"]);
+    server = fakeClient({
+      isManager: true,
+      queries: [fakeQuery({ data: [{ id: ID }] })],
+    });
+    await deleteExpenses([ID]);
+    expect(picturesOf).toHaveBeenCalledWith(server, "expense", [ID]);
+    expect(dropUnused).toHaveBeenCalledWith(server, ["picture"]);
+  });
+
   it("deletes the chosen records for good", async () => {
     for (const [action, table, message] of [
       [deleteIncomes, "incomes", "Đã xóa 2 khoản thu."],
@@ -370,6 +525,7 @@ describe("saving again after a lost answer (NFR-10)", () => {
     expect(await saveIncome(form(again))).toEqual({
       ok: true,
       id: ID,
+      ids: [ID],
       message: "Đã ghi khoản thu.",
     });
     expect(updateTag).toHaveBeenCalled();

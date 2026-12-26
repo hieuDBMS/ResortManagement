@@ -5,6 +5,7 @@ import { IncomesView } from "@/components/finance/incomes-view";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 
 const deleteIncomes = vi.fn();
+vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/finance/actions", () => ({
   deleteIncomes: (...args: unknown[]) => deleteIncomes(...args),
 }));

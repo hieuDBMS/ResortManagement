@@ -4,8 +4,9 @@ import { inflateRawSync } from "node:zlib";
 import { expect, it } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
+import { linksFeature } from "@/lib/finance/workbook-links";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
-import { linksFeature, requestSheets } from "@/lib/purchasing/workbook";
+import { requestSheets } from "@/lib/purchasing/workbook";
 import { REQUEST } from "@/test/purchasing-fixtures";
 
 /** One file out of a zip, found through its central directory. */

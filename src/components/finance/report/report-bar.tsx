@@ -21,6 +21,7 @@ import {
   parseView,
   REPORT_VIEWS,
   type CompareMode,
+  type ReportRange,
   type ReportViewId,
 } from "@/lib/finance/range";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function ReportBar({
           aria-label="Các phần của báo cáo"
           className="grid h-10 auto-cols-fr grid-flow-col rounded-xl bg-muted p-1 text-sm font-medium max-sm:flex-1 pointer-coarse:h-11"
         >
-          {REPORT_VIEWS.map(({ id, name }) => (
+          {REPORT_VIEWS.map(({ id }) => (
             <Link
               key={id}
               href={href(range.query, compare, id)}
@@ -78,7 +79,7 @@ export function ReportBar({
                 "aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm dark:aria-[current=page]:bg-input",
               )}
             >
-              {name}
+              {viewName(id, range.kind)}
             </Link>
           ))}
         </nav>
@@ -121,25 +122,39 @@ export function ReportBarSkeleton() {
   );
 }
 
+/** One day has no days to compare: its part lists the entries. */
+const viewName = (part: ReportViewId, kind?: ReportRange["kind"]): string =>
+  part === "ngay" && kind === "day"
+    ? "Từng khoản"
+    : REPORT_VIEWS.find(({ id }) => id === part)!.name;
+
 /** The placeholder of the part that the address names, while the report loads. */
 export function PartSkeleton({
   parts,
+  oneDay,
 }: {
   parts: Record<ReportViewId, ReactNode>;
+  /** In place of the days when the address asks for one of them. */
+  oneDay: ReactNode;
 }) {
-  return parts[parseView(useSearchParams().get("view"))];
+  const params = useSearchParams();
+  const view = parseView(params.get("view"));
+  return view === "ngay" && params.has("date") ? oneDay : parts[view];
 }
 
 /** One part of the report. The others stay on the page, hidden: paper shows them all. */
 export function ReportSection({
   part,
+  kind,
   children,
 }: {
   part: ReportViewId;
+  /** Of the period, for a part that is called otherwise in a short one. */
+  kind?: ReportRange["kind"];
   children: ReactNode;
 }) {
   const shown = parseView(useSearchParams().get("view")) === part;
-  const name = REPORT_VIEWS.find(({ id }) => id === part)!.name;
+  const name = viewName(part, kind);
   return (
     <section
       aria-label={name}
