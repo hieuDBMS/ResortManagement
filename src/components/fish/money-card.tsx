@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 
+import { Toggle } from "@/components/fish/weigh-dialogs";
 import {
   Field,
   MoneyInput,
@@ -300,6 +301,16 @@ function Terms({ lot, onLot }: { lot: Lot; onLot: (patch: LotPatch) => void }) {
             </p>
           ) : null}
         </div>
+      )}
+
+      {mode === "lump" ? null : (
+        <Toggle
+          checked={!pricing.exact}
+          onChange={(whole) => set({ exact: whole ? undefined : true })}
+          title="Bỏ số lẻ kg"
+        >
+          Chỉ tính tiền số kg tròn, như khi chốt với lái.
+        </Toggle>
       )}
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-4 tiny:grid-cols-1">

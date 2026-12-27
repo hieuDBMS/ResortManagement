@@ -258,6 +258,14 @@ describe("weighing", () => {
       ).rejects.toThrow(/fish_lots_pricing_check/);
     }
   });
+
+  it("keeps whether the fractions of a kilo are paid for (FR-W06)", async () => {
+    const { lot } = await weigh([15.5]);
+    const grades = [{ id: "a", name: "Cá đạt", price: 30_000 }];
+    const pricing = { mode: "grade", grades, exact: true };
+    await sync(lot, { lot: { pricing } });
+    expect((await sync(lot)).lot).toMatchObject({ pricing });
+  });
 });
 
 describe("a closed lot", () => {

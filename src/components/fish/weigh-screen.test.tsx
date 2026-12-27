@@ -18,7 +18,9 @@ let count = 0;
 beforeEach(() => {
   localStorage.clear();
   current = `00000000-0000-4000-8000-${String(++count).padStart(12, "0")}`;
-  openLot(current).apply({ lot: { buyer_name: "Anh Ba", box_size: 100 } });
+  openLot(current).apply({
+    lot: { buyer_name: "Anh Ba", box_rule: "kg", box_size: 100 },
+  });
   vi.useFakeTimers({
     now: Date.UTC(2026, 10, 3, 11),
     toFake: ["Date", "setTimeout", "clearTimeout"],
@@ -55,6 +57,47 @@ describe("weighing (FR-W02, FR-W03)", () => {
     await weigh("20");
     expect(boxNumber()).toBe("2");
     expect(kgOfBox()).toContain("20 kg");
+  });
+
+  it("counts baskets, 25 to a box, unless the lot says otherwise", async () => {
+    await act(async () => {
+      openLot(current).apply({ lot: { box_rule: "baskets", box_size: 25 } });
+    });
+    await weigh(...Array.from({ length: 24 }, (_, i) => String(20 + (i % 5))));
+    expect(boxNumber()).toBe("1");
+    expect(kgOfBox()).toContain("24 rổ · còn 1 rổ");
+    await weigh("21");
+    expect(boxNumber()).toBe("2");
+    expect(screen.getByText(/^Hộp 1 đủ 25 rổ, 547 kg/)).toBeInTheDocument();
+  });
+
+  it("keeps the table of a full box in sight until the next weight is typed", async () => {
+    await weigh("60", "50");
+    expect(boxNumber()).toBe("2");
+    expect(
+      screen.getByText(/^Bảng của hộp 1, vừa xong: 2 rổ, 110 kg/),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Rổ 2: 50 kg/ })).toBeVisible();
+    await press("7");
+    expect(screen.queryByText(/vừa xong/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Rổ 2: 50 kg/ })).toBeNull();
+  });
+
+  it("offers to do by itself what is tapped after as many baskets every time", async () => {
+    await act(async () => {
+      openLot(current).apply({ lot: { box_rule: "manual" } });
+    });
+    await weigh("20", "21", "22");
+    await press("Sang hộp mới");
+    expect(screen.queryByRole("button", { name: "Đồng ý" })).toBeNull();
+    await weigh("20", "21", "22");
+    await press("Sang hộp mới");
+    expect(screen.getByText(/^Hộp nào cũng 3 rổ/)).toBeVisible();
+    await press("Đồng ý");
+    await weigh("20", "21");
+    expect(boxNumber()).toBe("3");
+    await weigh("22");
+    expect(boxNumber()).toBe("4");
   });
 
   it("goes back by itself when the basket that filled a box is taken out", async () => {

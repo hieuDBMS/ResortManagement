@@ -1,7 +1,7 @@
 "use client";
 
 import { Link2, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { EditorPart } from "@/components/finance/editor-part";
 import type { IncomeCatalogs } from "@/components/finance/income-editor";
@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatKg } from "@/lib/fish/kg";
-import { incomeItems, type Money } from "@/lib/fish/money";
+import { incomeItems, likelyIncome, type Money } from "@/lib/fish/money";
 import {
   failureText,
   readFishIncomes,
@@ -25,17 +25,17 @@ import {
 } from "@/lib/fish/send";
 import type { LotState, LotStore } from "@/lib/fish/store";
 import { cashDefaults } from "@/lib/finance/forms";
-import { sameName } from "@/lib/finance/sources";
+import { fishSource } from "@/lib/finance/sources";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 import { formatDate, formatVND } from "@/lib/format";
-
-/** The source that the money of a lot goes to (FR-F24). */
-const FISH_SOURCE = "Bán cá";
 
 const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
 
-/** The money of a lot in the income book (FR-W11): written down once, and compared. */
+/**
+ * The money of a lot in the income book (FR-W11): written down once, and compared. An income
+ * that somebody wrote down by hand already is offered first, so that it is not counted twice.
+ */
 export function IncomeCard({
   state,
   store,
@@ -53,10 +53,23 @@ export function IncomeCard({
   const editor = usePart(loadIncomeEditor, canWrite && !lot.income);
   const [defaults, setDefaults] = useState<IncomeDefaults | null>(null);
   const [found, setFound] = useState<FoundIncome[] | string | null>(null);
-  const source = catalogs.incomeCategories.find((category) =>
-    sameName(category.name, FISH_SOURCE),
-  );
+  /** Fish incomes around the day of the lot; undefined until the server has answered. */
+  const [near, setNear] = useState<FoundIncome[]>();
+  const [another, setAnother] = useState(false);
   const incomes: IncomeCatalogs = { ...catalogs, known: [] };
+  const open = canWrite && !lot.income && money.count > 0;
+  const likely = another ? undefined : likelyIncome(near ?? [], money.total);
+
+  useEffect(() => {
+    if (!open) return;
+    let stopped = false;
+    void readFishIncomes(lot.lot_date).then((result) => {
+      if (!stopped) setNear("incomes" in result ? result.incomes : []);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [open, lot.lot_date]);
 
   function write() {
     editor.load();
@@ -65,7 +78,7 @@ export function IncomeCard({
       // The income gets the id of the lot, which ties the two in the database.
       request_id: lot.id,
       income_date: lot.lot_date,
-      category_id: source?.id,
+      category_id: fishSource(catalogs.incomeCategories)?.id,
       items: incomeItems(money),
       description: [
         `Bán cá${lot.buyer_name ? ` cho ${lot.buyer_name}` : ""}`,
@@ -81,6 +94,12 @@ export function IncomeCard({
     setFound([]);
     const result = await readFishIncomes(lot.lot_date);
     setFound("incomes" in result ? result.incomes : failureText(result));
+  }
+
+  function tie({ id, number }: FoundIncome) {
+    store?.apply({ lot: { income_id: id } });
+    setFound(null);
+    onDone(`Đã gắn khoản thu ${number}.`);
   }
 
   if (lot.income) {
@@ -127,32 +146,55 @@ export function IncomeCard({
       </section>
     );
   }
-  if (!canWrite || money.count === 0) return null;
+  if (!open) return null;
 
   return (
     <section
       aria-label="Khoản thu"
       className="space-y-3 panel p-4 text-sm sm:p-5"
     >
-      <p className="text-muted-foreground">
-        {money.total === null
-          ? "Điền giá xong là ghi được khoản thu."
-          : "Tiền của đợt này chưa vào sổ thu chi."}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={money.total === null}
-          onPointerEnter={editor.load}
-          onClick={write}
-        >
-          <Plus aria-hidden />
-          Ghi khoản thu
-        </Button>
-        <Button variant="outline" onClick={() => void search()}>
-          <Link2 aria-hidden />
-          Đã ghi rồi
-        </Button>
-      </div>
+      {/* Two lines from the start: the answer of the server moves nothing. */}
+      {likely ? (
+        <>
+          <p className="min-h-10">
+            Khoản thu <b>{likely.number}</b> ngày{" "}
+            {formatDate(likely.income_date)},{" "}
+            <b className="tabular-nums">{formatVND(likely.amount)}</b>, có vẻ là
+            tiền của đợt này.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => tie(likely)}>
+              <Link2 aria-hidden />
+              Đúng, gắn vào đợt
+            </Button>
+            <Button variant="outline" onClick={() => setAnother(true)}>
+              Không phải
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="min-h-10 text-muted-foreground">
+            {money.total === null
+              ? "Điền giá xong là ghi được khoản thu."
+              : "Tiền của đợt này chưa vào sổ thu chi."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={money.total === null || near === undefined}
+              onPointerEnter={editor.load}
+              onClick={write}
+            >
+              <Plus aria-hidden />
+              Ghi khoản thu
+            </Button>
+            <Button variant="outline" onClick={() => void search()}>
+              <Link2 aria-hidden />
+              Đã ghi rồi
+            </Button>
+          </div>
+        </>
+      )}
       {defaults ? (
         <EditorPart
           editor={editor}
@@ -182,7 +224,7 @@ export function IncomeCard({
               </p>
             ) : found.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Không thấy khoản thu “{FISH_SOURCE}” nào gần ngày này.
+                Không thấy khoản thu bán cá nào gần ngày này.
               </p>
             ) : (
               <ul className="space-y-2">
@@ -190,11 +232,7 @@ export function IncomeCard({
                   <li key={income.id}>
                     <button
                       type="button"
-                      onClick={() => {
-                        store?.apply({ lot: { income_id: income.id } });
-                        setFound(null);
-                        onDone(`Đã gắn khoản thu ${income.number}.`);
-                      }}
+                      onClick={() => tie(income)}
                       className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="min-w-0">
@@ -202,6 +240,7 @@ export function IncomeCard({
                           {formatDate(income.income_date)} · {income.number}
                         </span>
                         <span className="block truncate text-xs text-muted-foreground">
+                          {income.taken ? "Đã gắn với một đợt · " : ""}
                           {income.description}
                         </span>
                       </span>

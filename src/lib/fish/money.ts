@@ -3,8 +3,9 @@ import type { Grade, Lot, Pricing } from "@/lib/fish/types";
 import type { LineItem } from "@/lib/finance/items";
 
 /**
- * What a lot comes to (FR-W06). Kilos are rounded to 10 g before they are multiplied, so
- * that a pocket calculator gives the same money from the figures on the slip.
+ * What a lot comes to (FR-W06). Traders settle in whole kilos and drop the fraction, unless
+ * the lot says otherwise; the money then follows from the figures on the slip with a pocket
+ * calculator.
  */
 
 /** What is needed of a box: its totals, from the baskets or from the list of lots. */
@@ -31,6 +32,8 @@ export type Money = {
   tare: number;
   shrink: number;
   net: number;
+  /** Kilos that the money is for: `net` without the fraction that is dropped. */
+  paid: number;
   lines: MoneyLine[];
   /** VND; null while a price is missing, never 0 for "nobody knows". */
   total: number | null;
@@ -56,20 +59,31 @@ function deduct(kg: number, count: number, { tare_kg, shrink_pct }: Terms) {
 const amountOf = (kg: number, price: number | null) =>
   price === null ? null : Math.round(kg * price);
 
-/** The first grade is what the others leave. */
+/** Kilos as they are settled. */
+const settled = (kg: number, { exact }: Pricing) =>
+  exact ? kg : Math.floor(kg);
+
+/**
+ * The first grade is what the others leave. A started kilo of a lower grade counts as a
+ * whole one, so that the fraction is dropped from the dearer fish.
+ */
 function byShare(pricing: Pricing, net: number): MoneyLine[] {
   const [main, ...rest] = pricing.grades;
-  let left = net;
+  const all = settled(net, pricing);
+  let left = all;
   const lines = rest.map((grade) => {
+    const share = roundKg((all * (grade.pct ?? 0)) / 100);
     const wanted =
-      pricing.mode === "ratio"
-        ? roundKg((net * (grade.pct ?? 0)) / 100)
-        : (grade.kg ?? 0);
+      pricing.mode === "split"
+        ? (grade.kg ?? 0)
+        : pricing.exact
+          ? share
+          : Math.ceil(share);
     const kg = Math.min(left, wanted);
     left = roundKg(left - kg);
     return lineOf(grade, kg);
   });
-  return [lineOf(main, left), ...lines];
+  return [lineOf(main, settled(left, pricing)), ...lines];
 }
 
 const lineOf = (grade: Grade, kg: number, price = grade.price): MoneyLine => ({
@@ -99,7 +113,11 @@ function byGrade(terms: Terms, boxes: Weighed[]): MoneyLine[] {
   return [...groups.values()]
     .map(({ grade, price, kg, count }) => ({
       place: grades.indexOf(grade),
-      line: lineOf(grade, deduct(sumKg(kg), count, terms).net, price),
+      line: lineOf(
+        grade,
+        settled(deduct(sumKg(kg), count, terms).net, terms.pricing),
+        price,
+      ),
     }))
     .sort((a, b) => a.place - b.place)
     .map(({ line }) => line);
@@ -111,7 +129,8 @@ export function moneyOf(terms: Terms, boxes: Weighed[]): Money {
   const gross = sumKg(boxes.map((box) => box.kg));
 
   let lines: MoneyLine[];
-  let { tare, shrink, net } = deduct(gross, count, terms);
+  const { tare, ...rest } = deduct(gross, count, terms);
+  let { shrink, net } = rest;
   if (count === 0) {
     lines = [];
   } else if (pricing.mode === "lump") {
@@ -121,14 +140,16 @@ export function moneyOf(terms: Terms, boxes: Weighed[]): Money {
     ];
   } else if (pricing.mode === "grade") {
     lines = byGrade(terms, boxes);
-    // Rounded line by line: the total is what the lines add up to.
-    net = sumKg(lines.map((line) => line.kg));
-    tare = Math.min(gross, roundKg(count * terms.tare_kg));
-    shrink = roundKg(gross - tare - net);
+    if (pricing.exact) {
+      // Rounded line by line: the total is what the lines add up to.
+      net = sumKg(lines.map((line) => line.kg));
+      shrink = roundKg(gross - tare - net);
+    }
   } else {
     lines = byShare(pricing, net);
   }
 
+  const paid = sumKg(lines.map((line) => line.kg));
   const known =
     lines.length > 0 && lines.every((l) => l.kg === 0 || l.amount !== null);
   const total = known
@@ -140,9 +161,10 @@ export function moneyOf(terms: Terms, boxes: Weighed[]): Money {
     tare,
     shrink,
     net,
+    paid,
     lines: lines.filter((line) => line.kg > 0),
     total,
-    average: total !== null && net > 0 ? total / net : null,
+    average: total !== null && paid > 0 ? total / paid : null,
     left: total === null ? null : total - terms.advance,
     profit: total === null || terms.cost === 0 ? null : total - terms.cost,
   };
@@ -158,20 +180,36 @@ export const incomeItems = ({ lines }: Money): LineItem[] =>
         : [{ name, quantity: kg, unit: "kg", unit_price: price }],
   );
 
-/** "1.000 kg − 10 kg hao (1%) = 990 kg", or nothing when nothing is taken off. */
+/** "950 kg − 9,5 kg hao (1%) = 940,5 kg, tính 940 kg", or nothing when all of it is paid. */
 export function deductionText(
-  { gross, tare, shrink, net }: Money,
+  { gross, tare, shrink, net, paid }: Money,
   { shrink_pct }: Pick<Lot, "shrink_pct">,
 ): string | null {
-  if (tare === 0 && shrink === 0) return null;
-  return [
+  if (paid === gross) return null;
+  const text = [
     `${formatKg(gross)} kg`,
     tare > 0 ? `− ${formatKg(tare)} kg rổ` : "",
     shrink > 0 ? `− ${formatKg(shrink)} kg hao (${formatKg(shrink_pct)}%)` : "",
-    `= ${formatKg(net)} kg`,
+    net < gross ? `= ${formatKg(net)} kg` : "",
   ]
     .filter(Boolean)
     .join(" ");
+  return paid === net ? text : `${text}, tính ${formatKg(paid)} kg`;
+}
+
+/** Two figures that people would call the same sum, whatever odd amount was dropped. */
+const NEAR = 0.01;
+
+/** An income written down by hand that looks like the money of a lot (FR-W11). */
+export function likelyIncome<T extends { amount: number; taken: boolean }>(
+  incomes: T[],
+  total: number | null,
+): T | undefined {
+  if (!total) return undefined;
+  const off = ({ amount }: T) => Math.abs(amount - total);
+  return incomes
+    .filter((income) => !income.taken && off(income) <= total * NEAR)
+    .sort((a, b) => off(a) - off(b))[0];
 }
 
 /** The most that the database takes: of a price, of a sum, and of kilos. */

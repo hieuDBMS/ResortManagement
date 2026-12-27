@@ -124,6 +124,8 @@ export type FoundIncome = {
   income_date: string;
   amount: number;
   description: string;
+  /** Tied to a lot already. */
+  taken: boolean;
 };
 
 /** Fish that was sold, as written down by hand around the day of a lot (FR-W11). */
@@ -134,7 +136,7 @@ export async function readFishIncomes(
     supabase
       .from("incomes")
       .select(
-        "id, number, income_date, amount, description, income_categories!inner(name)",
+        "id, number, income_date, amount, description, income_categories!inner(name), fish_lots(deleted_at)",
       )
       .ilike("income_categories.name", "%cá%")
       .is("voided_at", null)
@@ -144,7 +146,16 @@ export async function readFishIncomes(
       .limit(30)
       .abortSignal(signal),
   );
-  return "data" in result ? { incomes: result.data as FoundIncome[] } : result;
+  if (!("data" in result)) return result;
+  const rows = result.data as (Omit<FoundIncome, "taken"> & {
+    fish_lots: { deleted_at: string | null }[];
+  })[];
+  return {
+    incomes: rows.map(({ fish_lots, ...income }) => ({
+      ...income,
+      taken: fish_lots.some((lot) => !lot.deleted_at),
+    })),
+  };
 }
 
 /** A failed call in words, for a button that needs a network. */

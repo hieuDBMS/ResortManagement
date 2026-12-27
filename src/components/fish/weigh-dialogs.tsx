@@ -85,8 +85,8 @@ export function BoxesDialog({
 }
 
 const RULES: { value: BoxRule; label: string }[] = [
-  { value: "kg", label: "Đủ số kg thì tự sang hộp mới" },
   { value: "baskets", label: "Đủ số rổ thì tự sang hộp mới" },
+  { value: "kg", label: "Đủ số kg thì tự sang hộp mới" },
   { value: "manual", label: "Tôi tự bấm sang hộp mới" },
 ];
 
@@ -218,7 +218,8 @@ export function WeighSettings({
   );
 }
 
-function Toggle({
+/** A setting that is on or off, with a line about what it does. */
+export function Toggle({
   checked,
   onChange,
   title,

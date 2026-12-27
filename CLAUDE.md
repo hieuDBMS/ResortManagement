@@ -336,6 +336,7 @@ text label (`StatusBadge`), never colour alone.
   number: `boxViews()` counts those that have baskets. The phone chooses ids and versions, keeps a basket before
   showing it (`keep.ts`) and resends by itself: only here, never for money. `/fish/weigh` must open without a
   network: no server reads and no figures in it. A lot is no income until "Ghi khoản thu", saved under the lot's id.
+  Kilos are settled whole unless `pricing.exact`; the source is `fishSource()`, never a fixed name.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`

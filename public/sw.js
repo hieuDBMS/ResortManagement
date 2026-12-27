@@ -43,11 +43,10 @@ self.addEventListener("fetch", (event) => {
   const { origin, pathname } = new URL(request.url);
   if (origin !== self.location.origin) return;
   if (pathname.startsWith("/_next/static/")) {
-    // Files of the kept page, which the browser may have thrown away.
+    // Every version of the app names its files anew. So the copy of a file is as good as the
+    // server's, and after a release the only one that the kept page still finds.
     event.respondWith(
-      fetch(request).catch(
-        async () => (await caches.match(request)) ?? Response.error(),
-      ),
+      caches.match(request).then((copy) => copy ?? fetch(request)),
     );
     return;
   }

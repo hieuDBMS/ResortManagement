@@ -26,6 +26,8 @@ export type Pricing = {
   grades: Grade[];
   /** "lump": the price of all of it. */
   lump?: number | null;
+  /** Fractions of a kilo are paid for too. Traders drop them, so that is the rule. */
+  exact?: boolean;
 };
 
 /** Some empty baskets weighed together. */
@@ -129,7 +131,8 @@ export type LotSummary = Lot & { boxes: BoxTotal[] };
 
 export const FIRST_GRADE: Grade = { id: "a", name: "Cá đạt", price: null };
 
-export const DEFAULT_BOX_SIZE = { kg: 500, baskets: 30 };
+/** A box ends with the table of 5 by 5 in the trader's book: that is how both sides count. */
+export const DEFAULT_BOX_SIZE = { kg: 500, baskets: 25 };
 
 /** A lot before anything is known about it. */
 export const emptyLot = (id: string, lot_date: string): Lot => ({
@@ -141,8 +144,8 @@ export const emptyLot = (id: string, lot_date: string): Lot => ({
   vehicle: null,
   pond: null,
   note: null,
-  box_rule: "kg",
-  box_size: DEFAULT_BOX_SIZE.kg,
+  box_rule: "baskets",
+  box_size: DEFAULT_BOX_SIZE.baskets,
   pricing: { mode: "grade", grades: [FIRST_GRADE] },
   tare_kg: 0,
   shrink_pct: 0,

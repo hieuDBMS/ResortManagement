@@ -37,7 +37,12 @@ export function book(
   lot: Partial<Lot> = {},
 ): Book & { baskets: Basket[] } {
   return {
-    lot: { ...emptyLot("lot", "2026-11-03"), box_size: 100, ...lot },
+    lot: {
+      ...emptyLot("lot", "2026-11-03"),
+      box_rule: "kg",
+      box_size: 100,
+      ...lot,
+    },
     boxes,
     baskets: rows,
     views: boxViews(boxes, rows),

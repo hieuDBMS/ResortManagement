@@ -16,8 +16,10 @@
     @slot;
   }
 }
-/* The smallest phones (320 px), and a phone on its side, where height is scarce. */
+/* The smallest phones (320 px); a phone with little height, such as behind the bars of its
+ * browser; and one on its side. */
 @custom-variant tiny (@media (width <= 22.5rem));
+@custom-variant low (@media (width < 64rem) and (height < 47rem));
 @custom-variant short (@media (height < 30rem));
 
 @theme inline {

@@ -251,6 +251,18 @@ export function usualBoxSize(
     : Math.round(median(done.map((box) => box.baskets.length)));
 }
 
+/**
+ * The count at which somebody moves on by hand every time: 25, 25, 25 is a habit, 31, 18, 40
+ * is none. The last box is still being filled. One box that differs is a slip.
+ */
+export function usualCount(counts: number[]): number | null {
+  const done = counts.slice(0, -1);
+  if (done.length < 2) return null;
+  const usual = median(done);
+  const alike = done.filter((count) => count === usual).length;
+  return alike >= Math.max(2, done.length * 0.75) ? usual : null;
+}
+
 // ------------------------------------------------------------------ The paper table
 
 /** 5 columns of 5 baskets, filled column by column, as in the books of both sides. */

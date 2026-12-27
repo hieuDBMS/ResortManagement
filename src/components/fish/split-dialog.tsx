@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import type { BoxView } from "@/lib/fish/boxes";
 import { formatKg, parseKg, sumKg } from "@/lib/fish/kg";
 import { splitBoxes, splitGroups, type SplitRule } from "@/lib/fish/rearrange";
-import type { Changes, Lot } from "@/lib/fish/types";
+import { DEFAULT_BOX_SIZE, type Changes, type Lot } from "@/lib/fish/types";
 import { newRequestId } from "@/lib/request-id";
 
 type By = SplitRule["by"];
@@ -23,6 +23,11 @@ const LABEL: Record<By, string> = {
   kg: "Mỗi hộp đủ (kg)",
   baskets: "Mỗi hộp đủ (rổ)",
   pause: "Hộp mới khi nghỉ quá (phút)",
+};
+const SIZES: Record<By, string> = {
+  kg: String(DEFAULT_BOX_SIZE.kg),
+  baskets: String(DEFAULT_BOX_SIZE.baskets),
+  pause: "10",
 };
 
 /**
@@ -44,11 +49,9 @@ export function SplitDialog({
   onClose: () => void;
 }) {
   const [scope, setScope] = useState(initialScope);
-  const [by, setBy] = useState<By>(
-    lot.box_rule === "baskets" ? "baskets" : "kg",
-  );
+  const [by, setBy] = useState<By>(lot.box_rule === "kg" ? "kg" : "baskets");
   const [text, setText] = useState(
-    lot.box_rule === "manual" ? "500" : String(lot.box_size),
+    lot.box_rule === "manual" ? SIZES.baskets : String(lot.box_size),
   );
   const size = parseKg(text, 100_000);
   const rule: SplitRule | null =
@@ -92,11 +95,11 @@ export function SplitDialog({
               onChange={(event) => {
                 const next = event.target.value as By;
                 setBy(next);
-                setText({ kg: "500", baskets: "30", pause: "10" }[next]);
+                setText(SIZES[next]);
               }}
               options={[
-                { value: "kg", label: "Số kg" },
                 { value: "baskets", label: "Số rổ" },
+                { value: "kg", label: "Số kg" },
                 { value: "pause", label: "Lúc nghỉ giữa chừng" },
               ]}
             />

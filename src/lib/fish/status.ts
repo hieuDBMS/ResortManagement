@@ -1,4 +1,5 @@
 import type { Labelled } from "@/lib/domain";
+import { usualCount } from "@/lib/fish/boxes";
 import { moneyOf } from "@/lib/fish/money";
 import type { Lot, LotSummary, Pricing } from "@/lib/fish/types";
 
@@ -28,17 +29,25 @@ export const summaryMoney = (lot: LotSummary) =>
  * How a new lot starts: as the last one was sold, without what was only true of that one.
  * The trader is left empty: a wrong name is worse than none.
  */
-export function startOf(last: Lot | undefined): Partial<Lot> {
+export function startOf(
+  last: (Lot & { boxes?: { baskets: number }[] }) | undefined,
+): Partial<Lot> {
   if (!last) return {};
-  const { mode, grades } = last.pricing;
-  const pricing: Pricing =
-    mode === "grade"
-      ? { mode, grades }
-      : { mode: "grade", grades: [{ ...grades[0], pct: null, kg: null }] };
+  const { mode, grades, exact } = last.pricing;
+  const pricing: Pricing = {
+    mode: "grade",
+    grades: mode === "grade" ? grades : [{ ...grades[0], pct: null, kg: null }],
+    ...(exact ? { exact } : {}),
+  };
+  // Moved on by hand, but always at the same count: the next lot does that by itself.
+  const habit =
+    last.box_rule === "manual"
+      ? usualCount((last.boxes ?? []).map((box) => box.baskets))
+      : null;
   return {
     pricing,
-    box_rule: last.box_rule,
-    box_size: last.box_size,
+    box_rule: habit ? "baskets" : last.box_rule,
+    box_size: habit ?? last.box_size,
     tare_kg: last.tare_kg,
     shrink_pct: last.shrink_pct,
   };

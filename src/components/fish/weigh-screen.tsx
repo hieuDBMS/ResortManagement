@@ -33,6 +33,7 @@ import {
   sheetsOf,
   targetForGrade,
   targetOf,
+  usualCount,
   viewOf,
   weigh,
   weighedAt,
@@ -188,12 +189,17 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
   const box = viewOf(views, target);
   const number = numberOf(views, target);
   const content = contentOf(box);
-  const sheets = sheetsOf(box?.baskets ?? []);
+  const previous = neighbour(views, target, -1);
+  /**
+   * The table of a box that has just been left stays in sight until the next weight is
+   * typed: that is when both books are read out against each other.
+   */
+  const finished = !box && typed === "" ? previous : undefined;
+  const sheets = sheetsOf((box ?? finished)?.baskets ?? []);
   const sheet = sheets.at(-1);
   const inOrder = baskets.filter((b) => !b.deleted_at).sort(byTime);
   const latest = inOrder.at(-1);
   const total = sumKg(views.map((view) => view.kg));
-  const previous = neighbour(views, target, -1);
   const following = neighbour(views, target, 1);
   const grades = lot.pricing.mode === "grade" ? lot.pricing.grades : [];
   const kg = parseKg(typed);
@@ -226,7 +232,7 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
     setNote(
       filled
         ? {
-            text: `Hộp ${number} đủ ${formatKg(after)} kg. Rổ sau vào hộp mới.`,
+            text: `Hộp ${number} đủ ${content.count + 1} rổ, ${formatKg(after)} kg. Rổ sau vào hộp mới.`,
             action: { label: `Vẫn hộp ${number}`, run: () => stay(target) },
           }
         : { text: `Đã ghi ${formatKg(weight)} kg vào hộp ${number}.` },
@@ -326,19 +332,38 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
       setNote({ text: `Đang ghi vào hộp ${following.number}.` });
     } else if (box) {
       aim(newBox(state, target.grade, newRequestId()));
-      setNote({
-        text: `Sang hộp ${number + 1}. Hộp ${number} dừng ở ${formatKg(box.kg)} kg.`,
-        action: { label: `Vẫn hộp ${number}`, run: () => stay(target) },
-      });
+      const counts = views.map((view) => view.baskets.length);
+      const habit =
+        lot.box_rule === "manual" ? usualCount([...counts, 0]) : null;
+      setNote(
+        habit
+          ? {
+              text: `Hộp nào cũng ${habit} rổ. Để máy tự sang hộp?`,
+              action: {
+                label: "Đồng ý",
+                run: () => goOnAt(habit),
+              },
+            }
+          : {
+              text: `Sang hộp ${number + 1}. Hộp ${number} dừng ở ${formatKg(box.kg)} kg.`,
+              action: { label: `Vẫn hộp ${number}`, run: () => stay(target) },
+            },
+      );
     }
+  }
+
+  /** What was tapped by hand after as many baskets every time happens by itself now. */
+  function goOnAt(box_size: number) {
+    store.apply({ lot: { box_rule: "baskets", box_size } });
+    setNote({ text: `Từ giờ đủ ${box_size} rổ là tự sang hộp mới.` });
   }
 
   useKeys({ press, save: () => save(typed), undo });
 
   const fill = fullness(lot, content);
-  const left = basketsLeft(lot, content);
+  const room = basketsLeft(lot, content);
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-2 overflow-hidden px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none">
+    <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-2 overflow-hidden px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] select-none low:gap-1">
       <header className="flex h-11 shrink-0 items-center gap-1">
         <Button asChild variant="ghost" size="icon" className="-ml-2">
           <Link
@@ -371,8 +396,8 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
       </header>
       <SyncProblem state={state} store={store} />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-8 lg:pt-4 short:grid short:grid-cols-2 short:gap-4">
-        <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-8 lg:pt-4 low:gap-1 short:grid short:grid-cols-2 short:gap-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 low:gap-1">
           <section
             aria-label="Hộp đang cân"
             className="flex shrink-0 items-center gap-3"
@@ -413,8 +438,8 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
                 {content.count} rổ
                 {fill !== null && fill >= 1
                   ? " · đã đầy"
-                  : left !== null
-                    ? ` · còn ~${left} rổ`
+                  : room !== null
+                    ? ` · còn ${lot.box_rule === "kg" ? "~" : ""}${room} rổ`
                     : lot.box_rule === "kg"
                       ? ` · đầy ở ${formatKg(lot.box_size)}`
                       : ""}
@@ -458,15 +483,22 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
             aria-label="Bảng 25 rổ"
             className="flex min-h-0 flex-1 flex-col justify-center gap-1"
           >
-            {sheets.length > 1 ? (
-              <p className="shrink-0 truncate text-xs text-muted-foreground tabular-nums">
-                Tờ {sheets.length}. Các tờ trước:{" "}
-                {sheets
-                  .slice(0, -1)
-                  .map((page) => formatKg(page.kg))
-                  .join(" + ")}
-              </p>
-            ) : null}
+            {/* Always there, so that the table below never moves. */}
+            <p
+              className={cn(
+                "h-4 shrink-0 truncate text-xs tabular-nums",
+                finished ? "font-medium" : "text-muted-foreground",
+              )}
+            >
+              {finished
+                ? `Bảng của hộp ${finished.number}, vừa xong: ${finished.baskets.length} rổ, ${formatKg(finished.kg)} kg`
+                : sheets.length > 1
+                  ? `Tờ ${sheets.length}. Các tờ trước: ${sheets
+                      .slice(0, -1)
+                      .map((page) => formatKg(page.kg))
+                      .join(" + ")}`
+                  : null}
+            </p>
             <SheetGrid
               sheet={sheet}
               latest={latest?.id}
@@ -477,8 +509,8 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
           </section>
         </div>
 
-        <div className="flex shrink-0 flex-col justify-end gap-2 lg:justify-center">
-          <div className="flex min-h-14 items-center gap-3">
+        <div className="flex shrink-0 flex-col justify-end gap-2 lg:justify-center low:gap-1">
+          <div className="flex min-h-14 items-center gap-3 low:min-h-12">
             <p
               aria-live="off"
               className={cn(
@@ -521,7 +553,7 @@ function Board({ state, store }: { state: LotState; store: LotStore }) {
             </div>
           </div>
 
-          <div className="grid touch-manipulation grid-cols-4 grid-rows-4 gap-2 [&>button]:h-[clamp(2.75rem,8.5dvh,4.5rem)] short:[&>button]:h-auto short:[&>button]:min-h-11">
+          <div className="grid touch-manipulation grid-cols-4 grid-rows-4 gap-2 [&>button]:h-[clamp(2.75rem,8.5dvh,4.5rem)] low:[&>button]:h-[max(2.75rem,7.5dvh)] short:[&>button]:h-[min(2.75rem,12dvh)]">
             {(["7", "8", "9"] as const).map((key) => (
               <Key key={key} label={key} onPress={() => press(key)} />
             ))}
@@ -670,7 +702,7 @@ function Ring({
 }) {
   const part = Math.min(1, value ?? 0);
   return (
-    <span className="relative flex size-15 items-center justify-center text-2xl font-semibold tabular-nums">
+    <span className="relative flex size-15 items-center justify-center text-2xl font-semibold tabular-nums low:size-11 low:text-xl">
       <svg
         viewBox="0 0 60 60"
         aria-hidden
@@ -710,7 +742,7 @@ export function WeighSkeleton() {
     >
       <span className="sr-only">Đang mở sổ cân...</span>
       <div className="h-11 rounded-lg bg-muted/60" />
-      <div className="h-15 rounded-lg bg-muted/60" />
+      <div className="h-15 rounded-lg bg-muted/60 low:h-11" />
       <div className="min-h-0 flex-1 rounded-lg bg-muted/40" />
       <div className="h-[45dvh] rounded-lg bg-muted/60" />
     </main>

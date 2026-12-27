@@ -4,7 +4,7 @@ import type { Basket } from "@/lib/fish/types";
 import { cn } from "@/lib/utils";
 
 const CELL =
-  "flex min-w-0 items-center justify-center rounded-md border text-base font-medium tabular-nums";
+  "flex min-w-0 items-center justify-center rounded-md border text-base leading-none font-medium tabular-nums";
 
 /**
  * 25 baskets as in the paper book: 5 columns of 5, filled column by column, with the sum

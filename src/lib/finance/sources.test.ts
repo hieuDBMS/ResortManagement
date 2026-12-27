@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cleanName,
+  fishSource,
   hasFixedName,
   orderOfNew,
   sameName,
@@ -42,6 +43,16 @@ describe("names of income sources", () => {
       "Bán cá",
       "Bán tôm",
     ]);
+  });
+
+  it("finds where the fish of the ponds goes, whatever kind it is named after", () => {
+    const pick = (...names: string[]) =>
+      fishSource(names.map((name) => ({ name })))?.name;
+    expect(pick("Nhà hàng", "Bán cá tra", "Bán lúa")).toBe("Bán cá tra");
+    expect(pick("Bán cá tra", "BÁN CÁ")).toBe("BÁN CÁ");
+    // Two kinds of fish: a person picks. Bran is no fish.
+    expect(pick("Bán cá tra", "Bán cá lóc")).toBeUndefined();
+    expect(pick("Bán cám", "Khác")).toBeUndefined();
   });
 
   it("puts a new source after the others and before 'Khác'", () => {

@@ -39,15 +39,19 @@ itself (ADR 0009, 0010), and no screen opens without a network.
 - **Where the next basket goes** is worked out as well. A box that is full by the rule of the lot is followed by
   the next one. Undo leads back into the box that the basket came from. A phone that opens the lot again goes
   on where the lot really is, unless somebody chose a box on it. The basket that fills a box stays in it, as on
-  the truck.
+  the truck. A box is full after 25 baskets, the table of 5 by 5 in the trader's book: on the first real night
+  every box ended there, and not at the 500 kg that the older weighings had suggested.
 - **The weighing page opens without a network.** It is a page of its own (`/fish/weigh`) outside the console's
   layout and without any figures in its HTML. The page itself puts its HTML and files into a cache, and the
-  service worker opens that copy when the network fails or takes more than 4 seconds. Everything else still
-  comes from the server.
+  service worker opens that copy when the network fails or takes more than 4 seconds. Its files are taken from
+  the cache first: their names change with every release, and the server no longer has the old ones. Everything
+  else still comes from the server.
 - **Locked by "Chốt đợt"**, checked in the database. A phone that sends baskets for a closed lot is refused and
   asks its user: open the lot again, or drop them. Rows that had arrived before are no reason to refuse.
 - **The book is not money.** "Ghi khoản thu" opens the income form with the kilos and prices as items and saves
-  it under the id of the lot. A trigger ties the two, and the primary key makes a second income impossible.
+  it under the id of the lot. A trigger ties the two, and the primary key makes a second income impossible. An
+  income that somebody wrote down by hand has another id, so the lot looks for one of about the same sum around
+  that day and offers to tie it before it offers a new one.
 
 Rejected:
 

@@ -31,6 +31,22 @@ export const cleanName = (text: string): string =>
 export const sameName = (a: string, b: string): boolean =>
   cleanName(a).toLocaleLowerCase("vi") === cleanName(b).toLocaleLowerCase("vi");
 
+/**
+ * The source that the fish of the ponds goes to: "Bán cá", or the only one named after a
+ * kind of fish ("Bán cá tra"). Bran ("Bán cám") is none.
+ */
+export function fishSource<T extends { name: string }>(
+  sources: T[],
+): T | undefined {
+  const fish = sources.filter(({ name }) =>
+    /^bán cá( |$)/.test(cleanName(name).toLocaleLowerCase("vi")),
+  );
+  return (
+    fish.find(({ name }) => sameName(name, "Bán cá")) ??
+    (fish.length === 1 ? fish[0] : undefined)
+  );
+}
+
 /** Farm sources that are not among the names in use. */
 export const suggestedSources = (names: string[]): string[] =>
   FARM_SOURCES.filter((farm) => !names.some((name) => sameName(name, farm)));

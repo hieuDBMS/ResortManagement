@@ -17,6 +17,7 @@ import {
   deductionText,
   fullPrice,
   incomeItems,
+  likelyIncome,
   moneyOf,
 } from "@/lib/fish/money";
 import { shareText } from "@/lib/fish/share";
@@ -100,7 +101,58 @@ describe("the money of a lot (FR-W06)", () => {
       { ...first, price: 28_000 },
       ...rest,
     ]);
-    expect(money.total).toBe(150.5 * 28_000 + 149.5 * 30_000 + 50 * 12_000);
+    expect(money.total).toBe(150 * 28_000 + 149 * 30_000 + 50 * 12_000);
+  });
+
+  it("settles whole kilos, as traders do, unless the lot counts the fractions", () => {
+    const all = [{ grade: "a", price: null, count: 40, kg: 805 }];
+    const lot = terms({ mode: "grade", grades: [A] }, { shrink_pct: 1.5 });
+    const money = moneyOf(lot, all);
+    expect(money).toMatchObject({ shrink: 12.08, net: 792.92, paid: 792 });
+    expect(money.total).toBe(792 * 30_000);
+    expect(money.average).toBe(30_000);
+    expect(deductionText(money, lot)).toBe(
+      "805 kg − 12,08 kg hao (1,5%) = 792,92 kg, tính 792 kg",
+    );
+    const exact = { ...lot, pricing: { ...lot.pricing, exact: true } };
+    expect(moneyOf(exact, all)).toMatchObject({
+      paid: 792.92,
+      total: 792.92 * 30_000,
+    });
+    expect(deductionText(moneyOf(exact, all), exact)).toBe(
+      "805 kg − 12,08 kg hao (1,5%) = 792,92 kg",
+    );
+  });
+
+  it("drops the fraction from the dearer fish when a share is of a lower grade", () => {
+    const all = [{ grade: "a", price: null, count: 40, kg: 805 }];
+    const pricing: Pricing = { mode: "ratio", grades: [A, { ...B, pct: 4.7 }] };
+    const kilos = (more: Partial<Pricing>) =>
+      moneyOf(terms({ ...pricing, ...more }), all).lines.map((l) => l.kg);
+    // 4.7% of 805 kg is 37.835 kg.
+    expect(kilos({})).toEqual([767, 38]);
+    expect(kilos({ exact: true })).toEqual([767.16, 37.84]);
+  });
+
+  it("says that half a kilo is not paid for, also when nothing else is taken off", () => {
+    const half = [{ grade: "a", price: null, count: 3, kg: 47.5 }];
+    const lot = terms({ mode: "grade", grades: [A] });
+    expect(deductionText(moneyOf(lot, half), lot)).toBe("47,5 kg, tính 47 kg");
+    const lump = terms({ mode: "lump", grades: [A], lump: 900_000 });
+    expect(deductionText(moneyOf(lump, half), lump)).toBeNull();
+  });
+
+  it("knows an income that was written down by hand already", () => {
+    const income = (amount: number, taken = false) => ({ amount, taken });
+    const near = income(23_750_000);
+    expect(likelyIncome([income(9_000_000), near], 23_760_000)).toBe(near);
+    expect(likelyIncome([income(23_600_000), near], 23_760_000)).toBe(near);
+    // Another lot has it, it is another sum, or nobody knows the money yet.
+    expect(
+      likelyIncome([{ ...near, taken: true }], 23_760_000),
+    ).toBeUndefined();
+    expect(likelyIncome([income(23_000_000)], 23_760_000)).toBeUndefined();
+    expect(likelyIncome([near], null)).toBeUndefined();
   });
 
   it("takes off the baskets first, then the water", () => {
@@ -324,7 +376,7 @@ describe("a lot in words", () => {
         number: "CC-2611-0001",
         buyer_name: "Anh Ba",
         pricing: priced,
-        advance: 365_000,
+        advance: 350_000,
       },
     );
     const money = moneyOf(
@@ -341,9 +393,10 @@ describe("a lot in words", () => {
       "Hộp 2: 1 rổ, 15,5 kg",
       "",
       "Tổng: 2 hộp, 3 rổ, 45,5 kg",
-      expect.stringMatching(/^Cá đạt: 45,5 kg × 30\.000\s₫ = 1\.365\.000\s₫$/),
-      expect.stringMatching(/^Thành tiền: 1\.365\.000\s₫$/),
-      expect.stringMatching(/^Đã đặt cọc: 365\.000\s₫$/),
+      "45,5 kg, tính 45 kg",
+      expect.stringMatching(/^Cá đạt: 45 kg × 30\.000\s₫ = 1\.350\.000\s₫$/),
+      expect.stringMatching(/^Thành tiền: 1\.350\.000\s₫$/),
+      expect.stringMatching(/^Đã đặt cọc: 350\.000\s₫$/),
       expect.stringMatching(/^Còn lại: 1\.000\.000\s₫$/),
     ]);
   });
@@ -386,5 +439,21 @@ describe("a lot in words", () => {
       },
     });
     expect(startOf(undefined)).toEqual({});
+    const exact = { ...last, pricing: { ...last.pricing, exact: true } };
+    expect(startOf(exact).pricing?.exact).toBe(true);
+  });
+
+  it("starts the next one with the count at which boxes were changed by hand", () => {
+    const last = book([], [], { box_rule: "manual", box_size: 500 }).lot;
+    const next = (...counts: number[]) => {
+      const boxes = counts.map((baskets) => ({ baskets }));
+      const { box_rule, box_size } = startOf({ ...last, boxes });
+      return [box_rule, box_size];
+    };
+    expect(next(25, 25, 25, 17)).toEqual(["baskets", 25]);
+    expect(next(25, 24, 25, 25, 3)).toEqual(["baskets", 25]);
+    expect(next(31, 18, 40, 25)).toEqual(["manual", 500]);
+    expect(next(25, 25)).toEqual(["manual", 500]);
+    expect(next()).toEqual(["manual", 500]);
   });
 });
