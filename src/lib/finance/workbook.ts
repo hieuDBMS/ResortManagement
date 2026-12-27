@@ -66,7 +66,12 @@ import {
   type ReportSheet,
   type Style,
 } from "@/lib/finance/workbook-cells";
-import { fundsSheet, linesSheet, stockSheet } from "@/lib/finance/workbook-day";
+import {
+  eveningsSheet,
+  fundsSheet,
+  linesSheet,
+  stockSheet,
+} from "@/lib/finance/workbook-day";
 import { formatDate, formatVND } from "@/lib/format";
 import { RESORT_NAME } from "@/lib/resort";
 
@@ -155,8 +160,13 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
       fundsSheet({ ...input, sheet: period, resort: RESORT_NAME }),
       linesSheet(period, "income", input.billUrl),
       linesSheet(period, "expense", input.billUrl),
-      ...(period.stock && period.stock.length > 0
-        ? [stockSheet(period, period.stock)]
+      ...(period.stock.lines.length > 0
+        ? [
+            stockSheet(period, period.stock.lines),
+            ...(period.stock.days.length > 1
+              ? [eveningsSheet(period, period.stock)]
+              : []),
+          ]
         : []),
       ...(soldItems ? [soldItems] : []),
       ...(boughtItems ? [boughtItems] : []),

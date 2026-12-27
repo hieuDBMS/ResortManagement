@@ -6,7 +6,7 @@ import type { ReportRange } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
 import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
 import { formatDate } from "@/lib/format";
-import type { ReportLine } from "@/lib/inventory/report";
+import type { PeriodStock } from "@/lib/inventory/report";
 
 /**
  * The report of one day or one week (FR-D12): what the funds held, every income and
@@ -21,6 +21,8 @@ export type SheetLine = {
   description: string;
   /** "2 lon Bia Tiger, 1 Lẩu cá lăng"; "" when only a total is known. */
   detail: string;
+  /** The same one by one with prices, discounts included. */
+  items: LineItem[];
   category: string;
   /** How an income was paid; whom an expense went to and for which department. */
   party: string;
@@ -62,15 +64,15 @@ export type PeriodSheet = {
   }>;
   /** Written down and not paid yet: not in any total above. */
   unpaid: { count: number; amount: number };
-  /** Goods that lie in the stock or moved; null when it could not be read. */
-  stock: ReportLine[] | null;
+  /** What is left of every item, evening by evening. */
+  stock: PeriodStock;
 };
 
 const MOST_COLUMNS = 4;
 
 /** "2 lon Bia Tiger, 1,5 kg Tôm sú" */
-export const itemsText = (items: LineItem[] | undefined): string =>
-  goodsOf(items ?? [])
+export const itemsText = (items: LineItem[]): string =>
+  goodsOf(items)
     .map((item) => `${formatQuantity(item)} ${item.name}`)
     .join(", ");
 
@@ -124,17 +126,19 @@ export function periodSheet({
   funds: { funds: Fund[]; total: FundLine };
   /** Pictures of the bill by the id of the income or expense. */
   photos: Record<string, readonly unknown[]>;
-  stock: ReportLine[] | null;
+  stock: PeriodStock;
 }): PeriodSheet {
   const bought = new Map(expenses.map((row) => [row.id, row]));
   const lineOf = (entry: FinanceEntry): SheetLine => {
     const row = bought.get(entry.id);
+    const items = (entry.kind === "income" ? sold[entry.id] : row?.items) ?? [];
     return {
       id: entry.id,
       date: entry.entry_date,
       number: entry.number,
       description: entry.description,
-      detail: itemsText(entry.kind === "income" ? sold[entry.id] : row?.items),
+      detail: itemsText(items),
+      items,
       category: entry.category,
       party:
         entry.kind === "income"

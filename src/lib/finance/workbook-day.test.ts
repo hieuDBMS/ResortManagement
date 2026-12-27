@@ -16,7 +16,7 @@ import type { ReportSheet } from "@/lib/finance/workbook-cells";
 import { chartFeature } from "@/lib/finance/workbook-chart";
 import { linksFeature } from "@/lib/finance/workbook-links";
 import { sheetXmlFeature } from "@/lib/finance/workbook-sheet-xml";
-import type { ReportLine } from "@/lib/inventory/report";
+import type { PeriodStock, StockLine } from "@/lib/inventory/report";
 
 /** The Excel file of a day or a week (FR-D12). */
 
@@ -90,7 +90,7 @@ const EXPENSES = [
     expense_date: "2026-12-23",
   },
 ] as unknown as ExpenseRow[];
-const STOCK = [
+const LINES = [
   {
     item_id: "a",
     name: "Bia Tiger",
@@ -105,8 +105,14 @@ const STOCK = [
     out_value: 0,
     closing_quantity: 46.5,
     closing_value: 600_000,
+    why: "Mua hàng 24, Bán hàng 7,5",
+    packs: "1 thùng 22,5 lon",
+    evenings: [null, 30, 46.5, null],
   },
-] satisfies ReportLine[];
+] satisfies StockLine[];
+const DAYS = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+const STOCK: PeriodStock = { start: DAYS[1], days: DAYS, lines: LINES };
+const NO_STOCK: PeriodStock = { start: null, days: [], lines: [] };
 
 describe("fundsOf", () => {
   const day = (date: string) =>
@@ -171,7 +177,7 @@ describe("fundsOf", () => {
 
 async function fileOf(
   params: Record<string, string>,
-  stock: ReportLine[] | null = STOCK,
+  stock: PeriodStock = STOCK,
 ) {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
   getEntries.mockImplementation(async (from: string, to: string) => ({
@@ -232,7 +238,10 @@ describe("the file of one day", () => {
     rows(name).find((cells) => cells[0] === label);
 
   beforeEach(async () => {
-    ({ sheets } = await fileOf({ date: "2026-12-23" }));
+    ({ sheets } = await fileOf(
+      { date: "2026-12-23" },
+      { ...STOCK, days: ["2026-12-23"] },
+    ));
   });
 
   it("has the four parts of the paper report, then the items", () => {
@@ -326,6 +335,8 @@ describe("the file of one day", () => {
         "Xuất",
         "Tồn cuối ngày",
         "Giá trị tồn cuối",
+        "Tức là",
+        "Nhập, xuất vì",
       ],
       [
         "Đồ uống",
@@ -335,8 +346,20 @@ describe("the file of one day", () => {
         undefined,
         undefined,
         600_000,
+        "",
+        "",
       ],
-      ["Bia Tiger", "lon", 30, 24, 7.5, 46.5, 600_000],
+      [
+        "Bia Tiger",
+        "lon",
+        30,
+        24,
+        7.5,
+        46.5,
+        600_000,
+        "1 thùng 22,5 lon",
+        "Mua hàng 24, Bán hàng 7,5",
+      ],
     ]);
   });
 });
@@ -349,6 +372,7 @@ describe("the file of one week", () => {
       "Chi tiết thu",
       "Chi tiết chi",
       "Hàng tồn",
+      "Tồn từng ngày",
       "Món đã bán",
       "Món đã mua",
       "Chưa chi",
@@ -368,6 +392,18 @@ describe("the file of one week", () => {
     // The chart points to these rows, counted from 1.
     expect(funds.chart!.rows).toEqual({ from: first + 1, to: first + 4 });
     expect(rows[first - 1].slice(1, 3)).toEqual(["Thu", "Chi"]);
+
+    // What was left every evening; nothing for days without a figure.
+    const evenings = rowsOf(
+      sheets.find(({ sheet }) => sheet === "Tồn từng ngày")!,
+    );
+    expect(evenings[2].slice(0, 4)).toEqual([
+      "Mặt hàng",
+      "Đơn vị",
+      "T2 21/12",
+      "T3 22/12",
+    ]);
+    expect(evenings[4]).toEqual(["Bia Tiger", "lon", "", 30, 46.5, ""]);
 
     // One heading for every day that has incomes, with its total.
     const headings = rowsOf(incomes).filter((row) =>
@@ -396,7 +432,7 @@ it("groups the columns by kind of fund when there are many", () => {
     sold: {},
     funds: fundsOf(many, entries, []),
     photos: {},
-    stock: null,
+    stock: NO_STOCK,
   });
   expect(sheet.income.columns.map(({ name }) => name)).toEqual([
     "Tiền mặt",
@@ -408,10 +444,10 @@ it("can be written as a file, also for a day without anything", async () => {
   for (const [params, stock] of [
     [{ date: "2026-12-23" }, STOCK],
     [{ week: "2026-12-21" }, STOCK],
-    [{ date: "2026-12-22" }, []],
-    [{ week: "2030-01-07" }, null],
-  ] as const) {
-    const { sheets } = await fileOf(params, stock && [...stock]);
+    [{ date: "2026-12-22" }, NO_STOCK],
+    [{ week: "2030-01-07" }, { ...STOCK, lines: [] }],
+  ] as Array<[Record<string, string>, PeriodStock]>) {
+    const { sheets } = await fileOf(params, stock);
     const file = await writeXlsxFile(sheets, {
       features: [chartFeature, linksFeature, sheetXmlFeature],
     }).toBuffer();

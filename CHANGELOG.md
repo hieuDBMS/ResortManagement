@@ -10,8 +10,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Reports by day and by week (FR-D12): the balance of every fund before and after, every income and
-  expense under its fund, and the stock before, in, out and after. On screen, on a sheet of A4 or as PDF,
-  and as an Excel file. A week also has the totals of every day.
+  expense under its fund, and the stock. A day lists every dish with its quantity, price and amount, and says
+  of every item in the stock what came and went, why, and what is left, in packs too. A week shows what was
+  left on every evening, and the totals of every day. On screen, on a sheet of A4 or as PDF, and as an
+  Excel file.
 - Photos of bills are kept (FR-F26), in the owner's Google Drive. The photo that filled in a form stays
   with the income, expense or goods receipt; more can be added later, by camera or as PDF. "Xem hóa đơn"
   opens them from the lists, the report and the Excel file. Without a network they wait on the phone and

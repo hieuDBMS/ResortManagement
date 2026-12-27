@@ -2,6 +2,7 @@ import "server-only";
 
 import { failed, readAll, type Loaded } from "@/lib/finance/queries";
 import { INVENTORY_SETUP_MESSAGE } from "@/lib/inventory/errors";
+import type { StockMove } from "@/lib/inventory/report";
 import type {
   SaleDocument,
   SaleItem,
@@ -403,6 +404,60 @@ export async function loadHistory(
         null,
       expiry_date: row.expiry_date,
     })),
+    error: null,
+  };
+}
+
+/**
+ * Every movement of a period, deleted documents left out, and the first day with any
+ * (FR-D12).
+ */
+export async function loadStockMoves(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<Loaded<{ moves: StockMove[]; start: string | null }>> {
+  const [moves, first] = await Promise.all([
+    readAll((start, end) =>
+      supabase
+        .from("stock_movements")
+        .select(
+          "id, item_id, movement_date, quantity, stock_documents!inner (type, reason, voided_at)",
+          { count: "exact" },
+        )
+        .is("stock_documents.voided_at", null)
+        .neq("stock_documents.type", "transfer")
+        .gte("movement_date", from)
+        .lte("movement_date", to)
+        .order("id")
+        .range(start, end),
+    ),
+    supabase
+      .from("stock_movements")
+      .select("movement_date, stock_documents!inner (voided_at)")
+      .is("stock_documents.voided_at", null)
+      .order("movement_date")
+      .range(0, 0),
+  ]);
+  const error = moves.error ?? first.error;
+  if (error) return fail(error);
+  type Raw = {
+    item_id: string;
+    movement_date: string;
+    quantity: number;
+    stock_documents: Pick<StockMove, "type" | "reason">;
+  };
+  return {
+    data: {
+      moves: (moves.data as unknown as Raw[]).map((row) => ({
+        item_id: row.item_id,
+        date: row.movement_date,
+        quantity: row.quantity,
+        type: row.stock_documents.type,
+        reason: row.stock_documents.reason,
+      })),
+      start: first.data?.[0]?.movement_date ?? null,
+    },
     error: null,
   };
 }

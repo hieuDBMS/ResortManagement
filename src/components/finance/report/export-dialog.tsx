@@ -30,7 +30,9 @@ import {
 const sheetContents = (unit: "ngày" | "tuần") => [
   `Quỹ: số dư đầu ${unit}, thu, chi, số dư cuối ${unit}`,
   "Chi tiết thu và chi, chia cột theo quỹ, có đường dẫn xem hóa đơn",
-  `Hàng tồn: đầu ${unit}, nhập, xuất, cuối ${unit}`,
+  unit === "ngày"
+    ? "Hàng trong kho: đầu ngày, nhập, xuất, còn cuối ngày"
+    : "Hàng trong kho: đầu tuần, nhập, xuất, còn lại cuối mỗi ngày",
   unit === "ngày"
     ? "Từng món đã bán, đã mua và khoản chưa chi"
     : "Từng ngày trong tuần có biểu đồ, món đã bán, đã mua, phân tích thu chi",

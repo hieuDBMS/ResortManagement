@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { BrandMark, RESORT_NAME } from "@/components/manager/brand";
 import { NavLink } from "@/components/manager/nav-link";
+import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
+import { formatQuantity, itemAmount, type LineItem } from "@/lib/finance/items";
 import {
   dayTitle,
   paidInto,
@@ -9,8 +11,14 @@ import {
   type SheetLine,
   type SheetSide,
 } from "@/lib/finance/period-sheet";
-import { formatDate, formatVND } from "@/lib/format";
-import { reportTotals, type ReportLine } from "@/lib/inventory/report";
+import { PAPER_PATH } from "@/lib/finance/range";
+import { formatDate, formatUnitPrice, formatVND } from "@/lib/format";
+import {
+  isUnpriced,
+  reportTotals,
+  type PeriodStock,
+  type StockLine,
+} from "@/lib/inventory/report";
 import { formatStock } from "@/lib/inventory/stock";
 import { billPath } from "@/lib/receipts/types";
 import { cn } from "@/lib/utils";
@@ -26,6 +34,11 @@ const HEAD =
 const CELL =
   "border-b border-border px-2 py-1.5 align-top tiny:px-1 print:py-1";
 const NUM = "text-right whitespace-nowrap tabular-nums";
+/** One item of an entry: close to the others, with a faint line that leads to its amount. */
+const ITEM =
+  "border-b border-border/50 px-2 py-1 align-top tiny:px-1 print:py-0.5";
+/** A dish and "3 lon × 25.000" beside it; under it where many funds leave little room. */
+const ITEM_GRID = "@2xl:flex @2xl:flex-wrap @2xl:justify-between @2xl:gap-x-3";
 const TOTAL =
   "border-y border-foreground/25 bg-muted px-2 py-1.5 font-semibold tiny:px-1 print:py-1";
 /** The heading of a day or of a kind of goods inside a table. */
@@ -162,9 +175,24 @@ export function PeriodPaper({
       <Part title="3. Chi tiết chi tiền">
         <Lines side={expense} weekly={unit === "tuần"} kind="chi" unit={unit} />
       </Part>
-      {stock && stock.length > 0 ? (
-        <Part title="4. Báo cáo hàng tồn">
-          <Stock lines={stock} unit={unit} />
+      {stock.start ? (
+        <Part
+          title={
+            unit === "ngày"
+              ? "4. Hàng trong kho"
+              : "4. Hàng trong kho từng ngày"
+          }
+        >
+          {stock.lines.length === 0 ? (
+            <p className="border-y py-3 text-muted-foreground">
+              Kho được ghi từ ngày {formatDate(stock.start)}, nên{" "}
+              {unit === "ngày" ? "ngày" : "tuần"} này chưa có số tồn.
+            </p>
+          ) : unit === "ngày" ? (
+            <StockOfDay lines={stock.lines} />
+          ) : (
+            <StockOfWeek stock={stock} />
+          )}
         </Part>
       ) : null}
     </article>
@@ -254,6 +282,56 @@ function Days({ days }: Pick<PeriodSheet, "days">) {
   );
 }
 
+/** "3 lon × 25.000"; one discount is its amount, and a free dish has no price. */
+function timesPrice(item: LineItem) {
+  if (item.unit_price === 0) return `SL ${formatQuantity(item)}`;
+  if (item.unit_price < 0 && item.quantity === 1) return "";
+  const price = formatUnitPrice(item.unit_price).replace(/\s*₫$/, "");
+  return `${formatQuantity(item)} × ${price}`;
+}
+
+/** A dish, and its amount in the column of the fund only: the entry above has the sums. */
+function ItemRow({
+  item,
+  line,
+  columns,
+  sumClass,
+  last,
+}: {
+  item: LineItem;
+  line: SheetLine;
+  columns: SheetSide["columns"];
+  sumClass: string;
+  last: boolean;
+}) {
+  const cell = cn(ITEM, last && "border-border pb-2 print:pb-1");
+  const paid = { ...line, amount: itemAmount(item) };
+  const amount = cn(cell, NUM, "text-muted-foreground");
+  return (
+    <tr className="break-inside-avoid">
+      <td className={cell} />
+      <td className={cell}>
+        <span className={ITEM_GRID}>
+          <span className="block min-w-0 wrap-break-word @2xl:flex-1 @2xl:basis-30">
+            {item.name}
+          </span>
+          <span className="block text-muted-foreground tabular-nums @max-2xl:text-xs">
+            {timesPrice(item)}
+          </span>
+        </span>
+      </td>
+      {columns.map((column) => (
+        <td key={column.name} className={cn(amount, WIDE)}>
+          {column.accounts.has(line.account_id) ? plain(paid.amount) : ""}
+        </td>
+      ))}
+      <td className={cn(amount, sumClass)}>
+        <span className="@2xl:hidden">{plain(paid.amount)}</span>
+      </td>
+    </tr>
+  );
+}
+
 function Lines({
   side: { days, columns, total },
   weekly,
@@ -287,6 +365,9 @@ function Lines({
       </td>
     </>
   );
+  // A week has room for the names only: its days lead to their own report.
+  const itemsOf = (line: SheetLine) => (weekly ? [] : line.items);
+  const listed = lines.some((line) => itemsOf(line).length > 0);
   const positions = new Map(lines.map(({ id }, index) => [id, index + 1]));
   return (
     <table className="w-full border-collapse">
@@ -296,7 +377,14 @@ function Lines({
             STT
           </th>
           <th scope="col" className={HEAD}>
-            Nội dung
+            {listed ? (
+              <span className={ITEM_GRID}>
+                Nội dung
+                <span className={WIDE}>Số lượng × đơn giá</span>
+              </span>
+            ) : (
+              "Nội dung"
+            )}
           </th>
           {columns.map(({ name }) => (
             <th
@@ -322,42 +410,77 @@ function Lines({
                 colSpan={2}
                 className={cn(GROUP, "text-left font-medium")}
               >
-                {dayTitle(day.date)}
+                <NavLink
+                  href={`${PAPER_PATH}?date=${day.date}`}
+                  className="underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground print:no-underline"
+                >
+                  {dayTitle(day.date)}
+                </NavLink>
               </th>
               {amounts(day.lines, day.total, GROUP)}
             </tr>
           ) : null}
-          {day.lines.map((line) => (
-            <tr key={line.id} className="break-inside-avoid">
-              <td className={cn(CELL, "text-center text-muted-foreground")}>
-                {positions.get(line.id)}
-              </td>
-              <td className={cn(CELL, "wrap-break-word")}>
-                <span className="font-medium">{line.description}</span>
-                {line.detail ? (
-                  <span className={SMALL}>{line.detail}</span>
-                ) : null}
-                <span className={cn(SMALL, "text-muted-foreground")}>
-                  {[line.number, line.category, line.party]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  <span className="@2xl:hidden"> · {line.account}</span>
-                  {line.photos > 0 ? (
-                    <>
-                      {" · "}
-                      <NavLink
-                        href={billPath(line.id)}
-                        className="font-medium text-primary underline underline-offset-2 print:text-[#2a78d6]"
-                      >
-                        Xem hóa đơn
-                      </NavLink>
-                    </>
-                  ) : null}
-                </span>
-              </td>
-              {amounts([line], line.amount, CELL)}
-            </tr>
-          ))}
+          {day.lines.map((line) => {
+            const items = itemsOf(line);
+            const row = cn(CELL, items.length > 0 && "border-border/50");
+            return (
+              <Fragment key={line.id}>
+                <tr
+                  className={cn(
+                    "break-inside-avoid",
+                    items.length > 0 && "break-after-avoid",
+                  )}
+                >
+                  <td className={cn(row, "text-center text-muted-foreground")}>
+                    {positions.get(line.id)}
+                  </td>
+                  <td className={cn(row, "wrap-break-word")}>
+                    <span className="font-medium">{line.description}</span>
+                    {weekly && line.detail ? (
+                      <span className={SMALL}>{line.detail}</span>
+                    ) : null}
+                    <span className={cn(SMALL, "text-muted-foreground")}>
+                      {[line.number, line.category].filter(Boolean).join(" · ")}
+                      {/* How it was paid says less than the fund, which a phone names. */}
+                      {line.party ? (
+                        <span className={kind === "thu" ? WIDE : ""}>
+                          {" · "}
+                          {line.party}
+                        </span>
+                      ) : null}
+                      <span className="@2xl:hidden"> · {line.account}</span>
+                      {line.photos > 0 ? (
+                        <>
+                          {" · "}
+                          <NavLink
+                            href={billPath(line.id)}
+                            className="font-medium text-primary underline underline-offset-2 print:text-[#2a78d6]"
+                          >
+                            Xem hóa đơn
+                          </NavLink>
+                        </>
+                      ) : null}
+                    </span>
+                  </td>
+                  {amounts(
+                    [line],
+                    line.amount,
+                    cn(row, items.length > 0 && "font-semibold"),
+                  )}
+                </tr>
+                {items.map((item, index) => (
+                  <ItemRow
+                    key={index}
+                    item={item}
+                    line={line}
+                    columns={columns}
+                    sumClass={sumClass}
+                    last={index === items.length - 1}
+                  />
+                ))}
+              </Fragment>
+            );
+          })}
         </tbody>
       ))}
       <tfoot className={FOOT}>
@@ -372,42 +495,67 @@ function Lines({
   );
 }
 
+/** Keeps "Bán hàng 47" and "14 thùng" on one line each. */
+const together = (text: string, at: RegExp) => text.replace(at, "\u00a0");
 const count = (value: number) => (value === 0 ? "–" : formatStock(value));
+/** What is left: nothing is a word, since "0" and "–" are easily overlooked. */
+const left = (value: number) => (value === 0 ? "Hết" : formatStock(value));
 
-function Stock({ lines, unit }: { lines: ReportLine[]; unit: string }) {
-  const categories = [...new Set(lines.map((line) => line.category))];
+/** What every item is worth, and which ones have no price yet. */
+function StockValue({ lines }: { lines: StockLine[] }) {
+  const unpriced = lines.filter(isUnpriced);
   return (
-    <table className="w-full border-collapse">
-      <thead>
-        <tr>
-          <th scope="col" className={HEAD}>
-            Mặt hàng
-          </th>
-          <th scope="col" className={cn(HEAD, WIDE)}>
-            Đơn vị
-          </th>
-          <th scope="col" className={cn(HEAD, NUM)}>
-            <span className={WIDE}>Tồn đầu {unit}</span>
-            <span className="@2xl:hidden">Đầu</span>
-          </th>
-          <th scope="col" className={cn(HEAD, NUM)}>
-            Nhập
-          </th>
-          <th scope="col" className={cn(HEAD, NUM)}>
-            Xuất
-          </th>
-          <th scope="col" className={cn(HEAD, NUM)}>
-            <span className={WIDE}>Tồn cuối {unit}</span>
-            <span className="@2xl:hidden">Cuối</span>
-          </th>
-          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-            Giá trị tồn
-          </th>
-        </tr>
-      </thead>
-      {categories.map((category) => {
-        const own = lines.filter((line) => line.category === category);
-        return (
+    <div className={cn(TOTAL, "border-t-0")}>
+      Tổng giá trị hàng tồn: {formatVND(reportTotals(lines).closing)}
+      {unpriced.length > 0 ? (
+        <span className={cn(SMALL, "font-normal text-muted-foreground")}>
+          Chưa tính {unpriced.map(({ name }) => name).join(", ")}: chưa có giá
+          mua.
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+const byCategory = (lines: StockLine[]): Array<[string, StockLine[]]> =>
+  [...new Set(lines.map((line) => line.category))].map((category) => [
+    category,
+    lines.filter((line) => line.category === category),
+  ]);
+
+/** One day: what was there in the morning, what came and went, what is left. */
+function StockOfDay({ lines }: { lines: StockLine[] }) {
+  return (
+    <>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr>
+            <th scope="col" className={HEAD}>
+              Mặt hàng
+            </th>
+            <th scope="col" className={cn(HEAD, NUM)}>
+              <span className={WIDE}>Đầu ngày</span>
+              <span className="@2xl:hidden">Đầu</span>
+            </th>
+            <th scope="col" className={cn(HEAD, NUM)}>
+              Nhập
+            </th>
+            <th scope="col" className={cn(HEAD, NUM)}>
+              Xuất
+            </th>
+            <th scope="col" className={cn(HEAD, NUM)}>
+              <span className={WIDE}>Còn cuối ngày</span>
+              <span className="@2xl:hidden">Còn</span>
+            </th>
+            <th scope="col" className={cn(HEAD, WIDE)}>
+              Tức là
+            </th>
+            <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+              Giá trị
+            </th>
+          </tr>
+        </thead>
+        {byCategory(lines).map(([category, own]) => (
           <tbody key={category}>
             <tr className="break-after-avoid">
               <th
@@ -421,40 +569,167 @@ function Stock({ lines, unit }: { lines: ReportLine[]; unit: string }) {
             {own.map((line) => (
               <tr key={line.item_id} className="break-inside-avoid">
                 <td className={cn(CELL, "wrap-break-word")}>
-                  {line.name}
-                  <span className="text-muted-foreground @2xl:hidden">
-                    {" "}
-                    ({line.unit})
-                  </span>
+                  {line.name}{" "}
+                  <span className="text-muted-foreground">({line.unit})</span>
+                  {line.why ? (
+                    <span className={cn(SMALL, "text-muted-foreground")}>
+                      {together(line.why, / (?=[−+]?\d)/g)}
+                    </span>
+                  ) : null}
+                  {line.packs ? (
+                    <span
+                      className={cn(SMALL, "text-muted-foreground @2xl:hidden")}
+                    >
+                      Còn {together(line.packs, /(?<=\d) /g)}
+                    </span>
+                  ) : null}
                 </td>
-                <td className={cn(CELL, WIDE)}>{line.unit}</td>
                 <td className={cn(CELL, NUM)}>
                   {count(line.opening_quantity)}
                 </td>
                 <td className={cn(CELL, NUM)}>{count(line.in_quantity)}</td>
                 <td className={cn(CELL, NUM)}>{count(line.out_quantity)}</td>
-                <td className={cn(CELL, NUM, "font-medium")}>
-                  {count(line.closing_quantity)}
+                <td className={cn(CELL, NUM, "font-semibold")}>
+                  {left(line.closing_quantity)}
+                </td>
+                <td
+                  className={cn(
+                    CELL,
+                    WIDE,
+                    "whitespace-nowrap text-muted-foreground",
+                  )}
+                >
+                  {line.packs}
                 </td>
                 <td className={cn(CELL, NUM, WIDE)}>
-                  {plain(line.closing_value)}
+                  {isUnpriced(line) ? (
+                    <span className="text-muted-foreground">Chưa có giá</span>
+                  ) : (
+                    plain(line.closing_value)
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
-        );
-      })}
-      <tfoot className={FOOT}>
-        <tr>
-          <th
-            scope="row"
-            colSpan={7}
-            className={cn(TOTAL, "text-right tabular-nums")}
-          >
-            Tổng giá trị hàng tồn: {formatVND(reportTotals(lines).closing)}
-          </th>
-        </tr>
-      </tfoot>
-    </table>
+        ))}
+      </table>
+      <StockValue lines={lines} />
+    </>
+  );
+}
+
+/**
+ * One week: what was left every evening. An evening on which something had moved stands
+ * out from those that only repeat the day before.
+ */
+function StockOfWeek({ stock: { days, lines } }: { stock: PeriodStock }) {
+  const evening = (line: StockLine, index: number) => {
+    const value = line.evenings[index];
+    const before =
+      index > 0 ? line.evenings[index - 1] : line.opening_quantity || null;
+    return (
+      <span
+        className={cn(
+          value === before ? "text-muted-foreground" : "font-semibold",
+        )}
+      >
+        {value === null ? "" : left(value)}
+      </span>
+    );
+  };
+  const moved = (line: StockLine) =>
+    [
+      line.in_quantity !== 0 ? `nhập ${formatStock(line.in_quantity)}` : "",
+      line.out_quantity !== 0 ? `xuất ${formatStock(line.out_quantity)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  return (
+    <>
+      <p className="mb-2 text-xs text-muted-foreground">
+        Số còn lại cuối mỗi ngày. Ngày có nhập, xuất được in đậm.
+      </p>
+      <table className={cn("w-full border-collapse", WIDE)}>
+        <thead>
+          <tr>
+            <th scope="col" className={HEAD}>
+              Mặt hàng
+            </th>
+            {days.map((day) => (
+              <th key={day} scope="col" className={cn(HEAD, NUM)}>
+                {WEEKDAYS[weekdayOf(day)]}
+                <span className="block font-normal">{dayMonth(day)}</span>
+              </th>
+            ))}
+            <th scope="col" className={cn(HEAD, NUM)}>
+              Nhập
+            </th>
+            <th scope="col" className={cn(HEAD, NUM)}>
+              Xuất
+            </th>
+          </tr>
+        </thead>
+        {byCategory(lines).map(([category, own]) => (
+          <tbody key={category}>
+            <tr className="break-after-avoid">
+              <th
+                scope="rowgroup"
+                colSpan={days.length + 3}
+                className={cn(GROUP, "text-left font-medium")}
+              >
+                {category}
+              </th>
+            </tr>
+            {own.map((line) => (
+              <tr key={line.item_id} className="break-inside-avoid">
+                <td className={cn(CELL, "wrap-break-word")}>
+                  {line.name}{" "}
+                  <span className="text-muted-foreground">({line.unit})</span>
+                </td>
+                {days.map((day, index) => (
+                  <td key={day} className={cn(CELL, NUM)}>
+                    {evening(line, index)}
+                  </td>
+                ))}
+                <td className={cn(CELL, NUM)}>{count(line.in_quantity)}</td>
+                <td className={cn(CELL, NUM)}>{count(line.out_quantity)}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      {/* Seven days fit a phone when the name stands above them. */}
+      <div className="@2xl:hidden">
+        <div className="grid grid-cols-7 border-y border-foreground/25 bg-muted px-1 py-1.5 text-right text-xs font-semibold">
+          {days.map((day) => (
+            <span key={day}>
+              {WEEKDAYS[weekdayOf(day)]}
+              <span className="block font-normal">{Number(day.slice(8))}</span>
+            </span>
+          ))}
+        </div>
+        <ul>
+          {lines.map((line) => (
+            <li key={line.item_id} className="border-b px-1 py-1.5">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="wrap-break-word">
+                  {line.name}{" "}
+                  <span className="text-muted-foreground">({line.unit})</span>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {moved(line)}
+                </span>
+              </p>
+              <p className="grid grid-cols-7 text-right text-xs tabular-nums">
+                {days.map((day, index) => (
+                  <Fragment key={day}>{evening(line, index)}</Fragment>
+                ))}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <StockValue lines={lines} />
+    </>
   );
 }

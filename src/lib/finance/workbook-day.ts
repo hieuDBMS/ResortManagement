@@ -1,5 +1,6 @@
 import type { Cell, Row } from "write-excel-file/node";
 
+import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import {
   dayTitle,
   paidInto,
@@ -35,7 +36,12 @@ import {
   type Style,
 } from "@/lib/finance/workbook-cells";
 import { formatDate } from "@/lib/format";
-import { reportTotals, type ReportLine } from "@/lib/inventory/report";
+import {
+  isUnpriced,
+  reportTotals,
+  type PeriodStock,
+  type StockLine,
+} from "@/lib/inventory/report";
 
 /**
  * The first sheets of the Excel file of one day or one week (FR-D12): the funds, every
@@ -364,13 +370,77 @@ const stockNumber = (value: number, style: Style = LINE): Cell =>
     style,
   );
 
+const GROUP: Style = {
+  fontWeight: "bold",
+  backgroundColor: "#E8EDF3",
+  textColor: INK,
+};
+
+const byCategory = (lines: StockLine[]): Array<[string, StockLine[]]> =>
+  [...new Set(lines.map((line) => line.category))].map((category) => [
+    category,
+    lines.filter((line) => line.category === category),
+  ]);
+
+/** A number still, for sums and filters, that reads "Hết" when nothing is left. */
+const whatIsLeft = (value: number, style: Style) =>
+  number(
+    value,
+    `${Number.isInteger(value) ? "#,##0" : "#,##0.###"};-#,##0.###;"Hết"`,
+    style,
+  );
+
+/** What was left of every item, one column for each evening of a week. */
+export function eveningsSheet(
+  sheet: PeriodSheet,
+  { days, lines }: PeriodStock,
+): ReportSheet {
+  const span = days.length + 2;
+  const data: Row[] = [
+    ...heading(
+      "Hàng còn lại cuối mỗi ngày",
+      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. Tất cả kho. Ngày có nhập, xuất được in đậm.`,
+    ),
+    headRow([
+      "Mặt hàng",
+      "Đơn vị",
+      ...days.map((day) => `!${WEEKDAYS[weekdayOf(day)]} ${dayMonth(day)}`),
+    ]),
+  ];
+  for (const [category, own] of byCategory(lines)) {
+    data.push(across(text(category, GROUP), span));
+    for (const line of own) {
+      data.push([
+        text(line.name, LINE),
+        text(line.unit, LINE),
+        ...line.evenings.map((value, index) => {
+          if (value === null) return text("", LINE);
+          const before =
+            index > 0 ? line.evenings[index - 1] : line.opening_quantity;
+          return whatIsLeft(
+            value,
+            value === before ? LINE : { ...LINE, fontWeight: "bold" },
+          );
+        }),
+      ]);
+    }
+  }
+  return {
+    sheet: "Tồn từng ngày",
+    data,
+    columns: widths(36, 10, ...days.map(() => 12)),
+    stickyRowsCount: 3,
+    showGridLines: false,
+  };
+}
+
 /** Opening stock, in, out and closing stock of every item, by category. */
 export function stockSheet(
   sheet: PeriodSheet,
-  lines: ReportLine[],
+  lines: StockLine[],
 ): ReportSheet {
   const { unit } = sheet;
-  const SPAN = 7;
+  const SPAN = 9;
   const data: Row[] = [
     ...heading(
       "Báo cáo hàng tồn",
@@ -384,18 +454,16 @@ export function stockSheet(
       "!Xuất",
       `!Tồn cuối ${unit}`,
       "!Giá trị tồn cuối",
+      "Tức là",
+      "Nhập, xuất vì",
     ]),
   ];
-  const GROUP: Style = {
-    fontWeight: "bold",
-    backgroundColor: "#E8EDF3",
-    textColor: INK,
-  };
-  for (const category of new Set(lines.map((line) => line.category))) {
-    const own = lines.filter((line) => line.category === category);
+  for (const [category, own] of byCategory(lines)) {
     data.push([
-      ...across(text(category, GROUP), SPAN - 1),
+      ...across(text(category, GROUP), SPAN - 3),
       money(reportTotals(own).closing, GROUP),
+      text("", GROUP),
+      text("", GROUP),
     ]);
     for (const line of own) {
       data.push([
@@ -404,19 +472,26 @@ export function stockSheet(
         stockNumber(line.opening_quantity),
         stockNumber(line.in_quantity),
         stockNumber(line.out_quantity),
-        stockNumber(line.closing_quantity, { ...LINE, fontWeight: "bold" }),
-        money(line.closing_value, LINE),
+        whatIsLeft(line.closing_quantity, { ...LINE, fontWeight: "bold" }),
+        isUnpriced(line)
+          ? text("Chưa có giá", { ...LINE, align: "right", textColor: GRAY })
+          : money(line.closing_value, LINE),
+        text(line.packs, LINE),
+        text(line.why, LINE),
       ]);
     }
   }
   data.push([
-    ...across(text("Tổng giá trị hàng tồn", TOTAL), SPAN - 1),
+    ...across(text("Tổng giá trị hàng tồn", TOTAL), SPAN - 3),
     money(reportTotals(lines).closing, TOTAL),
+    text("", TOTAL),
+    text("", TOTAL),
   ]);
   return {
     sheet: "Hàng tồn",
     data,
-    columns: widths(36, 10, 15, 13, 13, 15, 20),
+    columns: widths(36, 10, 15, 13, 13, 15, 20, 18, 34),
+    orientation: "landscape",
     stickyRowsCount: 3,
     showGridLines: false,
   };

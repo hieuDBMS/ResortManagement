@@ -11,6 +11,7 @@ import {
   loadInventoryCatalogs,
   loadSaleStock,
   loadStock,
+  loadStockMoves,
   loadStockReport,
   loadSuppliers,
 } from "@/lib/inventory/queries";
@@ -74,6 +75,15 @@ export async function getSaleDocuments(month: string) {
     await createClient(),
     monthPeriod(month),
   );
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** Every movement of a period, and the first day with any (FR-D12). */
+export async function getStockMoves(from: string, to: string) {
+  "use cache: private";
+  cacheTag(INVENTORY_TAG);
+  const result = await loadStockMoves(await createClient(), from, to);
   cacheLife(lifeOf(result));
   return result;
 }

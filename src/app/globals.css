@@ -471,6 +471,11 @@ html[data-festive]
     print-color-adjust: exact;
   }
 
+  /* The colour of the screen would fill the rest of the last page. */
+  body {
+    background: white;
+  }
+
   .panel {
     break-inside: avoid;
     box-shadow: none;

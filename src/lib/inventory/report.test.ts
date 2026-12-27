@@ -5,13 +5,15 @@ import writeXlsxFile from "write-excel-file/node";
 
 import {
   closingByCategory,
+  periodStock,
   reportLines,
   reportTotals,
   usageBars,
+  type StockMove,
 } from "@/lib/inventory/report";
 import type { ReportRow } from "@/lib/inventory/types";
 import { stockSheets } from "@/lib/inventory/workbook";
-import { BEER, MILK, RECEIPT, STOCK } from "@/test/inventory-fixtures";
+import { BEER, MILK, RECEIPT, STOCK, TOWEL } from "@/test/inventory-fixtures";
 
 const row = (item_id: string, values: Partial<ReportRow>): ReportRow => ({
   item_id,
@@ -71,6 +73,79 @@ describe("stock report (FR-I09)", () => {
       label: "Đồ uống",
       value: 400,
     });
+  });
+});
+
+describe("the stock of a day or a week (FR-D12)", () => {
+  const move = (
+    item_id: string,
+    date: string,
+    type: StockMove["type"],
+    reason: string | null,
+    quantity: number,
+  ): StockMove => ({ item_id, date, type, reason, quantity });
+  const WEEK = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
+  const stock = periodStock({
+    rows: [
+      row(BEER.id, {
+        opening_quantity: 50,
+        in_quantity: 24,
+        out_quantity: 15,
+        closing_quantity: 59,
+      }),
+      row(MILK.id, { in_quantity: 12.5, out_quantity: 12.5 }),
+    ],
+    before: [
+      row(BEER.id, { in_quantity: 80, out_quantity: 21, closing_quantity: 59 }),
+      row(MILK.id, { in_quantity: 12.5, out_quantity: 12.5 }),
+      row(TOWEL.id, { in_quantity: 4, out_quantity: 4 }),
+    ],
+    items: STOCK.items,
+    moves: [
+      move(BEER.id, "2026-12-21", "issue", "sale", -8),
+      move(BEER.id, "2026-12-22", "receipt", "purchase", 24),
+      move(BEER.id, "2026-12-22", "issue", "sale", -5),
+      move(BEER.id, "2026-12-22", "count", null, -2),
+      move(MILK.id, "2026-12-22", "receipt", "other", 12.5),
+      move(MILK.id, "2026-12-23", "issue", "other", -12.5),
+    ],
+    start: "2026-12-01",
+    days: WEEK,
+    today: "2026-12-23",
+  });
+  const line = (id: string) =>
+    stock.lines.find(({ item_id }) => item_id === id)!;
+
+  it("says what was left every evening, and nothing of days to come", () => {
+    expect(line(BEER.id).evenings).toEqual([42, 59, 59, null]);
+    // The last evening is the balance of the stock itself.
+    expect(line(BEER.id).evenings[2]).toBe(line(BEER.id).closing_quantity);
+    // Before an item came, there is no figure rather than nothing left.
+    expect(line(MILK.id).evenings).toEqual([null, 12.5, 0, null]);
+  });
+
+  it("adds up why goods came and went", () => {
+    expect(line(BEER.id).why).toBe("Mua hàng 24, Bán hàng 13, Kiểm kê −2");
+    expect(line(MILK.id).why).toBe("Nhập khác 12,5, Xuất khác 12,5");
+    expect(line(BEER.id).packs).toBe("2 thùng 11 lon");
+    expect(line(MILK.id).packs).toBe("");
+  });
+
+  it("keeps what has run out, but not an item that is no longer used", () => {
+    expect(line(TOWEL.id)).toMatchObject({
+      closing_quantity: 0,
+      evenings: [0, 0, 0, null],
+    });
+    const { lines } = periodStock({
+      rows: [],
+      before: [row(TOWEL.id, { in_quantity: 4, out_quantity: 4 })],
+      items: [{ ...TOWEL, is_active: false }],
+      moves: [],
+      start: "2026-12-01",
+      days: WEEK,
+      today: "2026-12-23",
+    });
+    expect(lines).toEqual([]);
   });
 });
 

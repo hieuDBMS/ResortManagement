@@ -112,7 +112,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (`soldBySource`), the prices of items bought and which sources only pay now and then
   (`occasionalSources`); `insights.ts` words what stands out.
 - **A day or a week on paper** (FR-D12): `period-sheet.ts` puts together the funds (`funds.ts`: the balance now
-  minus what was written down after the period), the entries under their funds and the stock report;
+  minus what was written down after the period), the entries under their funds and the stock. `periodStock()`
+  works out what was left on every evening from `stock_report()` and the movements of the period (without
+  voided documents and transfers), so the last evening is always the balance of the stock itself;
   `period-sheet-data.ts` reads for it. `/finance/reports/sheet` shows it for the screen and for A4
   (`PeriodPaper`), `workbook-day.ts` writes the same parts into the Excel file. A report of one day lists
   its entries where a longer one has its days (`OneDay`).

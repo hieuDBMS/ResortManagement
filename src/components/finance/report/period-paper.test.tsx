@@ -10,7 +10,9 @@ import type {
   AccountBalance,
   ExpenseRow,
   FinanceEntry,
+  SoldItems,
 } from "@/lib/finance/types";
+import type { PeriodStock, StockLine } from "@/lib/inventory/report";
 
 vi.mock("@/lib/finance/export-client", () => ({
   downloadReport: async () => "Máy chủ chưa trả lời.",
@@ -47,7 +49,35 @@ const CASH = {
   balance: 6_300_000,
 } as AccountBalance;
 
-const paper = (params: Record<string, string>, entries = ENTRIES) => {
+const line = (change: Partial<StockLine>): StockLine => ({
+  item_id: "tiger",
+  name: "Bia Tiger",
+  sku: "T",
+  category: "Đồ uống",
+  unit: "lon",
+  opening_quantity: 30,
+  opening_value: 0,
+  in_quantity: 24,
+  in_value: 0,
+  out_quantity: 8,
+  out_value: 0,
+  closing_quantity: 46,
+  closing_value: 600_000,
+  why: "Mua hàng 24, Bán hàng 8",
+  packs: "1 thùng 22 lon",
+  evenings: [46],
+  ...change,
+});
+const NO_STOCK: PeriodStock = { start: null, days: [], lines: [] };
+
+const paper = (
+  params: Record<string, string>,
+  entries = ENTRIES,
+  {
+    stock = NO_STOCK,
+    sold = {},
+  }: { stock?: PeriodStock; sold?: SoldItems } = {},
+) => {
   const sheet = periodSheet({
     range: parseRange(params, TODAY),
     report: { entries, days: [] },
@@ -61,10 +91,10 @@ const paper = (params: Record<string, string>, entries = ENTRIES) => {
         expense_date: "2026-12-23",
       },
     ] as unknown as ExpenseRow[],
-    sold: {},
+    sold,
     funds: fundsOf([CASH], entries, []),
     photos: { "2": ["photo"] },
-    stock: [],
+    stock,
   });
   render(<PeriodPaper sheet={sheet} today={TODAY} />);
 };
@@ -87,6 +117,111 @@ describe("PeriodPaper (FR-D12)", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/finance/bill/2",
     ]);
+  });
+
+  const SOLD = {
+    "1": [
+      { name: "Lẩu cá lăng", quantity: 1, unit: "nồi", unit_price: 1_900_000 },
+      { name: "Bia Tiger", quantity: 8, unit: "lon", unit_price: 25_000 },
+      { name: "Trà đá", quantity: 2, unit: "", unit_price: 0 },
+      { name: "Giảm giá", quantity: 1, unit: "", unit_price: -100_000 },
+    ],
+  };
+
+  it("lists every dish of a day with its quantity, price and amount", () => {
+    paper({ date: "2026-12-23" }, ENTRIES, { sold: SOLD });
+    const row = (name: string) => screen.getByText(name).closest("tr")!;
+    // The amount is in the column of the fund, and once more for a phone.
+    expect(row("Bia Tiger")).toHaveTextContent(
+      /^Bia Tiger8 lon × 25\.000200\.000200\.000$/,
+    );
+    // Nothing is said of the price of what was free.
+    expect(row("Trà đá")).toHaveTextContent(/^Trà đáSL 2––$/);
+    expect(row("Giảm giá")).toHaveTextContent(/^Giảm giá-100\.000-100\.000$/);
+    // The total counts the bill, not its dishes once more.
+    expect(row("Tổng thu · 1 khoản")).toHaveTextContent("2.000.000");
+  });
+
+  it("keeps a week short: names only, and a way to each day", () => {
+    paper({ week: "2026-12-21" }, ENTRIES, { sold: SOLD });
+    expect(
+      screen.getByText("1 nồi Lẩu cá lăng, 8 lon Bia Tiger, 2 Trà đá"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Lẩu cá lăng")).not.toBeInTheDocument();
+    const [day] = screen.getAllByRole("link", { name: "Thứ Tư, 23/12/2026" });
+    expect(day).toHaveAttribute(
+      "href",
+      "/finance/reports/sheet?date=2026-12-23",
+    );
+  });
+
+  it("says what is left of every item in the evening, and why it moved", () => {
+    const stock = {
+      start: "2026-12-20",
+      days: ["2026-12-23"],
+      lines: [
+        line({}),
+        line({
+          item_id: "sting",
+          name: "Sting",
+          in_quantity: 0,
+          closing_quantity: 21,
+          closing_value: 0,
+          packs: "",
+          why: "",
+        }),
+        line({
+          item_id: "cola",
+          name: "Coca",
+          closing_quantity: 0,
+          closing_value: 0,
+        }),
+      ],
+    };
+    paper({ date: "2026-12-23" }, ENTRIES, { stock });
+    const row = (name: string) => screen.getByText(name).closest("tr")!;
+    expect(row("Bia Tiger")).toHaveTextContent("Mua hàng 24, Bán hàng 8");
+    expect(row("Bia Tiger")).toHaveTextContent("1 thùng 22 lon");
+    expect(row("Bia Tiger")).toHaveTextContent("46");
+    expect(row("Coca")).toHaveTextContent("Hết");
+    // An item without a price is not worth nothing.
+    expect(screen.getByRole("article")).toHaveTextContent(
+      "Chưa tính Sting: chưa có giá mua.",
+    );
+  });
+
+  it("shows what was left every evening of a week", () => {
+    const stock = {
+      start: "2026-12-22",
+      days: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"],
+      lines: [line({ opening_quantity: 0, evenings: [null, 24, 24, 0] })],
+    };
+    paper({ week: "2026-12-21" }, ENTRIES, { stock });
+    const row = screen.getAllByText("Bia Tiger")[0].closest("tr")!;
+    const cells = within(row)
+      .getAllByRole("cell")
+      .map((c) => c.textContent);
+    expect(cells).toEqual([
+      "Bia Tiger (lon)",
+      "",
+      "24",
+      "24",
+      "Hết",
+      "24",
+      "8",
+    ]);
+    // What moved stands out from what only stayed.
+    expect(within(row).getAllByText("24")[0]).toHaveClass("font-semibold");
+    expect(within(row).getAllByText("24")[1]).not.toHaveClass("font-semibold");
+  });
+
+  it("says since when the stock is written down, instead of leaving it out", () => {
+    paper({ date: "2026-12-23" }, ENTRIES, {
+      stock: { start: "2026-12-26", days: ["2026-12-23"], lines: [] },
+    });
+    expect(screen.getByRole("article")).toHaveTextContent(
+      "Kho được ghi từ ngày 26/12/2026, nên ngày này chưa có số tồn.",
+    );
   });
 
   it("is still a whole page for a day without anything", () => {

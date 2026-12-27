@@ -10,16 +10,18 @@ import { fundsOf } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import {
   addDays,
+  daysBetween,
   isSheetPeriod,
   type Comparison,
   type ReportRange,
 } from "@/lib/finance/range";
 import { loadFinanceReport } from "@/lib/finance/report-data";
-import { getStock, getStockReport } from "@/lib/inventory/data";
-import { reportLines } from "@/lib/inventory/report";
+import { getStock, getStockMoves, getStockReport } from "@/lib/inventory/data";
+import { periodStock } from "@/lib/inventory/report";
 import { getPhotos } from "@/lib/receipts/data";
 
-/** Entries can be dated ahead; none is later than this. */
+/** Entries can be dated ahead; none is earlier or later than these. */
+const FIRST_DAY = "2000-01-01";
 const LAST_DAY = "2099-12-31";
 
 /**
@@ -42,6 +44,8 @@ export async function loadReportParts(
     ofExpenses,
     later,
     moved,
+    before,
+    moves,
     stock,
   ] = await Promise.all([
     loadFinanceReport(range, comparison, today),
@@ -52,6 +56,8 @@ export async function loadReportParts(
     getPhotos("expense", from, to),
     ofDays ? getEntries(addDays(to, 1), LAST_DAY) : null,
     ofDays ? getStockReport(from, to, null) : null,
+    ofDays ? getStockReport(FIRST_DAY, to, null) : null,
+    ofDays ? getStockMoves(from, to) : null,
     ofDays ? getStock() : null,
   ]);
   const error =
@@ -63,6 +69,8 @@ export async function loadReportParts(
     ofExpenses.error ??
     later?.error ??
     moved?.error ??
+    before?.error ??
+    moves?.error ??
     stock?.error;
   if (error) return { data: null, error } as const;
 
@@ -82,7 +90,16 @@ export async function loadReportParts(
             range,
             ...parts,
             funds: fundsOf(parts.balances, parts.report.entries, later.data!),
-            stock: reportLines(moved!.data!.rows, stock!.data!.items),
+            stock: periodStock({
+              rows: moved!.data!.rows,
+              before: before!.data!.rows,
+              items: stock!.data!.items,
+              ...moves!.data!,
+              days: Array.from({ length: daysBetween(from, to) }, (_, i) =>
+                addDays(from, i),
+              ),
+              today,
+            }),
           })
         : null,
     },
