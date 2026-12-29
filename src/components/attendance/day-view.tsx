@@ -20,7 +20,12 @@ import {
   type MonthDay,
 } from "@/lib/attendance/days";
 import { keyOf, type Edit } from "@/lib/attendance/draft";
-import { allowanceOf, daysOffTaken } from "@/lib/attendance/payroll";
+import {
+  allowanceOf,
+  carriedOf,
+  daysOffTaken,
+  isPaidByDay,
+} from "@/lib/attendance/payroll";
 import {
   CATEGORY,
   type AttendanceCode,
@@ -55,7 +60,13 @@ export function DayView({
   const done = all.filter((person) => values[person.id]?.[day.day]).length;
   const rest: Edit[] = all.flatMap((person) => {
     if (values[person.id]?.[day.day]) return [];
-    const value = usualValue(day, person, sheet.codes, sheet.today);
+    const value = usualValue(
+      day,
+      person,
+      sheet.codes,
+      sheet.today,
+      isPaidByDay(sheet.payroll, person.id),
+    );
     return value ? [{ person: person.id, day: day.day, value }] : [];
   });
   // "5 X, 1 OFF": what the button is about to write.
@@ -65,12 +76,14 @@ export function DayView({
     kinds.set(text, (kinds.get(text) ?? 0) + 1);
   }
   const quick = quickCodes(sheet.codes, day);
-  /** "đã nghỉ 2/4 ngày": employees choose their days off themselves (FR-H13). */
+  /** "đã nghỉ 2/4 ngày (2 ngày bù)": employees choose their days off themselves (FR-H13). */
   const daysOff = (person: string) => {
+    if (isPaidByDay(sheet.payroll, person)) return "tính lương theo ngày";
     const taken = daysOffTaken(values[person] ?? {}, codes);
-    if (taken === 0) return null;
-    const allowed = allowanceOf(sheet.payroll, person);
-    return `đã nghỉ ${formatDays(taken)}/${formatDays(allowed)} ngày`;
+    const carried = carriedOf(sheet.payroll, person);
+    if (taken === 0 && carried === 0) return null;
+    const allowed = allowanceOf(sheet.payroll, person) + carried;
+    return `đã nghỉ ${formatDays(taken)}/${formatDays(allowed)} ngày${carried > 0 ? ` (${formatDays(carried)} ngày bù)` : ""}`;
   };
 
   if (all.length === 0) {
@@ -170,7 +183,7 @@ const PersonRow = memo(function PersonRow({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{person.full_name}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {[person.code, person.job_title, daysOff, value?.note]
+            {[person.code, daysOff, person.job_title, value?.note]
               .filter(Boolean)
               .join(" · ")}
           </p>

@@ -120,6 +120,10 @@ describe("a month", () => {
     };
     expect([usual(1), usual(7), usual(24)]).toEqual(["X", "OFF", "L"]);
     expect(usual(22, "2026-12-21")).toBe("");
+    // Paid by the day (FR-H18): a day without a mark is a day not worked.
+    const byDay = (on: number) =>
+      cellText(usualValue(days[on - 1], minh, codes, "2026-12-31", true), byId);
+    expect([byDay(1), byDay(7), byDay(24)]).toEqual(["OFF", "OFF", "OFF"]);
     expect(quickCodes(codes, days[23]).map((c) => c.code)[0]).toBe("L");
   });
 

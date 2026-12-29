@@ -168,8 +168,8 @@ deploying: without them nobody can approve a purchase request.
 
 ### Attendance (Chấm công)
 
-Apply the `attendance` and `payroll` migrations (`npm run db:push`) **before** deploying the code that
-needs it. Check the values of the symbols, `NB` and `O` above all, before the first month is
+Apply the `attendance`, `payroll` and `days_off_and_daily_pay` migrations (`npm run db:push`) **before**
+deploying the code that needs them. Check the values of the symbols, `NB` and `O` above all, before the first month is
 closed: they are fixed once used.
 
 | # | Do | Expect |
@@ -182,8 +182,10 @@ closed: they are fixed once used.
 | 6 | **Chốt công** a finished month with empty days | Refused, with the days that are missing |
 | 7 | **Xuất Excel**, **In** | Opens in Excel; A4 landscape on a printer that has A4 |
 | 8 | As a receptionist | `/attendance` says that only managers and the director see it |
-| 9 | **Bảng lương**: **Quy tắc**, then **Lương cứng** for two people | The total follows; the arrow of a person shows the calculation |
-| 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Lương cứng** are locked for that month |
+| 9 | **Bảng lương**: **Quy tắc**, then **Mức lương** for two people | The total follows; the arrow of a person shows the calculation |
+| 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Mức lương** are locked for that month |
+| 11 | **Quy tắc** of a month: **Có lương**, then somebody with 3 days off | One day is taken off the pay; the month before is as it was |
+| 12 | **Mức lương**: one person **Ngày** | The pay is the days worked × the wage; the day list says "tính lương theo ngày" |
 
 ### Dishes with prices on incomes
 

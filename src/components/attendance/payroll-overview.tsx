@@ -38,7 +38,7 @@ export function SetupSteps({
     {
       sheet: "salaries" as const,
       done: withoutSalary === 0,
-      title: "Lương cứng",
+      title: "Mức lương",
       hint: `Đã nhập ${people - withoutSalary}/${people} người`,
       action: "Nhập lương",
     },
@@ -87,7 +87,6 @@ export function SetupSteps({
 const PARTS = [
   { key: "days", label: "Lương ngày công", color: "bg-chart-1" },
   { key: "overtime", label: "Tăng ca", color: "bg-chart-2" },
-  { key: "unused", label: "Ngày nghỉ không dùng", color: "bg-status-neutral" },
 ] as const;
 
 /** The total, what it is made of, and the attendance behind it. */
@@ -138,7 +137,7 @@ export function PayOverview({ payroll }: { payroll: Payroll }) {
               ) : null,
             )}
           </div>
-          <dl className="grid gap-2 text-sm sm:grid-cols-3">
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
             {PARTS.map(({ key, label, color }) => (
               <div
                 key={key}
@@ -251,11 +250,15 @@ const monthName = (month: string) => {
   return `tháng ${Number(number)}/${year}`;
 };
 
-/** What one symbol counts for, in words. */
-function countsFor({ work, paid }: { work: number; paid: number }) {
+/** What one symbol counts for, in words. Days off are named where they can be paid. */
+function countsFor(
+  { work, paid, off }: { work: number; paid: number; off: number },
+  daysOffPaid: boolean,
+) {
   const parts = [
     work > 0 ? `${formatDays(work)} công` : null,
     paid > work ? `${formatDays(paid - work)} ngày có lương` : null,
+    daysOffPaid && off > 0 ? `${formatDays(off)} ngày nghỉ` : null,
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" + ") : "Không tính lương";
 }
@@ -318,26 +321,36 @@ export function HowItAddsUp({
   row: PayRow;
   payroll: Payroll;
 }) {
-  const { salary, pay, totals, marks, person } = row;
+  const { salary, wage, pay, totals, marks, person } = row;
   const { rules } = payroll.terms;
-  if (!rules || salary === null || !pay) {
+  const daily = wage ?? (salary === null ? null : salary / payroll.days);
+  if (!rules || daily === null || !pay) {
     return (
       <p className="py-1 text-sm whitespace-normal text-muted-foreground">
         {rules
-          ? "Người này chưa có lương cứng nên chưa tính được lương."
+          ? "Người này chưa có mức lương nên chưa tính được lương."
           : "Chưa có quy tắc tính lương."}
       </p>
     );
   }
-  const daily = salary / payroll.days;
+  const byDay = wage !== null;
   const hourly = daily / rules.hours_per_day;
-  const leave = totals.leave + totals.holiday;
+  const leave = byDay ? 0 : totals.leave + totals.holiday;
   const halves = row.off - totals.rest;
+  const paid = rules.days_off_paid === true && !byDay;
+  /** With a daily wage only the days worked count. */
+  const counts = (of: { work: number; paid: number; off: number }) =>
+    countsFor(byDay ? { ...of, paid: of.work } : of, paid);
+  /** What is paid, in days: "26 công", "2 ngày nghỉ có lương". */
+  const paidDays = [
+    `${formatDays(totals.work)} công`,
+    leave > 0 ? `${formatDays(leave)} ngày phép, lễ` : null,
+    row.paidOff > 0 ? `${formatDays(row.paidOff)} ngày nghỉ có lương` : null,
+  ].filter(Boolean);
   const marked = marks.reduce((n, mark) => n + mark.count, 0);
 
   const summary = [
-    `${formatDays(totals.work)} công`,
-    leave > 0 ? `${formatDays(leave)} ngày phép, lễ` : null,
+    ...paidDays,
     totals.overtimeTotal > 0
       ? `${formatHours(totals.overtimeTotal)} giờ tăng ca`
       : null,
@@ -346,7 +359,7 @@ export function HowItAddsUp({
   return (
     <div className="max-w-2xl space-y-5 py-2 text-sm whitespace-normal">
       <p className="rounded-lg bg-muted/60 px-3 py-2">
-        {monthName(payroll.month)}, {person.full_name} được tính{" "}
+        Trong {monthName(payroll.month)}, {person.full_name} được tính{" "}
         {summary.join(", ")}. Lương nhận:{" "}
         <strong className="tabular-nums">{formatVND(pay.total)}</strong>.
       </p>
@@ -374,7 +387,7 @@ export function HowItAddsUp({
                 <td className="py-1 pr-2 font-medium">{mark.code}</td>
                 <td className="py-1 pr-2">{mark.name}</td>
                 <td className="py-1 pr-2 text-right">{mark.count}</td>
-                <td className="py-1 text-right">{countsFor(mark)}</td>
+                <td className="py-1 text-right">{counts(mark)}</td>
               </tr>
             ))}
             {totals.missing > 0 ? (
@@ -393,7 +406,7 @@ export function HowItAddsUp({
               </td>
               <td className="pt-1 pr-2 text-right">{marked}</td>
               <td className="pt-1 text-right">
-                {countsFor({ work: totals.work, paid: totals.paid })}
+                {counts({ ...totals, off: row.off })}
               </td>
             </tr>
           </tfoot>
@@ -401,39 +414,64 @@ export function HowItAddsUp({
       </Section>
 
       <Section title="2. Ngày nghỉ">
-        <dl className="space-y-1">
-          <Step
-            title={`Được nghỉ: ${formatDays(row.allowance)} ngày/tháng`}
-            how="Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng"
-          />
-          <Step
-            title={`Đã nghỉ: ${formatDays(row.off)} ngày`}
-            how={
-              halves > 0
-                ? `${formatDays(totals.rest)} ngày nghỉ + ${formatDays(halves)} ngày từ phần nghỉ của các ngày nửa công`
-                : undefined
-            }
-          />
-          {row.over > 0 ? (
+        {byDay ? (
+          <p>
+            Tính lương theo ngày đi làm: ngày không làm thì không có lương, và
+            cũng không bị trừ.
+          </p>
+        ) : (
+          <dl className="space-y-1">
             <Step
-              title={`Nghỉ quá mức: ${formatDays(row.over)} ngày`}
-              how="Nhiều hơn số ngày được nghỉ trong tháng"
+              title={`Được nghỉ${paid ? " có lương" : ""}: ${formatDays(row.allowance)} ngày/tháng${row.carried > 0 ? ` + ${formatDays(row.carried)} ngày nghỉ bù để dành từ trước` : ""}`}
+              how={
+                paid
+                  ? "Nghỉ trong số ngày này vẫn đủ lương; nghỉ quá thì trừ theo ngày, nửa ngày trừ nửa"
+                  : "Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng"
+              }
             />
-          ) : (
-            <Step title="Trong số ngày được nghỉ" />
-          )}
-        </dl>
+            <Step
+              title={`Đã nghỉ: ${formatDays(row.off)} ngày`}
+              how={
+                halves > 0
+                  ? `${formatDays(totals.rest)} ngày nghỉ + ${formatDays(halves)} ngày từ phần nghỉ của các ngày nửa công`
+                  : undefined
+              }
+            />
+            {row.over > 0 ? (
+              <Step
+                title={`Nghỉ quá mức: ${formatDays(row.over)} ngày`}
+                how={
+                  paid
+                    ? `Trừ lương: ${formatDays(row.over)} ngày × ${vnd(daily)} = ${vnd(row.over * daily)}`
+                    : "Nhiều hơn số ngày được nghỉ trong tháng"
+                }
+              />
+            ) : (
+              <Step title="Trong số ngày được nghỉ" />
+            )}
+            {row.saved > 0 ? (
+              <Step
+                title={`Nghỉ bù để dành: ${formatDays(row.saved)} ngày`}
+                how="Số ngày được nghỉ mà chưa nghỉ, dùng cho các tháng sau; không trả thành tiền"
+              />
+            ) : null}
+          </dl>
+        )}
       </Section>
 
       <Section title="3. Cách tính lương">
         <dl className="space-y-2">
           <Step
             title="Lương một ngày"
-            how={`Lương cứng ${formatVND(salary)} : ${payroll.days} ngày của tháng = ${vnd(daily)}`}
+            how={
+              salary === null
+                ? `Mức đặt cho người này: ${vnd(daily)}, nửa ngày tính nửa`
+                : `Lương cứng ${formatVND(salary)} : ${payroll.days} ngày của tháng = ${vnd(daily)}`
+            }
           />
           <Step
             title="Tiền ngày công"
-            how={`${formatDays(totals.work)} công${leave > 0 ? ` + ${formatDays(leave)} ngày phép, lễ` : ""} × ${vnd(daily)}`}
+            how={`${paidDays.length > 1 ? `(${paidDays.join(" + ")})` : paidDays[0]} × ${vnd(daily)}`}
             amount={pay.days}
           />
           {totals.overtimeTotal > 0 ? (
@@ -453,13 +491,6 @@ export function HowItAddsUp({
           ) : (
             <Step title="Tăng ca" how="Không có giờ tăng ca" amount={0} />
           )}
-          {pay.unused > 0 ? (
-            <Step
-              title="Ngày nghỉ không dùng"
-              how={`${formatDays(row.unused)} ngày × ${vnd(daily)} × ${formatDays(rules.unused_day_off_rate)}`}
-              amount={pay.unused}
-            />
-          ) : null}
           <div className="border-t pt-2">
             <Step title="Tổng lương" amount={pay.total} strong />
           </div>

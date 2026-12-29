@@ -79,25 +79,33 @@ export type AttendanceMonth = {
 export type PayrollRules = {
   /** "2026-11-01" */
   from_month: string;
-  /** Paid days off per month; the employee chooses which. */
+  /** Days off per month; the employee chooses which. */
   days_off: number;
+  /** They are paid, and those not taken are saved for later. Missing in old copies: no. */
+  days_off_paid?: boolean;
   hours_per_day: number;
   /** Overtime pay per hour = hourly pay times this. */
   ot_normal: number;
   ot_rest_day: number;
   ot_holiday: number;
-  /** Extra pay for a paid day off not taken = daily pay times this; 0 is none. */
-  unused_day_off_rate: number;
+};
+
+/** What a person is paid from a month on: a salary for the month or a wage for a day. */
+export type PersonPay = {
+  salary: number | null;
+  /** For each day worked (FR-H18). Missing in old copies. */
+  daily_wage?: number | null;
+  days_off: number | null;
+  from_month: string;
 };
 
 export type PayrollTerms = {
   /** Null until the manager has set them: the app does not guess. */
   rules: PayrollRules | null;
-  /** By employee. No entry: the salary is not known yet. */
-  pay: Record<
-    string,
-    { salary: number; days_off: number | null; from_month: string }
-  >;
+  /** By employee. No entry: the pay is not known yet. */
+  pay: Record<string, PersonPay>;
+  /** Days off saved in earlier months ("nghỉ bù", FR-H17), by employee; none is 0. */
+  carried?: Record<string, number>;
 };
 
 /** Everything the screens need to show and mark a month. */

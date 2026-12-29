@@ -47,31 +47,44 @@ const COLUMNS: Array<[title: string, width: number]> = [
   ["STT", 5],
   ["Mã NV", 9],
   ["Họ và tên", 22],
-  ["Lương cứng", 14],
+  ["Mức lương", 14],
   ["Ngày công", 8],
   ["Nghỉ hưởng lương", 9],
   ["Nghỉ quá mức", 8],
+  ["Nghỉ bù còn lại", 8],
   ["Ngày tính lương", 9],
   ["Tăng ca ngày thường (giờ)", 11],
   ["Tăng ca ngày nghỉ (giờ)", 11],
   ["Tăng ca ngày lễ (giờ)", 11],
   ["Lương ngày công", 14],
   ["Tiền tăng ca", 13],
-  ["Ngày nghỉ không dùng", 13],
   ["Tổng lương", 15],
   ["Ký nhận", 16],
 ];
 /** Columns before the amounts: the title of a sum spans them. */
-const BEFORE_AMOUNTS = 11;
+const BEFORE_AMOUNTS = 12;
 
 /** The rules of the month in one sentence, for whoever checks the file. */
-export const rulesText = (rules: PayrollRules, monthDays: number): string =>
+export const rulesText = (
+  rules: PayrollRules,
+  monthDays: number,
+  byDay = 0,
+): string =>
   [
     `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
-    `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
+    ...(rules.days_off_paid
+      ? [
+          `được nghỉ ${formatDays(rules.days_off)} ngày/tháng có lương, nghỉ quá thì trừ lương theo ngày hoặc nửa ngày`,
+          "không nghỉ hết thì để dành nghỉ bù, không trả thành tiền",
+        ]
+      : [
+          `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
+        ]),
+    ...(byDay > 0
+      ? ["lương theo ngày = mức một ngày × ngày công, không tính ngày nghỉ"]
+      : []),
     `1 ngày = ${formatDays(rules.hours_per_day)} giờ`,
     `tăng ca ngày thường ×${formatDays(rules.ot_normal)}, ngày nghỉ ×${formatDays(rules.ot_rest_day)}, ngày lễ ×${formatDays(rules.ot_holiday)}`,
-    `ngày nghỉ không dùng ${rules.unused_day_off_rate > 0 ? `trả thêm ×${formatDays(rules.unused_day_off_rate)}` : "không trả thêm"}`,
   ].join("; ");
 
 const blanks = (count: number) => Array.from({ length: count }, () => null);
@@ -82,12 +95,15 @@ function personRow(row: PayRow, index: number): Row {
     days(index),
     text(person.code),
     text(person.full_name),
-    row.salary === null
-      ? text("Chưa nhập", { align: "right" })
-      : money(row.salary),
+    row.wage !== null
+      ? money(row.wage, { format: '#,##0"/ngày"' })
+      : row.salary !== null
+        ? money(row.salary)
+        : text("Chưa nhập", { align: "right" }),
     days(totals.work),
     days(row.paidDays - totals.work),
     days(row.over),
+    days(row.saved),
     days(row.paidDays, { fontWeight: "bold" }),
     hours(totals.overtime.normal),
     hours(totals.overtime.rest_day),
@@ -96,10 +112,9 @@ function personRow(row: PayRow, index: number): Row {
       ? [
           money(pay.days),
           money(pay.overtime),
-          money(pay.unused),
           money(pay.total, { fontWeight: "bold" }),
         ]
-      : [text(""), text(""), text(""), text("Chưa tính được")]),
+      : [text(""), text(""), text("Chưa tính được")]),
     text(""),
   ];
 }
@@ -109,7 +124,6 @@ const sumRow = (title: string, sum: PaySum): Row => [
   ...blanks(BEFORE_AMOUNTS - 1),
   money(sum.days, SUM),
   money(sum.overtime, SUM),
-  money(sum.unused, SUM),
   money(sum.total, SUM),
   text("", SUM),
 ];
@@ -134,8 +148,11 @@ export function payrollSheet(payroll: Payroll) {
       { align: "center" },
     ),
     line(
-      rules ? rulesText(rules, payroll.days) : "Chưa đặt quy tắc tính lương",
-      { align: "center" },
+      rules
+        ? rulesText(rules, payroll.days, payroll.sum.byDay)
+        : "Chưa đặt quy tắc tính lương",
+      // Two lines: Excel cuts a merged cell off instead of making it higher.
+      { align: "center", alignVertical: "center", wrap: true, height: 32 },
     ),
     COLUMNS.map(([value]) => ({ value, height: 58, ...HEAD })),
     ...payroll.groups.flatMap((group): Row[] => [

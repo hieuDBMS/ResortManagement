@@ -174,22 +174,25 @@ export function quickCodes(
 
 /**
  * What "Điền ô trống" writes: the usual day off as a day off, a public holiday as
- * one, any other day as a full day. Null for a day still to come: nobody
- * knows yet.
+ * one, any other day as a full day. Somebody paid by the day was not there on a day
+ * without a mark (FR-H18): a full day would be money for nothing. Null for a day still
+ * to come: nobody knows yet.
  */
 export function usualValue(
   day: MonthDay,
   person: Employee,
   codes: AttendanceCode[],
   today: string,
+  paidByDay = false,
 ): DayValue | null {
   if (day.date > today || !isEmployed(person, day.date)) return null;
   const first = (test: (code: AttendanceCode) => boolean) =>
     codes.find((code) => code.is_active && test(code));
+  const rest = paidByDay || person.usual_day_off === day.weekday;
   const code =
-    day.holiday !== null
+    day.holiday !== null && !paidByDay
       ? first((c) => c.category === "holiday")
-      : person.usual_day_off === day.weekday
+      : rest
         ? first((c) => c.category === "rest")
         : first((c) => c.category === "work" && c.work_days === 1);
   return code ? plain(code) : null;

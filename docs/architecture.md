@@ -261,7 +261,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Payroll** (FR-H11 to FR-H15, ADR 0017): `payroll_month()` gives the rules and salaries
   that hold in a month, for a closed one those of its closing. `payrollOf()` in
   `payroll.ts` works out the pay from them and the marked days, for the screen and the Excel
-  file. Amounts are never stored.
+  file. Amounts are never stored. The days off saved in earlier months (FR-H17) come with the rules:
+  `days_off_carried()` works them out month by month, back to the last closed month.
+  A person has a monthly salary or a daily wage (FR-H18); the wage pays only the days worked.
 - **Holiday themes** (FR-M07, ADR 0018): `src/festive`. A script in `<head>` sets
   `data-festive` on `<html>` before the first paint, from the date and the user's
   choice; the theme's CSS changes the colour tokens and reserves the room for its

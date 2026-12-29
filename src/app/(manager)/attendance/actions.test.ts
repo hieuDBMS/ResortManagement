@@ -54,10 +54,21 @@ const RULES = {
   ot_normal: "1,5",
   ot_rest_day: "2",
   ot_holiday: "3",
-  unused_day_off_rate: "0",
+  days_off_paid: "yes",
 };
 const SALARIES = [
-  { employee_id: id(1), monthly_salary: 7_000_000, days_off: null },
+  {
+    employee_id: id(1),
+    monthly_salary: 7_000_000,
+    daily_wage: null,
+    days_off: null,
+  },
+  {
+    employee_id: id(2),
+    monthly_salary: null,
+    daily_wage: 240_000,
+    days_off: null,
+  },
 ];
 
 beforeEach(() => updateTag.mockClear());
@@ -139,13 +150,17 @@ it("saves rules and salaries from the month on, also when sent twice", async () 
   expect(await saveRules(form(RULES))).toMatchObject({ ok: true });
   expect(rules.calls[0]).toEqual([
     "upsert",
-    expect.objectContaining({ from_month: "2026-11-01", ot_normal: 1.5 }),
+    expect.objectContaining({
+      from_month: "2026-11-01",
+      ot_normal: 1.5,
+      days_off_paid: true,
+    }),
     { onConflict: "from_month" },
   ]);
   expect(await saveSalaries("2026-11", SALARIES)).toMatchObject({ ok: true });
   expect(pay.calls[0]).toEqual([
     "upsert",
-    [{ ...SALARIES[0], from_month: "2026-11-01" }],
+    SALARIES.map((row) => ({ ...row, from_month: "2026-11-01" })),
     { onConflict: "employee_id,from_month" },
   ]);
   expect(updateTag).toHaveBeenCalledTimes(2);

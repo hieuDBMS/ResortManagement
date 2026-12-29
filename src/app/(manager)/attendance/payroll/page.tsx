@@ -28,7 +28,7 @@ export default function PayrollPage({ searchParams }: Props) {
     <>
       <PageHeader
         title="Bảng lương"
-        description="Tự tính từ chấm công, lương cứng, tăng ca và số ngày nghỉ được hưởng."
+        description="Tự tính từ chấm công, mức lương, tăng ca và số ngày nghỉ được hưởng."
       />
       <Suspense
         fallback={

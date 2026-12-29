@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Pay by the day (FR-H18): somebody can have a wage for each day worked instead of a monthly salary, half
+  of it for half a day. "Mức lương" (before "Lương cứng") asks for each person which of the two it is.
+- Days off that were not taken are kept as time off in lieu, "Nghỉ bù" (FR-H17): the payroll, its Excel
+  file and the day list of the attendance show how many days a person has. They replace the extra pay
+  for unused days off.
 - Reports by day and by week (FR-D12): the balance of every fund before and after, every income and
   expense under its fund, and the stock. A day lists every dish with its quantity, price and amount, and says
   of every item in the stock what came and went, why, and what is left, in packs too. A week shows what was
@@ -309,6 +314,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Two days off a month are paid (FR-H11): only more than that is taken off the pay, by the day or half day.
+  "Quy tắc" says from which month on; earlier months keep the pay they had.
 - Reading a receipt no longer waits for a slow upload (FR-F28): the photo goes straight from the phone to
   Google, as it is, and is deleted there once it was read. Upright photos are read at once.
 - Photos of incomes are turned upright before they are read, like those of expenses, so the names
@@ -341,7 +348,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   bar shows the number of dishes and the total and bounces when one is added, and phones that
   can buzz do so under the finger. The order says which table or room it goes to, a bin takes
   away the last plate of a line, and each order shows how far it has come in three steps.
-- Days off are no longer paid (FR-H11): the 2 days a month are allowed leave, a full month of
+- In November 2026 days off are not paid (FR-H11): the 2 days are allowed leave, a full month of
   work earns the salary and each day off is a day's pay less, as in the resort's own file.
 - Phones no longer jerk (NFR-13): placeholders have the size of the real
   content, Vietnamese letters no longer change font after the page appears,

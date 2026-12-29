@@ -306,28 +306,31 @@ export type Database = {
       employee_pay: {
         Row: {
           created_at: string;
+          daily_wage: number | null;
           days_off: number | null;
           employee_id: string;
           from_month: string;
           id: string;
-          monthly_salary: number;
+          monthly_salary: number | null;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          daily_wage?: number | null;
           days_off?: number | null;
           employee_id: string;
           from_month: string;
           id?: string;
-          monthly_salary: number;
+          monthly_salary?: number | null;
         };
         Update: {
           created_at?: string;
+          daily_wage?: number | null;
           days_off?: number | null;
           employee_id?: string;
           from_month?: string;
           id?: string;
-          monthly_salary?: number;
+          monthly_salary?: number | null;
         };
         Relationships: [
           {
@@ -1302,6 +1305,7 @@ export type Database = {
         Row: {
           created_at: string;
           days_off: number;
+          days_off_paid: boolean;
           from_month: string;
           hours_per_day: number;
           id: string;
@@ -1314,17 +1318,19 @@ export type Database = {
         Insert: {
           created_at?: string;
           days_off: number;
+          days_off_paid?: boolean;
           from_month: string;
           hours_per_day: number;
           id?: string;
           ot_holiday: number;
           ot_normal: number;
           ot_rest_day: number;
-          unused_day_off_rate: number;
+          unused_day_off_rate?: number;
         };
         Update: {
           created_at?: string;
           days_off?: number;
+          days_off_paid?: boolean;
           from_month?: string;
           hours_per_day?: number;
           id?: string;
@@ -2088,6 +2094,7 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: Database["public"]["Enums"]["user_role"];
       };
+      days_off_carried: { Args: { p_month: string }; Returns: Json };
       expense_items_valid: {
         Args: { p_amount: number; p_items: Json };
         Returns: boolean;

@@ -126,7 +126,7 @@ export function PayrollView({
                 onClick={() => setSheet("salaries")}
               >
                 <Wallet aria-hidden />
-                Lương cứng
+                Mức lương
               </Button>
             </>
           ) : null}
@@ -220,13 +220,15 @@ export function PayrollView({
           },
           {
             key: "salary",
-            header: "Lương cứng",
+            header: "Mức lương",
             align: "right",
-            cell: ({ salary }) =>
-              salary === null ? (
-                <span className="text-muted-foreground">Chưa nhập</span>
-              ) : (
+            cell: ({ salary, wage }) =>
+              wage !== null ? (
+                `${formatVND(wage)}/ngày`
+              ) : salary !== null ? (
                 formatVND(salary)
+              ) : (
+                <span className="text-muted-foreground">Chưa nhập</span>
               ),
           },
           {
@@ -241,18 +243,36 @@ export function PayrollView({
           {
             key: "off",
             header: "Đã nghỉ",
-            cell: ({ off, allowance, over }) => (
-              <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
-                {formatDays(off)}/{formatDays(allowance)} ngày
-                {over > 0 ? (
-                  <StatusBadge
-                    label={`Quá ${formatDays(over)}`}
-                    tone="warning"
-                  />
-                ) : null}
-              </span>
-            ),
+            cell: ({ off, allowance, carried, over, wage }) =>
+              wage !== null ? (
+                <span className="text-muted-foreground">Không tính</span>
+              ) : (
+                <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
+                  {formatDays(off)}/{formatDays(allowance + carried)} ngày
+                  {over > 0 ? (
+                    <StatusBadge
+                      label={`Quá ${formatDays(over)}`}
+                      tone="warning"
+                    />
+                  ) : null}
+                </span>
+              ),
           },
+          ...(terms.rules?.days_off_paid
+            ? [
+                {
+                  key: "saved",
+                  header: "Nghỉ bù",
+                  align: "right" as const,
+                  cell: ({ saved }: PayRow) =>
+                    saved > 0 ? (
+                      `${formatDays(saved)} ngày`
+                    ) : (
+                      <span className="stacked:hidden">–</span>
+                    ),
+                },
+              ]
+            : []),
           {
             key: "overtime",
             header: "Tăng ca",

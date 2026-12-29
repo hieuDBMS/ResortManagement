@@ -53,6 +53,22 @@ it("marks everybody who is left with one button, then saves", async () => {
   ]);
 });
 
+it("fills in a day off for somebody paid by the day (FR-H18)", () => {
+  const pay = {
+    salary: null,
+    daily_wage: 240_000,
+    days_off: null,
+    from_month: "2026-12-01",
+  };
+  show(sheetOf({ payroll: { rules: null, pay: { [id(1)]: pay } } }));
+  const lan = screen.getByText(/NV001/);
+  expect(lan).toHaveTextContent("tính lương theo ngày");
+  // Lan would be there on a Monday; a full day nobody saw would be money for nothing.
+  expect(
+    screen.getByRole("button", { name: "Điền 2 người còn lại (2 OFF)" }),
+  ).toBeEnabled();
+});
+
 it("marks one person with a tap; the same tap again clears", () => {
   show();
   const lan = within(screen.getByRole("group", { name: "Chấm công Lan" }));

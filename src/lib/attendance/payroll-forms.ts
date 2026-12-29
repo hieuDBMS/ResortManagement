@@ -11,14 +11,13 @@ export function readDecimal(text: string, decimals = 2): number | null {
     : null;
 }
 
-type RuleField = Exclude<keyof PayrollRules, "from_month">;
+type RuleField = Exclude<keyof PayrollRules, "from_month" | "days_off_paid">;
 const RULE_FIELDS: Array<[RuleField, min: number, max: number, dec: number]> = [
   ["days_off", 0, 31, 1],
   ["hours_per_day", 1, 24, 1],
   ["ot_normal", 0, 10, 2],
   ["ot_rest_day", 0, 10, 2],
   ["ot_holiday", 0, 10, 2],
-  ["unused_day_off_rate", 0, 10, 2],
 ];
 
 export function parseRules(
@@ -36,16 +35,29 @@ export function parseRules(
       errors[name] ??= `Nhập số từ ${min} đến ${max}.`;
     } else data[name] = value;
   }
+  const paid = formData.get("days_off_paid");
+  if (paid === "yes" || paid === "no") data.days_off_paid = paid === "yes";
+  else errors.days_off_paid = "Chọn có tính lương hay không.";
   return Object.keys(errors).length > 0 ? { errors } : { data };
 }
 
 export type SalaryChange = {
   employee_id: string;
-  monthly_salary: number;
-  /** Null: as many days off as the rules give. */
+  /** One of the two: for the month, or for each day worked (FR-H18). */
+  monthly_salary: number | null;
+  daily_wage: number | null;
+  /** Null: as many days off as the rules give, or none with a daily wage. */
   days_off: number | null;
 };
 export const MAX_SALARY = 1_000_000_000;
+/** Low enough to catch most monthly salaries typed as a day's pay. */
+export const MAX_DAILY_WAGE = 10_000_000;
+
+const isAmount = (value: unknown, max: number): value is number =>
+  typeof value === "number" &&
+  Number.isSafeInteger(value) &&
+  value >= 0 &&
+  value <= max;
 
 const isDaysOff = (value: unknown): value is number =>
   typeof value === "number" &&
@@ -61,16 +73,20 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
   const seen = new Set<string>();
   const rows: SalaryChange[] = [];
   for (const raw of input as Array<Partial<SalaryChange> | null>) {
-    const salary = raw?.monthly_salary;
+    const monthly_salary = raw?.monthly_salary ?? null;
+    const daily_wage = raw?.daily_wage ?? null;
     const days_off = raw?.days_off ?? null;
+    const amountIsRight =
+      daily_wage === null
+        ? isAmount(monthly_salary, MAX_SALARY)
+        : monthly_salary === null &&
+          days_off === null &&
+          isAmount(daily_wage, MAX_DAILY_WAGE);
     if (
       !raw ||
       !isUuid(raw.employee_id) ||
       seen.has(raw.employee_id) ||
-      typeof salary !== "number" ||
-      !Number.isSafeInteger(salary) ||
-      salary < 0 ||
-      salary > MAX_SALARY ||
+      !amountIsRight ||
       (days_off !== null && !isDaysOff(days_off))
     ) {
       return null;
@@ -78,7 +94,8 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
     seen.add(raw.employee_id);
     rows.push({
       employee_id: raw.employee_id,
-      monthly_salary: salary,
+      monthly_salary,
+      daily_wage,
       days_off,
     });
   }

@@ -12,7 +12,15 @@ let employee: string;
 
 type Terms = {
   rules: { days_off: number; ot_normal: number } | null;
-  pay: Record<string, { salary: number; days_off: number | null }>;
+  pay: Record<
+    string,
+    {
+      salary: number | null;
+      daily_wage: number | null;
+      days_off: number | null;
+    }
+  >;
+  carried: Record<string, number>;
 };
 const run = <T>(sql: string, params: unknown[] = [], user = manager) =>
   database.as<T>(user, sql, params);
@@ -56,7 +64,11 @@ it("holds from a month on, and never before it", async () => {
   await setRules("2024-01-01", 2);
   await setPay("2024-01-01", 6_000_000);
   await setPay("2024-03-01", 7_000_000);
-  expect(await terms("2023-12-01")).toEqual({ rules: null, pay: {} });
+  expect(await terms("2023-12-01")).toEqual({
+    rules: null,
+    pay: {},
+    carried: {},
+  });
   expect((await terms("2024-02-15")).pay[employee].salary).toBe(6_000_000);
   expect((await terms("2024-05-01")).pay[employee].salary).toBe(7_000_000);
   expect((await terms("2024-05-01")).rules).toMatchObject({
@@ -69,6 +81,7 @@ it("is for managers only", async () => {
   expect(await terms("2024-02-01", receptionist)).toEqual({
     rules: null,
     pay: {},
+    carried: {},
   });
   await expect(setPay("2024-04-01", 1, receptionist)).rejects.toThrow(
     /row-level security/,
@@ -96,4 +109,132 @@ it("keeps salaries and rules of a closed month until it is opened again", async 
   expect((await terms("2024-02-01")).pay[employee].salary).toBe(9_000_000);
   await run("select public.reopen_attendance('2024-01-01', 'sai lương')");
   expect((await terms("2024-01-01")).pay[employee].salary).toBe(9_000_000);
+});
+
+/** Days off that were not taken (FR-H17). Lan works from January 2025 on. */
+let worker: string;
+const daysOff = async (month: string, user = manager) =>
+  (await terms(month, user)).carried?.[worker] ?? 0;
+/** Marks a whole month: `symbols` for the first days, "X" for the rest. */
+const markMonth = async (month: string, symbols: string[], leaveOut = 0) =>
+  run(
+    `select public.save_attendance($1::date, (
+      select jsonb_agg(jsonb_build_object(
+          'employee_id', $2::text,
+          'work_date', d::date,
+          'version', coalesce((
+            select version from public.attendance_days a
+              where a.employee_id = $2::uuid and a.work_date = d::date), 0),
+          'code_id', (
+            select id from public.attendance_codes
+              where code = coalesce(($3::text[])[extract(day from d)::integer], 'X'))))
+        from generate_series($1::date, $1::date + interval '1 month' - interval '1 day',
+          interval '1 day') d
+        where extract(day from d) > $4::integer))`,
+    [month, worker, symbols, leaveOut],
+  );
+
+it("does not save days off before they are paid", async () => {
+  const [row] = await run<{ id: string }>(
+    `insert into public.employees (full_name, department_id, start_date)
+      select 'Minh', id, '2025-01-01' from public.departments where name = 'Ao tôm'
+      returning id`,
+  );
+  worker = row.id;
+  await markMonth("2025-01-01", []);
+  expect(await daysOff("2025-02-01")).toBe(0);
+  await run(
+    `insert into public.payroll_rules (from_month, days_off, days_off_paid, hours_per_day,
+      ot_normal, ot_rest_day, ot_holiday) values ('2025-02-01', 2, true, 8, 1, 1, 1)`,
+  );
+  // January still has the older rules: nothing is brought into February.
+  expect(await daysOff("2025-02-01")).toBe(0);
+});
+
+it("brings days off that were not taken into the months after", async () => {
+  await markMonth("2025-02-01", ["OFF"]);
+  expect(await daysOff("2025-03-01")).toBe(1);
+  await markMonth("2025-03-01", []);
+  expect(await daysOff("2025-04-01")).toBe(3);
+  // Three days off and a half: 1.5 more than April gives, taken from what was saved.
+  await markMonth("2025-04-01", ["OFF", "OFF", "OFF", "X/2"]);
+  expect(await daysOff("2025-05-01")).toBe(1.5);
+  // More than there is: the rest is taken off the pay, never kept as a debt.
+  await markMonth("2025-05-01", Array(6).fill("OFF"));
+  expect(await daysOff("2025-06-01")).toBe(0);
+  expect(await daysOff("2025-05-01", receptionist)).toBe(0);
+});
+
+it("saves nothing from a month with a day that is not marked, but keeps what was there", async () => {
+  await markMonth("2025-05-01", ["OFF", "OFF"]);
+  expect(await daysOff("2025-06-01")).toBe(1.5);
+  await markMonth("2025-06-01", [], 1);
+  expect(await daysOff("2025-07-01")).toBe(1.5);
+  await run(
+    `insert into public.employee_pay (employee_id, from_month, monthly_salary, days_off)
+      values ($1, '2025-06-01', 1, 4)`,
+    [worker],
+  );
+  await markMonth("2025-06-01", ["OFF"]);
+  expect(await daysOff("2025-07-01")).toBe(4.5);
+});
+
+it("keeps the saved days of a closed month with its copy", async () => {
+  await run("select public.close_attendance('2025-03-01')");
+  // A change before the closed month no longer moves what was paid in it.
+  await markMonth("2025-02-01", ["OFF", "OFF"]);
+  expect(await daysOff("2025-03-01")).toBe(1);
+  expect(await daysOff("2025-04-01")).toBe(3);
+  await run("select public.reopen_attendance('2025-03-01', 'sai công')");
+  expect(await daysOff("2025-03-01")).toBe(0);
+  expect(await daysOff("2025-04-01")).toBe(2);
+});
+
+/** Pay by the day (FR-H18). */
+it("keeps a salary for the month or a wage for the day, never both or neither", async () => {
+  const pay = (month: string, salary: unknown, wage: unknown, off: unknown) =>
+    run(
+      `insert into public.employee_pay
+        (employee_id, from_month, monthly_salary, daily_wage, days_off)
+        values ($1, $2, $3, $4, $5)`,
+      [worker, month, salary, wage, off],
+    );
+  await expect(pay("2025-08-01", 1, 1, null)).rejects.toThrow(/one_way/);
+  await expect(pay("2025-08-01", null, null, null)).rejects.toThrow(/one_way/);
+  await expect(pay("2025-08-01", null, 1, 2)).rejects.toThrow(/no_days_off/);
+  await expect(pay("2025-08-01", null, 10_000_001, null)).rejects.toThrow(
+    /daily_wage/,
+  );
+  await pay("2025-08-01", null, 240_000, null);
+  expect((await terms("2025-08-01")).pay[worker]).toMatchObject({
+    salary: null,
+    daily_wage: 240_000,
+    days_off: null,
+  });
+  // The months before keep the salary, and the others their own.
+  expect((await terms("2025-07-01")).pay[worker]).toMatchObject({
+    salary: 1,
+    daily_wage: null,
+  });
+});
+
+it("saves no day off for somebody paid by the day, and leaves what was saved", async () => {
+  await markMonth("2025-07-01", Array(4).fill("OFF"));
+  const before = await daysOff("2025-08-01");
+  expect(before).toBeGreaterThan(0);
+  await markMonth("2025-08-01", []);
+  expect(await daysOff("2025-09-01")).toBe(before);
+  await markMonth("2025-08-01", Array(12).fill("OFF"));
+  expect(await daysOff("2025-09-01")).toBe(before);
+});
+
+it("keeps the daily wage of a closed month", async () => {
+  await run("select public.close_attendance('2025-08-01')");
+  await run(
+    `update public.employee_pay set daily_wage = 300000
+      where employee_id = $1 and from_month = '2025-08-01'`,
+    [worker],
+  );
+  expect((await terms("2025-08-01")).pay[worker].daily_wage).toBe(240_000);
+  expect((await terms("2025-09-01")).pay[worker].daily_wage).toBe(300_000);
 });

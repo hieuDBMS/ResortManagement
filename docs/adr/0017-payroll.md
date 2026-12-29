@@ -1,7 +1,7 @@
 # 0017. Payroll: worked out from attendance, never stored
 
 - Status: accepted
-- Date: 2026-12-21
+- Date: 2026-12-21, changed 2026-12-29
 - Builds on: [ADR 0016](0016-attendance.md),
   [ADR 0011](0011-detailed-excel-with-native-chart.md)
 
@@ -19,14 +19,25 @@ an Excel file with three departments: Nhà hàng, Vườn and Ao tôm.
 - **A day is worth salary / days of the month.** Whoever works every day of the month gets
   exactly the salary, in a month of any length. The total in the resort's
   own file (182.491.667 ₫ for November) also fits a division by 30.
-- **Days off are allowed, not paid** (changed 2026-12-22; first, days within the allowance
-  were paid). The allowance is how many days off a month are fine; more are shown as over
-  it. The free half of a half day is half a day off. Sick, unpaid and unexcused days are
-  not paid either and do not use up the allowance.
+- **Days off are paid up to the allowance** (changed 2026-12-29). More are taken off the pay,
+  by the day; the free half of a half day is half a day off. Sick, unpaid and unexcused
+  days are never paid and do not use up the allowance. From 2026-12-22 to 2026-12-29 the
+  days off were allowed but not paid, and November 2026 was paid that way. So this is a
+  part of the rules (`days_off_paid`), which hold from a month on: changing it for
+  everybody at once would have changed a month that was paid.
+- **Days off that are not taken become time off in lieu**, not money (2026-12-29). A month
+  adds them once it is over and fully marked, for people who were here all of it.
+  The days of a month are used before those saved. The balance is worked out, not stored:
+  `days_off_carried()` asks for the terms of the month before, which carry the balance
+  brought into that one, and stops at a closed month, whose copy has it. A debt is never
+  carried: days over the balance were already taken off the pay.
+- **Some people are paid by the day** (2026-12-29). `employee_pay` has either a monthly salary or a
+  daily wage. A wage is paid for the days worked, half days by half; there is no paid day
+  off, annual leave or holiday, nothing is taken off, and no days are saved (those saved
+  before stay). A blank day filled in with one press becomes a day off for them: a full day
+  would be money for a day nobody saw. Overtime uses the wage as the daily pay.
 - **Overtime** = hours × (daily pay / hours per day) × a rate, one rate each for ordinary
   days, days off and holidays.
-- **Unused days off** pay extra only if the manager sets a rate, and only for a whole,
-  fully marked month that is over.
 - **Rules and salaries hold from a month on** (`payroll_rules`, `employee_pay`), so a raise
   does not change earlier months. An employee can have an own number of days off.
 - **Closing a month keeps a copy** of rules and salaries, by a trigger on

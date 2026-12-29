@@ -132,7 +132,7 @@ export function CloseDialog({
             )}
             {noSalary.length > 0 ? (
               <li>
-                {noSalary.length} người chưa có lương cứng, bảng lương sẽ thiếu
+                {noSalary.length} người chưa có mức lương, bảng lương sẽ thiếu
                 những người này.
               </li>
             ) : null}

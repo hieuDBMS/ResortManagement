@@ -9,6 +9,7 @@ import {
   FormFooter,
   FormMessage,
   MoneyInput,
+  NativeSelect,
   SlowNote,
 } from "@/components/finance/fields";
 import { RecordSheet } from "@/components/finance/record-sheet";
@@ -19,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { formatDays } from "@/lib/attendance/days";
 import { DEFAULT_DAYS_OFF, type Payroll } from "@/lib/attendance/payroll";
 import {
+  MAX_DAILY_WAGE,
   MAX_SALARY,
   readDecimal,
   type SalaryChange,
@@ -43,11 +45,11 @@ const UNIT =
 /** Filled in for the first month; the manager can change them. */
 const SUGGESTED: Omit<PayrollRules, "from_month"> = {
   days_off: DEFAULT_DAYS_OFF,
+  days_off_paid: true,
   hours_per_day: 8,
   ot_normal: 1.5,
   ot_rest_day: 2,
   ot_holiday: 3,
-  unused_day_off_rate: 0,
 };
 
 /** Days off and what overtime is worth (FR-H11). */
@@ -60,7 +62,7 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
   const label = monthPeriod(payroll.month).label.toLowerCase();
 
   const field = (
-    name: Exclude<keyof PayrollRules, "from_month">,
+    name: Exclude<keyof PayrollRules, "from_month" | "days_off_paid">,
     title: string,
     unit: string,
   ) => {
@@ -103,18 +105,27 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
         <input type="hidden" name="month" value={payroll.month} />
         <FormSection
           title="Ngày nghỉ"
-          hint="Nhân viên tự chọn ngày. Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng. Nghỉ quá số ngày này thì được nhắc là nghỉ quá mức."
+          hint="Nhân viên tự chọn ngày. Khi có lương: nghỉ quá thì trừ lương theo ngày, nửa ngày trừ nửa; không nghỉ hết thì để dành nghỉ bù, không trả thành tiền."
         >
-          {field("days_off", "Được nghỉ mỗi tháng", "ngày")}
-          {field(
-            "unused_day_off_rate",
-            "Trả thêm cho mỗi ngày nghỉ không dùng",
-            "lần",
-          )}
-          <p className="text-xs text-muted-foreground">
-            Nhân với lương một ngày: 0 là không trả thêm, 1 là thêm đúng một
-            ngày lương.
-          </p>
+          <div className="grid grid-cols-2 gap-4">
+            {field("days_off", "Nghỉ mỗi tháng", "ngày")}
+            <Field
+              id="days_off_paid"
+              label="Những ngày này"
+              error={errors.days_off_paid}
+            >
+              <NativeSelect
+                id="days_off_paid"
+                name="days_off_paid"
+                defaultValue={values.days_off_paid ? "yes" : "no"}
+                options={[
+                  { value: "yes", label: "Có lương" },
+                  { value: "no", label: "Không lương" },
+                ]}
+                {...errorProps("days_off_paid", errors.days_off_paid)}
+              />
+            </Field>
+          </div>
         </FormSection>
         <FormSection
           title="Hệ số tăng ca"
@@ -144,9 +155,15 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
   );
 }
 
-type Typed = { salary: number | null; off: string };
+/** "day": a wage for each day worked (FR-H18). */
+type PayKind = "month" | "day";
+type Typed = { kind: PayKind; amount: number | null; off: string };
+const KINDS: Array<{ value: PayKind; label: string }> = [
+  { value: "month", label: "Tháng" },
+  { value: "day", label: "Ngày" },
+];
 
-/** The salary of everybody in one list, saved together (FR-H12). */
+/** What everybody is paid, in one list and saved together (FR-H12, FR-H18). */
 export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
   const people = payroll.groups.flatMap((group) =>
     group.rows.map((row) => row.person),
@@ -154,8 +171,10 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
   const savedOf = (person: string): Typed => {
     const pay = payroll.terms.pay[person];
     const off = pay?.days_off ?? null;
+    const wage = pay?.daily_wage ?? null;
     return {
-      salary: pay?.salary ?? null,
+      kind: wage === null ? "month" : "day",
+      amount: wage ?? pay?.salary ?? null,
       off: off === null ? "" : formatDays(off),
     };
   };
@@ -166,28 +185,41 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
   const changed = people.flatMap(({ id }) => {
     const now = valueOf(id);
     const saved = savedOf(id);
-    return now.salary !== saved.salary || now.off !== saved.off
+    return now.kind !== saved.kind ||
+      now.amount !== saved.amount ||
+      now.off !== saved.off
       ? [{ id, ...now }]
       : [];
   });
-  const total = people.reduce(
-    (sum, { id }) => sum + (valueOf(id).salary ?? 0),
+  const values = people.map(({ id }) => valueOf(id));
+  const total = values.reduce(
+    (sum, { kind, amount }) => sum + (kind === "month" ? (amount ?? 0) : 0),
     0,
   );
+  const byDay = values.filter(({ kind }) => kind === "day").length;
   const change = (person: string, next: Partial<Typed>) =>
     setTyped((all) => ({
       ...all,
       [person]: { ...(all[person] ?? savedOf(person)), ...next },
     }));
+  /** A month's salary must not become a day's pay: the amount is typed again. */
+  const changeKind = (person: string, kind: PayKind) => {
+    const saved = savedOf(person);
+    change(
+      person,
+      kind === saved.kind ? saved : { kind, amount: null, off: "" },
+    );
+  };
 
   const { state, pending, onSubmit } = useSubmit(
     () =>
       saveSalaries(
         payroll.month,
-        changed.map(({ id, salary, off }): SalaryChange => ({
+        changed.map(({ id, kind, amount, off }): SalaryChange => ({
           employee_id: id,
-          monthly_salary: salary!,
-          days_off: off.trim() ? readDecimal(off, 1) : null,
+          monthly_salary: kind === "month" ? amount : null,
+          daily_wage: kind === "day" ? amount : null,
+          days_off: kind === "month" && off.trim() ? readDecimal(off, 1) : null,
         })),
       ),
     (result) => onDone(result.message),
@@ -195,17 +227,27 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     const wrong: Record<string, string> = {};
-    for (const { id, salary, off } of changed) {
+    for (const { id, kind, amount, off } of changed) {
       const days = off.trim() ? readDecimal(off, 1) : 0;
-      if (salary === null) wrong[id] = "Nhập lương cứng.";
-      else if (salary > MAX_SALARY) wrong[id] = "Mức lương quá lớn.";
-      else if (days === null || days > 31) {
+      if (amount === null) {
+        wrong[id] =
+          kind === "day" ? "Nhập lương một ngày." : "Nhập lương cả tháng.";
+      } else if (amount > (kind === "day" ? MAX_DAILY_WAGE : MAX_SALARY)) {
+        wrong[id] =
+          kind === "day"
+            ? `Lương một ngày tối đa ${formatVND(MAX_DAILY_WAGE)}.`
+            : "Mức lương quá lớn.";
+      } else if (days === null || days > 31) {
         wrong[id] = "Số ngày nghỉ từ 0 đến 31.";
       }
     }
     setErrors(wrong);
-    if (Object.keys(wrong).length > 0) event.preventDefault();
-    else onSubmit(event);
+    if (Object.keys(wrong).length > 0) {
+      event.preventDefault();
+      // The list is long: go to the first line that is wrong.
+      const first = people.find(({ id }) => wrong[id]);
+      document.getElementById(`salary-${first?.id}`)?.focus();
+    } else onSubmit(event);
   }
 
   const usual = payroll.terms.rules?.days_off ?? DEFAULT_DAYS_OFF;
@@ -216,8 +258,8 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
       onOpenChange={(open) =>
         !open && !pending && mayClose(changed.length > 0) && onClose()
       }
-      title="Lương cứng"
-      description={`Lương cả tháng của từng người, áp dụng từ ${monthPeriod(payroll.month).label.toLowerCase()} cho đến lần đổi sau.`}
+      title="Mức lương"
+      description={`Lương của từng người, áp dụng từ ${monthPeriod(payroll.month).label.toLowerCase()} cho đến lần đổi sau.`}
     >
       <form
         onSubmit={submit}
@@ -225,9 +267,9 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
         className="flex flex-1 flex-col gap-4 px-4"
       >
         <p className="text-sm text-muted-foreground">
-          Ô bên phải là số ngày được nghỉ riêng của một người. Để trống thì theo
-          mức chung
-          {` (${formatDays(usual)} ngày/tháng)`}.
+          Chọn “Ngày” cho người đi làm ngày nào tính lương ngày đó, nửa ngày
+          tính nửa. Ô “nghỉ” là số ngày được nghỉ riêng của người lương tháng;
+          để trống thì theo mức chung{` (${formatDays(usual)} ngày/tháng)`}.
         </p>
         {payroll.groups.map((group) => (
           <FormSection
@@ -240,24 +282,33 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                 const value = valueOf(person.id);
                 const error = errors[person.id];
                 const id = `salary-${person.id}`;
+                const daily = value.kind === "day";
                 return (
                   <li
                     key={person.id}
-                    className="grid grid-cols-[minmax(0,1fr)_6.5rem] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_13rem_6.5rem]"
+                    className="grid grid-cols-[minmax(0,1fr)_7.5rem] items-center gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,1fr)_8rem_11rem_6.5rem]"
                   >
-                    <span className="truncate text-sm font-medium max-sm:col-span-2">
+                    <span className="truncate text-sm font-medium">
                       {person.full_name}{" "}
                       <span className="text-xs font-normal text-muted-foreground">
                         {person.code}
                       </span>
                     </span>
+                    <NativeSelect
+                      aria-label={`Cách trả lương của ${person.full_name}`}
+                      options={KINDS}
+                      value={value.kind}
+                      onChange={(event) =>
+                        changeKind(person.id, event.target.value as PayKind)
+                      }
+                    />
                     <MoneyInput
                       id={id}
                       name={id}
-                      aria-label={`Lương cứng của ${person.full_name}`}
-                      placeholder="Chưa nhập"
-                      value={value.salary}
-                      onValueChange={(salary) => change(person.id, { salary })}
+                      aria-label={`${daily ? "Lương một ngày" : "Lương cả tháng"} của ${person.full_name}`}
+                      placeholder={daily ? "Một ngày" : "Cả tháng"}
+                      value={value.amount}
+                      onValueChange={(amount) => change(person.id, { amount })}
                       {...errorProps(id, error)}
                     />
                     <div className="relative">
@@ -265,8 +316,9 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                         inputMode="decimal"
                         autoComplete="off"
                         aria-label={`Ngày nghỉ mỗi tháng của ${person.full_name}`}
-                        placeholder={formatDays(usual)}
+                        placeholder={daily ? "–" : formatDays(usual)}
                         className="pr-13 text-right tabular-nums"
+                        disabled={daily}
                         value={value.off}
                         onChange={(event) =>
                           change(person.id, { off: event.target.value })
@@ -292,8 +344,11 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
         ))}
         <div aria-hidden className="-mt-4 flex-1" />
         <FormFooter>
-          <p className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Tổng lương cứng</span>
+          <p className="flex justify-between gap-3 text-sm">
+            <span className="text-muted-foreground">
+              Tổng lương tháng
+              {byDay > 0 ? ` · ${byDay} người theo ngày` : ""}
+            </span>
             <strong className="tabular-nums">{formatVND(total)}</strong>
           </p>
           <FormMessage
