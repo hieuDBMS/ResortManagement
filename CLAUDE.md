@@ -145,7 +145,7 @@ src/
                        # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts),
                        # what the bell tells (alerts.ts, seen.ts)
     attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
-                       # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts)
+                       # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts; pay-glance.ts for the overview)
     menu/              # QR menu: languages and guest copy (languages.ts, i18n.ts), cart, a dish's options
                        # (options.ts), prices (money.ts),
                        # pictures (images.ts, image-upload.ts), queries and cached reads (data), form checks,
@@ -318,7 +318,7 @@ text label (`StatusBadge`), never colour alone.
   closed month. A symbol's values are fixed once used. A write calls `updateTag(ATTENDANCE_TAG)`.
 - Payroll (FR-H11–H19, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
   hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
-  is "Chưa tính", never 0. Payroll writes no expense.
+  is "Chưa tính", never 0. Payroll writes no expense: say so where the overview shows it (FR-D13).
   Days off: 2 a month unless rules or the person say otherwise (`allowanceOf`). They are paid if the rules of the
   month have `days_off_paid` (from December 2026 on); more are taken off the pay by the half day. Those not taken
   are time off for later (FR-H17), never money: `days_off_carried()` and `payrollOf()` must make the same sums.

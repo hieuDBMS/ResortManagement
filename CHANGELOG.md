@@ -9,6 +9,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The pay of the month on the overview (FR-D13), for managers and the director: the total, the attendance behind
+  it, the month before, and each department, which opens to its people with their days and pay. It is
+  worked out from attendance, so it always says the same as "Bảng lương".
 - Pay by the day (FR-H18): somebody can have a wage for each day worked instead of a monthly salary, half
   of it for half a day. "Mức lương" (before "Lương cứng") asks for each person which of the two it is.
 - One session a day (FR-H19): who is hired for half days has two sessions off a month, and is no longer shown as
