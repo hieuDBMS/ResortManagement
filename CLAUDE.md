@@ -316,7 +316,7 @@ text label (`StatusBadge`), never colour alone.
 - Attendance (FR-H01–H10, ADR 0016): managers write, directors read. An employee is not an account. No row = "Chưa chấm",
   never absent. Days change only through `save_attendance()`, with the `version` on screen, never in a
   closed month. A symbol's values are fixed once used. A write calls `updateTag(ATTENDANCE_TAG)`.
-- Payroll (FR-H11–H18, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
+- Payroll (FR-H11–H19, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
   hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
   is "Chưa tính", never 0. Payroll writes no expense.
   Days off: 2 a month unless rules or the person say otherwise (`allowanceOf`). They are paid if the rules of the
@@ -324,6 +324,8 @@ text label (`StatusBadge`), never colour alone.
   are time off for later (FR-H17), never money: `days_off_carried()` and `payrollOf()` must make the same sums.
   A person has a monthly salary or a daily wage (FR-H18): the wage pays days worked only, no day off, leave or holiday,
   and "Điền ô trống" writes a day off for them, never a full day (`isPaidByDay`).
+  Who works one session a day (`half_day`, FR-H19) has half a day as a whole one (`shareOf`): sums stay in days, the screen
+  says "buổi" (`inTurns`).
 - QR menu (FR-Q01–Q15, ADR 0021): an order records dishes for the kitchen only, never income, payment or
   stock. Guests act only through `place_menu_order()`, `menu_place()` and `menu_order_status()` with the
   place's code; prices and names come from the database, never the phone. Orders change only through

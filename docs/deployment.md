@@ -186,6 +186,7 @@ closed: they are fixed once used.
 | 10 | Close a month, then look at **Bảng lương** | **Quy tắc** and **Mức lương** are locked for that month |
 | 11 | **Quy tắc** of a month: **Có lương**, then somebody with 3 days off | One day is taken off the pay; the month before is as it was |
 | 12 | **Mức lương**: one person **Ngày** | The pay is the days worked × the wage; the day list says "tính lương theo ngày" |
+| 13 | **Mức lương**: one person **Buổi** | The amount stays; the line below says what a full month brings in; days off are shown in "buổi" |
 
 ### Dishes with prices on incomes
 

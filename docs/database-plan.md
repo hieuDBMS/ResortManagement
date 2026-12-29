@@ -319,8 +319,8 @@ hosted project on 2026-12-21:
 - `payroll_month()` reads both; `attendance_periods.payroll` is the copy of a closed month,
   written by a trigger.
 - Departments "Vườn" and "Ao tôm". Access: managers only; every write is in `audit_log`.
-- Migration `20261229000000_days_off_and_daily_pay.sql` (FR-H11, FR-H17, FR-H18): `employee_pay` has a
-  `monthly_salary` or a `daily_wage`, checked to be exactly one; `payroll_rules.days_off_paid`, and
+- Migration `20261229000000_days_off_and_daily_pay.sql` (FR-H11, FR-H17 to FR-H19): `employee_pay` has a
+  `monthly_salary` or a `daily_wage`, checked to be exactly one, and `half_day` for one session a day; `payroll_rules.days_off_paid`, and
   `days_off_carried()`, whose result `payroll_terms()` returns as `carried`, so a closed month keeps it too.
   `unused_day_off_rate` is no longer used.
 

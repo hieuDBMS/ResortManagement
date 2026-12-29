@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - Pay by the day (FR-H18): somebody can have a wage for each day worked instead of a monthly salary, half
   of it for half a day. "Mức lương" (before "Lương cứng") asks for each person which of the two it is.
+- One session a day (FR-H19): who is hired for half days has two sessions off a month, and is no longer shown as
+  taking half of every day off.
 - Days off that were not taken are kept as time off in lieu, "Nghỉ bù" (FR-H17): the payroll, its Excel
   file and the day list of the attendance show how many days a person has. They replace the extra pay
   for unused days off.

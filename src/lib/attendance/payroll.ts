@@ -1,6 +1,7 @@
 import {
   byDepartment,
   codesById,
+  formatDays,
   monthDays,
   totalsOf,
   valuesOf,
@@ -32,6 +33,9 @@ import type {
  *
  * Somebody with a daily wage (FR-H18) gets it for every day worked, half of it for half a
  * day, and for nothing else: no day off, annual leave or holiday is paid or taken off.
+ *
+ * Somebody who works one session a day (FR-H19) has half a day as a whole one: a session
+ * is half a day's pay, no half of it is a day off, and two days off are two sessions.
  */
 
 /** The resort's standard: everybody may take two days off a month (FR-H11). */
@@ -41,9 +45,19 @@ export const DEFAULT_DAYS_OFF = 2;
 export const isPaidByDay = (terms: PayrollTerms, person: string) =>
   (terms.pay[person]?.daily_wage ?? null) !== null;
 
+/** What a working day of a person is: 1, or half a day for one session (FR-H19). */
+export const shareOf = (terms: PayrollTerms, person: string) =>
+  terms.pay[person]?.half_day ? 0.5 : 1;
+
 /** Days off a month gives a person: their own, those of the rules, or the standard. */
 export const allowanceOf = (terms: PayrollTerms, person: string) =>
-  terms.pay[person]?.days_off ?? terms.rules?.days_off ?? DEFAULT_DAYS_OFF;
+  (terms.pay[person]?.days_off ?? terms.rules?.days_off ?? DEFAULT_DAYS_OFF) *
+  shareOf(terms, person);
+
+/** Days off as the person counts them: "1,5 ngày", or "3 buổi" for one session a day. */
+export const inTurns = (days: number, share: number) =>
+  formatDays(days / share);
+export const turnName = (share: number) => (share === 1 ? "ngày" : "buổi");
 
 /** Days off saved in the months before ("nghỉ bù", FR-H17). */
 export const carriedOf = (terms: PayrollTerms, person: string) =>
@@ -53,17 +67,27 @@ export const carriedOf = (terms: PayrollTerms, person: string) =>
  * Days off taken, chosen by the employee. The free half of "X/2" is half a day off;
  * sick, unpaid and unexcused days are never taken out of the allowance.
  */
-export function daysOffTaken(values: DayValues, codes: CodesById): number {
+export function daysOffTaken(
+  values: DayValues,
+  codes: CodesById,
+  share = 1,
+): number {
   let taken = 0;
   for (const { code_id } of Object.values(values)) {
     const code = codes.get(code_id);
-    if (code) taken += offOf(code);
+    if (code) taken += offOf(code, share);
   }
   return taken;
 }
 
-const offOf = ({ category, paid_days }: AttendanceCode) =>
-  category === "rest" || category === "work" ? 1 - paid_days : 0;
+const offOf = ({ category, paid_days }: AttendanceCode, share: number) =>
+  category === "rest" || category === "work"
+    ? Math.max(0, share - paid_days)
+    : 0;
+
+/** Paid days of a symbol: a day of leave is no longer than the person's own day. */
+const paidOf = ({ work_days, paid_days }: AttendanceCode, share: number) =>
+  work_days + Math.min(paid_days - work_days, Math.max(0, share - work_days));
 
 /** How often one symbol was marked in a month, for the steps of the pay (FR-H16). */
 export type MarkCount = {
@@ -79,7 +103,11 @@ export type MarkCount = {
 };
 
 /** The symbols marked in a month, in the order of the symbols list. */
-export function marksOf(values: DayValues, codes: CodesById): MarkCount[] {
+export function marksOf(
+  values: DayValues,
+  codes: CodesById,
+  share = 1,
+): MarkCount[] {
   const counts = new Map<
     string,
     { count: number; order: number; mark: MarkCount }
@@ -101,8 +129,8 @@ export function marksOf(values: DayValues, codes: CodesById): MarkCount[] {
     };
     entry.mark.count += 1;
     entry.mark.work += code.work_days;
-    entry.mark.paid += code.paid_days;
-    entry.mark.off += offOf(code);
+    entry.mark.paid += paidOf(code, share);
+    entry.mark.off += offOf(code, share);
     counts.set(code.id, entry);
   }
   return [...counts.values()]
@@ -135,6 +163,10 @@ export type PayRow = {
   /** For the month, or for a day of work; both null: not known yet. */
   salary: number | null;
   wage: number | null;
+  /** 1, or 0.5 for one session a day; the days below are whole days all the same. */
+  share: number;
+  /** Annual leave and holidays that are paid. */
+  leave: number;
   /** Days off of this month, and those saved in the months before. */
   allowance: number;
   carried: number;
@@ -160,8 +192,9 @@ export type PaySum = PayAmounts & {
   marked: number;
   overtimeMinutes: number;
   over: number;
-  /** People paid by the day. */
+  /** People paid by the day, and those who work one session a day. */
   byDay: number;
+  halfDay: number;
   /** People without a salary or wage: the sum is without them. */
   withoutSalary: number;
 };
@@ -216,9 +249,11 @@ function sumOf(rows: PayRow[]): PaySum {
     overtimeMinutes: 0,
     over: 0,
     byDay: 0,
+    halfDay: 0,
     withoutSalary: 0,
   };
-  for (const { pay, totals, over, salary, wage } of rows) {
+  for (const { pay, totals, over, salary, wage, share } of rows) {
+    if (share < 1) sum.halfDay += 1;
     if (wage !== null) sum.byDay += 1;
     else if (salary === null) sum.withoutSalary += 1;
     if (pay) {
@@ -252,7 +287,12 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
     const paid = rules?.days_off_paid === true && !byDay;
     const allowance = byDay ? 0 : allowanceOf(sheet.payroll, person.id);
     const carried = carriedOf(sheet.payroll, person.id);
-    const off = daysOffTaken(values, codes);
+    const share = shareOf(sheet.payroll, person.id);
+    const marks = marksOf(values, codes, share);
+    const off = marks.reduce((sum, mark) => sum + mark.off, 0);
+    const leave = byDay
+      ? 0
+      : marks.reduce((sum, mark) => sum + mark.paid - mark.work, 0);
     const wholeMonth =
       person.start_date <= first &&
       (person.end_date === null || person.end_date >= last);
@@ -262,13 +302,15 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
         ? Math.max(0, allowance - off)
         : 0;
     const paidOff = paid ? Math.min(off, allowance + carried) : 0;
-    const paidDays = byDay ? totals.work : totals.paid + paidOff;
+    const paidDays = totals.work + leave + paidOff;
     return {
       person,
       totals,
-      marks: marksOf(values, codes),
+      marks,
       salary,
       wage,
+      share,
+      leave,
       allowance,
       carried,
       off,

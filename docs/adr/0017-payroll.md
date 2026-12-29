@@ -36,6 +36,11 @@ an Excel file with three departments: Nhà hàng, Vườn and Ao tôm.
   off, annual leave or holiday, nothing is taken off, and no days are saved (those saved
   before stay). A blank day filled in with one press becomes a day off for them: a full day
   would be money for a day nobody saw. Overtime uses the wage as the daily pay.
+- **Some people work one session a day** (2026-12-29). `half_day` makes half a day their whole
+  one: a session worked leaves no half day off, a day off is half a day, and the days allowed
+  are as many sessions. The salary stays that of whole days, as in the resort's own file, so
+  the pay of a session is the same as before and November did not change; the form
+  says what a full month brings in. The sums stay in days; only the texts speak of sessions.
 - **Overtime** = hours × (daily pay / hours per day) × a rate, one rate each for ordinary
   days, days off and holidays.
 - **Rules and salaries hold from a month on** (`payroll_rules`, `employee_pay`), so a raise

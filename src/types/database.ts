@@ -310,6 +310,7 @@ export type Database = {
           days_off: number | null;
           employee_id: string;
           from_month: string;
+          half_day: boolean;
           id: string;
           monthly_salary: number | null;
         };
@@ -320,6 +321,7 @@ export type Database = {
           days_off?: number | null;
           employee_id: string;
           from_month: string;
+          half_day?: boolean;
           id?: string;
           monthly_salary?: number | null;
         };
@@ -329,6 +331,7 @@ export type Database = {
           days_off?: number | null;
           employee_id?: string;
           from_month?: string;
+          half_day?: boolean;
           id?: string;
           monthly_salary?: number | null;
         };

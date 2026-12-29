@@ -95,6 +95,9 @@ export type PersonPay = {
   salary: number | null;
   /** For each day worked (FR-H18). Missing in old copies. */
   daily_wage?: number | null;
+  /** Works one session a day (FR-H19); the salary stays that of whole days. */
+  half_day?: boolean;
+  /** Days off a month if not those of the rules; sessions for `half_day`. */
   days_off: number | null;
   from_month: string;
 };

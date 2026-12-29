@@ -121,9 +121,20 @@ describe("a month", () => {
     expect([usual(1), usual(7), usual(24)]).toEqual(["X", "OFF", "L"]);
     expect(usual(22, "2026-12-21")).toBe("");
     // Paid by the day (FR-H18): a day without a mark is a day not worked.
-    const byDay = (on: number) =>
-      cellText(usualValue(days[on - 1], minh, codes, "2026-12-31", true), byId);
-    expect([byDay(1), byDay(7), byDay(24)]).toEqual(["OFF", "OFF", "OFF"]);
+    const pay = { salary: null, days_off: null, from_month: "2026-12-01" };
+    const usualFor = (on: number, more: object) =>
+      cellText(
+        usualValue(days[on - 1], minh, codes, "2026-12-31", {
+          ...pay,
+          ...more,
+        }),
+        byId,
+      );
+    const three = (more: object) => [1, 7, 24].map((on) => usualFor(on, more));
+    expect(three({ daily_wage: 1 })).toEqual(["OFF", "OFF", "OFF"]);
+    // One session a day (FR-H19): half a day, never a whole one.
+    expect(three({ half_day: true })).toEqual(["X/2", "OFF", "L"]);
+    expect(three({ half_day: false })).toEqual(["X", "OFF", "L"]);
     expect(quickCodes(codes, days[23]).map((c) => c.code)[0]).toBe("L");
   });
 

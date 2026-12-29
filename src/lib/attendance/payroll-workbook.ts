@@ -47,7 +47,7 @@ const COLUMNS: Array<[title: string, width: number]> = [
   ["STT", 5],
   ["Mã NV", 9],
   ["Họ và tên", 22],
-  ["Mức lương", 14],
+  ["Mức lương", 18],
   ["Ngày công", 8],
   ["Nghỉ hưởng lương", 9],
   ["Nghỉ quá mức", 8],
@@ -68,7 +68,7 @@ const BEFORE_AMOUNTS = 12;
 export const rulesText = (
   rules: PayrollRules,
   monthDays: number,
-  byDay = 0,
+  { byDay, halfDay } = { byDay: 0, halfDay: 0 },
 ): string =>
   [
     `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
@@ -80,6 +80,11 @@ export const rulesText = (
       : [
           `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
         ]),
+    ...(halfDay > 0
+      ? [
+          `làm 1 buổi mỗi ngày = 0,5 ngày công, được nghỉ ${formatDays(rules.days_off)} buổi`,
+        ]
+      : []),
     ...(byDay > 0
       ? ["lương theo ngày = mức một ngày × ngày công, không tính ngày nghỉ"]
       : []),
@@ -98,7 +103,7 @@ function personRow(row: PayRow, index: number): Row {
     row.wage !== null
       ? money(row.wage, { format: '#,##0"/ngày"' })
       : row.salary !== null
-        ? money(row.salary)
+        ? money(row.salary, row.share < 1 ? { format: '#,##0" (1 buổi)"' } : {})
         : text("Chưa nhập", { align: "right" }),
     days(totals.work),
     days(row.paidDays - totals.work),
@@ -134,6 +139,9 @@ export function payrollSheet(payroll: Payroll) {
     { value, type: String, columnSpan: COLUMNS.length, ...style },
     ...blanks(COLUMNS.length - 1),
   ];
+  const how = rules
+    ? rulesText(rules, payroll.days, payroll.sum)
+    : "Chưa đặt quy tắc tính lương";
   let index = 0;
   const data: Row[] = [
     line(`BẢNG LƯƠNG ${monthPeriod(payroll.month).label.toUpperCase()}`, {
@@ -147,13 +155,13 @@ export function payrollSheet(payroll: Payroll) {
         : "TẠM TÍNH, tháng chưa chốt công",
       { align: "center" },
     ),
-    line(
-      rules
-        ? rulesText(rules, payroll.days, payroll.sum.byDay)
-        : "Chưa đặt quy tắc tính lương",
-      // Two lines: Excel cuts a merged cell off instead of making it higher.
-      { align: "center", alignVertical: "center", wrap: true, height: 32 },
-    ),
+    line(how, {
+      align: "center",
+      alignVertical: "center",
+      wrap: true,
+      // Excel cuts a merged cell off instead of making it higher.
+      height: 16 * Math.ceil(how.length / 170),
+    }),
     COLUMNS.map(([value]) => ({ value, height: 58, ...HEAD })),
     ...payroll.groups.flatMap((group): Row[] => [
       line(`${group.name} (${group.rows.length} người)`, SUM),

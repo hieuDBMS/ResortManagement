@@ -3,8 +3,10 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDays, formatHours } from "@/lib/attendance/days";
 import {
+  inTurns,
   OVERTIME_KINDS,
   RATE,
+  turnName,
   type PayGroup,
   type Payroll,
   type PayRow,
@@ -321,7 +323,7 @@ export function HowItAddsUp({
   row: PayRow;
   payroll: Payroll;
 }) {
-  const { salary, wage, pay, totals, marks, person } = row;
+  const { salary, wage, share, leave, pay, totals, marks, person } = row;
   const { rules } = payroll.terms;
   const daily = wage ?? (salary === null ? null : salary / payroll.days);
   if (!rules || daily === null || !pay) {
@@ -335,8 +337,10 @@ export function HowItAddsUp({
   }
   const byDay = wage !== null;
   const hourly = daily / rules.hours_per_day;
-  const leave = byDay ? 0 : totals.leave + totals.holiday;
-  const halves = row.off - totals.rest;
+  const halves = row.off - totals.rest * share;
+  const unit = turnName(share);
+  /** Days off as this person counts them: "2 ngày", or "2 buổi". */
+  const turns = (days: number) => `${inTurns(days, share)} ${unit}`;
   const paid = rules.days_off_paid === true && !byDay;
   /** With a daily wage only the days worked count. */
   const counts = (of: { work: number; paid: number; off: number }) =>
@@ -406,7 +410,11 @@ export function HowItAddsUp({
               </td>
               <td className="pt-1 pr-2 text-right">{marked}</td>
               <td className="pt-1 text-right">
-                {counts({ ...totals, off: row.off })}
+                {counts({
+                  work: totals.work,
+                  paid: totals.work + leave,
+                  off: row.off,
+                })}
               </td>
             </tr>
           </tfoot>
@@ -422,15 +430,17 @@ export function HowItAddsUp({
         ) : (
           <dl className="space-y-1">
             <Step
-              title={`Được nghỉ${paid ? " có lương" : ""}: ${formatDays(row.allowance)} ngày/tháng${row.carried > 0 ? ` + ${formatDays(row.carried)} ngày nghỉ bù để dành từ trước` : ""}`}
+              title={`Được nghỉ${paid ? " có lương" : ""}: ${turns(row.allowance)}/tháng${row.carried > 0 ? ` + ${turns(row.carried)} nghỉ bù để dành từ trước` : ""}`}
               how={
                 paid
-                  ? "Nghỉ trong số ngày này vẫn đủ lương; nghỉ quá thì trừ theo ngày, nửa ngày trừ nửa"
+                  ? share < 1
+                    ? "Mỗi ngày làm một buổi nên nghỉ tính theo buổi, 1 buổi là 0,5 ngày công; nghỉ quá thì trừ theo buổi"
+                    : "Nghỉ trong số ngày này vẫn đủ lương; nghỉ quá thì trừ theo ngày, nửa ngày trừ nửa"
                   : "Ngày nghỉ không tính lương: làm đủ tháng thì nhận đủ lương cứng"
               }
             />
             <Step
-              title={`Đã nghỉ: ${formatDays(row.off)} ngày`}
+              title={`Đã nghỉ: ${turns(row.off)}`}
               how={
                 halves > 0
                   ? `${formatDays(totals.rest)} ngày nghỉ + ${formatDays(halves)} ngày từ phần nghỉ của các ngày nửa công`
@@ -439,10 +449,10 @@ export function HowItAddsUp({
             />
             {row.over > 0 ? (
               <Step
-                title={`Nghỉ quá mức: ${formatDays(row.over)} ngày`}
+                title={`Nghỉ quá mức: ${turns(row.over)}`}
                 how={
                   paid
-                    ? `Trừ lương: ${formatDays(row.over)} ngày × ${vnd(daily)} = ${vnd(row.over * daily)}`
+                    ? `Trừ lương: ${turns(row.over)} × ${vnd(daily * share)} = ${vnd(row.over * daily)}`
                     : "Nhiều hơn số ngày được nghỉ trong tháng"
                 }
               />
@@ -451,7 +461,7 @@ export function HowItAddsUp({
             )}
             {row.saved > 0 ? (
               <Step
-                title={`Nghỉ bù để dành: ${formatDays(row.saved)} ngày`}
+                title={`Nghỉ bù để dành: ${turns(row.saved)}`}
                 how="Số ngày được nghỉ mà chưa nghỉ, dùng cho các tháng sau; không trả thành tiền"
               />
             ) : null}
@@ -466,7 +476,7 @@ export function HowItAddsUp({
             how={
               salary === null
                 ? `Mức đặt cho người này: ${vnd(daily)}, nửa ngày tính nửa`
-                : `Lương cứng ${formatVND(salary)} : ${payroll.days} ngày của tháng = ${vnd(daily)}`
+                : `Lương cứng ${formatVND(salary)} : ${payroll.days} ngày của tháng = ${vnd(daily)}${share < 1 ? `; một buổi ${vnd(daily * share)}` : ""}`
             }
           />
           <Step

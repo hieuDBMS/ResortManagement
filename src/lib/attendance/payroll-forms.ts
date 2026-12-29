@@ -46,6 +46,8 @@ export type SalaryChange = {
   /** One of the two: for the month, or for each day worked (FR-H18). */
   monthly_salary: number | null;
   daily_wage: number | null;
+  /** One session a day (FR-H19); only with a salary. */
+  half_day: boolean;
   /** Null: as many days off as the rules give, or none with a daily wage. */
   days_off: number | null;
 };
@@ -76,17 +78,20 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
     const monthly_salary = raw?.monthly_salary ?? null;
     const daily_wage = raw?.daily_wage ?? null;
     const days_off = raw?.days_off ?? null;
+    const half_day = raw?.half_day ?? false;
     const amountIsRight =
       daily_wage === null
         ? isAmount(monthly_salary, MAX_SALARY)
         : monthly_salary === null &&
           days_off === null &&
+          half_day === false &&
           isAmount(daily_wage, MAX_DAILY_WAGE);
     if (
       !raw ||
       !isUuid(raw.employee_id) ||
       seen.has(raw.employee_id) ||
       !amountIsRight ||
+      typeof half_day !== "boolean" ||
       (days_off !== null && !isDaysOff(days_off))
     ) {
       return null;
@@ -96,6 +101,7 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
       employee_id: raw.employee_id,
       monthly_salary,
       daily_wage,
+      half_day,
       days_off,
     });
   }

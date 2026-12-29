@@ -61,12 +61,14 @@ const SALARIES = [
     employee_id: id(1),
     monthly_salary: 7_000_000,
     daily_wage: null,
+    half_day: true,
     days_off: null,
   },
   {
     employee_id: id(2),
     monthly_salary: null,
     daily_wage: 240_000,
+    half_day: false,
     days_off: null,
   },
 ];

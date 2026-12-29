@@ -17,6 +17,7 @@ type Terms = {
     {
       salary: number | null;
       daily_wage: number | null;
+      half_day: boolean;
       days_off: number | null;
     }
   >;
@@ -237,4 +238,36 @@ it("keeps the daily wage of a closed month", async () => {
   );
   expect((await terms("2025-08-01")).pay[worker].daily_wage).toBe(240_000);
   expect((await terms("2025-09-01")).pay[worker].daily_wage).toBe(300_000);
+});
+
+/** One session a day (FR-H19). */
+it("counts and saves the days off of one session a day in sessions", async () => {
+  await run(
+    `insert into public.employee_pay (employee_id, from_month, monthly_salary, half_day)
+      values ($1, '2025-10-01', 8000000, true)`,
+    [worker],
+  );
+  expect((await terms("2025-10-01")).pay[worker]).toMatchObject({
+    salary: 8_000_000,
+    half_day: true,
+  });
+  await markMonth("2025-09-01", []);
+  const before = await daysOff("2025-10-01");
+  // One of the two sessions: the other one, half a day, is saved.
+  await markMonth("2025-10-01", ["OFF", ...Array(30).fill("X/2")]);
+  expect(await daysOff("2025-11-01")).toBe(before + 0.5);
+  // Three sessions: one more than the two, from what was saved. A whole day saves nothing.
+  await markMonth("2025-10-01", [
+    ...Array(3).fill("OFF"),
+    "X",
+    ...Array(27).fill("X/2"),
+  ]);
+  expect(await daysOff("2025-11-01")).toBe(before - 0.5);
+  await expect(
+    run(
+      `insert into public.employee_pay (employee_id, from_month, daily_wage, half_day)
+        values ($1, '2025-12-01', 1, true)`,
+      [worker],
+    ),
+  ).rejects.toThrow(/half_day_salary/);
 });

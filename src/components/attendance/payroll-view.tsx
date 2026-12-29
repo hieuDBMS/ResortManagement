@@ -27,7 +27,12 @@ import { StatusBadge } from "@/components/manager/status-badge";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
 import { formatDays, formatHours } from "@/lib/attendance/days";
-import type { Payroll, PayRow } from "@/lib/attendance/payroll";
+import {
+  inTurns,
+  turnName,
+  type Payroll,
+  type PayRow,
+} from "@/lib/attendance/payroll";
 import { downloadFile } from "@/lib/finance/export-client";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDateTime, formatVND } from "@/lib/format";
@@ -222,11 +227,11 @@ export function PayrollView({
             key: "salary",
             header: "Mức lương",
             align: "right",
-            cell: ({ salary, wage }) =>
+            cell: ({ salary, wage, share }) =>
               wage !== null ? (
                 `${formatVND(wage)}/ngày`
               ) : salary !== null ? (
-                formatVND(salary)
+                `${formatVND(salary)}${share < 1 ? " (1 buổi/ngày)" : ""}`
               ) : (
                 <span className="text-muted-foreground">Chưa nhập</span>
               ),
@@ -243,15 +248,16 @@ export function PayrollView({
           {
             key: "off",
             header: "Đã nghỉ",
-            cell: ({ off, allowance, carried, over, wage }) =>
+            cell: ({ off, allowance, carried, over, wage, share }) =>
               wage !== null ? (
                 <span className="text-muted-foreground">Không tính</span>
               ) : (
                 <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">
-                  {formatDays(off)}/{formatDays(allowance + carried)} ngày
+                  {inTurns(off, share)}/{inTurns(allowance + carried, share)}{" "}
+                  {turnName(share)}
                   {over > 0 ? (
                     <StatusBadge
-                      label={`Quá ${formatDays(over)}`}
+                      label={`Quá ${inTurns(over, share)}`}
                       tone="warning"
                     />
                   ) : null}
@@ -264,9 +270,9 @@ export function PayrollView({
                   key: "saved",
                   header: "Nghỉ bù",
                   align: "right" as const,
-                  cell: ({ saved }: PayRow) =>
+                  cell: ({ saved, share }: PayRow) =>
                     saved > 0 ? (
-                      `${formatDays(saved)} ngày`
+                      `${inTurns(saved, share)} ${turnName(share)}`
                     ) : (
                       <span className="stacked:hidden">–</span>
                     ),

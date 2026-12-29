@@ -76,6 +76,7 @@ it("saves only the salaries that were typed", async () => {
       employee_id: id(1),
       monthly_salary: 9_000_000,
       daily_wage: null,
+      half_day: false,
       days_off: 1.5,
     },
   ]);
@@ -126,6 +127,7 @@ it("changes a person to pay by the day without keeping the monthly amount", asyn
       employee_id: id(1),
       monthly_salary: null,
       daily_wage: 300_000,
+      half_day: false,
       days_off: null,
     },
   ]);
@@ -143,6 +145,52 @@ it("brings the saved amount back when the way of paying is changed back", () => 
   expect(
     screen.getByRole("button", { name: "Chưa có thay đổi" }),
   ).toBeDisabled();
+});
+
+it("keeps the salary for one session a day, and says what a month brings (FR-H19)", async () => {
+  saveSalaries.mockResolvedValue({ ok: true, message: "Đã lưu lương." });
+  openPay();
+  fireEvent.change(screen.getByLabelText("Cách trả lương của Lan"), {
+    target: { value: "half" },
+  });
+  expect(screen.getByLabelText("Lương cả tháng của Lan")).toHaveValue(
+    "9.000.000",
+  );
+  expect(screen.getByText(/làm đủ tháng nhận/)).toHaveTextContent("4.500.000");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Lưu lương của 1 người" }),
+  );
+  expect(await screen.findByText("Đã lưu lương.")).toBeInTheDocument();
+  expect(saveSalaries).toHaveBeenCalledWith("2026-11", [
+    {
+      employee_id: id(1),
+      monthly_salary: 9_000_000,
+      daily_wage: null,
+      half_day: true,
+      days_off: 1,
+    },
+  ]);
+});
+
+it("counts the days off of one session a day in sessions (FR-H19)", () => {
+  showPaid(["OFF", "OFF", "OFF", ...Array(27).fill("X/2")], 0, true);
+  const table = within(screen.getByRole("table"));
+  expect(table.getByText(/9\.000\.000.*\(1 buổi\/ngày\)/)).toBeInTheDocument();
+  expect(table.getByText(/3\/2 buổi/)).toBeInTheDocument();
+  expect(table.getByText("Quá 1")).toBeInTheDocument();
+  fireEvent.click(
+    table.getByRole("button", { name: "Cách tính lương của Lan" }),
+  );
+  expect(
+    table.getByText("Được nghỉ có lương: 2 buổi/tháng"),
+  ).toBeInTheDocument();
+  expect(table.getByText("Đã nghỉ: 3 buổi")).toBeInTheDocument();
+  expect(
+    table.getByText("Nghỉ quá mức: 1 buổi").closest("div"),
+  ).toHaveTextContent("Trừ lương: 1 buổi × 150.000");
+  expect(screen.getByText("Tiền ngày công").closest("div")).toHaveTextContent(
+    /\(13,5 công \+ 1 ngày nghỉ có lương\) × 300\.000.*4\.350\.000/,
+  );
 });
 
 it("shows a daily wage as one, and explains the pay from it (FR-H18)", () => {
@@ -270,7 +318,7 @@ it("shows a person's pay step by step, for the director to follow (FR-H16)", () 
 });
 
 /** Lan in November: `symbols` for the first days, "X" for the rest; days off are paid. */
-const showPaid = (symbols: string[], carried = 0) =>
+const showPaid = (symbols: string[], carried = 0, half_day = false) =>
   show({
     today: "2026-12-22",
     people: [employee(1, "Lan")],
@@ -287,6 +335,7 @@ const showPaid = (symbols: string[], carried = 0) =>
       pay: {
         [id(1)]: {
           salary: 9_000_000,
+          half_day,
           days_off: null,
           from_month: "2026-11-01",
         },

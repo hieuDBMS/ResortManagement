@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   byDepartment,
   cellText,
-  formatDays,
   isEmployed,
   quickCodes,
   usualValue,
@@ -24,7 +23,10 @@ import {
   allowanceOf,
   carriedOf,
   daysOffTaken,
+  inTurns,
   isPaidByDay,
+  shareOf,
+  turnName,
 } from "@/lib/attendance/payroll";
 import {
   CATEGORY,
@@ -65,7 +67,7 @@ export function DayView({
       person,
       sheet.codes,
       sheet.today,
-      isPaidByDay(sheet.payroll, person.id),
+      sheet.payroll.pay[person.id],
     );
     return value ? [{ person: person.id, day: day.day, value }] : [];
   });
@@ -79,11 +81,13 @@ export function DayView({
   /** "đã nghỉ 2/4 ngày (2 ngày bù)": employees choose their days off themselves (FR-H13). */
   const daysOff = (person: string) => {
     if (isPaidByDay(sheet.payroll, person)) return "tính lương theo ngày";
-    const taken = daysOffTaken(values[person] ?? {}, codes);
+    const share = shareOf(sheet.payroll, person);
+    const taken = daysOffTaken(values[person] ?? {}, codes, share);
     const carried = carriedOf(sheet.payroll, person);
     if (taken === 0 && carried === 0) return null;
     const allowed = allowanceOf(sheet.payroll, person) + carried;
-    return `đã nghỉ ${formatDays(taken)}/${formatDays(allowed)} ngày${carried > 0 ? ` (${formatDays(carried)} ngày bù)` : ""}`;
+    const unit = turnName(share);
+    return `đã nghỉ ${inTurns(taken, share)}/${inTurns(allowed, share)} ${unit}${carried > 0 ? ` (${inTurns(carried, share)} ${unit} bù)` : ""}`;
   };
 
   if (all.length === 0) {

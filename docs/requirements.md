@@ -161,13 +161,14 @@ Plan: [attendance-plan.md](attendance-plan.md).
 | FR-H09 | A monthly summary per person (work days, leave, sick, absent, overtime) as an Excel file and on a printed form with places to sign. | Must | Done | 2026-12-21 |
 | FR-H10 | The overview shows managers and the director today's attendance: at work, off or absent, not marked yet (a line of "Cần xử lý", FR-D11). | Should | Done | 2026-12-21 |
 | FR-H11 | Managers set how pay is worked out: days off per month (2 by default, for everybody; the employee chooses the days), whether they are paid (yes from December 2026 on), hours per day, and what overtime is worth as a multiple of the basic pay, for ordinary days, days off and holidays. Paid days off keep the full salary; each day off more is a day's pay less, half a day (one session) half of it. Rules hold from a month on, so earlier months keep their pay. | Must | Done | 2026-12-29 |
-| FR-H12 | Managers enter the pay of everybody in one list, from a month on: a monthly salary, with an own number of days off if needed, or a daily wage (FR-H18). Earlier months keep their pay. | Must | Done | 2026-12-29 |
+| FR-H12 | Managers enter the pay of everybody in one list, from a month on: a monthly salary, with an own number of days off if needed, a salary for one session a day (FR-H19), or a daily wage (FR-H18). Earlier months keep their pay. | Must | Done | 2026-12-29 |
 | FR-H13 | While marking a day, each person shows the days off taken this month out of those they have, with the days saved before (FR-H17). | Should | Done | 2026-12-29 |
 | FR-H14 | Pay is worked out from attendance, salary, overtime and days off. The screen starts with an overview (total, what it is made of, each department), then every person with the steps of the calculation. A missing salary or rule is shown as such, never as 0. A closed month keeps its rules and salaries. | Must | Done | 2026-12-21 |
 | FR-H15 | The payroll of a month as an Excel file, by department with subtotals and a place to sign. | Should | Done | 2026-12-21 |
 | FR-H16 | The pay of a person opens into steps a director can follow without the timesheet: one sentence with what was counted and the pay; the days of each symbol with what they count for; the days off allowed, taken (half days included) and over; then the daily pay, the pay for work and for overtime, and the total. Days not marked yet are named. | Should | Done | 2026-12-22 |
 | FR-H17 | Who does not take all days off of a month keeps the rest as time off in lieu ("nghỉ bù") for the months after; it is never paid out, as overtime or otherwise. A month adds days once it is over, every day is marked and the person worked here all of it. The days of the month are used first, then those saved. The payroll, its Excel file and the steps of a person's pay show what is left. | Must | Done | 2026-12-29 |
 | FR-H18 | Somebody can be paid by the day instead of by the month: the daily wage for each day worked, half of it for half a day. Days off, leave and holidays are not paid and nothing is taken off for them; overtime uses the daily wage. No days off are allowed, counted or saved for them. "Điền ô trống" writes a day off for them, never a full day. | Must | Done | 2026-12-29 |
+| FR-H19 | Somebody can be hired for one session a day (half a day). Their salary is written as that of whole days and a session earns half a day of it. A session worked leaves no day off, and the days off of a month are as many sessions: two sessions, not two whole days. They are shown in sessions ("buổi"), and "Điền ô trống" writes half a day. | Must | Done | 2026-12-29 |
 
 ### Dashboard
 
@@ -273,6 +274,7 @@ Record every change to the requirements above, newest first.
 
 | Date       | IDs | Change                                   | Requested by |
 |------------|-----|------------------------------------------|--------------|
+| 2026-12-29 | FR-H19, FR-H12 | Added FR-H19: somebody who is hired for half days only (evenings) still has days off, but two sessions and not two whole days. | hieuminh |
 | 2026-12-29 | FR-H18, FR-H12 | Added FR-H18: some of the staff are paid for the days they come, at a price per day. Asked for a test of everything as careful as that of a developer and tester with 20 years of experience. | hieuminh |
 | 2026-12-29 | FR-H17, FR-H11, FR-H13 | Added FR-H17: whoever works without taking a day off gets time off in lieu, not overtime money. The extra pay for unused days off, which was never used, is gone with it. | hieuminh |
 | 2026-12-29 | FR-H11 | Changed: everybody has 2 days off a month with pay; more than 2 are taken off the pay by the day or half day. This replaces the change of 2026-12-22 (days off allowed, not paid), from December 2026 on; November keeps its pay. | hieuminh |

@@ -34,6 +34,7 @@ function november(
     wage = null as number | null,
     own = null as number | null,
     carried = 0,
+    half = false,
     person = {},
     today = "2026-12-21",
     overtime = {} as Record<number, object>,
@@ -61,6 +62,7 @@ function november(
                 [id(1)]: {
                   salary: wage === null ? salary : null,
                   daily_wage: wage,
+                  half_day: half,
                   days_off: own,
                   from_month: "2026-11-01",
                 },
@@ -262,6 +264,62 @@ describe("pay by the day (FR-H18)", () => {
   });
 });
 
+describe("one session a day (FR-H19)", () => {
+  /** 9,000,000 for whole days: 300,000 a day, 150,000 a session. */
+  const half = (days: string[], options: Parameters<typeof november>[1] = {}) =>
+    november([...days, ...Array(30 - days.length).fill("X/2")], {
+      more: { days_off_paid: true },
+      half: true,
+      ...options,
+    }).row;
+
+  it("takes no session worked for half a day off", () => {
+    const row = half([]);
+    expect(row).toMatchObject({ off: 0, over: 0, paidDays: 15, earned: 1 });
+    expect(row.pay?.total).toBe(4_500_000);
+  });
+
+  it("pays two sessions off a month, not two whole days", () => {
+    const row = half(["OFF", "OFF"]);
+    expect(row).toMatchObject({ allowance: 1, off: 1, over: 0, saved: 0 });
+    expect(row.pay?.total).toBe(4_500_000);
+  });
+
+  it("takes a session's pay for each session more", () => {
+    const row = half(["OFF", "OFF", "OFF"]);
+    expect(row).toMatchObject({ off: 1.5, paidOff: 1, over: 0.5 });
+    expect(row.pay?.total).toBe(4_350_000);
+  });
+
+  it("saves the session that was not taken", () => {
+    expect(half(["OFF"])).toMatchObject({ paidDays: 15, saved: 0.5 });
+    const row = half(["OFF", "OFF", "OFF"], { carried: 0.5 });
+    expect(row).toMatchObject({ paidOff: 1.5, over: 0, saved: 0 });
+    expect(row.pay?.total).toBe(4_500_000);
+  });
+
+  it("pays a whole day when the person stayed for one", () => {
+    expect(half(["X", "X"]).pay?.total).toBe(4_800_000);
+  });
+
+  it("pays leave and holidays as one session, and no other absence", () => {
+    const row = half(["P", "L", "X/P"]);
+    expect(row).toMatchObject({ leave: 1, off: 0, paidDays: 15 });
+    expect(half(["O", "KP"]).pay?.total).toBe(4_200_000);
+    // Marks in the steps say the same as the pay.
+    expect(row.marks.find(({ code }) => code === "P")?.paid).toBe(0.5);
+  });
+
+  it("counts own days off in sessions", () => {
+    expect(half([], { own: 3 }).allowance).toBe(1.5);
+  });
+
+  it("changes nothing in a month whose rules do not pay days off", () => {
+    const row = half(["OFF", "OFF"], { more: {} });
+    expect(row.pay?.total).toBe(4_200_000);
+  });
+});
+
 describe("forms", () => {
   const form = (values: Record<string, string>) => {
     const data = new FormData();
@@ -310,11 +368,14 @@ describe("forms", () => {
       employee_id: id(1),
       monthly_salary: 1 as number | null,
       daily_wage: null as number | null,
+      half_day: false,
       days_off: null as number | null,
     };
     const daily = { ...row, monthly_salary: null, daily_wage: 240_000 };
     expect(readSalaries([row])).toEqual([row]);
     expect(readSalaries([daily])).toEqual([daily]);
+    const half = { ...row, half_day: true, days_off: 2 };
+    expect(readSalaries([half])).toEqual([half]);
     for (const wrong of [
       [],
       [row, row],
@@ -326,6 +387,8 @@ describe("forms", () => {
       [{ ...daily, daily_wage: 10_000_001 }],
       [{ ...daily, daily_wage: -1 }],
       [{ ...daily, days_off: 1 }],
+      [{ ...daily, half_day: true }],
+      [{ ...row, half_day: "yes" }],
       [{ ...row, employee_id: "x" }],
     ]) {
       expect(readSalaries(wrong)).toBeNull();
@@ -348,6 +411,20 @@ it("writes an Excel file with the same amounts", async () => {
   expect(person[14]).toBe(8_700_000);
   expect(data.at(-1)![14]).toBe(8_700_000);
   expect(data[2][0]).toMatch(/2 ngày\/tháng có lương.*để dành nghỉ bù/);
+});
+
+it("says in the Excel file who works one session a day", async () => {
+  const { payroll } = november(Array(30).fill("X/2"), {
+    more: { days_off_paid: true },
+    half: true,
+  });
+  const file = await writeXlsxFile([payrollSheet(payroll)], {
+    features: [sheetXmlFeature],
+  }).toBuffer();
+  const [{ data }] = await readXlsxFile(Buffer.from(file));
+  expect(data[2][0]).toMatch(/làm 1 buổi mỗi ngày.*được nghỉ 2 buổi/);
+  const person = data.find((row) => row[2] === "Lan")!;
+  expect(person.slice(3, 9)).toEqual([9_000_000, 15, 0, 0, 1, 15]);
 });
 
 it("says in the Excel file of an older month that days off are not paid", async () => {

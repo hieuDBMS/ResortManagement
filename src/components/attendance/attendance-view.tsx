@@ -44,7 +44,6 @@ import {
   usualValue,
 } from "@/lib/attendance/days";
 import type { Edit } from "@/lib/attendance/draft";
-import { isPaidByDay } from "@/lib/attendance/payroll";
 import { type AttendanceSheet } from "@/lib/attendance/types";
 import { WEEKDAY_NAMES } from "@/lib/calendar";
 import { monthPeriod } from "@/lib/finance/period";
@@ -152,7 +151,7 @@ export function AttendanceView({
                 person,
                 sheet.codes,
                 sheet.today,
-                isPaidByDay(sheet.payroll, person.id),
+                sheet.payroll.pay[person.id],
               );
               return value ? [{ person: person.id, day: item.day, value }] : [];
             }),

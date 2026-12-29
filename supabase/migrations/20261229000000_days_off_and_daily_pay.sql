@@ -1,5 +1,5 @@
--- Days off that are paid, those not taken kept as time off in lieu ("nghỉ bù"), and people
--- paid by the day (FR-H11, FR-H12, FR-H17, FR-H18, ADR 0017).
+-- Days off that are paid, those not taken kept as time off in lieu ("nghỉ bù"), people paid
+-- by the day and people who work one session a day (FR-H11, FR-H12, FR-H17 to FR-H19, ADR 0017).
 --
 -- Rules kept by the database:
 --   * Whether the days off of a month are paid belongs to its rules, so months before the
@@ -8,6 +8,8 @@
 --     month keeps a copy with its rules and salaries.
 --   * A person has a monthly salary or a daily wage from a month on, never both. Who is
 --     paid by the day gets the days worked and no paid day off; days saved before stay.
+--   * Who works one session a day ("half_day") has half a day as a whole one: a session
+--     worked leaves no day off, a day off is half a day, and so are the days allowed.
 
 alter table public.payroll_rules
   add column days_off_paid boolean not null default false,
@@ -18,6 +20,9 @@ alter table public.employee_pay
   alter column monthly_salary drop not null,
   -- VND for a day of work, half of it for half a day.
   add column daily_wage bigint check (daily_wage between 0 and 10000000),
+  -- One session a day. The salary stays that of whole days, so a session is half a day's pay.
+  add column half_day boolean not null default false,
+  add constraint employee_pay_half_day_salary check (not half_day or monthly_salary is not null),
   add constraint employee_pay_one_way check (num_nonnulls(monthly_salary, daily_wage) = 1),
   add constraint employee_pay_daily_no_days_off check (daily_wage is null or days_off is null);
 
@@ -58,19 +63,24 @@ begin
             select e.id,
                    coalesce((v_terms #>> array['carried', e.id::text])::numeric, 0) as carried,
                    v_terms #>> array['pay', e.id::text, 'daily_wage'] is not null as by_day,
-                   coalesce((v_terms #>> array['pay', e.id::text, 'days_off'])::numeric,
-                            (v_terms #>> '{rules,days_off}')::numeric) as allowed,
-                   -- The free half of "X/2" is half a day off, as in payrollOf().
-                   coalesce(sum(1 - c.paid_days)
+                   share.of_day * coalesce((v_terms #>> array['pay', e.id::text, 'days_off'])::numeric,
+                     (v_terms #>> '{rules,days_off}')::numeric) as allowed,
+                   -- The free half of "X/2" is half a day off, as in payrollOf(), but not
+                   -- for somebody who works one session a day.
+                   coalesce(sum(greatest(0, share.of_day - c.paid_days))
                      filter (where c.category in ('rest', 'work')), 0) as off,
                    e.start_date <= v_first and coalesce(e.end_date >= v_last, true)
                      and count(d.id) = v_last - v_first + 1 as complete
               from public.employees e
+              cross join lateral (
+                select case when (v_terms #>> array['pay', e.id::text, 'half_day'])::boolean
+                         then 0.5 else 1 end as of_day
+              ) share
               left join public.attendance_days d
                 on d.employee_id = e.id and d.work_date between v_first and v_last
               left join public.attendance_codes c on c.id = d.code_id
              where coalesce(e.end_date >= v_first, true)
-             group by e.id
+             group by e.id, share.of_day
           ) m
       ) saved
      where days > 0
@@ -98,11 +108,11 @@ as $$
     ),
     'pay', coalesce((
       select jsonb_object_agg(p.employee_id, jsonb_build_object(
-               'salary', p.monthly_salary, 'daily_wage', p.daily_wage,
+               'salary', p.monthly_salary, 'daily_wage', p.daily_wage, 'half_day', p.half_day,
                'days_off', p.days_off, 'from_month', p.from_month))
         from (
           select distinct on (employee_id)
-                 employee_id, monthly_salary, daily_wage, days_off, from_month
+                 employee_id, monthly_salary, daily_wage, half_day, days_off, from_month
             from public.employee_pay
            where from_month <= date_trunc('month', p_month)::date
            order by employee_id, from_month desc
