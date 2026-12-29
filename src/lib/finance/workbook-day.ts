@@ -1,6 +1,7 @@
 import type { Cell, Row } from "write-excel-file/node";
 
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
+import type { DepartmentTotal } from "@/lib/finance/boss";
 import {
   dayTitle,
   paidInto,
@@ -53,6 +54,24 @@ const COLUMNS = 5;
 const note = (value: string): Row =>
   across(text(value, { textColor: GRAY, wrap: true }), COLUMNS);
 
+/**
+ * Under the total of the funds: what no fund paid, a row for every department (FR-F30).
+ * The expenses are in the fourth column.
+ */
+export const besideRows = (departments: DepartmentTotal[]): Row[] =>
+  departments.length === 0
+    ? []
+    : [
+        note("Không tính vào quỹ: các bộ phận đã chi, sếp trả cuối tháng, gồm"),
+        ...departments.map(({ name, total }): Row => [
+          text(name, LINE),
+          text("", LINE),
+          text("", LINE),
+          money(total, { ...LINE, textColor: EXPENSE }),
+          text("", LINE),
+        ]),
+      ];
+
 /** Rows left free for the chart of a week. */
 const CHART_ROWS = 17;
 
@@ -74,6 +93,7 @@ export function fundsSheet({
   resort: string;
 }): ReportSheet {
   const { funds, total, unit, days, unpaid } = sheet;
+  const spent = sheet.beside.length > 0 ? "Chi từ quỹ" : "Chi";
   const title = heading(
     sheet.title,
     `${sheet.subtitle}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
@@ -98,6 +118,7 @@ export function fundsSheet({
     ]),
     ...funds.map((row) => fund(row.name, row, LINE)),
     fund("Tổng các quỹ", total, TOTAL),
+    ...besideRows(sheet.beside),
   ];
   if (unpaid.count > 0) {
     data.push(
@@ -162,7 +183,13 @@ export function fundsSheet({
     }
     data.push(
       [],
-      headRow(["Từng ngày", "!Thu", "!Chi", "!Còn lại", "!Số dư cuối ngày"]),
+      headRow([
+        "Từng ngày",
+        "!Thu",
+        `!${spent}`,
+        "!Còn lại",
+        "!Số dư cuối ngày",
+      ]),
     );
     const first = data.length + 1;
     for (const { date, income, expense, closing } of days) {
@@ -200,7 +227,7 @@ export function fundsSheet({
             values: days.map(({ income }) => income),
           },
           {
-            name: "Chi",
+            name: spent,
             color: EXPENSE.slice(1),
             column: "C",
             values: days.map(({ expense }) => expense),

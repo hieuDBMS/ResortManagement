@@ -14,6 +14,7 @@ import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
   listIncomes,
+  listOwed,
   listSoldItems,
   loadBalances,
   loadCatalogs,
@@ -135,6 +136,15 @@ export async function getUnpaidExpenses() {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await listExpenses(await createClient(), { status: "draft" });
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** What the boss has to pay back, of every month (FR-F30). */
+export async function getOwed() {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await listOwed(await createClient());
   cacheLife(lifeOf(result));
   return result;
 }

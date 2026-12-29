@@ -107,6 +107,22 @@ describe("ExpenseImport (FR-E08)", () => {
     );
   });
 
+  it("lets the boss pay for all but the restaurant (FR-F30)", async () => {
+    await open();
+    const payer = screen.getByLabelText("Chi từ quỹ");
+    expect(payer).toHaveDisplayValue("Sếp trả cuối tháng");
+    fireEvent.change(screen.getByLabelText("Bộ phận của phần gà"), {
+      target: { value: "kitchen" },
+    });
+    expect(payer).toHaveDisplayValue("Quỹ tiền mặt");
+    // What the manager chooses stays.
+    fireEvent.change(payer, { target: { value: "boss" } });
+    fireEvent.change(screen.getByLabelText("Bộ phận của phần Vườn"), {
+      target: { value: "kitchen" },
+    });
+    expect(payer).toHaveDisplayValue("Sếp trả cuối tháng");
+  });
+
   it("saves the days that are chosen", async () => {
     await open();
     const [, second] = screen.getAllByRole("checkbox", { name: /^Ghi / });
@@ -115,7 +131,7 @@ describe("ExpenseImport (FR-E08)", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledWith("Đã ghi"));
     expect(importExpenses.mock.calls[0][0]).toMatchObject({
       category: { name: "Trồng trọt & chăn nuôi" },
-      account_id: "fund",
+      account_id: "boss",
       payment_method_id: "cash",
       expenses: [
         {

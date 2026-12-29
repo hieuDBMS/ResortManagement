@@ -111,6 +111,25 @@ describe("PeriodPaper (FR-D12)", () => {
     expect(page).toHaveTextContent("90.000");
   });
 
+  it("says what the boss pays back, beside the funds (FR-F30)", () => {
+    const owed = {
+      ...entry("3", "expense", 900_000, "Phân bón"),
+      department: "Vườn",
+      account_id: "owed",
+      account: "Sếp trả cuối tháng",
+    };
+    paper({ date: "2026-12-23" }, [...ENTRIES, owed]);
+    const page = screen.getByRole("article");
+    const text = page.textContent!.replace(/\s/g, " ");
+    expect(text).toContain("Không tính vào quỹ: 900.000 ₫");
+    expect(text).toContain("Chi từ quỹ−700.000");
+    expect(text).toContain("6.300.000");
+    expect(within(page).getByText("Phân bón")).toBeInTheDocument();
+    expect(
+      within(page).getByRole("columnheader", { name: "Sếp trả" }),
+    ).toBeInTheDocument();
+  });
+
   it("leads to the photos of a bill, where there are any (FR-F26)", () => {
     paper({ date: "2026-12-23" });
     const links = screen.getAllByRole("link", { name: "Xem hóa đơn" });

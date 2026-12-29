@@ -19,6 +19,7 @@ import { RecordSheet } from "@/components/finance/record-sheet";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { Button } from "@/components/ui/button";
 import { dayMonth, dayName } from "@/lib/calendar";
+import { payerOptions, paysFromFunds } from "@/lib/finance/boss";
 import {
   departmentName,
   describeExpense,
@@ -93,7 +94,8 @@ export function ExpenseImport({
   const [thousands, setThousands] = useState(true);
   const [category, setCategory] = useState("");
   const [method, setMethod] = useState(cash.payment_method_id ?? "");
-  const [account, setAccount] = useState(cash.account_id ?? "");
+  /** Until the manager chooses: the boss pays, or the cash fund for the restaurant. */
+  const [payer, setPayer] = useState("");
   /** The department of each sheet, by the name of the sheet. */
   const [departments, setDepartments] = useState<Record<string, string>>({});
   /** Days ("Vườn|2026-12-02|0") and lines ("...|0#3") that the manager took out. */
@@ -126,6 +128,12 @@ export function ExpenseImport({
       }),
     [read, departments, thousands, catalogs.departments],
   );
+  const payers = payerOptions(catalogs.accounts);
+  const account =
+    payer ||
+    (sheets.some(({ name }) => name && paysFromFunds(name))
+      ? (cash.account_id ?? "")
+      : payers[0].value);
   const chosen = sheets.flatMap(({ days, department, name }) =>
     days
       .filter(({ key }) => !left.has(key))
@@ -335,11 +343,8 @@ export function ExpenseImport({
                   id="import-account"
                   placeholder="Chọn quỹ"
                   value={account}
-                  onChange={(event) => setAccount(event.target.value)}
-                  options={catalogs.accounts.map(({ id, name }) => ({
-                    value: id,
-                    label: name,
-                  }))}
+                  onChange={(event) => setPayer(event.target.value)}
+                  options={payers}
                 />
               </Field>
               <Field id="import-method" label="Phương thức">

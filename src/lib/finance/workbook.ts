@@ -9,6 +9,7 @@ import {
   soldBySource,
   withPrices,
 } from "@/lib/finance/analysis";
+import { besideFunds } from "@/lib/finance/boss";
 import { weekdayIncome } from "@/lib/finance/day-book";
 import { goodsOf, itemAmount, type LineItem } from "@/lib/finance/items";
 import type { Period } from "@/lib/finance/period";
@@ -68,6 +69,7 @@ import {
 } from "@/lib/finance/workbook-cells";
 import {
   eveningsSheet,
+  besideRows,
   fundsSheet,
   linesSheet,
   stockSheet,
@@ -316,6 +318,7 @@ function overviewSheet({
     ]),
   );
   const moved = byAccount(r.entries);
+  const beside = besideFunds(r.entries);
   for (const account of open) {
     const row = moved.get(account.id);
     data.push([
@@ -333,9 +336,13 @@ function overviewSheet({
       TOTAL,
     ),
     money(current.income, TOTAL),
-    money(current.expense, TOTAL),
+    money(
+      beside.reduce((sum, { total }) => sum - total, current.expense),
+      TOTAL,
+    ),
     text("", TOTAL),
   ]);
+  data.push(...besideRows(beside));
 
   if (series.length > 0) {
     data.push(

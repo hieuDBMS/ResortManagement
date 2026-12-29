@@ -22,7 +22,9 @@ import {
   startAmount,
   type SentItem,
 } from "@/lib/finance/amount-draft";
+import { isOwed, payersFor, paysFromFunds } from "@/lib/finance/boss";
 import {
+  cashDefaults,
   EDITABLE_EXPENSE_STATUSES,
   type EditableExpenseStatus,
 } from "@/lib/finance/forms";
@@ -75,7 +77,23 @@ export function ExpenseForm({
       : "draft",
   );
   const [methodId, setMethodId] = useState(defaults.payment_method_id ?? "");
-  const [accountId, setAccountId] = useState(defaults.account_id ?? "");
+  const owed = catalogs.accounts.find(isOwed)?.id;
+  /** The restaurant has funds; the boss pays back the other departments (FR-F30). */
+  const payerFor = (departmentId: string, current: string) => {
+    const name = catalogs.departments.find((d) => d.id === departmentId)?.name;
+    if (!owed || !name) return current;
+    if (!paysFromFunds(name)) return owed;
+    return current === owed
+      ? (cashDefaults(catalogs).account_id ?? "")
+      : current;
+  };
+  const [accountId, setAccountId] = useState(() => {
+    const given = defaults.account_id ?? "";
+    // A record, and what was left unsaved, keep what somebody chose.
+    return defaults.id || defaults.request_id
+      ? given
+      : payerFor(defaults.department_id ?? "", given);
+  });
   const paying = status === "paid";
 
   return (
@@ -138,6 +156,9 @@ export function ExpenseForm({
             id="department_id"
             name="department_id"
             defaultValue={defaults.department_id ?? ""}
+            onChange={(event) =>
+              setAccountId(payerFor(event.target.value, accountId))
+            }
             placeholder="Chọn bộ phận"
             options={catalogs.departments.map((d) => ({
               value: d.id,
@@ -185,10 +206,9 @@ export function ExpenseForm({
             value={accountId}
             onChange={(event) => setAccountId(event.target.value)}
             placeholder="Chọn quỹ"
-            options={catalogs.accounts.map((a) => ({
-              value: a.id,
-              label: a.name,
-            }))}
+            options={payersFor(catalogs.accounts, defaults.account_id).map(
+              (a) => ({ value: a.id, label: a.name }),
+            )}
             required={paying}
             {...errorProps("account_id", errors.account_id)}
           />
@@ -203,7 +223,8 @@ export function ExpenseForm({
               const method = catalogs.paymentMethods.find(
                 (m) => m.id === event.target.value,
               );
-              if (method?.default_account_id) {
+              // The way of paying says nothing about who pays in the end.
+              if (method?.default_account_id && accountId !== owed) {
                 setAccountId(method.default_account_id);
               }
             }}

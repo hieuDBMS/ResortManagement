@@ -32,6 +32,7 @@ import { UnmatchedLine } from "@/components/inventory/unmatched-line";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { payersFor } from "@/lib/finance/boss";
 import { cashDefaults } from "@/lib/finance/forms";
 import { monthPeriod } from "@/lib/finance/period";
 import type { FinanceCatalogs } from "@/lib/finance/types";
@@ -781,7 +782,9 @@ export function DocumentEditor({
                           set({ account_id: event.target.value })
                         }
                         placeholder="Chọn quỹ"
-                        options={options(finance.accounts)}
+                        options={options(
+                          payersFor(finance.accounts, draft.account_id),
+                        )}
                         {...errorProps("account_id", errors.account_id)}
                       />
                     </Field>

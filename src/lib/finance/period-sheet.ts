@@ -1,5 +1,6 @@
 import { WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import { MONEY_ACCOUNT_KIND } from "@/lib/domain";
+import { besideFunds, isBoss, type DepartmentTotal } from "@/lib/finance/boss";
 import { closingByDay, type Fund, type FundLine } from "@/lib/finance/funds";
 import { formatQuantity, goodsOf, type LineItem } from "@/lib/finance/items";
 import type { ReportRange } from "@/lib/finance/range";
@@ -53,9 +54,11 @@ export type PeriodSheet = {
   unit: "ngày" | "tuần";
   funds: Fund[];
   total: FundLine;
+  /** Spent by departments without a fund (FR-F30): listed, but in no fund above. */
+  beside: DepartmentTotal[];
   income: SheetSide;
   expense: SheetSide;
-  /** Every day with what all funds held in the evening; one day needs no such list. */
+  /** What went through the funds every day, and what they held in the evening. */
   days: Array<{
     date: string;
     income: number;
@@ -79,17 +82,31 @@ export const itemsText = (items: LineItem[]): string =>
 export const dayTitle = (date: string): string =>
   `${WEEKDAY_NAMES[weekdayOf(date)]}, ${formatDate(date)}`;
 
-/** The funds that the money of these lines went through, the usual order of the funds. */
+/**
+ * The funds that the money of these lines went through, the usual order of the funds. What
+ * the boss pays back comes last, in one column.
+ */
 function moneyColumns(lines: SheetLine[], funds: Fund[]): MoneyColumn[] {
   const used = new Set(lines.map((line) => line.account_id));
   const own = funds.filter((fund) => used.has(fund.id));
-  if (own.length <= MOST_COLUMNS) {
-    return own.map(({ id, name }) => ({ name, accounts: new Set([id]) }));
+  const owed = lines.filter(({ account }) => isBoss({ name: account }));
+  const last: MoneyColumn[] =
+    owed.length > 0
+      ? [{ name: "Sếp trả", accounts: new Set(owed.map((l) => l.account_id)) }]
+      : [];
+  if (own.length + last.length <= MOST_COLUMNS) {
+    return [
+      ...own.map(({ id, name }) => ({ name, accounts: new Set([id]) })),
+      ...last,
+    ];
   }
-  return [...new Set(own.map((fund) => fund.kind))].map((kind) => ({
-    name: MONEY_ACCOUNT_KIND[kind],
-    accounts: new Set(own.filter((f) => f.kind === kind).map((f) => f.id)),
-  }));
+  return [
+    ...[...new Set(own.map((fund) => fund.kind))].map((kind) => ({
+      name: MONEY_ACCOUNT_KIND[kind],
+      accounts: new Set(own.filter((f) => f.kind === kind).map((f) => f.id)),
+    })),
+    ...last,
+  ];
 }
 
 function side(lines: SheetLine[], funds: Fund[]): SheetSide {
@@ -160,7 +177,23 @@ export function periodSheet({
       !row.void_reason &&
       ["draft", "pending_approval", "approved"].includes(row.status),
   );
-  const closing = closingByDay(total.opening, report.days);
+  const expense = of("expense");
+  // What the boss pays back leaves no fund, so it is not in their days either.
+  const owed = new Map(
+    expense.days.map(({ date, lines }) => [
+      date,
+      lines.reduce(
+        (sum, line) => sum + (isBoss({ name: line.account }) ? line.amount : 0),
+        0,
+      ),
+    ]),
+  );
+  const days = report.days.map(({ date, income, expense }) => ({
+    date,
+    income,
+    expense: expense - (owed.get(date) ?? 0),
+  }));
+  const closing = closingByDay(total.opening, days);
   const unit = range.kind === "day" ? "ngày" : "tuần";
   return {
     title: `Báo cáo ${range.label.toLowerCase()}`,
@@ -171,14 +204,10 @@ export function periodSheet({
     unit,
     funds,
     total,
+    beside: besideFunds(report.entries),
     income: of("income"),
-    expense: of("expense"),
-    days: report.days.map(({ date, income, expense }) => ({
-      date,
-      income,
-      expense,
-      closing: closing.get(date)!,
-    })),
+    expense,
+    days: days.map((day) => ({ ...day, closing: closing.get(day.date)! })),
     unpaid: {
       count: unpaid.length,
       amount: unpaid.reduce((sum, row) => sum + row.amount, 0),

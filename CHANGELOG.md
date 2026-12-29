@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- What the boss pays back at the end of the month (FR-F30). Only the restaurant has funds, so an expense of the garden,
+  the ponds, the chickens or the ducks names "Sếp trả cuối tháng" instead of a fund and changes no balance. The
+  overview says how much that is for every department, and "Sếp đã trả" marks a month. "Đổi quỹ" in the list of
+  expenses changes the fund of several expenses at once.
 - Expenses from an Excel file (FR-E08), for departments that write down their costs by hand: "Nhập từ Excel" in the
   list of expenses. Every sheet is a department and every day one expense with its items. All of it is shown
   before it is saved, and what is in the books already is left out, so the same file can be sent again when it is longer.

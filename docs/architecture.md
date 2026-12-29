@@ -90,7 +90,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `src/lib/attendance/pay-glance.ts`, which uses `payrollOf()` like the payroll screen. It is the last card, so
   that nothing moves for staff who may not read pay.
   Above it, `department-card.tsx` adds up the expenses of the month per department and day
-  (`department-spending.ts`), from the same cached read as the list of expenses. Both cards are lists of `ShareRow`.
+  (`department-spending.ts`), from the same cached read as the list of expenses, below what the boss has to pay
+  back (`getOwed()`). Both cards are lists of `ShareRow`.
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database
@@ -241,6 +242,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   with the same name, quantity and amount, and points at other entries of that day with the same amount and a word in common.
   `importExpenses()` checks every expense like the form does, adds missing departments and the category, and
   inserts all of them in one statement under ids from the file's request id: a second try records nothing twice.
+- **Paid back by the boss** (FR-F30): only the restaurant has funds. A paid expense must name an account, so two rows of
+  `money_accounts` (kind `clearing`) stand for what is no fund: "Sếp trả cuối tháng" and "Sếp đã trả". The server
+  adds them when they are first needed; `boss.ts` knows them by name, and `paysFromFunds()` says which departments
+  use the funds. `loadBalances()` leaves them out, so no balance, tile or total of the funds contains them, while
+  `finance_entries` has the expenses like all others. `settleMonth()` moves a month from the first to the second in one
+  statement, if its total is the one on screen. In the report of a day or a week, the days and balances are those of
+  the funds; `besideFunds()` is the rest, by department.
 - **Handwritten purchase book** (FR-F16): for expenses, the instructions ask for
   one receipt per day on the page, so each day becomes its own expense through
   the same path as several receipts in one photo.

@@ -34,6 +34,7 @@ import {
   startAmount,
   type SentItem,
 } from "@/lib/finance/amount-draft";
+import { isBoss } from "@/lib/finance/boss";
 import type { IncomeField } from "@/lib/finance/forms";
 import {
   changedFields,
@@ -334,7 +335,8 @@ export function IncomeForm({
             onChange={(event) => change({ account_id: event.target.value })}
             placeholder="Chọn quỹ"
             options={withCurrent(
-              catalogs.accounts,
+              // An income goes into a fund, never to what the boss pays back (FR-F30).
+              catalogs.accounts.filter((account) => !isBoss(account)),
               defaults.account_id,
               defaults.account,
             )}

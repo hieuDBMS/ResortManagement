@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { BrandMark, RESORT_NAME } from "@/components/manager/brand";
 import { NavLink } from "@/components/manager/nav-link";
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
+import { besideFundsNote } from "@/lib/finance/boss";
 import { formatQuantity, itemAmount, type LineItem } from "@/lib/finance/items";
 import {
   dayTitle,
@@ -86,6 +87,8 @@ export function PeriodPaper({
   today: string;
 }) {
   const { unit, total, funds, income, expense, stock, unpaid, days } = sheet;
+  const beside = besideFundsNote(sheet.beside);
+  const spent = beside ? "Chi từ quỹ" : "Chi";
   return (
     <article className="@container panel p-4 text-sm sm:p-5 print:break-inside-auto print:rounded-none print:border-0 print:bg-white print:p-px print:text-xs print:text-black print:[page:request] tiny:text-[0.8125rem]">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-4">
@@ -106,7 +109,7 @@ export function PeriodPaper({
       <dl className="mt-4 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
         <Figure name={`Số dư đầu ${unit}`} value={total.opening} />
         <Figure name="Thu" value={total.income} sign="+" />
-        <Figure name="Chi" value={total.expense} sign="−" />
+        <Figure name={spent} value={total.expense} sign="−" />
         <Figure name={`Số dư cuối ${unit}`} value={total.closing} strong />
       </dl>
 
@@ -160,13 +163,16 @@ export function PeriodPaper({
             </tr>
           </tfoot>
         </table>
+        {beside ? (
+          <p className="mt-2 text-xs text-muted-foreground">{beside}</p>
+        ) : null}
         {unpaid.count > 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
             Chưa tính {unpaid.count} khoản đã ghi nhưng chưa chi:{" "}
             {formatVND(unpaid.amount)}.
           </p>
         ) : null}
-        {unit === "tuần" ? <Days days={days} /> : null}
+        {unit === "tuần" ? <Days days={days} spent={spent} /> : null}
       </Part>
 
       <Part title="2. Chi tiết thu tiền">
@@ -235,7 +241,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Days({ days }: Pick<PeriodSheet, "days">) {
+function Days({ days, spent }: Pick<PeriodSheet, "days"> & { spent: string }) {
   return (
     <table className="mt-4 w-full border-collapse">
       <thead>
@@ -247,7 +253,7 @@ function Days({ days }: Pick<PeriodSheet, "days">) {
             Thu
           </th>
           <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-            Chi
+            {spent}
           </th>
           <BothHead />
           <th scope="col" className={cn(HEAD, NUM, WIDE)}>

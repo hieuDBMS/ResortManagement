@@ -23,6 +23,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { MONEY_ACCOUNT_KIND, type MoneyAccountKind } from "@/lib/domain";
 import { getBalances, getEntries, getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
+import { besideFunds, besideFundsNote } from "@/lib/finance/boss";
 import { byAccount } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -81,6 +82,7 @@ async function AccountsContent() {
 
   const accounts = balances.data!.filter((a) => a.is_active || a.balance !== 0);
   const monthly = byAccount(entries.data!);
+  const beside = besideFundsNote(besideFunds(entries.data!));
   const totalOf = (kinds: MoneyAccountKind[]) =>
     accounts
       .filter((a) => kinds.includes(a.kind))
@@ -152,6 +154,9 @@ async function AccountsContent() {
           );
         })}
       </div>
+      {beside ? (
+        <p className="text-sm text-pretty text-muted-foreground">{beside}</p>
+      ) : null}
     </div>
   );
 }

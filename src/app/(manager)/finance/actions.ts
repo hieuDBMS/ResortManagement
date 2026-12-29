@@ -4,6 +4,7 @@ import { updateTag } from "next/cache";
 
 import { managerClient } from "@/lib/auth";
 import { CATALOG_TAG, FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
+import { BOSS, OWED, owedByMonth, SETTLED } from "@/lib/finance/boss";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
   departmentCode,
@@ -27,8 +28,13 @@ import {
   sameName,
 } from "@/lib/finance/sources";
 import type { LineItem } from "@/lib/finance/items";
-import { elsewhereNote, isIsoDate, todayInResort } from "@/lib/finance/period";
-import { listExpenses, type Loaded } from "@/lib/finance/queries";
+import {
+  elsewhereNote,
+  isIsoDate,
+  monthPeriod,
+  todayInResort,
+} from "@/lib/finance/period";
+import { listExpenses, listOwed, type Loaded } from "@/lib/finance/queries";
 import { formatVND } from "@/lib/format";
 import { takeSoldGoods, type SoldIncome } from "@/lib/inventory/sale-sync";
 import { parseSaleLinks } from "@/lib/inventory/sales";
@@ -153,8 +159,8 @@ async function insertOnce(
   return same ? { ok: true, id: ids[0], ids, message } : SAVED_DIFFERENTLY;
 }
 
-/** Ids per DELETE: they travel in the URL, which has a length limit. */
-const DELETE_BATCH = 100;
+/** Ids per request: they travel in the URL, which has a length limit. */
+const ID_BATCH = 100;
 
 /** Incomes whose goods are taken at one tap: each is a statement of its own. */
 const STOCK_BATCH = 50;
@@ -171,8 +177,8 @@ async function deleteRecords(
   if (!wanted) return { message: "Chọn ít nhất một khoản để xóa." };
 
   let deleted = 0;
-  for (let i = 0; i < wanted.length; i += DELETE_BATCH) {
-    const batch = wanted.slice(i, i + DELETE_BATCH);
+  for (let i = 0; i < wanted.length; i += ID_BATCH) {
+    const batch = wanted.slice(i, i + ID_BATCH);
     const pictures = await picturesOf(
       supabase,
       table === "incomes" ? "income" : "expense",
@@ -515,6 +521,134 @@ export async function deleteExpenses(ids: string[]): Promise<FormState> {
   return deleteRecords("expenses", ids, "khoản chi");
 }
 
+/**
+ * Changes where the money of several expenses came from (FR-F30): a fund, or BOSS for what the
+ * boss pays back at the end of the month. Trying again after a lost answer changes nothing.
+ */
+export async function moveExpenses(
+  ids: string[],
+  payer: string,
+): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION };
+  const wanted = parseIds(ids);
+  if (!wanted) return { message: "Chọn ít nhất một khoản để đổi quỹ." };
+  const account = await payerId(supabase, payer);
+  if (account.error !== undefined) return { message: account.error };
+
+  let moved = 0;
+  for (let i = 0; i < wanted.length; i += ID_BATCH) {
+    const { data, error } = await supabase
+      .from("expenses")
+      .update({ account_id: account.id })
+      .in("id", wanted.slice(i, i + ID_BATCH))
+      // A cancelled one never changes again.
+      .neq("status", "void")
+      .select("id");
+    if (error) {
+      const message = financeErrorMessage(error);
+      if (moved === 0) return { message };
+      refreshFinanceScreens();
+      return {
+        message: `Mới chuyển được ${moved} khoản, hãy bấm lại. ${message}`,
+      };
+    }
+    moved += data.length;
+  }
+  if (moved === 0) return NOT_FOUND;
+  refreshFinanceScreens();
+  const missing = wanted.length - moved;
+  return {
+    ok: true,
+    message:
+      `Đã chuyển ${moved} khoản chi.` +
+      (missing > 0 ? ` ${missing} khoản không còn hoặc đã hủy.` : ""),
+  };
+}
+
+/**
+ * The boss paid back what was spent in a month (FR-F30). `total` is the amount that was on
+ * screen: when it is another one by now, nothing is marked and the manager looks again.
+ */
+export async function settleMonth(
+  month: string,
+  total: number,
+): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION };
+  if (!isIsoDate(`${month}-01`)) return { message: "Tháng không hợp lệ." };
+  const { from, to, label } = monthPeriod(month);
+  const { data: waiting, error } = await listOwed(supabase);
+  if (error !== null) return { message: error };
+  const now = owedByMonth(waiting).find((owes) => owes.month === month);
+  if (!now) {
+    refreshFinanceScreens();
+    return {
+      message: `${label} không còn khoản nào chờ sếp trả. Hãy tải lại trang.`,
+    };
+  }
+  if (now.total !== total) {
+    refreshFinanceScreens();
+    return {
+      message: `Số tiền chờ trả vừa đổi thành ${formatVND(now.total)}. Hãy xem lại rồi bấm lần nữa.`,
+    };
+  }
+  const [owed, settled] = await Promise.all([
+    accountCalled(supabase, OWED),
+    accountCalled(supabase, SETTLED),
+  ]);
+  const failure = owed.error ?? settled.error;
+  if (failure !== undefined) return { message: failure };
+  // One statement: a month is marked as a whole or not at all.
+  const saved = await supabase
+    .from("expenses")
+    .update({ account_id: settled.id! })
+    .eq("account_id", owed.id!)
+    .eq("status", "paid")
+    .gte("expense_date", from)
+    .lte("expense_date", to)
+    .select("amount");
+  if (saved.error) return { message: financeErrorMessage(saved.error) };
+  const paid = saved.data.reduce((sum, { amount }) => sum + Number(amount), 0);
+  refreshFinanceScreens();
+  return {
+    ok: true,
+    message: `Đã ghi sếp trả ${formatVND(paid)} của ${label.toLowerCase()}.`,
+  };
+}
+
+type Found =
+  { id: string; error?: undefined } | { id?: undefined; error: string };
+
+/** The id of a fund chosen in a form, or of what the boss pays back. */
+async function payerId(supabase: Client, payer: string): Promise<Found> {
+  if (payer === BOSS) return accountCalled(supabase, OWED);
+  const id = parseIds([payer])?.[0];
+  return id ? { id } : { error: "Chọn tiền lấy từ đâu." };
+}
+
+/** One of the two entries of the boss, added the first time it is needed. */
+async function accountCalled(
+  supabase: Client,
+  name: typeof OWED | typeof SETTLED,
+): Promise<Found> {
+  const there = await supabase
+    .from("money_accounts")
+    .select("id")
+    .eq("name", name)
+    .maybeSingle();
+  if (there.error) return { error: financeErrorMessage(there.error) };
+  if (there.data) return { id: there.data.id };
+  const added = await supabase
+    .from("money_accounts")
+    .insert({ name, kind: "clearing", sort_order: name === OWED ? 90 : 91 })
+    .select("id");
+  if (added.error) return { error: financeErrorMessage(added.error) };
+  if (added.data.length !== 1) return { error: NO_PERMISSION };
+  updateTag(CATALOG_TAG);
+  return { id: added.data[0].id };
+}
+
 // ---------------------------------------------------------------- Expenses from Excel
 
 /** What is in the books on the days of a file, to leave it out of an import (FR-E08). */
@@ -551,6 +685,7 @@ export type ExpenseImport = {
   /** Chosen once for a file, so that saving twice records nothing twice (ADR 0010). */
   request_id: string;
   category: Named;
+  /** A fund, or BOSS for what the boss pays back (FR-F30). */
   account_id: string;
   payment_method_id: string;
   expenses: Array<{
@@ -587,6 +722,9 @@ export async function importExpenses(input: ExpenseImport): Promise<FormState> {
     input.expenses.map(({ department }) => department),
   );
   if (departments.error !== undefined) return { message: departments.error };
+  const account =
+    input.account_id === BOSS ? await payerId(supabase, BOSS) : null;
+  if (account?.error !== undefined) return { message: account.error };
 
   const rows = [];
   let total = 0;
@@ -598,7 +736,7 @@ export async function importExpenses(input: ExpenseImport): Promise<FormState> {
     form.set("description", String(expense.description ?? ""));
     form.set("items", JSON.stringify(expense.items ?? []));
     form.set("status", "paid");
-    form.set("account_id", String(input.account_id));
+    form.set("account_id", account?.id ?? String(input.account_id));
     form.set("payment_method_id", String(input.payment_method_id));
     const { data, errors } = parseExpense(form);
     if (errors) {

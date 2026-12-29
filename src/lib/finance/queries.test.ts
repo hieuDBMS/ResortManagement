@@ -4,7 +4,7 @@ import { fakeClient, fakeQuery } from "@/test/fake-supabase";
 
 vi.mock("server-only", () => ({}));
 
-const { listSoldItems, loadEntries, loadSoldTotals } =
+const { listOwed, listSoldItems, loadBalances, loadEntries, loadSoldTotals } =
   await import("@/lib/finance/queries");
 
 const rows = (count: number) =>
@@ -110,5 +110,38 @@ describe("what was sold (FR-F25)", () => {
       { p_from: "2026-12-01", p_to: "2026-12-31" },
       { get: true, count: "exact" },
     );
+  });
+});
+
+describe("what the boss pays back (FR-F30)", () => {
+  it("is no fund: it is in no balance", async () => {
+    const accounts = ["Quỹ tiền mặt", "Sếp trả cuối tháng", "Sếp đã trả"];
+    const fake = fakeClient({
+      queries: [
+        fakeQuery({ data: accounts.map((name) => ({ name, balance: -5 })) }),
+      ],
+    });
+    const { data } = await loadBalances(fake as never);
+    expect(data).toEqual([{ name: "Quỹ tiền mặt", balance: -5 }]);
+  });
+
+  it("reads every month, with whole amounts", async () => {
+    const query = fakeQuery({
+      data: [
+        {
+          id: "1",
+          entry_date: "2026-11-30",
+          department: "Vườn",
+          amount: "70000",
+        },
+      ],
+      count: 1,
+    });
+    const { data } = await listOwed(fakeClient({ queries: [query] }) as never);
+    expect(data).toEqual([
+      { entry_date: "2026-11-30", department: "Vườn", amount: 70_000 },
+    ]);
+    expect(query.calls).toContainEqual(["eq", "account", "Sếp trả cuối tháng"]);
+    expect(query.calls).toContainEqual(["eq", "kind", "expense"]);
   });
 });

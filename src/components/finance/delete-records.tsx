@@ -119,10 +119,13 @@ export const LIST_ABOVE_BUTTON = "max-md:pb-20";
 export function SelectionBar({
   rows,
   onClear,
+  onMove,
   onDelete,
 }: {
   rows: MoneyRow[];
   onClear: () => void;
+  /** Only where records can change their fund together (FR-F30). */
+  onMove?: () => void;
   onDelete: () => void;
 }) {
   if (rows.length === 0) return null;
@@ -143,6 +146,16 @@ export function SelectionBar({
       >
         Bỏ chọn
       </Button>
+      {onMove ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-sm:flex-1"
+          onClick={onMove}
+        >
+          Đổi quỹ
+        </Button>
+      ) : null}
       <Button
         variant="destructive"
         size="sm"

@@ -69,7 +69,7 @@ export default function DashboardPage() {
           fallback={
             <CardSkeleton
               className={FULL}
-              bodyClassName="h-153 md:h-148"
+              bodyClassName="h-201 md:h-185"
               description
             />
           }

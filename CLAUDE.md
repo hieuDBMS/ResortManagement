@@ -134,6 +134,7 @@ src/
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
                        # expenses from Excel (expense-import.ts), what departments spent (department-spending.ts),
+                       # what the boss pays back (boss.ts),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
                        # (period-sheet.ts, period-sheet-data.ts, funds.ts, workbook-day.ts), Excel file (workbook.ts;
@@ -289,6 +290,9 @@ text label (`StatusBadge`), never colour alone.
 - An edit of an income sends the `updated_at` that was on screen and saves only over that
   version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
+- Only the restaurant has funds (FR-F30): what other departments spend is paid back by the boss at the end of the month.
+  Its account is "Sếp trả cuối tháng", then "Sếp đã trả" (fixed names, `src/lib/finance/boss.ts`): spending in every
+  total, never a fund or a balance (`loadBalances` leaves both out). Never set it for an income.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
   the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.

@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteExpenses,
   deleteIncomes,
+  moveExpenses,
   saveExpense,
   saveIncome,
   saveIncomeSource,
+  settleMonth,
   takeStock,
 } from "@/app/(manager)/finance/actions";
 import { NO_PERMISSION } from "@/lib/finance/errors";
@@ -75,6 +77,12 @@ describe("only managers write finance records", () => {
     expect(
       await saveIncomeSource({ name: "Bán lúa", is_active: true }),
     ).toEqual({ message: NO_PERMISSION });
+    for (const state of [
+      await moveExpenses([ID], ID2),
+      await settleMonth("2026-12", 1),
+    ]) {
+      expect(state).toEqual({ message: NO_PERMISSION });
+    }
     expect(server.from).not.toHaveBeenCalled();
   });
 });

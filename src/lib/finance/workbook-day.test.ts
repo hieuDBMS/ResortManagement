@@ -178,10 +178,11 @@ describe("fundsOf", () => {
 async function fileOf(
   params: Record<string, string>,
   stock: PeriodStock = STOCK,
+  entries = ALL,
 ) {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
   getEntries.mockImplementation(async (from: string, to: string) => ({
-    data: inRange(ALL, from, to),
+    data: inRange(entries, from, to),
     error: null,
   }));
   const range = parseRange(params, TODAY);
@@ -205,7 +206,7 @@ async function fileOf(
     funds: fundsOf(
       BALANCES,
       report.entries,
-      ALL.filter((e) => e.entry_date > range.to),
+      entries.filter((e) => e.entry_date > range.to),
     ),
     photos,
     stock,
@@ -414,6 +415,51 @@ describe("the file of one week", () => {
       ["Thứ Tư, 23/12/2026", 2_300_000],
       ["Thứ Năm, 24/12/2026", 1_000_000],
     ]);
+  });
+});
+
+describe("what the boss pays back (FR-F30)", () => {
+  const owed: FinanceEntry = {
+    ...entry("7", "expense", "2026-12-23", 900_000),
+    department: "Vườn",
+    account_id: "owed",
+    account: "Sếp trả cuối tháng",
+  };
+  const file = (params: Record<string, string>) =>
+    fileOf(params, STOCK, [...ALL, owed]);
+
+  it("is listed, and leaves every balance as it was", async () => {
+    const both: Array<Record<string, string>> = [
+      { date: "2026-12-23" },
+      { week: "2026-12-21" },
+    ];
+    for (const params of both) {
+      const [without, { sheet }] = [await fileOf(params), await file(params)];
+      expect(sheet.funds).toEqual(without.sheet.funds);
+      expect(sheet.total).toEqual(without.sheet.total);
+      expect(sheet.days).toEqual(without.sheet.days);
+      expect(sheet.days.at(-1)!.closing).toBe(sheet.total.closing);
+      expect(sheet.beside).toEqual([{ name: "Vườn", total: 900_000 }]);
+      expect(sheet.expense.total).toBe(1_600_000);
+      expect(sheet.expense.columns.map(({ name }) => name)).toEqual([
+        "Quỹ tiền mặt",
+        "Sếp trả",
+      ]);
+    }
+  });
+
+  it("is said under the funds, and has a column of its own", async () => {
+    const { sheets } = await file({ week: "2026-12-21" });
+    const [funds, , expenses] = sheets;
+    const text = rowsOf(funds).flat().join("|").replace(/\s/g, " ");
+    expect(text).toContain("Không tính vào quỹ");
+    expect(text).toContain("|Vườn|||900000|");
+    expect(text).toContain("|Thu|Chi từ quỹ|");
+    expect(funds.chart?.series[1].name).toBe("Chi từ quỹ");
+    const heads = rowsOf(expenses).find((row) => row[0] === "STT")!;
+    expect(heads.slice(4, 7)).toEqual(["Quỹ tiền mặt", "Sếp trả", "Tổng cộng"]);
+    const total = rowsOf(expenses).findLast((row) => row.includes(1_600_000))!;
+    expect(total).toEqual(expect.arrayContaining([700_000, 900_000]));
   });
 });
 

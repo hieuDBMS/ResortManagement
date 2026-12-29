@@ -214,6 +214,22 @@ describe("reportSheets", () => {
     expect(december.slice(4, 7)).toEqual([3_000_000, 1_250_000, 1_750_000]);
   });
 
+  it("keeps what the boss pays back out of the total of the funds (FR-F30)", async () => {
+    const owed = ALL.map((e) =>
+      e.kind === "expense" ? { ...e, account: "Sếp trả cuối tháng" } : e,
+    );
+    const text = (sheet: ReportSheet) => values(sheet).flat().join("|");
+    expect(text(named("Tổng quan"))).not.toContain("sếp trả");
+    expect(rowOf(named("Tổng quan"), "Tổng các quỹ")?.[3]).toBe(1_250_000);
+    const [overview] = await sheetsOf({ quarter: "2026-Q4" }, owed);
+    expect(rowOf(overview, "Tổng các quỹ")?.[3]).toBe(0);
+    expect(text(overview)).toContain("các bộ phận đã chi, sếp trả cuối tháng");
+    const department = owed.find((e) => e.kind === "expense")!.department!;
+    expect(rowOf(overview, department)?.[3]).toBe(1_250_000);
+    // It is an expense all the same.
+    expect(rowOf(overview, "Tổng chi")?.[1]).toBe(1_250_000);
+  });
+
   it("works out costs and prices, as the screen does (FR-D10)", () => {
     const deeper = named("Phân tích sâu");
     // 1.250.000 of 16.000.000, with nothing to compare in the quarter before.

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isBoss, OWED } from "@/lib/finance/boss";
 import { FINANCE_SETUP_MESSAGE } from "@/lib/finance/errors";
 import type { Period } from "@/lib/finance/period";
 import type {
@@ -327,6 +328,36 @@ export async function loadEntries(
   };
 }
 
+/** What the boss has not paid back yet, of every month (FR-F30). */
+export async function listOwed(
+  supabase: Client,
+): Promise<
+  Loaded<Array<Pick<FinanceEntry, "entry_date" | "department" | "amount">>>
+> {
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("finance_entries")
+      .select("id, entry_date, department, amount", { count: "exact" })
+      .eq("kind", "expense")
+      .eq("account", OWED)
+      .order("entry_date")
+      .order("id")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  return {
+    data: (data as FinanceEntry[]).map(
+      ({ entry_date, department, amount }) => ({
+        entry_date,
+        department,
+        amount: Number(amount),
+      }),
+    ),
+    error: null,
+  };
+}
+
+/** The funds with what is in them; what the boss pays back is no fund (FR-F30). */
 export async function loadBalances(
   supabase: Client,
 ): Promise<Loaded<AccountBalance[]>> {
@@ -338,5 +369,6 @@ export async function loadBalances(
     .order("sort_order")
     .order("name");
   if (error) return failed(error);
-  return { data: (data ?? []) as unknown as AccountBalance[], error: null };
+  const all = (data ?? []) as unknown as AccountBalance[];
+  return { data: all.filter((account) => !isBoss(account)), error: null };
 }

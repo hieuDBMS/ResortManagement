@@ -19,6 +19,7 @@ import {
   RowActions,
   type RowAction,
 } from "@/components/finance/record-sheet";
+import { MoveFundDialog } from "@/components/finance/move-fund";
 import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
@@ -93,6 +94,7 @@ export function ExpensesView({
   const importer = usePart(loadExpenseImport, false);
   const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
+  const [moving, setMoving] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<"all" | ExpenseStatus>("all");
   const [category, setCategory] = useState("");
@@ -298,6 +300,7 @@ export function ExpensesView({
       <SelectionBar
         rows={selection.selected}
         onClear={selection.clear}
+        onMove={() => setMoving(selection.selected)}
         onDelete={() => setDeleting(selection.selected)}
       />
 
@@ -458,6 +461,19 @@ export function ExpensesView({
       ) : null}
 
       {pictures.dialog}
+
+      {moving ? (
+        <MoveFundDialog
+          rows={moving}
+          catalogs={catalogs}
+          onClose={() => setMoving(null)}
+          onDone={(state) => {
+            setMoving(null);
+            selection.clear();
+            setNotice(state.message);
+          }}
+        />
+      ) : null}
 
       {deleting ? (
         <DeleteDialog

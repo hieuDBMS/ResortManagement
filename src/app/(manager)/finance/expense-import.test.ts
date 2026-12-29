@@ -104,6 +104,23 @@ describe("importExpenses (FR-E08)", () => {
     expect(updateTag).not.toHaveBeenCalledWith(CATALOG_TAG);
   });
 
+  it("writes down what the boss pays back, not as money of a fund (FR-F30)", async () => {
+    const accounts = fakeQuery({ data: { id: id(8) } });
+    const insert = fakeQuery({ data: [{ id: REQUEST }, { id: id(9) }] });
+    server = fakeClient({ isManager: true, queries: [accounts, insert] });
+    expect((await importExpenses(input({ account_id: "boss" }))).ok).toBe(true);
+    expect(argOf(insert, "insert")).toMatchObject([
+      { account_id: id(8) },
+      { account_id: id(8) },
+    ]);
+
+    const silent = fakeQuery({ data: null, error: { message: "đứt" } });
+    server = fakeClient({ isManager: true, queries: [silent] });
+    const state = await importExpenses(input({ account_id: "boss" }));
+    expect(state).toEqual({ message: expect.any(String) });
+    expect(server.from).toHaveBeenCalledTimes(1);
+  });
+
   it("adds a department and a category that are missing, once each", async () => {
     const categories = fakeQuery({
       data: [
