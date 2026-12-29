@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Profit or loss beside income and expenses (FR-D15), in words: "Lãi" or "Lỗ" on the overview, in the report and
+  its days, on the paper of a day or a week and in Excel. "Lãi lỗ theo bộ phận" shows what each department
+  brought in, spent and is left with. The overview also says what is left of the month after the pay, for those
+  who may read pay.
+- No fund is below zero any more (FR-F31): when the cash cannot pay an expense, the bank account pays it by itself.
+  The expense is marked "(thay tiền mặt)" in the lists, the report and Excel, and a note gives their sum.
 - What the boss pays back at the end of the month (FR-F30). Only the restaurant has funds, so an expense of the garden,
   the ponds, the chickens or the ducks names "Sếp trả cuối tháng" instead of a fund and changes no balance. The
   overview says how much that is for every department, and "Sếp đã trả" marks a month. "Đổi quỹ" in the list of
@@ -16,7 +22,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Expenses from an Excel file (FR-E08), for departments that write down their costs by hand: "Nhập từ Excel" in the
   list of expenses. Every sheet is a department and every day one expense with its items. All of it is shown
   before it is saved, and what is in the books already is left out, so the same file can be sent again when it is longer.
-- What every department spent this month on the overview (FR-D14), which opens to its days and what was bought.
+- What every department brought in and spent this month on the overview (FR-D14), which opens to its days and what was
+  bought.
 - The pay of the month on the overview (FR-D13), for managers and the director: the total, the attendance behind
   it, the month before, and each department, which opens to its people with their days and pay. It is
   worked out from attendance, so it always says the same as "Bảng lương".

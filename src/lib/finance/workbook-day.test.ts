@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
-import { closingByDay, fundsOf } from "@/lib/finance/funds";
+import { closingByDay, fundsOf, shortNotes } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import { comparisonOf, parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
@@ -25,6 +25,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/finance/data", () => ({ getEntries }));
 
 const TODAY = "2026-12-24";
+const plain = (text: string) => text.replace(/\s/g, " ");
 
 const entry = (
   id: string,
@@ -62,7 +63,8 @@ const balance = (id: string, name: string, now: number): AccountBalance => ({
   is_active: true,
   total_in: 0,
   total_out: 0,
-  balance: now,
+  balance: Math.max(0, now),
+  short: Math.max(0, -now),
 });
 /** As of now, after entry 5. */
 const BALANCES = [
@@ -133,6 +135,7 @@ describe("fundsOf", () => {
         income: 300_000,
         expense: 700_000,
         closing: 5_600_000,
+        short: { opening: 0, closing: 0 },
       },
       {
         id: "company",
@@ -142,6 +145,7 @@ describe("fundsOf", () => {
         income: 2_000_000,
         expense: 0,
         closing: 12_000_000,
+        short: { opening: 0, closing: 0 },
       },
     ]);
     expect(total).toEqual({
@@ -163,14 +167,40 @@ describe("fundsOf", () => {
     expect(day(TODAY).total.closing).toBe(18_600_000);
   });
 
-  it("gives what is left every evening", () => {
-    const days = [
-      { date: "a", income: 5, expense: 1 },
-      { date: "b", income: 0, expense: 2 },
+  it("gives what is left every evening, no fund below zero", () => {
+    const entries = [
+      entry("a", "income", "2026-12-21", 5),
+      entry("b", "expense", "2026-12-22", 9),
+      entry("c", "income", "2026-12-22", 100, "company"),
+      { ...entry("d", "expense", "2026-12-22", 50), account_id: "boss" },
+      entry("e", "income", "2026-12-23", 7),
     ];
-    expect([...closingByDay(10, days)]).toEqual([
-      ["a", 14],
-      ["b", 12],
+    const { funds, total, short } = fundsOf(
+      [balance("cash", "Quỹ tiền mặt", 3), balance("company", "TK", 100)],
+      entries,
+      [],
+    );
+    expect([...closingByDay(funds, entries, DAYS)]).toEqual([
+      ["2026-12-21", 5],
+      // The cash is 4 short: that takes nothing from the money in the bank.
+      ["2026-12-22", 100],
+      ["2026-12-23", 103],
+      ["2026-12-24", 103],
+    ]);
+    expect(total).toMatchObject({ opening: 0, closing: 103 });
+    expect(short).toEqual({ opening: 0, closing: 0 });
+  });
+
+  it("shows a shortage in words, never as a minus", () => {
+    const entries = [entry("a", "expense", "2026-12-21", 30)];
+    const result = fundsOf([balance("cash", "Quỹ tiền mặt", -50)], entries, []);
+    expect(result.funds[0]).toMatchObject({ opening: 0, closing: 0 });
+    expect(shortNotes(result.short, "ngày").map(plain)).toEqual([
+      "Đã chi nhiều hơn tiền ghi trong quỹ 20 ₫ khi bắt đầu ngày.",
+      "Đã chi nhiều hơn tiền ghi trong quỹ 50 ₫ khi hết ngày.",
+    ]);
+    expect([...closingByDay(result.funds, entries, [DAYS[0]])]).toEqual([
+      [DAYS[0], 0],
     ]);
   });
 });
@@ -437,7 +467,13 @@ describe("what the boss pays back (FR-F30)", () => {
       const [without, { sheet }] = [await fileOf(params), await file(params)];
       expect(sheet.funds).toEqual(without.sheet.funds);
       expect(sheet.total).toEqual(without.sheet.total);
-      expect(sheet.days).toEqual(without.sheet.days);
+      // It takes from the profit, not from the funds.
+      const spent = (of: typeof sheet) =>
+        of.days.reduce((sum, { expense }) => sum + expense, 0);
+      expect(spent(sheet)).toBe(spent(without.sheet) + 900_000);
+      expect(sheet.days.map(({ closing }) => closing)).toEqual(
+        without.sheet.days.map(({ closing }) => closing),
+      );
       expect(sheet.days.at(-1)!.closing).toBe(sheet.total.closing);
       expect(sheet.beside).toEqual([{ name: "Vườn", total: 900_000 }]);
       expect(sheet.expense.total).toBe(1_600_000);
@@ -454,8 +490,11 @@ describe("what the boss pays back (FR-F30)", () => {
     const text = rowsOf(funds).flat().join("|").replace(/\s/g, " ");
     expect(text).toContain("Không tính vào quỹ");
     expect(text).toContain("|Vườn|||900000|");
-    expect(text).toContain("|Thu|Chi từ quỹ|");
-    expect(funds.chart?.series[1].name).toBe("Chi từ quỹ");
+    // Every department, and the days with everything that was spent (FR-D15).
+    expect(text).toContain("|Lãi lỗ theo bộ phận|Thu|Chi|Lãi / lỗ||");
+    expect(text).toContain("|Vườn|0|900000|-900000||");
+    expect(text).toContain("|Cộng tất cả|8300000|1600000|6700000||");
+    expect(text).toContain("|Cả tuần|8300000|1600000|6700000|18600000|");
     const heads = rowsOf(expenses).find((row) => row[0] === "STT")!;
     expect(heads.slice(4, 7)).toEqual(["Quỹ tiền mặt", "Sếp trả", "Tổng cộng"]);
     const total = rowsOf(expenses).findLast((row) => row.includes(1_600_000))!;

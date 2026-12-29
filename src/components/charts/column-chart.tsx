@@ -6,6 +6,7 @@ import { ChartTable } from "@/components/charts/chart-table";
 import { Readout } from "@/components/charts/readout";
 import { useScrub } from "@/components/charts/use-scrub";
 import { niceScale } from "@/lib/chart";
+import { RESULT, resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -207,7 +208,7 @@ export function ColumnChart({
                 </th>
               ))}
               {showDifference ? (
-                <th className="py-1 text-right font-medium">Chênh lệch</th>
+                <th className="py-1 text-right font-medium">{RESULT}</th>
               ) : null}
             </tr>
           </thead>
@@ -222,7 +223,7 @@ export function ColumnChart({
                 ))}
                 {showDifference ? (
                   <td className="py-1 text-right">
-                    {formatVND(datum.values[0] - datum.values[1])}
+                    {resultText(datum.values[0] - datum.values[1])}
                   </td>
                 ) : null}
               </tr>
@@ -270,9 +271,11 @@ function Tooltip({
       ))}
       {showDifference ? (
         <p className="mt-1 flex justify-between gap-4 border-t pt-1">
-          <span className="text-muted-foreground">Chênh lệch</span>
+          <span className="text-muted-foreground">
+            {resultName(datum.values[0] - datum.values[1])}
+          </span>
           <span className="font-medium tabular-nums">
-            {formatVND(datum.values[0] - datum.values[1])}
+            {formatVND(Math.abs(datum.values[0] - datum.values[1]))}
           </span>
         </p>
       ) : null}

@@ -24,6 +24,7 @@ import { MONEY_ACCOUNT_KIND, type MoneyAccountKind } from "@/lib/domain";
 import { getBalances, getEntries, getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
 import { besideFunds, besideFundsNote } from "@/lib/finance/boss";
+import { insteadNote, shortText } from "@/lib/finance/cash-first";
 import { byAccount } from "@/lib/finance/report";
 import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -42,7 +43,7 @@ export default function AccountsPage() {
     <>
       <PageHeader
         title="Tài khoản quỹ"
-        description="Số dư = số dư đầu + các khoản thu − các khoản chi đã chi. Luôn tính từ sổ thu chi, không sửa tay."
+        description="Số dư = số dư đầu + thu − chi, luôn tính từ sổ. Khoản chi mà tiền mặt không đủ trả thì tự tính vào tài khoản ngân hàng."
       />
       <Suspense fallback={<AccountsSkeleton />}>
         <AccountsContent />
@@ -82,7 +83,10 @@ async function AccountsContent() {
 
   const accounts = balances.data!.filter((a) => a.is_active || a.balance !== 0);
   const monthly = byAccount(entries.data!);
-  const beside = besideFundsNote(besideFunds(entries.data!));
+  const notes = [
+    insteadNote(entries.data!),
+    besideFundsNote(besideFunds(entries.data!)),
+  ].filter((note) => note !== null);
   const totalOf = (kinds: MoneyAccountKind[]) =>
     accounts
       .filter((a) => kinds.includes(a.kind))
@@ -120,19 +124,12 @@ async function AccountsContent() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <p
-                  className={
-                    account.balance < 0
-                      ? "text-2xl font-semibold text-destructive tabular-nums"
-                      : "text-2xl font-semibold tabular-nums"
-                  }
-                >
+                <p className="text-2xl font-semibold tabular-nums">
                   {formatVND(account.balance)}
                 </p>
-                {account.balance < 0 ? (
-                  <p className="text-xs text-destructive">
-                    Số dư âm: kiểm tra số dư đầu kỳ hoặc khoản chi chọn nhầm
-                    quỹ.
+                {account.short > 0 ? (
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {shortText(account.short)}. Kiểm tra số dư đầu của quỹ.
                   </p>
                 ) : null}
                 <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -154,8 +151,15 @@ async function AccountsContent() {
           );
         })}
       </div>
-      {beside ? (
-        <p className="text-sm text-pretty text-muted-foreground">{beside}</p>
+      {notes.length > 0 ? (
+        <div className="space-y-1 text-sm text-pretty text-muted-foreground">
+          {notes.map((note) => (
+            <p key={note}>
+              {month.label}, {note.charAt(0).toLowerCase()}
+              {note.slice(1)}
+            </p>
+          ))}
+        </div>
       ) : null}
     </div>
   );

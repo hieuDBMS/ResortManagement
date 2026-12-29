@@ -23,6 +23,7 @@ import {
   type CalendarMonth,
   type DayTotal,
 } from "@/lib/finance/day-book";
+import { RESULT, resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatShortMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +31,7 @@ import { cn } from "@/lib/utils";
 type Measure = "net" | "income" | "expense";
 
 const MEASURES: Array<{ id: Measure; name: string }> = [
-  { id: "net", name: "Chênh lệch" },
+  { id: "net", name: RESULT },
   { id: "income", name: "Thu" },
   { id: "expense", name: "Chi" },
 ];
@@ -48,7 +49,7 @@ function short(value: number, signed: boolean): string {
 }
 
 const describe = (day: DayTotal) =>
-  `${WEEKDAY_NAMES[weekdayOf(day.date)]} ${dayMonth(day.date)}: thu ${formatVND(day.income)}, chi ${formatVND(day.expense)}, chênh lệch ${formatVND(netOf(day))}`;
+  `${WEEKDAY_NAMES[weekdayOf(day.date)]} ${dayMonth(day.date)}: thu ${formatVND(day.income)}, chi ${formatVND(day.expense)}, ${resultText(netOf(day)).toLowerCase()}`;
 
 /**
  * The days of the period as a calendar, coloured by what they brought in or cost
@@ -205,10 +206,11 @@ function Month({ month, byDate, measure, largest, today, named }: MonthProps) {
 
 /** The figures of the day under the mouse; a finger opens the day instead. */
 function Tip({ day, className }: { day: DayTotal; className: string }) {
+  const net = netOf(day);
   const rows = [
     ["Thu", day.income, "var(--chart-1)"],
     ["Chi", day.expense, "var(--chart-2)"],
-    ["Chênh lệch", netOf(day), null],
+    [resultName(net), Math.abs(net), null],
   ] as const;
   return (
     <span
@@ -249,7 +251,11 @@ function SmallMonth({ month, byDate, measure, largest, today }: MonthProps) {
     <>
       <span className="block text-sm font-semibold">{month.label}</span>
       <span className="mb-2 block text-xs text-muted-foreground tabular-nums">
-        {days.length > 0 ? formatCompactVND(total) : "Chưa có số liệu"}
+        {days.length === 0
+          ? "Chưa có số liệu"
+          : measure === "net"
+            ? resultText(total, formatCompactVND)
+            : formatCompactVND(total)}
       </span>
       <span aria-hidden className="grid grid-cols-7 gap-[3px]">
         {month.weeks.flat().map((date, i) => {
@@ -293,8 +299,7 @@ function Legend({ measure }: { measure: Measure }) {
           ...steps,
         ]
       : steps.map((step) => (measure === "expense" ? -step : step));
-  const [low, high] =
-    measure === "net" ? ["Chi nhiều hơn", "Thu nhiều hơn"] : ["Ít", "Nhiều"];
+  const [low, high] = measure === "net" ? ["Lỗ", "Lãi"] : ["Ít", "Nhiều"];
   return (
     <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground sm:justify-end">
       {low}

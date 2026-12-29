@@ -5,6 +5,7 @@ import {
   type Totals,
 } from "@/lib/finance/report";
 import { daysBetween } from "@/lib/finance/range";
+import { resultName } from "@/lib/finance/result";
 import { BAR_SOURCE, RESTAURANT_SOURCE } from "@/lib/finance/sources";
 import type { ExpenseRow, FinanceEntry, SoldTotal } from "@/lib/finance/types";
 
@@ -73,7 +74,7 @@ export function moneyFlow(sources: Part[], expenses: Part[]): FlowStep[] {
     steps.push({ label, amount: value, from: left, to, kind: "expense" });
   }
   steps.push({
-    label: left < 0 ? "Chi vượt thu" : "Còn lại",
+    label: resultName(left),
     amount: left,
     from: Math.min(0, left),
     to: Math.max(0, left),

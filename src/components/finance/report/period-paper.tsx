@@ -13,6 +13,7 @@ import {
   type SheetSide,
 } from "@/lib/finance/period-sheet";
 import { PAPER_PATH } from "@/lib/finance/range";
+import { RESULT, resultName } from "@/lib/finance/result";
 import { formatDate, formatUnitPrice, formatVND } from "@/lib/format";
 import {
   isUnpriced,
@@ -88,7 +89,11 @@ export function PeriodPaper({
 }) {
   const { unit, total, funds, income, expense, stock, unpaid, days } = sheet;
   const beside = besideFundsNote(sheet.beside);
-  const spent = beside ? "Chi từ quỹ" : "Chi";
+  const { results } = sheet;
+  const net = income.total - expense.total;
+  const hasResults = results.length > 1 || unit === "tuần";
+  /** The parts after the results move up when there are none. */
+  const after = hasResults ? 3 : 2;
   return (
     <article className="@container panel p-4 text-sm sm:p-5 print:break-inside-auto print:rounded-none print:border-0 print:bg-white print:p-px print:text-xs print:text-black print:[page:request] tiny:text-[0.8125rem]">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-4">
@@ -106,11 +111,16 @@ export function PeriodPaper({
         </div>
       </header>
 
-      <dl className="mt-4 grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-2 @2xl:grid-cols-5">
+        <Figure name="Thu" value={income.total} />
+        <Figure name="Chi" value={expense.total} />
+        <Figure
+          name={`${resultName(net)} trong ${unit}`}
+          value={Math.abs(net)}
+          className="border-foreground/40 bg-muted @max-2xl:col-span-2"
+        />
         <Figure name={`Số dư đầu ${unit}`} value={total.opening} />
-        <Figure name="Thu" value={total.income} sign="+" />
-        <Figure name={spent} value={total.expense} sign="−" />
-        <Figure name={`Số dư cuối ${unit}`} value={total.closing} strong />
+        <Figure name={`Số dư cuối ${unit}`} value={total.closing} />
       </dl>
 
       <Part title="1. Báo cáo quỹ">
@@ -163,31 +173,35 @@ export function PeriodPaper({
             </tr>
           </tfoot>
         </table>
-        {beside ? (
-          <p className="mt-2 text-xs text-muted-foreground">{beside}</p>
-        ) : null}
+        {[...sheet.notes, ...(beside ? [beside] : [])].map((note) => (
+          <p key={note} className="mt-2 text-xs text-muted-foreground">
+            {note}
+          </p>
+        ))}
         {unpaid.count > 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">
             Chưa tính {unpaid.count} khoản đã ghi nhưng chưa chi:{" "}
             {formatVND(unpaid.amount)}.
           </p>
         ) : null}
-        {unit === "tuần" ? <Days days={days} spent={spent} /> : null}
       </Part>
 
-      <Part title="2. Chi tiết thu tiền">
+      {hasResults ? (
+        <Part title="2. Lãi lỗ">
+          {results.length > 1 ? <Results results={results} /> : null}
+          {unit === "tuần" ? <Days days={days} /> : null}
+        </Part>
+      ) : null}
+
+      <Part title={`${after}. Chi tiết thu tiền`}>
         <Lines side={income} weekly={unit === "tuần"} kind="thu" unit={unit} />
       </Part>
-      <Part title="3. Chi tiết chi tiền">
+      <Part title={`${after + 1}. Chi tiết chi tiền`}>
         <Lines side={expense} weekly={unit === "tuần"} kind="chi" unit={unit} />
       </Part>
       {stock.start ? (
         <Part
-          title={
-            unit === "ngày"
-              ? "4. Hàng trong kho"
-              : "4. Hàng trong kho từng ngày"
-          }
+          title={`${after + 2}. Hàng trong kho${unit === "tuần" ? " từng ngày" : ""}`}
         >
           {stock.lines.length === 0 ? (
             <p className="border-y py-3 text-muted-foreground">
@@ -208,24 +222,16 @@ export function PeriodPaper({
 function Figure({
   name,
   value,
-  sign = "",
-  strong,
+  className,
 }: {
   name: string;
   value: number;
-  sign?: string;
-  strong?: boolean;
+  className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        "rounded-lg border px-3 py-2 tiny:px-2",
-        strong && "border-foreground/40 bg-muted",
-      )}
-    >
+    <div className={cn("rounded-lg border px-3 py-2 tiny:px-2", className)}>
       <dt className="text-xs text-muted-foreground">{name}</dt>
       <dd className="mt-0.5 text-base font-semibold whitespace-nowrap tabular-nums @md:text-lg tiny:text-sm">
-        {value !== 0 ? sign : ""}
         {plain(value) === "–" ? "0" : plain(value)}
       </dd>
     </div>
@@ -241,9 +247,51 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Days({ days, spent }: Pick<PeriodSheet, "days"> & { spent: string }) {
+/** "Lãi 1.250.000": a whole word, as paper has no colours. */
+const resultCell = (net: number) =>
+  net === 0 ? "–" : `${resultName(net)} ${plain(Math.abs(net))}`;
+
+/** What every department brought in and spent (FR-D15). */
+function Results({ results }: Pick<PeriodSheet, "results">) {
   return (
-    <table className="mt-4 w-full border-collapse">
+    <table className="w-full border-collapse">
+      <thead>
+        <tr>
+          <th scope="col" className={HEAD}>
+            Bộ phận
+          </th>
+          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+            Thu
+          </th>
+          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+            Chi
+          </th>
+          <BothHead />
+          <th scope="col" className={cn(HEAD, NUM)}>
+            {RESULT}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {results.map(({ name, income, expense, net, shared }) => (
+          <tr key={name} className="break-inside-avoid">
+            <td className={CELL}>{name}</td>
+            <td className={cn(CELL, NUM, WIDE)}>{plain(income)}</td>
+            <td className={cn(CELL, NUM, WIDE)}>{plain(expense)}</td>
+            <BothCell income={income} expense={expense} className={CELL} />
+            <td className={cn(CELL, NUM, "font-medium")}>
+              {shared ? `Chi chung ${plain(expense)}` : resultCell(net)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Days({ days }: Pick<PeriodSheet, "days">) {
+  return (
+    <table className="w-full border-collapse not-first:mt-4">
       <thead>
         <tr>
           <th scope="col" className={HEAD}>
@@ -253,15 +301,14 @@ function Days({ days, spent }: Pick<PeriodSheet, "days"> & { spent: string }) {
             Thu
           </th>
           <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-            {spent}
+            Chi
           </th>
           <BothHead />
-          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-            Còn lại
-          </th>
           <th scope="col" className={cn(HEAD, NUM)}>
-            <span className={WIDE}>Số dư cuối ngày</span>
-            <span className="@2xl:hidden">Số dư</span>
+            {RESULT}
+          </th>
+          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+            Số dư cuối ngày
           </th>
         </tr>
       </thead>
@@ -274,13 +321,18 @@ function Days({ days, spent }: Pick<PeriodSheet, "days"> & { spent: string }) {
                 {dayTitle(date)
                   .replace(/\/\d{4}$/, "")
                   .replace("Thứ ", "")}
+                <span className="block text-xs text-muted-foreground tabular-nums">
+                  Quỹ còn {plain(closing) === "–" ? "0" : plain(closing)}
+                </span>
               </span>
             </td>
             <td className={cn(CELL, NUM, WIDE)}>{plain(income)}</td>
             <td className={cn(CELL, NUM, WIDE)}>{plain(expense)}</td>
             <BothCell income={income} expense={expense} className={CELL} />
-            <td className={cn(CELL, NUM, WIDE)}>{plain(income - expense)}</td>
-            <td className={cn(CELL, NUM, "font-medium")}>{plain(closing)}</td>
+            <td className={cn(CELL, NUM, "font-medium")}>
+              {resultCell(income - expense)}
+            </td>
+            <td className={cn(CELL, NUM, WIDE)}>{plain(closing)}</td>
           </tr>
         ))}
       </tbody>

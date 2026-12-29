@@ -11,10 +11,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth";
+import { shortText } from "@/lib/finance/cash-first";
 import { getBalances } from "@/lib/finance/data";
 import { formatCompactVND, formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
 
 /** Balance of every money account. */
 export async function BalancesCard({ className }: { className?: string }) {
@@ -49,13 +49,13 @@ export async function BalancesCard({ className }: { className?: string }) {
                     Vào {formatCompactVND(a.total_in)} · Ra{" "}
                     {formatCompactVND(a.total_out)}
                   </span>
+                  {a.short > 0 ? (
+                    <span className="block text-xs text-pretty text-muted-foreground tabular-nums">
+                      {shortText(a.short)}
+                    </span>
+                  ) : null}
                 </span>
-                <span
-                  className={cn(
-                    "shrink-0 font-semibold tabular-nums",
-                    a.balance < 0 && "text-destructive",
-                  )}
-                >
+                <span className="shrink-0 font-semibold tabular-nums">
                   {formatVND(a.balance)}
                 </span>
               </li>

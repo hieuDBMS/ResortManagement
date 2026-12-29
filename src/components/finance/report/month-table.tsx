@@ -96,7 +96,7 @@ export function MonthTable({ matrix }: { matrix: Matrix }) {
             {beforeCapital ? <Line row={beforeCapital} /> : null}
             <Line row={totals.net} strong signed />
             <tr className="text-muted-foreground">
-              <HeadCell>Tỷ lệ còn lại / tổng thu</HeadCell>
+              <HeadCell>Tỷ lệ lãi / tổng thu</HeadCell>
               {totals.net.values.map((net, i) => (
                 <td key={months[i]} className={CELL}>
                   {ratio(net, totals.income.values[i])}

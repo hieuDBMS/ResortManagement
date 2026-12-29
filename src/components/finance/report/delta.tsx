@@ -8,8 +8,9 @@ const MIN_NEWS = 0.005;
 
 /**
  * How a figure changed: an arrow, a sign and a size, green for good news and
- * red for bad. `as="money"` is for figures that can be negative, where a
- * percentage says nothing (from −1 tr to +100 tr is not "10.100%").
+ * red for bad. `as="result"` is for a profit or loss, where a percentage says nothing
+ * (from −1 tr to +100 tr is not "10.100%") and a sign is unclear: "Lỗ 5 tr, +2 tr" is no
+ * larger loss. It says "tốt hơn 2 tr".
  */
 export function Delta({
   current,
@@ -20,7 +21,7 @@ export function Delta({
   current: number;
   previous: number;
   upIsGood?: boolean;
-  as?: "percent" | "money";
+  as?: "percent" | "result";
 }) {
   const diff = current - previous;
   const ratio = percentChange(current, previous);
@@ -30,7 +31,7 @@ export function Delta({
     (as === "percent" && ratio !== null && Math.abs(ratio) < MIN_NEWS);
   const Arrow = same ? Minus : up ? ArrowUpRight : ArrowDownRight;
   const size =
-    as === "money"
+    as === "result"
       ? formatCompactVND(Math.abs(diff))
       : ratio === null
         ? "mới"
@@ -46,8 +47,19 @@ export function Delta({
             : "bg-destructive/10 text-destructive",
       )}
     >
-      <Arrow className="size-3.5" aria-hidden />
-      {same || (as === "percent" && ratio === null) ? "" : up ? "+" : "−"}
+      <Arrow
+        className={cn("size-3.5", as === "result" && "tiny:hidden")}
+        aria-hidden
+      />
+      {same || (as === "percent" && ratio === null)
+        ? ""
+        : as === "result"
+          ? up
+            ? "tốt hơn "
+            : "kém hơn "
+          : up
+            ? "+"
+            : "−"}
       {size}
     </span>
   );

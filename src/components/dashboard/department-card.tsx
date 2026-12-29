@@ -1,8 +1,10 @@
 import { prefetch } from "next/cache";
 
 import { CardLink } from "@/components/dashboard/card-link";
+import { MonthResult } from "@/components/dashboard/month-result";
 import { SettleButton } from "@/components/dashboard/settle-button";
-import { ShareItem, ShareRow } from "@/components/dashboard/share-row";
+import { DetailsRow, Parts } from "@/components/dashboard/share-row";
+import { largestOf, ResultBars, ResultText } from "@/components/finance/result";
 import { RetryButton } from "@/components/manager/retry-button";
 import { StatusBadge } from "@/components/manager/status-badge";
 import {
@@ -13,42 +15,51 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getSheet } from "@/lib/attendance/data";
+import { monthsToShow, payGlance } from "@/lib/attendance/pay-glance";
 import { getCurrentUser } from "@/lib/auth";
 import { dayMonth, WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import { owedByMonth, SETTLED, type OwedMonth } from "@/lib/finance/boss";
 import { getExpenses, getOwed, getToday } from "@/lib/finance/data";
 import {
-  spendingByDepartment,
-  type DepartmentSpending,
-} from "@/lib/finance/department-spending";
+  departmentBook,
+  type DepartmentDay,
+  type DepartmentMonth,
+} from "@/lib/finance/department-book";
+import { loadFinanceOverview } from "@/lib/finance/overview";
 import { monthPeriod } from "@/lib/finance/period";
+import { REPORT_PATH } from "@/lib/finance/range";
+import { hasWages } from "@/lib/finance/result";
 import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
 /**
- * What every department spent this month (FR-D14): the garden, the ponds, the chickens and
- * the ducks beside the restaurant. A department opens to its days and what was bought.
- * Above them is what the boss has to pay back, as only the restaurant has funds (FR-F30).
+ * Profit or loss of every department this month (FR-D14, FR-D15): the garden, the ponds, the
+ * chickens and the ducks beside the restaurant. A department opens to its days and what was
+ * bought. Above them is what the boss has to pay back, as only the restaurant has funds
+ * (FR-F30), and below them the month as a whole, before and after the pay.
  */
 export async function DepartmentCard({ className }: { className?: string }) {
   await prefetch();
   const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
   if (!can(user.role, "readFinance")) return null;
   const month = monthPeriod(today.slice(0, 7));
-  const [expenses, owed] = await Promise.all([
+  const [overview, expenses, owed, wages] = await Promise.all([
+    loadFinanceOverview(today),
     getExpenses(month.key),
     getOwed(),
+    can(user.role, "readPeople") ? readPay(month.key, today) : null,
   ]);
-  const error = expenses.error ?? owed.error;
+  const error = overview.error ?? expenses.error ?? owed.error;
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Chi theo bộ phận</CardTitle>
+        <CardTitle>Lãi lỗ theo bộ phận</CardTitle>
         <CardDescription>
           {month.label} · bấm vào để xem từng ngày
         </CardDescription>
         <CardAction>
-          <CardLink href="/finance/expenses">Khoản chi</CardLink>
+          <CardLink href={REPORT_PATH}>Báo cáo</CardLink>
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -68,13 +79,34 @@ export async function DepartmentCard({ className }: { className?: string }) {
               canSettle={user.isManager}
             />
             <DepartmentList
-              departments={spendingByDepartment(expenses.data!)}
+              departments={departmentBook(overview.data!.month, expenses.data!)}
             />
+            {overview.data!.month.length > 0 ? (
+              <MonthResult
+                name={month.label.toLowerCase()}
+                net={overview.data!.current.net}
+                wages={
+                  hasWages(overview.data!.month)
+                    ? "recorded"
+                    : (wages ?? "unknown")
+                }
+              />
+            ) : null}
           </>
         )}
       </CardContent>
     </Card>
   );
+}
+
+/** The pay of the month so far; null while nobody is marked or no pay can be worked out. */
+async function readPay(month: string, today: string) {
+  const { data } = await getSheet(month, today);
+  const marked = data && monthsToShow(data, null);
+  const pay = marked && payGlance(marked.shown);
+  return pay && pay.total !== null
+    ? { label: `Lương (${pay.status.label.toLowerCase()})`, amount: pay.total }
+    : null;
 }
 
 /** What the boss has to pay back, one box a month; nothing when there is nothing to say. */
@@ -151,42 +183,84 @@ export function OwedMonths({
 export function DepartmentList({
   departments,
 }: {
-  departments: DepartmentSpending[];
+  departments: DepartmentMonth[];
 }) {
   if (departments.length === 0) {
     return (
       <p className="py-6 text-center text-sm text-muted-foreground">
-        Tháng này chưa có khoản chi nào.
+        Tháng này chưa có khoản thu chi nào.
       </p>
     );
   }
+  const largest = largestOf(departments);
   return (
     <ul
-      aria-label="Chi theo bộ phận"
+      aria-label="Lãi lỗ theo bộ phận"
       className="-my-2 divide-y divide-border/60"
     >
-      {departments.map(({ id, name, total, share, lines, days }) => (
-        <ShareRow
-          key={id}
-          name={name}
-          amount={total}
-          share={share}
-          detail={[`${days.length} ngày có chi`, `${lines} mục chi`]}
-        >
-          {days.map((day) => (
-            <ShareItem
-              key={day.date}
-              title={`${WEEKDAY_NAMES[weekdayOf(day.date)]}, ${dayMonth(day.date)}`}
-              amount={day.total}
-            >
-              <span className="mt-0.5 block text-xs text-pretty text-muted-foreground tabular-nums">
-                {day.what.join(" · ")}
-                {day.more > 0 ? ` · và ${day.more} mục khác` : null}
+      {departments.map((row) => (
+        <DetailsRow
+          key={row.name}
+          summary={
+            <>
+              <span className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="truncate font-medium">{row.name}</span>
+                <ResultText net={row.net} shared={row.shared} />
               </span>
-            </ShareItem>
+              <ResultBars row={row} largest={largest} />
+              <Parts
+                of={[
+                  row.incomes > 0 ? `${row.incomes} khoản thu` : null,
+                  row.lines > 0 ? `${row.lines} mục chi` : null,
+                  `${row.days.length} ngày có ghi`,
+                ].filter((part) => part !== null)}
+              />
+            </>
+          }
+        >
+          {row.days.map((day) => (
+            <DayItem key={day.date} day={day} shared={row.shared} />
           ))}
-        </ShareRow>
+        </DetailsRow>
       ))}
     </ul>
+  );
+}
+
+/** One day of a department: its result, what it is made of and what was bought. */
+function DayItem({ day, shared }: { day: DepartmentDay; shared: boolean }) {
+  const { income, incomes, expense, what, more } = day;
+  return (
+    <li className="border-t border-dashed py-2 text-sm">
+      <span className="flex items-baseline justify-between gap-3">
+        <span>
+          {WEEKDAY_NAMES[weekdayOf(day.date)]}, {dayMonth(day.date)}
+        </span>
+        {expense === 0 || income === 0 ? (
+          <span className="whitespace-nowrap tabular-nums">
+            <span className="text-muted-foreground">
+              {income > 0 ? "Thu" : "Chi"}
+            </span>{" "}
+            <span className="font-semibold">{formatVND(income + expense)}</span>
+          </span>
+        ) : (
+          <ResultText net={income - expense} shared={shared} />
+        )}
+      </span>
+      <Parts
+        className="mt-0.5"
+        of={[
+          incomes > 0 && expense > 0 ? `Thu ${formatVND(income)}` : null,
+          incomes > 0 ? `${incomes} khoản thu` : null,
+          incomes > 0 && expense > 0 ? `Chi ${formatVND(expense)}` : null,
+        ].filter((part) => part !== null)}
+      />
+      {what.length > 0 ? (
+        <span className="mt-0.5 block text-xs text-pretty text-muted-foreground tabular-nums">
+          {what.join(" · ")}
+          {more > 0 ? ` · và ${more} mục khác` : null}
+        </span>
+      ) : null}
+    </li>
   );
 }

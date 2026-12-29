@@ -24,30 +24,50 @@ export function ShareRow({
   children: ReactNode;
 }) {
   return (
+    <DetailsRow
+      summary={
+        <>
+          <span className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="truncate font-medium">{name}</span>
+            <Amount value={amount} />
+          </span>
+          <span className="mt-1.5 flex items-center gap-3">
+            <span
+              aria-hidden
+              className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+            >
+              <span
+                className="block h-full rounded-full bg-chart-2"
+                style={{ width: `${share * 100}%` }}
+              />
+            </span>
+            <span className="w-11 text-right text-xs text-muted-foreground tabular-nums">
+              {formatPercent(share)}
+            </span>
+          </span>
+          <Parts of={detail} />
+        </>
+      }
+    >
+      {children}
+    </DetailsRow>
+  );
+}
+
+/** A line that opens to what is behind it. */
+export function DetailsRow({
+  summary,
+  children,
+}: {
+  summary: ReactNode;
+  /** List items. */
+  children: ReactNode;
+}) {
+  return (
     <li className="py-1">
       <details className="group/line">
         <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1">
-            <span className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate font-medium">{name}</span>
-              <Amount value={amount} />
-            </span>
-            <span className="mt-1.5 flex items-center gap-3">
-              <span
-                aria-hidden
-                className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-              >
-                <span
-                  className="block h-full rounded-full bg-chart-2"
-                  style={{ width: `${share * 100}%` }}
-                />
-              </span>
-              <span className="w-11 text-right text-xs text-muted-foreground tabular-nums">
-                {formatPercent(share)}
-              </span>
-            </span>
-            <Parts of={detail} />
-          </span>
+          <span className="min-w-0 flex-1">{summary}</span>
           <ChevronDown
             aria-hidden
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open/line:rotate-180 motion-reduce:transition-none"

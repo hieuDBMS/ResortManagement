@@ -10,18 +10,20 @@ import {
   NOT_KEPT,
   SCREEN_LIFE,
 } from "@/lib/cache";
+import { byPayer, withPayer } from "@/lib/finance/cash-first";
 import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
   listIncomes,
   listOwed,
   listSoldItems,
-  loadBalances,
   loadCatalogs,
   loadEntries,
+  loadFundBook,
   loadSoldTotals,
   type Loaded,
 } from "@/lib/finance/queries";
+import type { AccountBalance, FinanceEntry } from "@/lib/finance/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -109,8 +111,18 @@ export async function getSoldTotals(from: string, to: string) {
   return result;
 }
 
-/** Expenses of one month, `month` as "2026-12". */
+/** Expenses of one month, `month` as "2026-12", with the fund that really paid. */
 export async function getExpenses(month: string) {
+  const [expenses, book] = await Promise.all([
+    readExpenses(month),
+    getFundBook(),
+  ]);
+  if (expenses.error !== null) return expenses;
+  if (book.error !== null) return book;
+  return { data: withPayer(expenses.data, book.data), error: null };
+}
+
+async function readExpenses(month: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await listExpenses(await createClient(), {
@@ -149,7 +161,24 @@ export async function getOwed() {
   return result;
 }
 
-export async function getEntries(from: string, to: string) {
+/**
+ * Incomes and paid expenses, each at the fund that really paid (FR-F31). Every total, chart
+ * and file is made of these, so none of them can say something else about a fund.
+ */
+export async function getEntries(
+  from: string,
+  to: string,
+): Promise<Loaded<FinanceEntry[]>> {
+  const [entries, book] = await Promise.all([
+    readEntries(from, to),
+    getFundBook(),
+  ]);
+  if (entries.error !== null) return entries;
+  if (book.error !== null) return book;
+  return { data: byPayer(entries.data, book.data), error: null };
+}
+
+async function readEntries(from: string, to: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await loadEntries(await createClient(), from, to);
@@ -157,10 +186,16 @@ export async function getEntries(from: string, to: string) {
   return result;
 }
 
-export async function getBalances() {
+/** The funds, and what the bank paid for the cash fund (FR-F31). */
+async function getFundBook() {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await loadBalances(await createClient());
+  const result = await loadFundBook(await createClient());
   cacheLife(lifeOf(result));
   return result;
+}
+
+export async function getBalances(): Promise<Loaded<AccountBalance[]>> {
+  const book = await getFundBook();
+  return book.error !== null ? book : { data: book.data.balances, error: null };
 }

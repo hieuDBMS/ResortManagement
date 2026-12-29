@@ -138,9 +138,9 @@ describe("Delta", () => {
 
   it("shows money for figures that cross zero, and 'mới' without a base", () => {
     const { container, rerender } = render(
-      <Delta current={100_000_000} previous={-1_000_000} as="money" />,
+      <Delta current={100_000_000} previous={-1_000_000} as="result" />,
     );
-    expect(container.firstChild).toHaveTextContent("+101 tr");
+    expect(container.firstChild).toHaveTextContent("tốt hơn 101 tr");
     rerender(<Delta current={5} previous={0} />);
     expect(container.firstChild).toHaveTextContent("mới");
   });
@@ -206,7 +206,7 @@ describe("MoneyFlowCard", () => {
     // A source and a category can have the same name.
     expect(rows[1]).toMatch(/^Khác25 tr25%/);
     expect(rows[3]).toMatch(/^Khác−40 tr40%/);
-    expect(rows[4]).toMatch(/^Còn lại60 tr60%/);
+    expect(rows[4]).toMatch(/^Lãi60 tr60%/);
   });
 
   it("does not repeat the total for a single source", () => {
@@ -232,7 +232,7 @@ describe("MonthTable", () => {
       income: { label: "Tổng thu", values: [169e6, 191.4e6], total: 360.4e6 },
       expense: { label: "Tổng chi", values: [119.3e6, 93e6], total: 212.3e6 },
       net: {
-        label: "Chênh lệch thu – chi",
+        label: "Lãi / lỗ (thu − chi)",
         values: [49.7e6, 98.4e6],
         total: 148.1e6,
       },

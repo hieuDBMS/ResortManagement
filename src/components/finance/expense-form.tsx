@@ -30,6 +30,7 @@ import {
 } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { newRequestId } from "@/lib/request-id";
+import { cn } from "@/lib/utils";
 
 export type ExpenseDefaults = Partial<
   Pick<
@@ -95,6 +96,8 @@ export function ExpenseForm({
       : payerFor(defaults.department_id ?? "", given);
   });
   const paying = status === "paid";
+  const fromCash =
+    catalogs.accounts.find(({ id }) => id === accountId)?.kind === "cash";
 
   return (
     <form
@@ -212,6 +215,15 @@ export function ExpenseForm({
             required={paying}
             {...errorProps("account_id", errors.account_id)}
           />
+          {/* Keeps its place: nothing under it moves when another fund is chosen. */}
+          <p
+            className={cn(
+              "text-xs text-muted-foreground",
+              !fromCash && "invisible",
+            )}
+          >
+            Tiền mặt không đủ thì khoản này tự tính vào chuyển khoản.
+          </p>
         </Field>
         <Field id="payment_method_id" label="Phương thức (không bắt buộc)">
           <NativeSelect

@@ -1,9 +1,17 @@
 import { WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import { MONEY_ACCOUNT_KIND } from "@/lib/domain";
 import { besideFunds, isBoss, type DepartmentTotal } from "@/lib/finance/boss";
-import { closingByDay, type Fund, type FundLine } from "@/lib/finance/funds";
+import { fundOf, insteadNote } from "@/lib/finance/cash-first";
+import {
+  closingByDay,
+  shortNotes,
+  type Fund,
+  type FundLine,
+  type PeriodFunds,
+} from "@/lib/finance/funds";
 import { formatQuantity, goodsOf, type LineItem } from "@/lib/finance/items";
 import type { ReportRange } from "@/lib/finance/range";
+import { resultsByDepartment, type Result } from "@/lib/finance/result";
 import type { FinanceReport } from "@/lib/finance/report-data";
 import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
 import { formatDate } from "@/lib/format";
@@ -56,9 +64,13 @@ export type PeriodSheet = {
   total: FundLine;
   /** Spent by departments without a fund (FR-F30): listed, but in no fund above. */
   beside: DepartmentTotal[];
+  /** Where the bank paid for the cash fund, or more was spent than there was (FR-F31). */
+  notes: string[];
+  /** Profit or loss of every department (FR-D15), whoever pays its expenses. */
+  results: Result[];
   income: SheetSide;
   expense: SheetSide;
-  /** What went through the funds every day, and what they held in the evening. */
+  /** What came in and was spent every day, and what the funds held in the evening. */
   days: Array<{
     date: string;
     income: number;
@@ -132,7 +144,7 @@ export function periodSheet({
   report,
   expenses,
   sold,
-  funds: { funds, total },
+  funds: { funds, total, short },
   photos,
   stock,
 }: {
@@ -140,7 +152,7 @@ export function periodSheet({
   report: Pick<FinanceReport, "entries" | "days">;
   expenses: ExpenseRow[];
   sold: SoldItems;
-  funds: { funds: Fund[]; total: FundLine };
+  funds: PeriodFunds;
   /** Pictures of the bill by the id of the income or expense. */
   photos: Record<string, readonly unknown[]>;
   stock: PeriodStock;
@@ -162,7 +174,7 @@ export function periodSheet({
           ? (entry.payment_method ?? "")
           : [row?.supplier_name, entry.department].filter(Boolean).join(" · "),
       account_id: entry.account_id,
-      account: entry.account,
+      account: fundOf(entry),
       amount: entry.amount,
       photos: photos[entry.id]?.length ?? 0,
     };
@@ -177,23 +189,11 @@ export function periodSheet({
       !row.void_reason &&
       ["draft", "pending_approval", "approved"].includes(row.status),
   );
-  const expense = of("expense");
-  // What the boss pays back leaves no fund, so it is not in their days either.
-  const owed = new Map(
-    expense.days.map(({ date, lines }) => [
-      date,
-      lines.reduce(
-        (sum, line) => sum + (isBoss({ name: line.account }) ? line.amount : 0),
-        0,
-      ),
-    ]),
+  const closing = closingByDay(
+    funds,
+    report.entries,
+    report.days.map(({ date }) => date),
   );
-  const days = report.days.map(({ date, income, expense }) => ({
-    date,
-    income,
-    expense: expense - (owed.get(date) ?? 0),
-  }));
-  const closing = closingByDay(total.opening, days);
   const unit = range.kind === "day" ? "ngày" : "tuần";
   return {
     title: `Báo cáo ${range.label.toLowerCase()}`,
@@ -205,9 +205,18 @@ export function periodSheet({
     funds,
     total,
     beside: besideFunds(report.entries),
+    notes: [insteadNote(report.entries), ...shortNotes(short, unit)].filter(
+      (note) => note !== null,
+    ),
+    results: resultsByDepartment(report.entries),
     income: of("income"),
-    expense,
-    days: days.map((day) => ({ ...day, closing: closing.get(day.date)! })),
+    expense: of("expense"),
+    days: report.days.map(({ date, income, expense }) => ({
+      date,
+      income,
+      expense,
+      closing: closing.get(date)!,
+    })),
     unpaid: {
       count: unpaid.length,
       amount: unpaid.reduce((sum, row) => sum + row.amount, 0),

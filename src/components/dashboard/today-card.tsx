@@ -6,6 +6,7 @@ import { NavLink } from "@/components/manager/nav-link";
 import { dayMonth, WEEKDAY_NAMES, WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { netOf, type DayTotal } from "@/lib/finance/day-book";
 import { dayHref } from "@/lib/finance/range";
+import { resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatShortMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -70,9 +71,9 @@ export function TodayCard({
             note={`Thường ngày ${formatCompactVND(Math.round(average.expense))}`}
           />
           <Amount
-            name="Chênh lệch"
-            value={net}
-            signed
+            name={resultName(net)}
+            value={Math.abs(net)}
+            last
             className="max-sm:col-span-2 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:border-t max-sm:pt-3"
           />
         </dl>
@@ -87,17 +88,18 @@ function Amount({
   value,
   note,
   color,
-  signed = false,
+  last = false,
   className,
 }: {
   name: string;
   value: number;
   note?: string;
   color?: string;
-  signed?: boolean;
+  /** Beside its name on a phone, in one line under the others. */
+  last?: boolean;
   className?: string;
 }) {
-  const text = `${signed && value > 0 ? "+" : ""}${formatVND(value)}`;
+  const text = formatVND(value);
   return (
     <div className={cn("min-w-0", className)}>
       <dt className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -120,7 +122,7 @@ function Amount({
         <span
           className={cn(
             "block text-[clamp(0.875rem,var(--fit),1.75rem)] leading-9 whitespace-nowrap tabular-nums",
-            signed && "max-sm:text-right max-sm:text-xl max-sm:leading-7",
+            last && "max-sm:text-right max-sm:text-xl max-sm:leading-7",
           )}
         >
           {text}
@@ -152,7 +154,7 @@ function Week({ days, shown }: { days: DayTotal[]; shown: string }) {
               // Seven addresses: loading each one when the pointer passes would
               // use up the free plan's time (ADR 0013).
               prefetch={false}
-              aria-label={`${isToday ? "Hôm nay" : name}: thu ${formatVND(day.income)}, chi ${formatVND(day.expense)}`}
+              aria-label={`${isToday ? "Hôm nay" : name}: thu ${formatVND(day.income)}, chi ${formatVND(day.expense)}, ${resultText(net).toLowerCase()}`}
               className={cn(
                 "flex flex-col items-center rounded-lg px-0.5 pt-2 pb-1.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
                 day.date === shown && "bg-muted",
@@ -201,6 +203,10 @@ function Week({ days, shown }: { days: DayTotal[]; shown: string }) {
                 color="var(--chart-2)"
                 value={formatVND(day.expense)}
               />
+              <TipLine
+                name={resultName(net)}
+                value={formatVND(Math.abs(net))}
+              />
             </DayTip>
           </li>
         );
@@ -241,12 +247,14 @@ const TipLine = ({
   value,
 }: {
   name: string;
-  color: string;
+  color?: string;
   value: string;
 }) => (
   <span className="mt-1 flex items-center justify-between gap-3">
     <span className="flex items-center gap-1.5">
-      <span className="size-2 rounded-sm" style={{ background: color }} />
+      {color ? (
+        <span className="size-2 rounded-sm" style={{ background: color }} />
+      ) : null}
       {name}
     </span>
     <span className="tabular-nums">{value}</span>

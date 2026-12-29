@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { useDayOpener } from "@/components/finance/report/day-book";
+import { ResultText } from "@/components/finance/result";
 import {
   DataTable,
   type Column,
@@ -16,8 +17,8 @@ import {
   type LedgerRow as Row,
 } from "@/lib/finance/day-book";
 import { monthPeriod } from "@/lib/finance/period";
+import { RESULT } from "@/lib/finance/result";
 import { formatVND } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 /** Longer than this, the days go under headings of their months. */
 const MAX_FLAT = 62;
@@ -73,10 +74,10 @@ export function DayLedger({
     },
     {
       key: "net",
-      header: "Chênh lệch",
+      header: RESULT,
       align: "right",
       phone: "value",
-      cell: (row) => <Signed value={row.net} />,
+      cell: (row) => <ResultText net={row.net} />,
     },
     {
       key: "running",
@@ -123,7 +124,7 @@ export function DayLedger({
           </span>
         </span>
       ),
-      value: <Signed value={all.reduce((sum, row) => sum + row.net, 0)} />,
+      value: <ResultText net={all.reduce((sum, row) => sum + row.net, 0)} />,
       rows: isOpen ? all : [],
       open: isOpen,
       onToggle: () => {
@@ -137,12 +138,3 @@ export function DayLedger({
 }
 
 const amount = (value: number) => (value > 0 ? formatVND(value) : "–");
-
-function Signed({ value }: { value: number }) {
-  return (
-    <span className={cn("font-medium", value < 0 && "text-destructive")}>
-      {value > 0 ? "+" : ""}
-      {formatVND(value).replace("-", "−")}
-    </span>
-  );
-}

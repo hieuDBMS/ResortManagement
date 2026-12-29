@@ -255,7 +255,7 @@ describe("DayCalendar", () => {
     await show(bookOf(), calendar);
     const first = screen.getByRole("button", { name: /Thứ Ba 01\/12/ });
     expect(first).toHaveAccessibleName(
-      /thu 3\.500\.000\s₫, chi 800\.000\s₫, chênh lệch 2\.700\.000\s₫/,
+      /thu 3\.500\.000\s₫, chi 800\.000\s₫, lãi 2\.700\.000\s₫/,
     );
     expect(first).toHaveTextContent("+2,7");
     expect(screen.queryByRole("button", { name: /04\/12/ })).toBeNull();
@@ -287,7 +287,7 @@ describe("DayLedger", () => {
         "Thứ Ba, 01/124 khoản",
       ],
     );
-    expect(rows[0]).toHaveTextContent("−300.000");
+    expect(rows[0]).toHaveTextContent("Lỗ300.000");
     expect(rows[0]).toHaveTextContent("2.400.000");
     // Anywhere on the line opens the day.
     await click(within(rows[2]).getByText("3.500.000 ₫", { exact: false }));

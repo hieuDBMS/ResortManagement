@@ -4,7 +4,7 @@ import { fakeClient, fakeQuery } from "@/test/fake-supabase";
 
 vi.mock("server-only", () => ({}));
 
-const { listOwed, listSoldItems, loadBalances, loadEntries, loadSoldTotals } =
+const { listOwed, listSoldItems, loadEntries, loadFundBook, loadSoldTotals } =
   await import("@/lib/finance/queries");
 
 const rows = (count: number) =>
@@ -118,11 +118,13 @@ describe("what the boss pays back (FR-F30)", () => {
     const accounts = ["Quỹ tiền mặt", "Sếp trả cuối tháng", "Sếp đã trả"];
     const fake = fakeClient({
       queries: [
-        fakeQuery({ data: accounts.map((name) => ({ name, balance: -5 })) }),
+        fakeQuery({ data: accounts.map((name) => ({ name, balance: 5 })) }),
+        fakeQuery({ data: [] }),
+        fakeQuery({ data: [], count: 0 }),
       ],
     });
-    const { data } = await loadBalances(fake as never);
-    expect(data).toEqual([{ name: "Quỹ tiền mặt", balance: -5 }]);
+    const { data } = await loadFundBook(fake as never);
+    expect(data!.balances.map(({ name }) => name)).toEqual(["Quỹ tiền mặt"]);
   });
 
   it("reads every month, with whole amounts", async () => {
@@ -143,5 +145,60 @@ describe("what the boss pays back (FR-F30)", () => {
     ]);
     expect(query.calls).toContainEqual(["eq", "account", "Sếp trả cuối tháng"]);
     expect(query.calls).toContainEqual(["eq", "kind", "expense"]);
+  });
+});
+
+describe("the money in the funds (FR-F31)", () => {
+  const fund = (id: string, kind: string, balance: number) => ({
+    id,
+    kind,
+    balance,
+    name: id,
+    is_active: true,
+    opening_balance: 0,
+    total_in: 0,
+    total_out: 0,
+  });
+  const paid = { kind: "expense", entry_date: "2026-12-05", number: "PC-1" };
+
+  it("reads every cash entry and lets the bank pay what the cash cannot", async () => {
+    const entries = fakeQuery({
+      data: [{ ...paid, id: "a", account_id: "till", amount: "300" }],
+      count: 1,
+    });
+    const methods = fakeQuery({
+      data: [{ name: "Chuyển khoản", default_account_id: "bank" }],
+    });
+    const fake = fakeClient({
+      queries: [
+        fakeQuery({
+          data: [fund("till", "cash", -300), fund("bank", "bank", 900)],
+        }),
+        methods,
+        entries,
+      ],
+    });
+    const { data } = await loadFundBook(fake as never);
+    expect(data).toMatchObject({
+      instead: ["a"],
+      bank: { id: "bank", method: "Chuyển khoản" },
+      balances: [
+        { id: "till", balance: 0, short: 0 },
+        { id: "bank", balance: 600, short: 0 },
+      ],
+    });
+    expect(entries.calls).toContainEqual(["in", "account_id", ["till"]]);
+  });
+
+  it("fails as a whole when one part cannot be read", async () => {
+    const bad = { error: { code: "42501", message: "denied" } };
+    for (const failing of [0, 1, 2]) {
+      const queries = [0, 1, 2].map((i) =>
+        fakeQuery(i === failing ? bad : { data: [], count: 0 }),
+      );
+      const result = await loadFundBook(fakeClient({ queries }) as never);
+      expect(result.data).toBeNull();
+      expect(result.error).toContain("denied");
+    }
   });
 });

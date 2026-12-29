@@ -10,6 +10,7 @@ import {
   withPrices,
 } from "@/lib/finance/analysis";
 import { besideFunds } from "@/lib/finance/boss";
+import { fundOf, insteadNote, shortText } from "@/lib/finance/cash-first";
 import { weekdayIncome } from "@/lib/finance/day-book";
 import { goodsOf, itemAmount, type LineItem } from "@/lib/finance/items";
 import type { Period } from "@/lib/finance/period";
@@ -30,6 +31,7 @@ import {
   type MatrixRow,
 } from "@/lib/finance/report";
 import type { FinanceReport } from "@/lib/finance/report-data";
+import { hasWages, RESULT, resultsByDepartment } from "@/lib/finance/result";
 import type {
   AccountBalance,
   ExpenseRow,
@@ -59,6 +61,7 @@ import {
   PERCENT,
   quantity,
   ratio,
+  result,
   sumOf,
   text,
   TOTAL,
@@ -72,6 +75,8 @@ import {
   besideRows,
   fundsSheet,
   linesSheet,
+  note as noteRow,
+  resultRows,
   stockSheet,
 } from "@/lib/finance/workbook-day";
 import { formatDate, formatVND } from "@/lib/format";
@@ -203,6 +208,10 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
   return sheets.map(finished);
 }
 
+/** Whoever reads the profit has to know what it leaves out. */
+const NO_WAGES =
+  "Lãi / lỗ là thu trừ chi đã ghi sổ. Kỳ này chưa có khoản lương nào trong chi.";
+
 /** Rows left free for the chart, a little more than its height. */
 const CHART_ROWS = 19;
 
@@ -220,12 +229,13 @@ function overviewSheet({
     label: string,
     key: "income" | "expense" | "net",
     style: Style = LINE,
+    amount = money,
   ): Row => [
     text(label, style),
-    money(current[key], style),
+    amount(current[key], style),
     ...(compared && hasPrevious
       ? [
-          money(compared.previous[key], style),
+          amount(compared.previous[key], style),
           number(compared.current[key] - compared.previous[key], CHANGE, style),
           changeRatio(compared.current[key], compared.previous[key], style),
         ]
@@ -255,9 +265,9 @@ function overviewSheet({
     ]),
     figure("Tổng thu", "income"),
     figure("Tổng chi", "expense"),
-    figure("Còn lại (thu − chi)", "net", TOTAL),
+    figure(`${RESULT} (thu − chi)`, "net", TOTAL, result),
     [
-      text("Tỷ lệ còn lại / tổng thu", LINE),
+      text("Tỷ lệ lãi / tổng thu", LINE),
       ratio(left(current.net, current.income), PERCENT, LINE),
       hasPrevious
         ? ratio(
@@ -272,16 +282,15 @@ function overviewSheet({
     ...(r.capital > 0
       ? [
           only(
-            "Còn lại trước đầu tư tài sản",
-            money(current.net + r.capital, LINE),
+            `${RESULT} trước đầu tư tài sản`,
+            result(current.net + r.capital, LINE),
           ),
         ]
       : []),
     only("Thu trung bình mỗi ngày", money(Math.round(r.averageIncome), LINE)),
     only("Số khoản thu chi", number(r.entries.length, "#,##0", LINE)),
   ];
-  const note = (value: string) =>
-    data.push(across(text(value, { textColor: GRAY, wrap: true }), 5));
+  const note = (value: string) => data.push(noteRow(value));
   if (comparison && hasPrevious) {
     note(
       `So sánh cùng số ngày: ${formatDate(comparison.from)} – ${formatDate(comparison.to)}.`,
@@ -294,6 +303,9 @@ function overviewSheet({
       `Kỳ này gồm ${r.later} khoản ghi sau hôm nay; các khoản đó không tính khi so sánh.`,
     );
   }
+
+  if (current.expense > 0 && !hasWages(r.entries)) note(NO_WAGES);
+  data.push(...resultRows(resultsByDepartment(r.entries)));
 
   data.push([], across(text("Điểm cần chú ý", HEAD), 5));
   for (const insight of r.insights) {
@@ -342,12 +354,17 @@ function overviewSheet({
     ),
     text("", TOTAL),
   ]);
+  for (const { name, short } of open) {
+    if (short > 0) note(`${name}: ${shortText(short)}.`);
+  }
+  const instead = insteadNote(r.entries);
+  if (instead) note(instead);
   data.push(...besideRows(beside));
 
   if (series.length > 0) {
     data.push(
       [],
-      headRow([`Thu chi theo ${r.unit}`, "!Thu", "!Chi", "!Chênh lệch", "!"]),
+      headRow([`Thu chi theo ${r.unit}`, "!Thu", "!Chi", `!${RESULT}`, "!"]),
     );
   }
   const first = data.length + 1;
@@ -356,7 +373,7 @@ function overviewSheet({
       text(label, LINE),
       money(values[0], LINE),
       money(values[1], LINE),
-      money(values[0] - values[1], LINE),
+      result(values[0] - values[1], LINE),
       text("", LINE),
     ]);
   }
@@ -430,7 +447,7 @@ function matrixSheet({ range, report }: WorkbookInput): ReportSheet {
       ...(matrix.beforeCapital ? [line(matrix.beforeCapital)] : []),
       line(net, TOTAL),
       [
-        text("Tỷ lệ còn lại / tổng thu", LINE),
+        text("Tỷ lệ lãi / tổng thu", LINE),
         ...net.values.map((value, i) => left(value, income.values[i])),
         left(net.total, income.total),
       ],
@@ -461,7 +478,7 @@ function daySheet({ range, report }: WorkbookInput): ReportSheet {
       "!Số khoản",
       "!Thu",
       "!Chi",
-      "!Chênh lệch",
+      `!${RESULT}`,
       "!Lũy kế",
     ]),
   ];
@@ -482,7 +499,7 @@ function daySheet({ range, report }: WorkbookInput): ReportSheet {
         number(rows.length, '0;-0;"–"', LINE),
         money(t.income, LINE),
         money(t.expense, LINE),
-        money(t.net, LINE),
+        result(t.net, LINE),
         money(sum, LINE),
       ]);
     }
@@ -497,7 +514,7 @@ function daySheet({ range, report }: WorkbookInput): ReportSheet {
       number(rows.length, "#,##0", TOTAL),
       money(t.income, TOTAL),
       money(t.expense, TOTAL),
-      money(t.net, TOTAL),
+      result(t.net, TOTAL),
       money(sum, TOTAL),
     ]);
   }
@@ -923,7 +940,7 @@ const incomeSheet = (input: WorkbookInput, entries: FinanceEntry[]) =>
       text(e.category),
       money(e.amount),
       text(e.payment_method),
-      text(e.account),
+      text(fundOf(e)),
       itemCount(input.sold[e.id]),
       billCell(input, e.id),
     ]),
@@ -946,7 +963,7 @@ const expenseSheet = (
       ["Bộ phận", 18],
       ["Nhà cung cấp", 26],
       ["Phương thức", 18],
-      ["Chi từ quỹ", 26],
+      ["Chi từ quỹ", 38],
       ["!Số món", 10],
       ["Người ghi", 22],
       ["Hóa đơn", 14],
@@ -964,7 +981,7 @@ const expenseSheet = (
         text(e.department),
         text(row?.supplier_name),
         text(e.payment_method),
-        text(e.account),
+        text(fundOf(e)),
         itemCount(row?.items),
         text(row?.created_by_name),
         billCell(input, e.id),
@@ -1101,9 +1118,9 @@ function monthSheet(
     ...group("income", "Tổng thu", INCOME_GROUP),
     ...group("expense", "Tổng chi", EXPENSE_GROUP),
     [
-      ...across(text("Còn lại (thu − chi)", TOTAL), 3),
+      ...across(text(`${RESULT} (thu − chi)`, TOTAL), 3),
       number(entries.length, "#,##0", TOTAL),
-      ...across(money(t.net, TOTAL), 2),
+      ...across(result(t.net, TOTAL), 2),
       ratio(t.income > 0 ? t.net / t.income : null, PERCENT, TOTAL),
     ],
     [],
@@ -1134,7 +1151,7 @@ function monthSheet(
       income ? text("", LINE) : money(e.amount, LINE),
       money(sum, LINE),
       text(e.payment_method, LINE),
-      text(e.account, LINE),
+      text(fundOf(e), LINE),
       text(e.department, LINE),
       text(bought.get(e.id)?.supplier_name, LINE),
     ]);
@@ -1150,7 +1167,7 @@ function monthSheet(
     // A sheet name may not contain a slash.
     sheet: `${month.short}-${month.key.slice(0, 4)}`,
     data,
-    columns: widths(13, 16, 46, 24, 18, 18, 18, 18, 26, 18, 26),
+    columns: widths(13, 16, 46, 24, 18, 18, 18, 18, 38, 18, 26),
     orientation: "landscape",
     showGridLines: false,
   };

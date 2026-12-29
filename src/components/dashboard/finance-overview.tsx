@@ -25,6 +25,7 @@ import { getBalances, getToday } from "@/lib/finance/data";
 import { loadFinanceOverview } from "@/lib/finance/overview";
 import { REPORT_PATH } from "@/lib/finance/range";
 import { sumBy } from "@/lib/finance/report";
+import { resultName } from "@/lib/finance/result";
 import { formatCompactVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
@@ -55,7 +56,7 @@ export async function FinanceOverview() {
   const o = overview.data;
   const against = (
     key: "income" | "expense" | "net",
-    as?: "percent" | "money",
+    as?: "percent" | "result",
   ) =>
     hasBase(o)
       ? {
@@ -87,9 +88,9 @@ export async function FinanceOverview() {
       />
       <StatTile
         href={REPORT_PATH}
-        label="Còn lại"
-        value={formatCompactVND(o.current.net)}
-        {...against("net", "money")}
+        label={`${resultName(o.current.net)} tháng này`}
+        value={formatCompactVND(Math.abs(o.current.net))}
+        {...against("net", "result")}
       />
       <StatTile
         href="/finance/accounts"

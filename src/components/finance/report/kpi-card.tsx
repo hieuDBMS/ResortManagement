@@ -80,7 +80,7 @@ export function KpiCard({
   );
 }
 
-/** The one number of the report: what is left, and how much was spent. */
+/** The one number of the report: the profit or loss, and how much was spent. */
 export function HeroCard({
   label,
   value,
@@ -101,7 +101,8 @@ export function HeroCard({
         )}
       >
         <span className="block text-[clamp(1.5rem,11cqw,2.5rem)] leading-tight">
-          {formatVND(value)}
+          {/* The label says whether it is a profit or a loss. */}
+          {formatVND(Math.abs(value))}
         </span>
       </p>
       {change ? (
@@ -109,7 +110,7 @@ export function HeroCard({
           <Delta
             current={change.current}
             previous={change.previous}
-            as="money"
+            as="result"
           />
           so với {change.label}
         </p>

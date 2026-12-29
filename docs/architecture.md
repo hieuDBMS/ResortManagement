@@ -89,9 +89,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   The pay of the month (`payroll-card.tsx`) takes its words and amounts from `payGlance()` in
   `src/lib/attendance/pay-glance.ts`, which uses `payrollOf()` like the payroll screen. It is the last card, so
   that nothing moves for staff who may not read pay.
-  Above it, `department-card.tsx` adds up the expenses of the month per department and day
-  (`department-spending.ts`), from the same cached read as the list of expenses, below what the boss has to pay
-  back (`getOwed()`). Both cards are lists of `ShareRow`.
+  Above it, `department-card.tsx` shows the profit or loss of every department and its days
+  (`department-book.ts`), from the entries of the overview and the list of expenses, below what the boss has to pay
+  back (`getOwed()`), and the month after the pay under them. Both cards are lists of `DetailsRow`.
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database
@@ -242,10 +242,16 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   with the same name, quantity and amount, and points at other entries of that day with the same amount and a word in common.
   `importExpenses()` checks every expense like the form does, adds missing departments and the category, and
   inserts all of them in one statement under ids from the file's request id: a second try records nothing twice.
+- **Cash first, then the bank** (FR-F31, ADR 0030): `cash-first.ts` goes through the cash entries since the books began
+  and gives the expenses that the bank paid because the cash was short. `getEntries`, `getExpenses` and
+  `getBalances` apply it, and screens read only through them. Nothing of it is stored.
+- **Profit or loss** (FR-D15): `result.ts` has the words, the department that an income belongs to by the name of its
+  source, and `resultsByDepartment()` for the overview, the report, the paper and Excel. It counts every
+  expense, also what the boss pays back. Pay is in it only when somebody wrote it down as "Lương & bảo hiểm".
 - **Paid back by the boss** (FR-F30): only the restaurant has funds. A paid expense must name an account, so two rows of
   `money_accounts` (kind `clearing`) stand for what is no fund: "Sếp trả cuối tháng" and "Sếp đã trả". The server
   adds them when they are first needed; `boss.ts` knows them by name, and `paysFromFunds()` says which departments
-  use the funds. `loadBalances()` leaves them out, so no balance, tile or total of the funds contains them, while
+  use the funds. `loadFundBook()` leaves them out, so no balance, tile or total of the funds contains them, while
   `finance_entries` has the expenses like all others. `settleMonth()` moves a month from the first to the second in one
   statement, if its total is the one on screen. In the report of a day or a week, the days and balances are those of
   the funds; `besideFunds()` is the rest, by department.

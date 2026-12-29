@@ -133,8 +133,8 @@ src/
                        # scan-pages.ts joins the pages of one day),
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
-                       # expenses from Excel (expense-import.ts), what departments spent (department-spending.ts),
-                       # what the boss pays back (boss.ts),
+                       # expenses from Excel (expense-import.ts), what the boss pays back (boss.ts),
+                       # who really paid (cash-first.ts), profit or loss (result.ts, department-book.ts),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
                        # (period-sheet.ts, period-sheet-data.ts, funds.ts, workbook-day.ts), Excel file (workbook.ts;
@@ -292,7 +292,12 @@ text label (`StatusBadge`), never colour alone.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
 - Only the restaurant has funds (FR-F30): what other departments spend is paid back by the boss at the end of the month.
   Its account is "Sếp trả cuối tháng", then "Sếp đã trả" (fixed names, `src/lib/finance/boss.ts`): spending in every
-  total, never a fund or a balance (`loadBalances` leaves both out). Never set it for an income.
+  total, never a fund or a balance (`loadFundBook` leaves both out). Never set it for an income.
+- No fund is below zero (FR-F31, ADR 0030): an expense that the cash cannot pay whole counts at the bank account.
+  `cash-first.ts` works it out each time and nothing is stored: read entries, expenses and balances only through
+  `getEntries`, `getExpenses` and `getBalances`, and name a fund with `fundOf()`.
+- Profit or loss (FR-D15) is incomes less all expenses, said as "Lãi" or "Lỗ" with `result.ts`, never as a minus or
+  "Chênh lệch". Pay is not in it unless it was written down: say so, and show its amount only to `readPeople`.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
   the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.

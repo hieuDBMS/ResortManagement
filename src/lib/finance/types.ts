@@ -83,6 +83,8 @@ export type ExpenseRow = {
   category: string;
   department: string;
   account: string | null;
+  /** The bank account that paid because the cash was short (FR-F31). */
+  paid_by?: string;
   created_by_name: string | null;
 };
 
@@ -99,6 +101,8 @@ export type FinanceEntry = {
   account_id: string;
   account: string;
   description: string;
+  /** Written down as cash; the cash was short, so the bank paid (FR-F31). */
+  instead_of_cash?: boolean;
 };
 
 export type AccountBalance = {
@@ -111,5 +115,8 @@ export type AccountBalance = {
   is_active: boolean;
   total_in: number;
   total_out: number;
+  /** Never below zero (FR-F31). */
   balance: number;
+  /** What was spent beyond the money in the books; 0 as a rule. */
+  short: number;
 };

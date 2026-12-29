@@ -10,6 +10,7 @@ import {
 } from "@/lib/finance/period-sheet";
 import type { Comparison } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
+import { RESULT, type Result } from "@/lib/finance/result";
 import {
   across,
   bars,
@@ -29,6 +30,7 @@ import {
   money,
   number,
   PERCENT,
+  result,
   text,
   TOTAL,
   widths,
@@ -51,7 +53,7 @@ import {
  */
 
 const COLUMNS = 5;
-const note = (value: string): Row =>
+export const note = (value: string): Row =>
   across(text(value, { textColor: GRAY, wrap: true }), COLUMNS);
 
 /**
@@ -71,6 +73,42 @@ export const besideRows = (departments: DepartmentTotal[]): Row[] =>
           text("", LINE),
         ]),
       ];
+
+/**
+ * What every department brought in and spent (FR-D15), in five columns. One department alone
+ * would only repeat the totals of the resort.
+ */
+export function resultRows(results: Result[]): Row[] {
+  if (results.length < 2) return [];
+  const sum = (of: (row: Result) => number) =>
+    results.reduce((total, row) => total + of(row), 0);
+  const line = (
+    name: string,
+    row: Pick<Result, "income" | "expense" | "net" | "shared">,
+    style: Style,
+  ): Row => [
+    text(name, style),
+    money(row.income, { ...style, textColor: INCOME }),
+    money(row.expense, { ...style, textColor: EXPENSE }),
+    result(row.net, { ...style, fontWeight: "bold" }, row.shared),
+    text("", style),
+  ];
+  return [
+    [],
+    headRow(["Lãi lỗ theo bộ phận", "!Thu", "!Chi", `!${RESULT}`, "!"]),
+    ...results.map((row) => line(row.name, row, LINE)),
+    line(
+      "Cộng tất cả",
+      {
+        income: sum(({ income }) => income),
+        expense: sum(({ expense }) => expense),
+        net: sum(({ net }) => net),
+        shared: false,
+      },
+      TOTAL,
+    ),
+  ];
+}
 
 /** Rows left free for the chart of a week. */
 const CHART_ROWS = 17;
@@ -93,7 +131,6 @@ export function fundsSheet({
   resort: string;
 }): ReportSheet {
   const { funds, total, unit, days, unpaid } = sheet;
-  const spent = sheet.beside.length > 0 ? "Chi từ quỹ" : "Chi";
   const title = heading(
     sheet.title,
     `${sheet.subtitle}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
@@ -118,6 +155,7 @@ export function fundsSheet({
     ]),
     ...funds.map((row) => fund(row.name, row, LINE)),
     fund("Tổng các quỹ", total, TOTAL),
+    ...sheet.notes.map(note),
     ...besideRows(sheet.beside),
   ];
   if (unpaid.count > 0) {
@@ -127,6 +165,8 @@ export function fundsSheet({
       ),
     );
   }
+
+  data.push(...resultRows(sheet.results));
 
   if (compared) {
     const before = compared.previous;
@@ -144,13 +184,14 @@ export function fundsSheet({
     for (const [name, key, style] of [
       ["Tổng thu", "income", LINE],
       ["Tổng chi", "expense", LINE],
-      ["Còn lại (thu − chi)", "net", TOTAL],
+      [`${RESULT} (thu − chi)`, "net", TOTAL],
     ] as const) {
       const now = compared.current[key];
+      const amount = key === "net" ? result : money;
       data.push([
         text(name, style),
-        money(now, style),
-        money(before[key], style),
+        amount(now, style),
+        amount(before[key], style),
         number(now - before[key], CHANGE, style),
         changeRatio(now, before[key], style),
       ]);
@@ -183,13 +224,7 @@ export function fundsSheet({
     }
     data.push(
       [],
-      headRow([
-        "Từng ngày",
-        "!Thu",
-        `!${spent}`,
-        "!Còn lại",
-        "!Số dư cuối ngày",
-      ]),
+      headRow(["Từng ngày", "!Thu", "!Chi", `!${RESULT}`, "!Số dư cuối ngày"]),
     );
     const first = data.length + 1;
     for (const { date, income, expense, closing } of days) {
@@ -197,15 +232,16 @@ export function fundsSheet({
         text(dayTitle(date), LINE),
         money(income, LINE),
         money(expense, LINE),
-        money(income - expense, LINE),
+        result(income - expense, LINE),
         money(closing, LINE),
       ]);
     }
+    const { income, expense } = sheet;
     data.push([
       text("Cả tuần", TOTAL),
-      money(total.income, TOTAL),
-      money(total.expense, TOTAL),
-      money(total.income - total.expense, TOTAL),
+      money(income.total, TOTAL),
+      money(expense.total, TOTAL),
+      result(income.total - expense.total, TOTAL),
       money(total.closing, TOTAL),
     ]);
     if (days.length > 1) {
@@ -227,7 +263,7 @@ export function fundsSheet({
             values: days.map(({ income }) => income),
           },
           {
-            name: spent,
+            name: "Chi",
             color: EXPENSE.slice(1),
             column: "C",
             values: days.map(({ expense }) => expense),

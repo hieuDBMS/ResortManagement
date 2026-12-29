@@ -152,6 +152,7 @@ async function sheetsOf(
         total_in: 0,
         total_out: 0,
         balance: 14_750_000,
+        short: 0,
       },
     ],
     photos: { "4": [{}] },
@@ -200,7 +201,7 @@ describe("reportSheets", () => {
 
   it("gives the same totals on every sheet", () => {
     expect(rowOf(named("Tổng quan"), "Tổng thu")?.[1]).toBe(16_000_000);
-    expect(rowOf(named("Tổng quan"), "Còn lại (thu − chi)")?.[1]).toBe(
+    expect(rowOf(named("Tổng quan"), "Lãi / lỗ (thu − chi)")?.[1]).toBe(
       14_750_000,
     );
     expect(rowOf(named("Theo tháng"), "Tổng thu")?.at(-1)).toBe(16_000_000);
@@ -225,7 +226,9 @@ describe("reportSheets", () => {
     expect(rowOf(overview, "Tổng các quỹ")?.[3]).toBe(0);
     expect(text(overview)).toContain("các bộ phận đã chi, sếp trả cuối tháng");
     const department = owed.find((e) => e.kind === "expense")!.department!;
-    expect(rowOf(overview, department)?.[3]).toBe(1_250_000);
+    const rows = values(overview).filter((row) => row[0] === department);
+    // Its loss (FR-D15), then what no fund paid.
+    expect(rows.map((row) => row[3])).toEqual([-1_250_000, 1_250_000]);
     // It is an expense all the same.
     expect(rowOf(overview, "Tổng chi")?.[1]).toBe(1_250_000);
   });

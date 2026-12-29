@@ -68,6 +68,14 @@ describe("the fund of an expense", () => {
     expect(fund()).toHaveDisplayValue("Vietcombank");
   });
 
+  it("says that the bank pays when the cash is short (FR-F31)", () => {
+    show({});
+    const hint = screen.getByText(/tự tính vào chuyển khoản/);
+    expect(hint).not.toHaveClass("invisible");
+    choose(/^Phương thức/, "ck");
+    expect(hint).toHaveClass("invisible");
+  });
+
   it("starts with the boss for a receipt of the garden", () => {
     show({ department_id: "garden" });
     expect(fund()).toHaveDisplayValue("Sếp trả cuối tháng");
@@ -125,6 +133,16 @@ describe("changing the fund of several expenses", () => {
         today="2026-12-29"
       />,
     );
+  it("names the fund that really paid (FR-F31)", () => {
+    show([
+      { ...row("a", "Nhà hàng", 600), paid_by: "Vietcombank" },
+      row("b", "Nhà hàng", 100),
+    ]);
+    expect(screen.getAllByText(/Vietcombank/)).toHaveLength(1);
+    expect(screen.getByText("(thay tiền mặt)")).toBeInTheDocument();
+    expect(screen.getAllByText("Quỹ tiền mặt")).toHaveLength(1);
+  });
+
   const chooseAll = () => {
     fireEvent.click(screen.getAllByRole("checkbox", { name: /tất cả/i })[0]);
     fireEvent.click(screen.getByRole("button", { name: "Đổi quỹ" }));

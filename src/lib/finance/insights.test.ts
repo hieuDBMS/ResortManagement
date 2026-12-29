@@ -46,7 +46,7 @@ describe("buildInsights", () => {
     const found = build(t(10, 30), t(10, 9), [], [row("Điện", 5, 26)]);
     expect(found[0]).toMatchObject({
       tone: "critical",
-      title: "Chi nhiều hơn thu 20 tr",
+      title: "Lỗ 20 tr, chi nhiều hơn thu",
     });
     expect(found.map((i) => i.title)).toContain("Chi “Điện” tăng 420%");
   });
@@ -104,7 +104,10 @@ describe("buildInsights", () => {
 
   it("warns when less of the income is left", () => {
     expect(build(t(100, 80), t(100, 60))[0].title).toBe(
-      "Tỷ lệ còn lại giảm từ 40% xuống 20%",
+      "Tỷ lệ lãi giảm từ 40% xuống 20%",
+    );
+    expect(build(t(100, 120), t(100, 60)).map(({ title }) => title)).toContain(
+      "Từ lãi 40% thành lỗ 20% tổng thu",
     );
   });
 

@@ -19,12 +19,12 @@ export function StatTile({
   label: string;
   value: string;
   hint?: string;
-  /** "money" for a figure that can be negative, where a percentage says nothing. */
+  /** "result" for a profit or loss, where a percentage says nothing. */
   change?: {
     current: number;
     previous: number;
     period: string;
-    as?: "percent" | "money";
+    as?: "percent" | "result";
   } | null;
   upIsGood?: boolean;
   href?: string;

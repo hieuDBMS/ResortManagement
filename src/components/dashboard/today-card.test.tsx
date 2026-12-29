@@ -31,7 +31,7 @@ describe("TodayCard", () => {
     expect(screen.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
     expect(text()).toContain("4.487.000 ₫");
     expect(text()).toContain("1.698.300 ₫");
-    expect(text()).toContain("+2.788.700 ₫");
+    expect(text()).toContain("Lãi2.788.700 ₫");
     expect(text()).toContain("Thường ngày 13,6 tr");
     expect(screen.getByRole("link", { name: "9 khoản" })).toHaveAttribute(
       "href",

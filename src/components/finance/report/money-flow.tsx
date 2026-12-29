@@ -19,7 +19,7 @@ const COLOR: Record<FlowStep["kind"], string> = {
 
 /**
  * Where the money came from and went (FR-D10, FR-F24): each bar starts where the one before
- * it ended, up from source to source to everything that came in, then down to what is left.
+ * it ended, up from source to source to everything that came in, then down to the profit or loss.
  */
 export function MoneyFlowCard({ steps }: { steps: FlowStep[] }) {
   const income = steps.find((step) => step.kind === "income")?.amount ?? 0;
@@ -27,8 +27,9 @@ export function MoneyFlowCard({ steps }: { steps: FlowStep[] }) {
   const low = Math.min(...steps.map((step) => step.from));
   const high = Math.max(...steps.map((step) => step.to));
   const at = (value: number) => ((value - low) / (high - low || 1)) * 100;
+  // "Lỗ" says it already: a loss needs no minus sign.
   const share = (amount: number) =>
-    income > 0 ? formatPercent(amount / income).replace("-", "−") : "–";
+    income > 0 ? formatPercent(Math.abs(amount) / income) : "–";
 
   return (
     <Card>
@@ -44,7 +45,7 @@ export function MoneyFlowCard({ steps }: { steps: FlowStep[] }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <figure aria-label="Từ các nguồn thu đến phần còn lại sau khi chi">
+        <figure aria-label="Từ các nguồn thu đến lãi hoặc lỗ">
           <ol>
             {steps.map((step, i) => {
               const strong = step.kind === "income" || step.kind === "left";
@@ -70,10 +71,10 @@ export function MoneyFlowCard({ steps }: { steps: FlowStep[] }) {
                           step.amount < 0 &&
                           "text-destructive",
                       )}
-                      title={formatVND(step.amount)}
+                      title={formatVND(Math.abs(step.amount))}
                     >
                       {step.kind === "expense" ? "−" : ""}
-                      {formatCompactVND(step.amount)}
+                      {formatCompactVND(Math.abs(step.amount))}
                     </span>
                     <span className="w-11 text-right text-xs text-muted-foreground tabular-nums sm:hidden">
                       {step.kind === "income" ? "" : share(step.amount)}
@@ -124,9 +125,8 @@ export function MoneyFlowCard({ steps }: { steps: FlowStep[] }) {
                   <tr key={`${step.kind} ${step.label}`} className="border-t">
                     <td className="py-1">{step.label}</td>
                     <td className="py-1 text-right">
-                      {formatVND(
-                        step.kind === "expense" ? -step.amount : step.amount,
-                      )}
+                      {step.kind === "expense" ? "−" : ""}
+                      {formatVND(Math.abs(step.amount))}
                     </td>
                     <td className="py-1 text-right text-muted-foreground">
                       {share(step.amount)}

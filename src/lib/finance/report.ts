@@ -272,11 +272,11 @@ export function monthMatrix(entries: FinanceEntry[], months: Period[]): Matrix {
     totals: {
       income: row("Tổng thu", (list) => totals(list).income),
       expense: row("Tổng chi", (list) => totals(list).expense),
-      net: row("Chênh lệch thu − chi", (list) => totals(list).net),
+      net: row("Lãi / lỗ (thu − chi)", (list) => totals(list).net),
     },
     beforeCapital: perMonth.some((list) => capitalSpending(list) > 0)
       ? row(
-          "Chênh lệch trước đầu tư tài sản",
+          "Lãi / lỗ trước đầu tư tài sản",
           (list) => totals(list).net + capitalSpending(list),
         )
       : null,

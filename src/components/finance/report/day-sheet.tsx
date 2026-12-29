@@ -48,6 +48,7 @@ import {
   itemAmount,
   type LineItem,
 } from "@/lib/finance/items";
+import { resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
 import { billPath } from "@/lib/receipts/types";
 import { cn } from "@/lib/utils";
@@ -196,19 +197,26 @@ function Figures({
       <Figure
         label="Thu"
         amount={day.income}
-        average={average?.income}
+        note={average && `TB ${formatCompactVND(Math.round(average.income))}`}
         color="var(--chart-1)"
       />
       <Figure
         label="Chi"
         amount={day.expense}
-        average={average?.expense}
+        note={average && `TB ${formatCompactVND(Math.round(average.expense))}`}
         color="var(--chart-2)"
       />
       <Figure
-        label="Chênh lệch"
-        amount={net}
-        average={average && average.income - average.expense}
+        label={resultName(net)}
+        amount={Math.abs(net)}
+        bad={net < 0}
+        note={
+          average &&
+          `TB ${resultText(
+            Math.round(average.income - average.expense),
+            formatCompactVND,
+          ).toLowerCase()}`
+        }
       />
     </dl>
   );
@@ -217,12 +225,16 @@ function Figures({
 function Figure({
   label,
   amount,
-  average,
+  bad = false,
+  note,
   color,
 }: {
   label: string;
   amount: number;
-  average?: number;
+  /** A loss. */
+  bad?: boolean;
+  /** What an ordinary day has. */
+  note?: string;
   color?: string;
 }) {
   return (
@@ -240,16 +252,14 @@ function Figure({
       <dd
         className={cn(
           "mt-0.5 text-xl font-semibold tracking-tight whitespace-nowrap tiny:text-lg",
-          amount < 0 && "text-destructive",
+          bad && "text-destructive",
         )}
         title={formatVND(amount)}
       >
         {formatCompactVND(amount)}
       </dd>
-      {average !== undefined ? (
-        <dd className="truncate text-xs text-muted-foreground">
-          TB {formatCompactVND(Math.round(average))}
-        </dd>
+      {note ? (
+        <dd className="truncate text-xs text-muted-foreground">{note}</dd>
       ) : null}
     </div>
   );

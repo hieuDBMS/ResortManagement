@@ -7,6 +7,7 @@ import {
   type Totals,
 } from "@/lib/finance/report";
 import type { FinanceEntry } from "@/lib/finance/types";
+import { resultName } from "@/lib/finance/result";
 import { formatCompactVND, formatPercent } from "@/lib/format";
 
 /**
@@ -34,6 +35,10 @@ const ORDER = { critical: 0, warning: 1, good: 2, info: 3 };
 export const byTone = (insights: Insight[]): Insight[] =>
   insights.toSorted((a, b) => ORDER[a.tone] - ORDER[b.tone]);
 
+/** "lãi 12%", "lỗ 37,5%" */
+const share = (margin: number) =>
+  `${resultName(margin).toLowerCase()} ${formatPercent(Math.abs(margin))}`;
+
 export function buildInsights({
   current,
   compared,
@@ -56,7 +61,7 @@ export function buildInsights({
   if (current.net < 0) {
     found.push({
       tone: "critical",
-      title: `Chi nhiều hơn thu ${formatCompactVND(-current.net)}`,
+      title: `Lỗ ${formatCompactVND(-current.net)}, chi nhiều hơn thu`,
       detail: `Thu ${formatCompactVND(current.income)}, chi ${formatCompactVND(current.expense)}.`,
       size: -current.net,
     });
@@ -74,8 +79,11 @@ export function buildInsights({
     if (now !== null && before !== null && before - now > MIN_MARGIN_DROP) {
       found.push({
         tone: "warning",
-        title: `Tỷ lệ còn lại giảm từ ${formatPercent(before)} xuống ${formatPercent(now)}`,
-        detail: `Phần tiền thu còn lại sau khi chi, so với ${base.label}.`,
+        title:
+          now < 0
+            ? `Từ ${share(before)} thành ${share(now)} tổng thu`
+            : `Tỷ lệ lãi giảm từ ${formatPercent(before)} xuống ${formatPercent(now)}`,
+        detail: `Lãi hoặc lỗ so với tổng thu, bên cạnh ${base.label}.`,
         size: base.current.income * (before - now),
       });
     }

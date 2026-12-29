@@ -1,10 +1,15 @@
 import "server-only";
 
 import { isBoss, OWED } from "@/lib/finance/boss";
+import {
+  fundBook,
+  type CashEntry,
+  type FundBook,
+  type FundTotals,
+} from "@/lib/finance/cash-first";
 import { FINANCE_SETUP_MESSAGE } from "@/lib/finance/errors";
 import type { Period } from "@/lib/finance/period";
 import type {
-  AccountBalance,
   AccountOption,
   ExpenseRow,
   FinanceCatalogs,
@@ -357,10 +362,8 @@ export async function listOwed(
   };
 }
 
-/** The funds with what is in them; what the boss pays back is no fund (FR-F30). */
-export async function loadBalances(
-  supabase: Client,
-): Promise<Loaded<AccountBalance[]>> {
+/** The funds as the database adds them up; what the boss pays back is no fund (FR-F30). */
+async function loadFundTotals(supabase: Client): Promise<Loaded<FundTotals[]>> {
   const { data, error } = await supabase
     .from("money_account_balances")
     .select(
@@ -369,6 +372,46 @@ export async function loadBalances(
     .order("sort_order")
     .order("name");
   if (error) return failed(error);
-  const all = (data ?? []) as unknown as AccountBalance[];
+  const all = (data ?? []) as unknown as FundTotals[];
   return { data: all.filter((account) => !isBoss(account)), error: null };
+}
+
+/**
+ * What is in every fund, and which cash expenses the bank paid because the cash was short
+ * (FR-F31). That depends on every day since the books began, so all cash entries are read:
+ * a few columns of some hundred rows a month.
+ */
+export async function loadFundBook(
+  supabase: Client,
+): Promise<Loaded<FundBook>> {
+  const [funds, methods] = await Promise.all([
+    loadFundTotals(supabase),
+    supabase
+      .from("payment_methods")
+      .select("name, default_account_id")
+      .eq("kind", "bank")
+      .order("sort_order"),
+  ]);
+  if (funds.error !== null) return funds;
+  if (methods.error) return failed(methods.error);
+  const cash = funds.data
+    .filter(({ kind }) => kind === "cash")
+    .map(({ id }) => id);
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("finance_entries")
+      .select("id, kind, number, entry_date, amount, account_id", {
+        count: "exact",
+      })
+      .in("account_id", cash)
+      .order("entry_date")
+      .order("id")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  const entries = (data as CashEntry[]).map((entry) => ({
+    ...entry,
+    amount: Number(entry.amount),
+  }));
+  return { data: fundBook(funds.data, entries, methods.data), error: null };
 }

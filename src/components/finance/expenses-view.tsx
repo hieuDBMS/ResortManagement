@@ -30,6 +30,7 @@ import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
+import { INSTEAD } from "@/lib/finance/cash-first";
 import { cashDefaults } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -393,7 +394,17 @@ export function ExpensesView({
             key: "account",
             phone: "meta",
             header: "Chi từ quỹ",
-            cell: (row) => row.account ?? "—",
+            cell: (row) =>
+              row.paid_by ? (
+                <>
+                  {row.paid_by}{" "}
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    ({INSTEAD})
+                  </span>
+                </>
+              ) : (
+                (row.account ?? "—")
+              ),
           },
           {
             key: "amount",

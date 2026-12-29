@@ -48,7 +48,7 @@ describe("moneyFlow", () => {
       { label: "Khác", amount: 10, from: 90, to: 100, kind: "source" },
       { label: "Tổng thu", amount: 100, from: 0, to: 100, kind: "income" },
       { label: "Khác", amount: 45, from: 55, to: 100, kind: "expense" },
-      { label: "Còn lại", amount: 55, from: 0, to: 55, kind: "left" },
+      { label: "Lãi", amount: 55, from: 0, to: 55, kind: "left" },
     ]);
   });
 
@@ -66,7 +66,7 @@ describe("moneyFlow", () => {
       "N5",
       "3 nguồn khác",
       "Tổng thu",
-      "Còn lại",
+      "Lãi",
     ]);
     expect(steps[7]).toMatchObject({ amount: 90, from: 0, to: 90 });
   });
@@ -81,7 +81,7 @@ describe("moneyFlow", () => {
       { label: "Tổng thu", amount: 100, from: 0, to: 100, kind: "income" },
       { label: "Lương", amount: 40, from: 60, to: 100, kind: "expense" },
       { label: "Thực phẩm", amount: 25, from: 35, to: 60, kind: "expense" },
-      { label: "Còn lại", amount: 35, from: 0, to: 35, kind: "left" },
+      { label: "Lãi", amount: 35, from: 0, to: 35, kind: "left" },
     ]);
   });
 
@@ -89,7 +89,7 @@ describe("moneyFlow", () => {
     const steps = moneyFlow(rooms(10), [{ label: "Lương", value: 30 }]);
     expect(steps[1]).toMatchObject({ from: -20, to: 10 });
     expect(steps[2]).toEqual({
-      label: "Chi vượt thu",
+      label: "Lỗ",
       amount: -20,
       from: -20,
       to: 0,

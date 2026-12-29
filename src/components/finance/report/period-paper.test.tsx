@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PaperActions } from "@/components/finance/report/paper-actions";
@@ -47,6 +53,7 @@ const CASH = {
   kind: "cash",
   is_active: true,
   balance: 6_300_000,
+  short: 0,
 } as AccountBalance;
 
 const line = (change: Partial<StockLine>): StockLine => ({
@@ -109,6 +116,42 @@ describe("PeriodPaper (FR-D12)", () => {
     }
     expect(within(page).getByText("Bàn 5")).toBeInTheDocument();
     expect(page).toHaveTextContent("90.000");
+    expect(page).toHaveTextContent("Lãi trong ngày1.300.000");
+  });
+
+  it("numbers its parts one after another, with and without results", () => {
+    const titles = () =>
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent);
+    paper({ date: "2026-12-23" });
+    expect(titles()).toEqual([
+      "1. Báo cáo quỹ",
+      "2. Lãi lỗ",
+      "3. Chi tiết thu tiền",
+      "4. Chi tiết chi tiền",
+    ]);
+    cleanup();
+    paper({ date: "2026-12-23" }, [ENTRIES[0]]);
+    expect(titles()).toEqual([
+      "1. Báo cáo quỹ",
+      "2. Chi tiết thu tiền",
+      "3. Chi tiết chi tiền",
+    ]);
+  });
+
+  it("says when the bank paid for the cash fund (FR-F31)", () => {
+    const paid = {
+      ...ENTRIES[1],
+      instead_of_cash: true,
+      account: "TK ngân hàng",
+    };
+    paper({ date: "2026-12-23" }, [ENTRIES[0], paid]);
+    const text = screen.getByRole("article").textContent!.replace(/\s/g, " ");
+    expect(text).toContain("TK ngân hàng (thay tiền mặt)");
+    expect(text).toContain(
+      "Tiền mặt không đủ nên 1 khoản chi, 700.000 ₫, tính vào TK ngân hàng.",
+    );
   });
 
   it("says what the boss pays back, beside the funds (FR-F30)", () => {
@@ -122,7 +165,9 @@ describe("PeriodPaper (FR-D12)", () => {
     const page = screen.getByRole("article");
     const text = page.textContent!.replace(/\s/g, " ");
     expect(text).toContain("Không tính vào quỹ: 900.000 ₫");
-    expect(text).toContain("Chi từ quỹ−700.000");
+    // The profit counts it, the funds do not (FR-D15).
+    expect(text).toContain("Chi1.600.000Lãi trong ngày400.000");
+    expect(text).toContain("Vườn–900.000−900.000Lỗ 900.000");
     expect(text).toContain("6.300.000");
     expect(within(page).getByText("Phân bón")).toBeInTheDocument();
     expect(

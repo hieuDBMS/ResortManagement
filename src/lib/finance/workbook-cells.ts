@@ -39,6 +39,7 @@ export const INK = "#1F2937";
 export const GRAY = "#6B7280";
 
 export const MONEY = '#,##0;[Red]-#,##0;"–"';
+export const RESULT_MONEY = '"Lãi "#,##0;"Lỗ "#,##0;"–"';
 export const CHANGE = '+#,##0;-#,##0;"–"';
 export const PERCENT = "0.0%";
 export const CHANGE_PERCENT = "+0.0%;-0.0%;0.0%";
@@ -89,6 +90,9 @@ export const number = (
 });
 export const money = (value: number, style?: Style) =>
   number(value, MONEY, style);
+/** Profit or loss in words (FR-D15). The cell still holds a number that can be added up. */
+export const result = (net: number, style?: Style, shared = false) =>
+  number(net, shared ? '#,##0;"Chi chung "#,##0' : RESULT_MONEY, style);
 export const quantity = (value: number, style?: Style) => {
   const rounded = Math.round(value * 100) / 100;
   return number(

@@ -8,6 +8,7 @@ import {
   FundTilesSkeleton,
 } from "@/components/finance/report/funds";
 import { InsightsCard } from "@/components/finance/report/insights-card";
+import { ResultList } from "@/components/finance/result";
 import { HeroCard, KpiCard } from "@/components/finance/report/kpi-card";
 import {
   CardSkeleton,
@@ -27,6 +28,12 @@ import { driverOf, hasBase } from "@/lib/finance/analysis";
 import type { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
 import { daysBetween, type ReportRange } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
+import {
+  hasWages,
+  resultName,
+  resultsByDepartment,
+  resultText,
+} from "@/lib/finance/result";
 import { formatVND } from "@/lib/format";
 
 const KPI_GRID =
@@ -58,9 +65,16 @@ export function OverviewPart({
           label: compared.label,
         }
       : null;
+  const results = resultsByDepartment(r.entries);
   const notes = [
     r.capital > 0
-      ? `Trước đầu tư tài sản: ${formatVND(current.net + r.capital)}.`
+      ? `Trước đầu tư tài sản: ${resultText(current.net + r.capital).toLowerCase()}.`
+      : null,
+    // Of a day or a week nobody expects the pay.
+    current.expense > 0 &&
+    !["day", "week"].includes(range.kind) &&
+    !hasWages(r.entries)
+      ? "Chưa có khoản lương nào trong chi."
       : null,
     compared && !comparable ? `Chưa có số liệu ${compared.label}.` : null,
     r.later > 0
@@ -72,13 +86,7 @@ export function OverviewPart({
     <>
       <div className={KPI_GRID}>
         <HeroCard
-          label={
-            current.net === 0
-              ? "Còn lại sau khi chi"
-              : current.net > 0
-                ? "Còn lại sau khi chi (lãi)"
-                : "Chi vượt thu (lỗ)"
-          }
+          label={`${resultName(current.net)} (thu − chi)`}
           value={current.net}
           change={change("net")}
           income={current.income}
@@ -145,7 +153,7 @@ export function OverviewPart({
                   </TabsContent>
                   <TabsContent value="cumulative">
                     <CumulativeChart
-                      title="Thu trừ chi, cộng dồn từ đầu kỳ"
+                      title="Lãi lỗ cộng dồn từ đầu kỳ"
                       from={r.cumulative.from}
                       days={daysBetween(range.from, range.to)}
                       current={r.cumulative.current}
@@ -162,6 +170,20 @@ export function OverviewPart({
               className="max-xl:order-first"
             />
           </div>
+
+          {results.length > 1 ? (
+            <Card className="min-w-0">
+              <CardHeader>
+                <CardTitle>Lãi lỗ theo bộ phận</CardTitle>
+                <CardDescription>
+                  Thu và chi đã ghi của từng bộ phận.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ResultList results={results} />
+              </CardContent>
+            </Card>
+          ) : null}
 
           <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2 print:grid-cols-2">
             <BreakdownCard
@@ -204,6 +226,7 @@ export function OverviewSkeleton() {
         <CardSkeleton className="xl:col-span-2" bodyClassName="h-96 sm:h-86" />
         <CardSkeleton className="max-xl:order-first" bodyClassName="h-52" />
       </div>
+      <CardSkeleton bodyClassName="h-125 md:h-61" description />
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         <CardSkeleton bodyClassName="h-72" />
         <CardSkeleton bodyClassName="h-72" />
