@@ -80,7 +80,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   finds screens and actions in the browser, `?new=1` in an address opens the form of a new
   record (`useNewParam`), and `appearance.ts` sets the light or dark appearance and the folded
   menu on `<html>` before the first paint, from `localStorage`.
-- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13): `src/components/dashboard`. `loadFinanceOverview()`
+- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13, FR-D14): `src/components/dashboard`. `loadFinanceOverview()`
   has today, the last 7 days and the months from one read of `finance_entries`;
   `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
   line has its own `<Suspense>` of a fixed height. Who may not read finance (`readFinance`) gets
@@ -89,6 +89,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   The pay of the month (`payroll-card.tsx`) takes its words and amounts from `payGlance()` in
   `src/lib/attendance/pay-glance.ts`, which uses `payrollOf()` like the payroll screen. It is the last card, so
   that nothing moves for staff who may not read pay.
+  Above it, `department-card.tsx` adds up the expenses of the month per department and day
+  (`department-spending.ts`), from the same cached read as the list of expenses. Both cards are lists of `ShareRow`.
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database
@@ -233,6 +235,12 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   prices, from `getDishes()` and the incomes of the month, and words the description of a sale.
   The report asks `sold_item_totals()` for sums; only a short period and the Excel file read
   every line.
+- **Expenses from Excel** (FR-E08): `expense-import.ts` works on plain rows, so the browser reads
+  the file and nothing of it is uploaded. `readExpenseBook()` finds the table of every sheet by its headings;
+  `planExpenses()` makes a day of a sheet one expense, leaves out the lines that the department has on that day
+  with the same name, quantity and amount, and points at other entries of that day with the same amount and a word in common.
+  `importExpenses()` checks every expense like the form does, adds missing departments and the category, and
+  inserts all of them in one statement under ids from the file's request id: a second try records nothing twice.
 - **Handwritten purchase book** (FR-F16): for expenses, the instructions ask for
   one receipt per day on the page, so each day becomes its own expense through
   the same path as several receipts in one photo.

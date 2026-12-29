@@ -10,7 +10,7 @@ import type {
 } from "@/lib/finance/types";
 
 vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
-vi.mock("@/app/(manager)/finance/actions", () => ({}));
+vi.mock("@/app/(manager)/finance/actions", () => ({ saveExpense: vi.fn() }));
 vi.mock("@/lib/finance/scan-client", () => ({}));
 let params = new URLSearchParams();
 vi.mock("next/navigation", () => ({ useSearchParams: () => params }));
@@ -204,5 +204,47 @@ describe("expenses per day (FR-F23)", () => {
     );
     expect(day(/^Hôm nay/)).toHaveTextContent(/2 khoản.*200\.000/);
     expect(screen.getByText(/^Đã chi 200\.000/)).toBeInTheDocument();
+  });
+});
+
+describe("the ways to the import from Excel (FR-E08)", () => {
+  const show = (canEdit = true) =>
+    render(
+      <ExpensesView
+        rows={[]}
+        catalogs={catalogs}
+        canEdit={canEdit}
+        defaultDate="2026-12-22"
+        today="2026-12-22"
+      />,
+    );
+
+  it("opens from its button", async () => {
+    show();
+    click("Nhập từ Excel");
+    expect(
+      await screen.findByText("File cần có ba cột: Ngày, Nội dung, Số tiền"),
+    ).toBeInTheDocument();
+  });
+
+  it("opens from the address, and a plain new=1 opens the form", async () => {
+    params = new URLSearchParams("new=excel");
+    const { unmount } = show();
+    expect(
+      await screen.findByText("File cần có ba cột: Ngày, Nội dung, Số tiền"),
+    ).toBeInTheDocument();
+    unmount();
+    params = new URLSearchParams("new=1");
+    show();
+    expect(await screen.findByLabelText("Hạng mục")).toBeInTheDocument();
+  });
+
+  it("is not there for who may only read", () => {
+    params = new URLSearchParams("new=excel");
+    show(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Nhập từ Excel" }),
+    ).not.toBeInTheDocument();
   });
 });

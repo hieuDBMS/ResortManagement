@@ -6,6 +6,11 @@ import { managerClient } from "@/lib/auth";
 import { CATALOG_TAG, FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
+  departmentCode,
+  MAX_IMPORT_EXPENSES,
+  type RecordedExpense,
+} from "@/lib/finance/expense-import";
+import {
   parseExpense,
   parseIncome,
   parseIds,
@@ -22,7 +27,9 @@ import {
   sameName,
 } from "@/lib/finance/sources";
 import type { LineItem } from "@/lib/finance/items";
-import { elsewhereNote, todayInResort } from "@/lib/finance/period";
+import { elsewhereNote, isIsoDate, todayInResort } from "@/lib/finance/period";
+import { listExpenses, type Loaded } from "@/lib/finance/queries";
+import { formatVND } from "@/lib/format";
 import { takeSoldGoods, type SoldIncome } from "@/lib/inventory/sale-sync";
 import { parseSaleLinks } from "@/lib/inventory/sales";
 import { dropUnused, picturesOf } from "@/lib/receipts/store";
@@ -506,4 +513,185 @@ export async function saveExpense(formData: FormData): Promise<FormState> {
 
 export async function deleteExpenses(ids: string[]): Promise<FormState> {
   return deleteRecords("expenses", ids, "khoản chi");
+}
+
+// ---------------------------------------------------------------- Expenses from Excel
+
+/** What is in the books on the days of a file, to leave it out of an import (FR-E08). */
+export async function recordedExpenses(
+  from: string,
+  to: string,
+): Promise<Loaded<RecordedExpense[]>> {
+  const supabase = await managerClient();
+  if (!supabase) return { data: null, error: NO_PERMISSION };
+  if (!isIsoDate(from) || !isIsoDate(to)) return { data: [], error: null };
+  const { data, error } = await listExpenses(supabase, {
+    period: { from, to },
+  });
+  if (error !== null) return { data: null, error };
+  return {
+    data: data
+      .filter(({ status }) => status !== "void")
+      .map((row) => ({
+        expense_date: row.expense_date,
+        department_id: row.department_id,
+        department: row.department,
+        description: row.description,
+        amount: row.amount,
+        items: row.items,
+      })),
+    error: null,
+  };
+}
+
+/** One from the list, or the name of one that is still to be added. */
+export type Named = { id: string } | { name: string };
+
+export type ExpenseImport = {
+  /** Chosen once for a file, so that saving twice records nothing twice (ADR 0010). */
+  request_id: string;
+  category: Named;
+  account_id: string;
+  payment_method_id: string;
+  expenses: Array<{
+    expense_date: string;
+    department: Named;
+    description: string;
+    items: LineItem[];
+  }>;
+};
+
+/**
+ * Records the expenses of an Excel file (FR-E08) that the manager has looked through: all
+ * in one statement, already paid. Departments and a category that are not on the list yet
+ * are added first.
+ */
+export async function importExpenses(input: ExpenseImport): Promise<FormState> {
+  const supabase = await managerClient();
+  if (!supabase) return { message: NO_PERMISSION };
+  const count = input.expenses?.length ?? 0;
+  if (count === 0) return { message: "Chọn ít nhất một khoản để ghi." };
+  if (count > MAX_IMPORT_EXPENSES) {
+    return {
+      message: `Mỗi lần ghi tối đa ${MAX_IMPORT_EXPENSES} khoản chi. Hãy bỏ chọn bớt, rồi nhập tiếp phần còn lại.`,
+    };
+  }
+
+  const category = await idsOf(supabase, "expense_categories", [
+    input.category,
+  ]);
+  if (category.error !== undefined) return { message: category.error };
+  const departments = await idsOf(
+    supabase,
+    "departments",
+    input.expenses.map(({ department }) => department),
+  );
+  if (departments.error !== undefined) return { message: departments.error };
+
+  const rows = [];
+  let total = 0;
+  for (const [i, expense] of input.expenses.entries()) {
+    const form = new FormData();
+    form.set("expense_date", String(expense.expense_date));
+    form.set("category_id", category.ids[0]);
+    form.set("department_id", departments.ids[i]);
+    form.set("description", String(expense.description ?? ""));
+    form.set("items", JSON.stringify(expense.items ?? []));
+    form.set("status", "paid");
+    form.set("account_id", String(input.account_id));
+    form.set("payment_method_id", String(input.payment_method_id));
+    const { data, errors } = parseExpense(form);
+    if (errors) {
+      const problem = Object.values(errors).find(Boolean);
+      return { message: `Khoản ${i + 1}: ${problem}` };
+    }
+    const { id: _id, supplier_name: _supplier, ...values } = data;
+    void _id;
+    void _supplier;
+    rows.push({ ...values, supplier_name: null });
+    total += values.amount;
+  }
+  return insertOnce(
+    supabase,
+    "expenses",
+    rows,
+    parseIds([input.request_id])?.[0] ?? null,
+    `Đã ghi ${rows.length} khoản chi từ file Excel, tổng ${formatVND(total)}.`,
+  );
+}
+
+/**
+ * The ids of catalogue entries, adding those that only have a name. A name that is on the
+ * list already gives that one, brought back if it was hidden, as in `saveIncomeSource`.
+ */
+async function idsOf(
+  supabase: Client,
+  table: "expense_categories" | "departments",
+  wanted: Named[],
+): Promise<{ ids: string[]; error?: undefined } | { error: string }> {
+  const names = wanted.flatMap((one) => ("name" in one ? one.name : []));
+  if (names.length === 0) {
+    return { ids: wanted.map((one) => ("id" in one ? one.id : "")) };
+  }
+  // Only the columns that both tables have, and what a new entry needs from the others.
+  const { data, error } = await (table === "departments"
+    ? supabase.from("departments").select("id, name, is_active, code")
+    : supabase
+        .from("expense_categories")
+        .select("id, name, is_active, sort_order"));
+  if (error) return { error: financeErrorMessage(error) };
+  type Entry = {
+    id: string;
+    name: string;
+    is_active: boolean;
+    code?: string;
+    sort_order?: number;
+  };
+  const known: Entry[] = [...data];
+  let changed = false;
+  for (const typed of names) {
+    const name = cleanName(String(typed ?? ""));
+    if (!name) return { error: "Nhập tên bộ phận và hạng mục." };
+    const there = known.find((entry) => sameName(entry.name, name));
+    if (there?.is_active) continue;
+    const saved = await (there
+      ? supabase
+          .from(table)
+          .update({ is_active: true })
+          .eq("id", there.id)
+          .select("id")
+      : table === "departments"
+        ? supabase
+            .from("departments")
+            .insert({
+              name,
+              code: departmentCode(
+                name,
+                known.map(({ code = "" }) => code),
+              ),
+            })
+            .select("id")
+        : supabase
+            .from("expense_categories")
+            .insert({
+              name,
+              sort_order: orderOfNew(
+                known.map(({ name, sort_order = 0 }) => ({ name, sort_order })),
+              ),
+            })
+            .select("id"));
+    if (saved.error) return { error: financeErrorMessage(saved.error) };
+    if (saved.data.length !== 1) return { error: NO_PERMISSION };
+    if (there) there.is_active = true;
+    else known.push({ id: saved.data[0].id, name, is_active: true });
+    changed = true;
+  }
+  if (changed) updateTag(CATALOG_TAG);
+  return {
+    ids: wanted.map((one) =>
+      "id" in one
+        ? one.id
+        : (known.find((entry) => sameName(entry.name, one.name))?.id ?? ""),
+    ),
+  };
 }

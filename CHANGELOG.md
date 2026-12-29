@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Expenses from an Excel file (FR-E08), for departments that write down their costs by hand: "Nhập từ Excel" in the
+  list of expenses. Every sheet is a department and every day one expense with its items. All of it is shown
+  before it is saved, and what is in the books already is left out, so the same file can be sent again when it is longer.
+- What every department spent this month on the overview (FR-D14), which opens to its days and what was bought.
 - The pay of the month on the overview (FR-D13), for managers and the director: the total, the attendance behind
   it, the month before, and each department, which opens to its people with their days and pay. It is
   worked out from attendance, so it always says the same as "Bảng lương".

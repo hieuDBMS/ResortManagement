@@ -133,6 +133,7 @@ src/
                        # scan-pages.ts joins the pages of one day),
                        # income sources (sources.ts), unsaved forms (drafts.ts), report periods (range.ts),
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
+                       # expenses from Excel (expense-import.ts), what departments spent (department-spending.ts),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
                        # (period-sheet.ts, period-sheet-data.ts, funds.ts, workbook-day.ts), Excel file (workbook.ts;
@@ -288,6 +289,9 @@ text label (`StatusBadge`), never colour alone.
 - An edit of an income sends the `updated_at` that was on screen and saves only over that
   version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
+- An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
+  them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
+  the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.
 - An expense or income with `items` (FR-E06, FR-F25, ADR 0006, 0024) has `amount` = their total, checked
   by the database; compute it with `src/lib/finance/items.ts`. No items = total only. Never turn an old
   description into items, and never link a sold dish to `menu_items`: a bill keeps what was charged.

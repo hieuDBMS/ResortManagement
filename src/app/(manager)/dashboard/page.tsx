@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AttentionCard } from "@/components/dashboard/attention-card";
 import { BalancesCard } from "@/components/dashboard/balances-card";
+import { DepartmentCard } from "@/components/dashboard/department-card";
 import {
   FinanceOverview,
   FinanceOverviewSkeleton,
@@ -63,6 +64,17 @@ export default function DashboardPage() {
           }
         >
           <SpendingCard className={LAST} />
+        </Suspense>
+        <Suspense
+          fallback={
+            <CardSkeleton
+              className={FULL}
+              bodyClassName="h-153 md:h-148"
+              description
+            />
+          }
+        >
+          <DepartmentCard className={FULL} />
         </Suspense>
         {/* The last one: it leaves no gap for who may not read pay (FR-D13). */}
         <Suspense

@@ -1,7 +1,7 @@
 "use client";
 
-import { Plus } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { FileSpreadsheet, Plus } from "lucide-react";
+import { useCallback, useDeferredValue, useState } from "react";
 
 import { deleteExpenses } from "@/app/(manager)/finance/actions";
 import {
@@ -51,6 +51,8 @@ const IN_USE: Array<"all" | ExpenseStatus> = ["all", "draft", "paid"];
 
 const loadExpenseEditor = () =>
   import("@/components/finance/expense-editor").then((m) => m.ExpenseEditor);
+const loadExpenseImport = () =>
+  import("@/components/finance/expense-import").then((m) => m.ExpenseImport);
 const matches = (row: ExpenseRow, query: string) =>
   matchesSearch(
     `${row.number} ${row.description} ${row.supplier_name ?? ""} ${row.category} ${row.department} ${row.items.map((item) => item.name).join(" ")}`,
@@ -87,6 +89,9 @@ export function ExpensesView({
   const editor = usePart(loadExpenseEditor, canEdit);
   const pictures = usePictures("expense", pictureBook, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
+  // Used about once a month: downloaded when it is asked for.
+  const importer = usePart(loadExpenseImport, false);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<ExpenseRow[] | null>(null);
   const [notice, setNotice] = useState<string>();
   const [filter, setFilter] = useState<"all" | ExpenseStatus>("all");
@@ -166,7 +171,22 @@ export function ExpensesView({
     status: "paid" as const,
     ...cashDefaults(catalogs),
   });
-  useNewParam(() => canEdit && setEditing(newExpense()), editor.load);
+  function openImport() {
+    importer.load();
+    setImporting(true);
+  }
+  const { load: loadEditor } = editor;
+  const { load: loadImporter } = importer;
+  const loadNew = useCallback(
+    (what: string) => (what === "excel" ? loadImporter() : loadEditor()),
+    [loadEditor, loadImporter],
+  );
+  // "?new=excel" opens the file import, anything else a new expense.
+  useNewParam((what) => {
+    if (!canEdit) return;
+    if (what === "excel") setImporting(true);
+    else setEditing(newExpense());
+  }, loadNew);
 
   function toggleItems(id: string) {
     setOpenIds((current) => {
@@ -242,6 +262,20 @@ export function ExpensesView({
         </span>
         {canEdit && shown.length > 0 ? selection.toggle : null}
         {foldAll}
+        {canEdit ? (
+          <Button
+            variant="outline"
+            aria-label="Nhập từ Excel"
+            title="Nhập từ Excel"
+            className="max-sm:size-9 max-sm:px-0 max-sm:pointer-coarse:size-11"
+            onMouseEnter={importer.load}
+            onFocus={importer.load}
+            onClick={openImport}
+          >
+            <FileSpreadsheet aria-hidden />
+            <span className="max-sm:hidden">Nhập từ Excel</span>
+          </Button>
+        ) : null}
         {canEdit ? (
           <Button
             // Within reach of the thumb however long the list is.
@@ -404,6 +438,20 @@ export function ExpensesView({
           onPictures={pictures.keep}
           onDone={(message) => {
             setEditing(null);
+            setNotice(message);
+          }}
+        />
+      ) : null}
+
+      {importing ? (
+        <EditorPart
+          editor={importer}
+          wide
+          catalogs={catalogs}
+          today={today}
+          onClose={() => setImporting(false)}
+          onDone={(message) => {
+            setImporting(false);
             setNotice(message);
           }}
         />

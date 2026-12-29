@@ -1,8 +1,8 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { prefetch } from "next/cache";
-import { Fragment } from "react";
 
 import { CardLink } from "@/components/dashboard/card-link";
+import { Parts, ShareItem, ShareRow } from "@/components/dashboard/share-row";
 import { NavLink } from "@/components/manager/nav-link";
 import { RetryButton } from "@/components/manager/retry-button";
 import { StatusBadge } from "@/components/manager/status-badge";
@@ -23,9 +23,8 @@ import {
 import { getCurrentUser } from "@/lib/auth";
 import { getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
-import { formatPercent, formatVND } from "@/lib/format";
+import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
-import { cn } from "@/lib/utils";
 
 /**
  * The pay of the month (FR-D13): the total, the attendance behind it and every department,
@@ -156,7 +155,6 @@ function Total({
   );
 }
 
-/** Each department opens to its people without any script, as in "Cần xử lý". */
 function Departments({ pay }: { pay: PayGlance }) {
   return (
     <ul
@@ -164,84 +162,22 @@ function Departments({ pay }: { pay: PayGlance }) {
       className="divide-y divide-border/60 border-border/60 max-xl:border-t xl:col-span-2 xl:-mt-1"
     >
       {pay.departments.map(({ id, name, total, share, detail, people }) => (
-        <li key={id} className="py-1">
-          <details className="group/line">
-            <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0 flex-1">
-                <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="truncate font-medium">{name}</span>
-                  <Pay amount={total} />
-                </span>
-                <span className="mt-1.5 flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-                  >
-                    <span
-                      className="block h-full rounded-full bg-chart-2"
-                      style={{ width: `${share * 100}%` }}
-                    />
-                  </span>
-                  <span className="w-11 text-right text-xs text-muted-foreground tabular-nums">
-                    {formatPercent(share)}
-                  </span>
-                </span>
-                <Parts of={detail} />
-              </span>
-              <ChevronDown
-                aria-hidden
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-open/line:rotate-180 motion-reduce:transition-none"
-              />
-            </summary>
-            <ul className="mx-2 mt-1 mb-2 grid grid-cols-1 gap-x-8 md:grid-cols-2">
-              {people.map((person) => (
-                <li
-                  key={person.id}
-                  className="flex items-baseline justify-between gap-3 border-t border-dashed py-2 text-sm"
-                >
-                  <span className="min-w-0">
-                    <span className="block">{person.name}</span>
-                    <Parts of={person.detail} className="mt-0.5" />
-                  </span>
-                  <Pay amount={person.pay} />
-                </li>
-              ))}
-            </ul>
-          </details>
-        </li>
+        <ShareRow
+          key={id}
+          name={name}
+          amount={total}
+          share={share}
+          detail={detail}
+        >
+          {people.map((person) => (
+            <ShareItem key={person.id} title={person.name} amount={person.pay}>
+              <Parts of={person.detail} className="mt-0.5" />
+            </ShareItem>
+          ))}
+        </ShareRow>
       ))}
     </ul>
   );
 }
-
-/** Short parts in one line; it breaks between two of them, never inside one. */
-const Parts = ({ of, className }: { of: string[]; className?: string }) => (
-  <span
-    className={cn(
-      "mt-1 block text-xs text-muted-foreground tabular-nums",
-      className,
-    )}
-  >
-    {of.map((part, i) => (
-      <Fragment key={part}>
-        <span className="whitespace-nowrap">
-          {part}
-          {i < of.length - 1 ? " ·" : ""}
-        </span>{" "}
-      </Fragment>
-    ))}
-  </span>
-);
-
-const Pay = ({ amount }: { amount: number | null }) => (
-  <span
-    className={cn(
-      "shrink-0 whitespace-nowrap tabular-nums",
-      amount === null ? "text-muted-foreground" : "font-semibold",
-    )}
-  >
-    {amount === null ? "Chưa tính" : formatVND(amount)}
-  </span>
-);
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

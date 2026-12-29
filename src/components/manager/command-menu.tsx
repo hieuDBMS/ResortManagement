@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   CornerDownLeft,
+  FileSpreadsheet,
   Fish,
   Loader2,
   PackagePlus,
@@ -68,6 +69,13 @@ const SHORTCUTS: Command[] = [
     group: "Thao tác",
     href: "/finance/expenses?new=1",
     icon: ArrowUpRight,
+    allowed: managers,
+  },
+  {
+    title: "Nhập khoản chi từ Excel",
+    group: "Thao tác",
+    href: "/finance/expenses?new=excel",
+    icon: FileSpreadsheet,
     allowed: managers,
   },
   {
