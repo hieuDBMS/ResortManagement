@@ -94,7 +94,10 @@ async function OwedLine() {
   const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
   if (!can(user.role, "readFinance")) return null;
   const month = today.slice(0, 7);
-  const [owed, expenses] = await Promise.all([getOwed(), getExpenses(month)]);
+  const [owed, expenses] = await Promise.all([
+    getOwed(),
+    getExpenses("resort", month),
+  ]);
   const months = owedByMonth(owed.data ?? []);
   const settled = (expenses.data ?? [])
     .filter(({ account }) => account === SETTLED)
@@ -120,7 +123,7 @@ async function UnpaidLine() {
   await prefetch();
   const [user, unpaid] = await Promise.all([
     getCurrentUser(),
-    getUnpaidExpenses(),
+    getUnpaidExpenses("resort"),
   ]);
   if (!can(user.role, "readFinance")) return null;
   return (

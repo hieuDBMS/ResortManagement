@@ -34,15 +34,13 @@ describe("names of income sources", () => {
   });
 
   it("offers what the farm sells until it is on the list", () => {
-    expect(suggestedSources(["Tiền phòng"])).toEqual([
+    expect(suggestedSources("resort", ["Tiền phòng"])).toEqual([
       "Bán lúa",
-      "Bán cá",
       "Bán tôm",
     ]);
-    expect(suggestedSources(["bán LÚA", "Bán cà"])).toEqual([
-      "Bán cá",
-      "Bán tôm",
-    ]);
+    expect(suggestedSources("resort", ["bán LÚA"])).toEqual(["Bán tôm"]);
+    // Fish has a book of its own (FR-F29).
+    expect(suggestedSources("fish", [])).toEqual([]);
   });
 
   it("finds where the fish of the ponds goes, whatever kind it is named after", () => {
@@ -50,6 +48,8 @@ describe("names of income sources", () => {
       fishSource(names.map((name) => ({ name })))?.name;
     expect(pick("Nhà hàng", "Bán cá tra", "Bán lúa")).toBe("Bán cá tra");
     expect(pick("Bán cá tra", "BÁN CÁ")).toBe("BÁN CÁ");
+    // The only source of the book, whatever it was renamed to.
+    expect(pick("Cá rô phi")).toBe("Cá rô phi");
     // Two kinds of fish: a person picks. Bran is no fish.
     expect(pick("Bán cá tra", "Bán cá lóc")).toBeUndefined();
     expect(pick("Bán cám", "Khác")).toBeUndefined();

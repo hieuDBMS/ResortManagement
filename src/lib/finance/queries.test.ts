@@ -4,8 +4,14 @@ import { fakeClient, fakeQuery } from "@/test/fake-supabase";
 
 vi.mock("server-only", () => ({}));
 
-const { listOwed, listSoldItems, loadEntries, loadFundBook, loadSoldTotals } =
-  await import("@/lib/finance/queries");
+const {
+  listOwed,
+  listSoldItems,
+  loadCatalogs,
+  loadEntries,
+  loadFundBook,
+  loadSoldTotals,
+} = await import("@/lib/finance/queries");
 
 const rows = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ id: String(i), amount: "1000" }));
@@ -28,6 +34,7 @@ function client(
 const load = (fake: ReturnType<typeof client>) =>
   loadEntries(
     fake.client as unknown as Parameters<typeof loadEntries>[0],
+    "resort",
     "2026-01-01",
     "2026-12-31",
   );
@@ -70,6 +77,59 @@ describe("reading more rows than one request returns", () => {
   });
 });
 
+describe("what the forms of a book choose from (FR-F29)", () => {
+  const FUNDS = [
+    { id: "till", name: "Quỹ tiền mặt", kind: "cash", book: "resort" },
+    { id: "sold", name: "Tiền bán cá", kind: "clearing", book: "fish" },
+    { id: "owed", name: "Sếp trả cuối tháng", kind: "clearing", book: null },
+  ];
+  const catalogsOf = async (book: "resort" | "fish") => {
+    const queries = [
+      [{ id: "s", name: "Bán cá", is_active: true }],
+      [{ id: "k", name: "Thức ăn cá" }],
+      [{ id: "d", name: "Ao cá" }],
+      ["cash", "bank", "ewallet"].map((kind) => ({
+        id: kind,
+        name: kind,
+        kind,
+        default_account_id: `resort-${kind}`,
+      })),
+      FUNDS,
+    ].map((data) => fakeQuery({ data }));
+    const client = fakeClient({ queries });
+    const { data } = await loadCatalogs(
+      client as unknown as Parameters<typeof loadCatalogs>[0],
+      book,
+    );
+    return { data: data!, queries };
+  };
+
+  it("keeps the money of the fish out of the funds of the resort", async () => {
+    const { data, queries } = await catalogsOf("fish");
+    expect(data.accounts.map(({ id }) => id)).toEqual(["sold", "owed"]);
+    // Cash or bank transfer, and either way it is the money of the fish.
+    expect(
+      data.paymentMethods.map((m) => [m.id, m.default_account_id]),
+    ).toEqual([
+      ["cash", "sold"],
+      ["bank", "sold"],
+    ]);
+    // Everything but the ways of paying and the funds is asked for by book.
+    expect(
+      queries.map(({ calls }) =>
+        calls.some((call) => call[0] === "eq" && call[1] === "book"),
+      ),
+    ).toEqual([true, true, true, false, false]);
+  });
+
+  it("leaves the resort's ways of paying as they are", async () => {
+    const { data } = await catalogsOf("resort");
+    expect(data.accounts.map(({ id }) => id)).toEqual(["till", "owed"]);
+    expect(data.paymentMethods).toHaveLength(3);
+    expect(data.paymentMethods[0].default_account_id).toBe("resort-cash");
+  });
+});
+
 describe("what was sold (FR-F25)", () => {
   type Client = Parameters<typeof listSoldItems>[0];
 
@@ -79,6 +139,7 @@ describe("what was sold (FR-F25)", () => {
     const client = fakeClient({ queries: [query] });
     const result = await listSoldItems(
       client as unknown as Client,
+      "resort",
       "2026-12-01",
       "2026-12-31",
     );
@@ -99,6 +160,7 @@ describe("what was sold (FR-F25)", () => {
     });
     const result = await loadSoldTotals(
       client as unknown as Client,
+      "resort",
       "2026-12-01",
       "2026-12-31",
     );
@@ -107,7 +169,7 @@ describe("what was sold (FR-F25)", () => {
     ]);
     expect(client.rpc).toHaveBeenCalledWith(
       "sold_item_totals",
-      { p_from: "2026-12-01", p_to: "2026-12-31" },
+      { p_from: "2026-12-01", p_to: "2026-12-31", p_book: "resort" },
       { get: true, count: "exact" },
     );
   });
@@ -135,13 +197,19 @@ describe("what the boss pays back (FR-F30)", () => {
           entry_date: "2026-11-30",
           department: "Vườn",
           amount: "70000",
+          book: "resort",
         },
       ],
       count: 1,
     });
     const { data } = await listOwed(fakeClient({ queries: [query] }) as never);
     expect(data).toEqual([
-      { entry_date: "2026-11-30", department: "Vườn", amount: 70_000 },
+      {
+        entry_date: "2026-11-30",
+        department: "Vườn",
+        amount: 70_000,
+        book: "resort",
+      },
     ]);
     expect(query.calls).toContainEqual(["eq", "account", "Sếp trả cuối tháng"]);
     expect(query.calls).toContainEqual(["eq", "kind", "expense"]);

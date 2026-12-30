@@ -24,6 +24,7 @@ import {
   type FoundIncome,
 } from "@/lib/fish/send";
 import type { LotState, LotStore } from "@/lib/fish/store";
+import { BOOKS } from "@/lib/finance/books";
 import { cashDefaults } from "@/lib/finance/forms";
 import { fishSource } from "@/lib/finance/sources";
 import type { FinanceCatalogs } from "@/lib/finance/types";
@@ -33,7 +34,7 @@ const loadIncomeEditor = () =>
   import("@/components/finance/income-editor").then((m) => m.IncomeEditor);
 
 /**
- * The money of a lot in the income book (FR-W11): written down once, and compared. An income
+ * The money of a lot among the incomes of the fish (FR-W11, FR-F29): written down once, and compared. An income
  * that somebody wrote down by hand already is offered first, so that it is not counted twice.
  */
 export function IncomeCard({
@@ -113,7 +114,7 @@ export function IncomeCard({
         <p>
           Đã ghi thu{" "}
           <NavLink
-            href={`/finance/incomes?month=${income.income_date.slice(0, 7)}`}
+            href={`${BOOKS.fish.incomes.href}?month=${income.income_date.slice(0, 7)}`}
             className="font-medium underline underline-offset-4"
           >
             {income.number}
@@ -177,7 +178,7 @@ export function IncomeCard({
           <p className="min-h-10 text-muted-foreground">
             {money.total === null
               ? "Điền giá xong là ghi được khoản thu."
-              : "Tiền của đợt này chưa vào sổ thu chi."}
+              : "Tiền của đợt này chưa vào sổ thu chi cá."}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button

@@ -12,6 +12,7 @@ import {
   BarChart3,
   Coins,
   Fish,
+  HandCoins,
   LayoutDashboard,
   QrCode,
   ShoppingCart,
@@ -73,7 +74,11 @@ export const MANAGER_NAV: NavGroup[] = [
   },
   {
     title: "Nông trại",
-    items: [{ title: "Sổ cân cá", href: "/fish", icon: Fish }],
+    items: [
+      { title: "Sổ cân cá", href: "/fish", icon: Fish },
+      // Its incomes and expenses are tabs on the screen (FR-F29).
+      { title: "Thu chi cá", href: "/fish/money", icon: HandCoins },
+    ],
   },
   {
     title: "Kho",

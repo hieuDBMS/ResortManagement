@@ -124,13 +124,21 @@ describe("importExpenses (FR-E08)", () => {
   it("adds a department and a category that are missing, once each", async () => {
     const categories = fakeQuery({
       data: [
-        { id: id(7), name: "Đồ uống", is_active: true, sort_order: 3 },
-        { id: id(8), name: "Khác", is_active: true, sort_order: 11 },
-      ],
+        { id: id(7), name: "Đồ uống", sort_order: 3 },
+        { id: id(8), name: "Khác", sort_order: 11 },
+      ].map((one) => ({ ...one, is_active: true, book: "resort" })),
     });
     const newCategory = fakeQuery({ data: [{ id: FARM }] });
     const departments = fakeQuery({
-      data: [{ id: GARDEN, name: "Vườn", is_active: true, code: "GA" }],
+      data: [
+        {
+          id: GARDEN,
+          name: "Vườn",
+          is_active: true,
+          code: "GA",
+          book: "resort",
+        },
+      ],
     });
     const newDepartment = fakeQuery({ data: [{ id: HENS }] });
     const insert = fakeQuery({ data: [] });
@@ -163,7 +171,15 @@ describe("importExpenses (FR-E08)", () => {
 
   it("brings back a hidden department rather than adding a second one", async () => {
     const departments = fakeQuery({
-      data: [{ id: HENS, name: "Gà", is_active: false, code: "GA" }],
+      data: [
+        {
+          id: HENS,
+          name: "Gà",
+          is_active: false,
+          code: "GA",
+          book: "resort",
+        },
+      ],
     });
     const show = fakeQuery({ data: [{ id: HENS }] });
     const insert = fakeQuery({ data: [] });
@@ -177,6 +193,30 @@ describe("importExpenses (FR-E08)", () => {
     );
     expect(argOf(show, "update")).toEqual({ is_active: true });
     expect(argOf(insert, "insert")).toMatchObject([{ department_id: HENS }]);
+  });
+
+  it("sends what the ponds spent to the book of the fish (FR-F29)", async () => {
+    const departments = fakeQuery({
+      data: [
+        {
+          id: GARDEN,
+          name: "Ao cá",
+          is_active: true,
+          code: "FISH",
+          book: "fish",
+        },
+      ],
+    });
+    server = fakeClient({ isManager: true, queries: [departments] });
+    const [first] = input().expenses;
+    const state = await importExpenses(
+      input({ expenses: [{ ...first, department: { name: "ao cá" } }] }),
+    );
+    expect(state.ok).toBeUndefined();
+    expect(state.message).toContain('"ao cá" có sổ riêng');
+    expect(state.message).toContain('"Thu chi cá"');
+    // Nothing was added or recorded.
+    expect(server.from).toHaveBeenCalledTimes(1);
   });
 
   it("records nothing when a department cannot be added", async () => {

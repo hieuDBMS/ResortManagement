@@ -125,7 +125,7 @@ export function SelectionBar({
   rows: MoneyRow[];
   onClear: () => void;
   /** Only where records can change their fund together (FR-F30). */
-  onMove?: () => void;
+  onMove?: { label: string; start: () => void };
   onDelete: () => void;
 }) {
   if (rows.length === 0) return null;
@@ -151,9 +151,9 @@ export function SelectionBar({
           variant="outline"
           size="sm"
           className="max-sm:flex-1"
-          onClick={onMove}
+          onClick={onMove.start}
         >
-          Đổi quỹ
+          {onMove.label}
         </Button>
       ) : null}
       <Button

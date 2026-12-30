@@ -23,13 +23,21 @@ const SUPABASE = `
 /**
  * An empty database with every migration applied: real Postgres inside the test
  * process, so row level security, constraints and functions run without Docker.
+ * With `before`, the name of a migration, it stops there: `migrate` runs that one and the
+ * rest, over whatever a test has written down meanwhile.
  */
-export async function createDatabase() {
+export async function createDatabase({ before }: { before?: string } = {}) {
   const db = new PGlite();
   await db.exec(SUPABASE);
-  for (const file of readdirSync(MIGRATIONS).sort()) {
-    await db.exec(readFileSync(join(MIGRATIONS, file), "utf8"));
-  }
+  const files = readdirSync(MIGRATIONS).sort();
+  const run = async (names: string[]) => {
+    for (const file of names) {
+      await db.exec(readFileSync(join(MIGRATIONS, file), "utf8"));
+    }
+  };
+  const isLater = (file: string) => before !== undefined && file >= before;
+  await run(files.filter((file) => !isLater(file)));
+  const migrate = () => run(files.filter(isLater));
 
   /** Runs one statement as a signed-in user, the way the API does. */
   async function as<T = Record<string, unknown>>(
@@ -58,5 +66,5 @@ export async function createDatabase() {
     return rows[0].id;
   }
 
-  return { db, as, createUser };
+  return { db, as, createUser, migrate };
 }

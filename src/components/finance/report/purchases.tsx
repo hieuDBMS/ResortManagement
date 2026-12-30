@@ -19,13 +19,15 @@ export async function Purchases({
   range,
   comparison,
 }: {
-  report: Pick<FinanceReport, "entries" | "sides">;
+  report: Pick<FinanceReport, "book" | "entries" | "sides">;
   range: ReportRange;
   comparison: Comparison;
 }) {
   const [now, before] = await Promise.all([
-    getExpensesBetween(range.from, range.to),
-    comparison ? getExpensesBetween(comparison.from, comparison.to) : null,
+    getExpensesBetween(report.book, range.from, range.to),
+    comparison
+      ? getExpensesBetween(report.book, comparison.from, comparison.to)
+      : null,
   ]);
   if (now.error !== null) return <LoadError message={now.error} />;
 

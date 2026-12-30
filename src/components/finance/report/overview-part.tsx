@@ -4,8 +4,10 @@ import { CumulativeChart } from "@/components/charts/cumulative-chart";
 import { BreakdownCard } from "@/components/finance/report/breakdown-card";
 import { FlowChart } from "@/components/finance/report/flow-chart";
 import {
-  FundTiles,
+  FundsTile,
   FundTilesSkeleton,
+  SoldTile,
+  UnpaidTile,
 } from "@/components/finance/report/funds";
 import { InsightsCard } from "@/components/finance/report/insights-card";
 import { ResultList } from "@/components/finance/result";
@@ -25,7 +27,12 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { driverOf, hasBase } from "@/lib/finance/analysis";
-import type { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
+import { BOOKS } from "@/lib/finance/books";
+import type {
+  getBalances,
+  getSoldTotals,
+  getUnpaidExpenses,
+} from "@/lib/finance/data";
 import { daysBetween, type ReportRange } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
 import {
@@ -46,13 +53,16 @@ export function OverviewPart({
   range,
   today,
   balances,
+  sold,
   unpaid,
 }: {
   report: FinanceReport;
   range: ReportRange;
   today: string;
   /** Not awaited here: the report does not wait for the fund figures. */
-  balances: ReturnType<typeof getBalances>;
+  balances: ReturnType<typeof getBalances> | null;
+  /** What was sold, for a book without funds. */
+  sold: ReturnType<typeof getSoldTotals> | null;
   unpaid: ReturnType<typeof getUnpaidExpenses>;
 }) {
   const { current, compared } = r;
@@ -65,12 +75,13 @@ export function OverviewPart({
           label: compared.label,
         }
       : null;
-  const results = resultsByDepartment(r.entries);
+  const results = resultsByDepartment(r);
   const notes = [
     r.capital > 0
       ? `Trước đầu tư tài sản: ${resultText(current.net + r.capital).toLowerCase()}.`
       : null,
-    // Of a day or a week nobody expects the pay.
+    // Of a day or a week nobody expects the pay, and the ponds have no staff of their own.
+    BOOKS[r.book].departments &&
     current.expense > 0 &&
     !["day", "week"].includes(range.kind) &&
     !hasWages(r.entries)
@@ -122,7 +133,9 @@ export function OverviewPart({
           hint={`${r.entries.length} khoản thu chi trong kỳ`}
         />
         <Suspense fallback={<FundTilesSkeleton />}>
-          <FundTiles balances={balances} unpaid={unpaid} />
+          {balances ? <FundsTile balances={balances} /> : null}
+          {sold ? <SoldTile sold={sold} /> : null}
+          <UnpaidTile href={BOOKS[r.book].expenses.href} unpaid={unpaid} />
         </Suspense>
       </div>
 
@@ -200,7 +213,9 @@ export function OverviewPart({
               upIsGood={false}
               views={[
                 { name: "Hạng mục", rows: r.expenseBy.category },
-                { name: "Bộ phận", rows: r.expenseBy.department },
+                BOOKS[r.book].departments
+                  ? { name: "Bộ phận", rows: r.expenseBy.department }
+                  : { name: "Ai trả", rows: r.expenseBy.payer },
               ]}
             />
           </div>

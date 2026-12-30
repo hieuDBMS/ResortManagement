@@ -7,6 +7,7 @@ import {
   type FundBook,
   type FundTotals,
 } from "@/lib/finance/cash-first";
+import type { FinanceBook } from "@/lib/finance/books";
 import { FINANCE_SETUP_MESSAGE } from "@/lib/finance/errors";
 import type { Period } from "@/lib/finance/period";
 import type {
@@ -27,7 +28,8 @@ import type { createClient } from "@/lib/supabase/server";
 /**
  * Database reads for finance. Every read runs with the signed-in user's
  * session, so row level security decides what comes back. Screens do not call
- * these directly: they use the cached versions in `data.ts`.
+ * these directly: they use the cached versions in `data.ts`. Each names the book
+ * that it reads (FR-F29), so that no figure adds up two of them by oversight.
  */
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -90,35 +92,44 @@ const nameOf = (value: Named | Named[]) =>
 
 // ---------------------------------------------------------------- Catalogues
 
+/** What the forms of one book choose from. */
 export async function loadCatalogs(
   supabase: Client,
+  book: FinanceBook,
 ): Promise<Loaded<FinanceCatalogs>> {
-  const active = (
-    table: "expense_categories" | "payment_methods" | "money_accounts",
-    columns = "id, name",
-  ) =>
-    supabase
-      .from(table)
-      .select(columns)
-      .eq("is_active", true)
-      .order("sort_order")
-      .order("name");
-
-  const [incomeCategories, expenseCategories, departments, methods, accounts] =
+  const [incomeCategories, expenseCategories, departments, methods, funds] =
     await Promise.all([
       supabase
         .from("income_categories")
         .select("id, name, is_active")
+        .eq("book", book)
         .order("sort_order")
         .order("name"),
-      active("expense_categories"),
+      supabase
+        .from("expense_categories")
+        .select("id, name")
+        .eq("book", book)
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("name"),
       supabase
         .from("departments")
         .select("id, name")
+        .eq("book", book)
         .eq("is_active", true)
         .order("name"),
-      active("payment_methods", "id, name, kind, default_account_id"),
-      active("money_accounts", "id, name, kind"),
+      supabase
+        .from("payment_methods")
+        .select("id, name, kind, default_account_id")
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("name"),
+      supabase
+        .from("money_accounts")
+        .select("id, name, kind, book")
+        .eq("is_active", true)
+        .order("sort_order")
+        .order("name"),
     ]);
 
   const error =
@@ -126,9 +137,13 @@ export async function loadCatalogs(
     expenseCategories.error ??
     departments.error ??
     methods.error ??
-    accounts.error;
+    funds.error;
   if (error) return failed(error);
 
+  // What the boss pays back is of no book, so either may name it (FR-F30).
+  const accounts = (funds.data ?? []).flatMap(({ book: of, ...fund }) =>
+    of === null || of === book ? [fund] : [],
+  );
   const sources = (inUse: boolean): Option[] =>
     (incomeCategories.data ?? []).flatMap(({ id, name, is_active }) =>
       is_active === inUse ? [{ id, name }] : [],
@@ -137,20 +152,37 @@ export async function loadCatalogs(
     data: {
       incomeCategories: sources(true),
       hiddenIncomeCategories: sources(false),
-      expenseCategories: (expenseCategories.data ?? []) as unknown as Option[],
-      departments: (departments.data ?? []) as unknown as Option[],
-      paymentMethods: (methods.data ?? []) as unknown as PaymentMethodOption[],
-      accounts: (accounts.data ?? []) as unknown as AccountOption[],
+      expenseCategories: expenseCategories.data ?? [],
+      departments: departments.data ?? [],
+      paymentMethods:
+        book === "resort"
+          ? (methods.data ?? [])
+          : methodsWithout(methods.data ?? [], accounts),
+      accounts,
     },
     error: null,
   };
+}
+
+/**
+ * The ways of paying are shared by the books, their usual funds are the resort's. A book
+ * without funds has cash and bank transfer, both of the money that it brings in.
+ */
+function methodsWithout(
+  methods: PaymentMethodOption[],
+  accounts: AccountOption[],
+): PaymentMethodOption[] {
+  const own = accounts.find((account) => !isBoss(account))?.id ?? null;
+  return methods
+    .filter(({ kind }) => kind === "cash" || kind === "bank")
+    .map((method) => ({ ...method, default_account_id: own }));
 }
 
 // ---------------------------------------------------------------- Incomes
 
 const INCOME_COLUMNS = `id, number, income_date, amount, description, items, category_id,
   payment_method_id, account_id, void_reason, updated_at,
-  income_categories (name), payment_methods (name), money_accounts (name)`;
+  income_categories!inner (name), payment_methods (name), money_accounts (name)`;
 
 type RawIncome = Omit<IncomeRow, "category" | "payment_method" | "account"> & {
   income_categories: Named;
@@ -170,12 +202,14 @@ function toIncome(raw: RawIncome): IncomeRow {
 
 export async function listIncomes(
   supabase: Client,
+  book: FinanceBook,
   period: Period,
 ): Promise<Loaded<IncomeRow[]>> {
   const { data, error } = await readAll((from, to) =>
     supabase
       .from("incomes")
       .select(INCOME_COLUMNS, { count: "exact" })
+      .eq("income_categories.book", book)
       .gte("income_date", period.from)
       .lte("income_date", period.to)
       .order("income_date", { ascending: false })
@@ -192,13 +226,15 @@ export async function listIncomes(
 /** What was sold with the incomes of some days (FR-F25), by the id of the income. */
 export async function listSoldItems(
   supabase: Client,
+  book: FinanceBook,
   from: string,
   to: string,
 ): Promise<Loaded<SoldItems>> {
   const { data, error } = await readAll((first, last) =>
     supabase
       .from("incomes")
-      .select("id, items", { count: "exact" })
+      .select("id, items, income_categories!inner (book)", { count: "exact" })
+      .eq("income_categories.book", book)
       .gte("income_date", from)
       .lte("income_date", to)
       .is("voided_at", null)
@@ -217,6 +253,7 @@ export async function listSoldItems(
 /** The same added up by source, item and unit: a year holds too many lines to send. */
 export async function loadSoldTotals(
   supabase: Client,
+  book: FinanceBook,
   from: string,
   to: string,
 ): Promise<Loaded<SoldTotal[]>> {
@@ -224,7 +261,7 @@ export async function loadSoldTotals(
     supabase
       .rpc(
         "sold_item_totals",
-        { p_from: from, p_to: to },
+        { p_from: from, p_to: to, p_book: book },
         { get: true, count: "exact" },
       )
       .order("source")
@@ -250,7 +287,7 @@ export async function loadSoldTotals(
 const EXPENSE_COLUMNS = `id, number, expense_date, amount, description, items, supplier_name,
   status, category_id, department_id, account_id, payment_method_id,
   void_reason,
-  expense_categories (name), departments (name), money_accounts (name),
+  expense_categories!inner (name), departments (name), money_accounts (name),
   creator:profiles!expenses_created_by_fkey (full_name)`;
 
 type RawExpense = Omit<
@@ -277,13 +314,15 @@ function toExpense(raw: RawExpense): ExpenseRow {
 
 export async function listExpenses(
   supabase: Client,
+  book: FinanceBook,
   filter:
     { period: Pick<Period, "from" | "to"> } | { status: ExpenseRow["status"] },
 ): Promise<Loaded<ExpenseRow[]>> {
   const { data, error } = await readAll((from, to) => {
     const all = supabase
       .from("expenses")
-      .select(EXPENSE_COLUMNS, { count: "exact" });
+      .select(EXPENSE_COLUMNS, { count: "exact" })
+      .eq("expense_categories.book", book);
     const query =
       "period" in filter
         ? all
@@ -307,6 +346,7 @@ export async function listExpenses(
 /** Non-cancelled incomes and paid expenses dated from `from` to `to`. */
 export async function loadEntries(
   supabase: Client,
+  book: FinanceBook,
   from: string,
   to: string,
 ): Promise<Loaded<FinanceEntry[]>> {
@@ -317,6 +357,7 @@ export async function loadEntries(
         "id, kind, number, entry_date, amount, category, department, payment_method, account_id, account, description",
         { count: "exact" },
       )
+      .eq("book", book)
       .gte("entry_date", from)
       .lte("entry_date", to)
       .order("entry_date")
@@ -333,16 +374,23 @@ export async function loadEntries(
   };
 }
 
-/** What the boss has not paid back yet, of every month (FR-F30). */
-export async function listOwed(
-  supabase: Client,
-): Promise<
-  Loaded<Array<Pick<FinanceEntry, "entry_date" | "department" | "amount">>>
+/**
+ * What the boss has not paid back yet, of every month (FR-F30). It is one debt, whichever
+ * book it was spent in: the only read that does not ask for one.
+ */
+export async function listOwed(supabase: Client): Promise<
+  Loaded<
+    Array<
+      Pick<FinanceEntry, "entry_date" | "department" | "amount"> & {
+        book: FinanceBook;
+      }
+    >
+  >
 > {
   const { data, error } = await readAll((first, last) =>
     supabase
       .from("finance_entries")
-      .select("id, entry_date, department, amount", { count: "exact" })
+      .select("id, entry_date, department, amount, book", { count: "exact" })
       .eq("kind", "expense")
       .eq("account", OWED)
       .order("entry_date")
@@ -351,24 +399,29 @@ export async function listOwed(
   );
   if (error) return failed(error);
   return {
-    data: (data as FinanceEntry[]).map(
-      ({ entry_date, department, amount }) => ({
+    data: (data as Array<FinanceEntry & { book: FinanceBook }>).map(
+      ({ entry_date, department, amount, book }) => ({
         entry_date,
         department,
         amount: Number(amount),
+        book,
       }),
     ),
     error: null,
   };
 }
 
-/** The funds as the database adds them up; what the boss pays back is no fund (FR-F30). */
+/**
+ * The funds as the database adds them up; what the boss pays back is no fund, and only the
+ * book of the resort has any (FR-F30).
+ */
 async function loadFundTotals(supabase: Client): Promise<Loaded<FundTotals[]>> {
   const { data, error } = await supabase
     .from("money_account_balances")
     .select(
       "id, name, kind, bank_name, account_no, opening_balance, is_active, total_in, total_out, balance",
     )
+    .eq("book", "resort")
     .order("sort_order")
     .order("name");
   if (error) return failed(error);

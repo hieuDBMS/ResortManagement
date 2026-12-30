@@ -68,6 +68,7 @@ describe("a source that is missing (FR-F24)", () => {
       expect(screen.getByLabelText("Nguồn thu")).toHaveValue("shrimp"),
     );
     expect(saveIncomeSource).toHaveBeenCalledExactlyOnceWith({
+      book: "resort",
       name: "Bán tôm",
       is_active: true,
     });
@@ -116,7 +117,7 @@ describe("a source that is missing (FR-F24)", () => {
       <IncomeForm catalogs={catalogs} defaults={scanned} onDone={vi.fn()} />,
     );
     addNew("Nguồn thu khoản 2");
-    fireEvent.click(screen.getByRole("button", { name: "Bán cá" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bán tôm" }));
     await waitFor(() =>
       expect(screen.getByLabelText("Nguồn thu khoản 2")).toHaveValue("shrimp"),
     );

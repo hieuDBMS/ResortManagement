@@ -65,7 +65,7 @@ describe("resultsByDepartment", () => {
     expense("Kỹ thuật", 40),
     expense(null, 4),
   ];
-  const results = resultsByDepartment(entries);
+  const results = resultsByDepartment({ book: "resort", entries });
 
   it("goes from the largest profit to the largest loss", () => {
     expect(results.map(({ name, net }) => [name, net])).toEqual([
@@ -87,10 +87,14 @@ describe("resultsByDepartment", () => {
 
   it("calls the costs of the whole resort no loss, unless they earn", () => {
     const shared = (rows: FinanceEntry[]) =>
-      resultsByDepartment(rows)
+      resultsByDepartment({ book: "resort", entries: rows })
         .filter((row) => row.shared)
         .map(({ name }) => name);
     expect(shared(entries)).toEqual(["Kỹ thuật"]);
-    expect(resultsByDepartment([])).toEqual([]);
+    expect(resultsByDepartment({ book: "resort", entries: [] })).toEqual([]);
+  });
+
+  it("has nothing to compare in the book of the fish (FR-F29)", () => {
+    expect(resultsByDepartment({ book: "fish", entries })).toEqual([]);
   });
 });

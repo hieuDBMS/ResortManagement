@@ -97,6 +97,7 @@ describe("photos over Drive (FR-F28)", () => {
     expect(await (put.body as File).text()).toBe("một");
     expect(JSON.parse(lastBody())).toEqual({
       kind: "expense",
+      book: null,
       files: [
         { id: "on-g:1", type: "image/jpeg" },
         { id: "on-g:2", type: "image/jpeg" },

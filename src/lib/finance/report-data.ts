@@ -1,6 +1,7 @@
 import "server-only";
 
 import { occasionalSources } from "@/lib/finance/analysis";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { getEntries } from "@/lib/finance/data";
 import { bookFacts, dayTotals } from "@/lib/finance/day-book";
 import { buildInsights, byTone, dayRemarks } from "@/lib/finance/insights";
@@ -33,6 +34,7 @@ const max = (a: string, b: string) => (a > b ? a : b);
  * one read of finance_entries, so the parts of the report cannot disagree.
  */
 export async function loadFinanceReport(
+  book: FinanceBook,
   range: ReportRange,
   comparison: Comparison,
   today: string,
@@ -44,7 +46,7 @@ export async function loadFinanceReport(
     trendMonths[0].from,
     min(range.from, comparison?.from ?? range.from),
   );
-  const loaded = await getEntries(`${first.slice(0, 7)}-01`, range.to);
+  const loaded = await getEntries(book, `${first.slice(0, 7)}-01`, range.to);
   if (loaded.error !== null) {
     return { data: null, error: loaded.error } as const;
   }
@@ -98,6 +100,8 @@ export async function loadFinanceReport(
 
   return {
     data: {
+      /** Whose money it is (FR-F29). */
+      book,
       entries,
       /** The days compared, on both sides; null without a comparison. */
       sides,
@@ -150,6 +154,10 @@ export async function loadFinanceReport(
       expenseBy: {
         category: expense,
         department: breakdown(entries, "expense", (e) => e.department, sides),
+        /** Where no funds are: how much the boss pays back (FR-F29, FR-F30). */
+        payer: BOOKS[book].funds
+          ? []
+          : breakdown(entries, "expense", (e) => e.account, sides),
       },
       insights: byTone([
         ...buildInsights({ current, compared, income, expense, occasional }),

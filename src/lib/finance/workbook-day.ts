@@ -2,6 +2,7 @@ import type { Cell, Row } from "write-excel-file/node";
 
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import type { DepartmentTotal } from "@/lib/finance/boss";
+import { BOOKS } from "@/lib/finance/books";
 import {
   dayTitle,
   paidInto,
@@ -110,6 +111,51 @@ export function resultRows(results: Result[]): Row[] {
   ];
 }
 
+/**
+ * What a book without funds has in place of them (FR-F29): what came in and was spent, and
+ * how much of it the boss pays back.
+ */
+function totalRows({ income, expense, beside }: PeriodSheet): Row[] {
+  const countOf = ({ days }: SheetSide) =>
+    days.reduce((sum, { lines }) => sum + lines.length, 0);
+  const line = (name: string, amount: Cell, count: Cell, style: Style): Row => [
+    text(name, style),
+    amount,
+    count,
+    text("", style),
+    text("", style),
+  ];
+  return [
+    headRow(["Thu chi", "!Số tiền", "!Số khoản", "!", "!"]),
+    line(
+      "Tổng thu",
+      money(income.total, { ...LINE, textColor: INCOME }),
+      number(countOf(income), "#,##0", LINE),
+      LINE,
+    ),
+    line(
+      "Tổng chi",
+      money(expense.total, { ...LINE, textColor: EXPENSE }),
+      number(countOf(expense), "#,##0", LINE),
+      LINE,
+    ),
+    ...beside.map(({ total }) =>
+      line(
+        "Trong đó sếp trả cuối tháng",
+        money(total, LINE),
+        text("", LINE),
+        LINE,
+      ),
+    ),
+    line(
+      `${RESULT} (thu − chi)`,
+      result(income.total - expense.total, TOTAL),
+      text("", TOTAL),
+      TOTAL,
+    ),
+  ];
+}
+
 /** Rows left free for the chart of a week. */
 const CHART_ROWS = 17;
 
@@ -131,6 +177,7 @@ export function fundsSheet({
   resort: string;
 }): ReportSheet {
   const { funds, total, unit, days, unpaid } = sheet;
+  const { funds: hasFunds } = BOOKS[sheet.book];
   const title = heading(
     sheet.title,
     `${sheet.subtitle}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
@@ -146,17 +193,21 @@ export function fundsSheet({
     [text(resort, { fontWeight: "bold", textColor: GRAY })],
     ...title,
     [],
-    headRow([
-      "Quỹ",
-      `!Số dư đầu ${unit}`,
-      "!Thu",
-      "!Chi",
-      `!Số dư cuối ${unit}`,
-    ]),
-    ...funds.map((row) => fund(row.name, row, LINE)),
-    fund("Tổng các quỹ", total, TOTAL),
-    ...sheet.notes.map(note),
-    ...besideRows(sheet.beside),
+    ...(hasFunds
+      ? [
+          headRow([
+            "Quỹ",
+            `!Số dư đầu ${unit}`,
+            "!Thu",
+            "!Chi",
+            `!Số dư cuối ${unit}`,
+          ]),
+          ...funds.map((row) => fund(row.name, row, LINE)),
+          fund("Tổng các quỹ", total, TOTAL),
+          ...sheet.notes.map(note),
+          ...besideRows(sheet.beside),
+        ]
+      : totalRows(sheet)),
   ];
   if (unpaid.count > 0) {
     data.push(
@@ -224,7 +275,13 @@ export function fundsSheet({
     }
     data.push(
       [],
-      headRow(["Từng ngày", "!Thu", "!Chi", `!${RESULT}`, "!Số dư cuối ngày"]),
+      headRow([
+        "Từng ngày",
+        "!Thu",
+        "!Chi",
+        `!${RESULT}`,
+        hasFunds ? "!Số dư cuối ngày" : "!",
+      ]),
     );
     const first = data.length + 1;
     for (const { date, income, expense, closing } of days) {
@@ -233,7 +290,7 @@ export function fundsSheet({
         money(income, LINE),
         money(expense, LINE),
         result(income - expense, LINE),
-        money(closing, LINE),
+        hasFunds ? money(closing, LINE) : text("", LINE),
       ]);
     }
     const { income, expense } = sheet;
@@ -242,7 +299,7 @@ export function fundsSheet({
       money(income.total, TOTAL),
       money(expense.total, TOTAL),
       result(income.total - expense.total, TOTAL),
-      money(total.closing, TOTAL),
+      hasFunds ? money(total.closing, TOTAL) : text("", TOTAL),
     ]);
     if (days.length > 1) {
       chart = {
@@ -294,7 +351,7 @@ export function fundsSheet({
   }
 
   return {
-    sheet: "Báo cáo quỹ",
+    sheet: hasFunds ? "Báo cáo quỹ" : "Báo cáo thu chi",
     data,
     columns: widths(34, 20, 20, 20, 22),
     showGridLines: false,
@@ -324,7 +381,11 @@ export function linesSheet(
     ...columns.map(({ name }) => `!${name}`),
     ...(columns.length === 1 ? [] : ["!Tổng cộng"]),
     "Hóa đơn",
-    income ? "Phương thức" : "Nhà cung cấp · Bộ phận",
+    income
+      ? "Phương thức"
+      : BOOKS[sheet.book].departments
+        ? "Nhà cung cấp · Bộ phận"
+        : "Nhà cung cấp",
     "Các món",
   ];
   const TOP: Style = { ...LINE, alignVertical: "top" };
@@ -340,7 +401,7 @@ export function linesSheet(
   const data: Row[] = [
     ...heading(
       income ? "Chi tiết thu tiền" : "Chi tiết chi tiền",
-      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. ${count} khoản. Đơn vị: đồng.`,
+      `${sheet.period}. ${count} khoản. Đơn vị: đồng.`,
     ),
     headRow(names),
   ];
@@ -462,7 +523,7 @@ export function eveningsSheet(
   const data: Row[] = [
     ...heading(
       "Hàng còn lại cuối mỗi ngày",
-      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. Tất cả kho. Ngày có nhập, xuất được in đậm.`,
+      `${sheet.period}. Tất cả kho. Ngày có nhập, xuất được in đậm.`,
     ),
     headRow([
       "Mặt hàng",
@@ -507,7 +568,7 @@ export function stockSheet(
   const data: Row[] = [
     ...heading(
       "Báo cáo hàng tồn",
-      `${sheet.title.replace("Báo cáo ", "").replace(/^./, (c) => c.toUpperCase())}. Tất cả kho, giá trị theo giá vốn (đồng).`,
+      `${sheet.period}. Tất cả kho, giá trị theo giá vốn (đồng).`,
     ),
     headRow([
       "Mặt hàng",

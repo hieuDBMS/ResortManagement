@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResultBoard } from "@/components/dashboard/result-board";
+import type { DayTotal } from "@/lib/finance/day-book";
 import { monthsEndingAt, monthPeriod } from "@/lib/finance/period";
 
 const getExpenses = vi.fn();
@@ -67,10 +68,12 @@ const NOVEMBER = entry({
   amount: 2_000_000,
 });
 const months = monthsEndingAt(monthPeriod("2026-12"), 6);
+let fish: DayTotal[] | null;
 const withEntries = (...entries: ReturnType<typeof entry>[]) =>
   loadFinanceOverview.mockResolvedValue({
     data: {
       entries,
+      fish,
       since: months[0].from,
       months,
       average: { income: 1_500_000, expense: 200_000 },
@@ -99,26 +102,29 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ data: [{ balance: 9_000 }, { balance: 1_000 }] });
   loadFinanceOverview.mockReset();
+  fish = [];
   withEntries(HENS, GARDEN, DINNER, NOVEMBER);
-  getExpenses.mockReset().mockImplementation(async (month: string) => ({
-    data:
-      month === "2026-12"
-        ? [
-            {
-              id: "hens",
-              items: [
-                {
-                  name: "Cám viên",
-                  quantity: 2,
-                  unit: "bao",
-                  unit_price: 350_000,
-                },
-              ],
-            },
-          ]
-        : [],
-    error: null,
-  }));
+  getExpenses
+    .mockReset()
+    .mockImplementation(async (_: string, month: string) => ({
+      data:
+        month === "2026-12"
+          ? [
+              {
+                id: "hens",
+                items: [
+                  {
+                    name: "Cám viên",
+                    quantity: 2,
+                    unit: "bao",
+                    unit_price: 350_000,
+                  },
+                ],
+              },
+            ]
+          : [],
+      error: null,
+    }));
 });
 
 describe("the result of the resort and its departments (FR-D16)", () => {
@@ -210,6 +216,45 @@ describe("the result of the resort and its departments (FR-D16)", () => {
     await show();
     expect(text()).toContain("Chi phí gà: 700.000 ₫");
     expect(text()).not.toContain("Số dư các quỹ");
+  });
+});
+
+describe("the fish, which have a book of their own (FR-F29)", () => {
+  const line = () => screen.queryByRole("link", { name: /^Thu chi cá/ });
+  const day = (date: string, income: number, expense: number) => ({
+    date,
+    income,
+    expense,
+    net: income - expense,
+    count: 1,
+  });
+
+  it("stand under the departments, follow the period and are in no total", async () => {
+    fish = [day("2026-12-24", 90_000_000, 0), day("2026-12-28", 0, 4_000_000)];
+    withEntries(HENS, GARDEN, DINNER, NOVEMBER);
+    await show();
+    expect(plain(line())).toMatch(
+      /Lãi86\.000\.000 ₫.*không cộng vào khu nghỉThu 90\.000\.000 ₫Chi 4\.000\.000 ₫/,
+    );
+    expect(line()).toHaveAttribute("href", "/fish/money?month=2026-12");
+    expect(names()).toEqual(["Nhà hàng", "Vườn", "Nuôi gà"]);
+    expect(
+      plain(screen.getByRole("region", { name: "Thu chi Tháng 12/2026" })),
+    ).toContain("Lãi4.000.000 ₫");
+
+    press("Tuần");
+    expect(plain(line())).toContain("Lỗ4.000.000 ₫");
+    press("Tháng");
+    press(/^Tháng 11\/2026/);
+    expect(line()).toBeNull();
+  });
+
+  it("say so when they could not be read, instead of a zero", async () => {
+    fish = null;
+    withEntries(HENS);
+    await show();
+    expect(plain(line())).toContain("Chưa đọc được");
+    expect(plain(line())).not.toContain("0 ₫");
   });
 });
 

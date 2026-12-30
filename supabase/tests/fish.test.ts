@@ -408,6 +408,7 @@ describe("the income of a lot", () => {
           (id, income_date, category_id, amount, payment_method_id, account_id, description)
         select $1, '2026-11-20', c.id, $2, p.id, a.id, 'Bán cá'
           from public.income_categories c, public.payment_methods p, public.money_accounts a
+          where c.book = 'fish' and a.book = 'fish'
         limit 1`,
       [lotId, amount],
     );

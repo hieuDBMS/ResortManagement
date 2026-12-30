@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useBook } from "@/components/finance/book";
 import { DaySheet } from "@/components/finance/report/day-sheet";
 import { NavLink } from "@/components/manager/nav-link";
 import type {
@@ -66,6 +67,7 @@ export function DayBookProvider({
   children: ReactNode;
 }) {
   const params = useSearchParams();
+  const moneyBook = useBook();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const compare = parseCompare(Object.fromEntries(params));
@@ -91,7 +93,7 @@ export function DayBookProvider({
     if (!book.entries || !book.days.some((item) => item.date === next)) {
       // The day before the first one belongs to the report of another month.
       pushed.current = false;
-      const url = dayHref(next, compare);
+      const url = dayHref(moneyBook, next, compare);
       startTransition(() =>
         isOpen
           ? router.replace(url, { scroll: false })
@@ -119,7 +121,7 @@ export function DayBookProvider({
       value={{
         here: book.entries !== null,
         open,
-        href: (next) => dayHref(next, compare),
+        href: (next) => dayHref(moneyBook, next, compare),
       }}
     >
       {children}

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { InBook } from "@/components/finance/book";
 import { ExpensesView } from "@/components/finance/expenses-view";
 import { IncomesView } from "@/components/finance/incomes-view";
+import type { FinanceBook } from "@/lib/finance/books";
 import type {
   ExpenseRow,
   FinanceCatalogs,
@@ -57,16 +59,18 @@ const incomes = [
   income("4", "2026-12-19", 400_000),
   income("5", "2026-12-19", 500_000, "fb"),
 ];
-const showIncomes = (rows = incomes) =>
+const showIncomes = (rows = incomes, book: FinanceBook = "resort") =>
   render(
-    <IncomesView
-      rows={rows}
-      catalogs={catalogs}
-      dishes={[]}
-      canEdit
-      defaultDate="2026-12-22"
-      today="2026-12-22"
-    />,
+    <InBook book={book}>
+      <IncomesView
+        rows={rows}
+        catalogs={catalogs}
+        dishes={[]}
+        canEdit
+        defaultDate="2026-12-22"
+        today="2026-12-22"
+      />
+    </InBook>,
   );
 /** The heading of a day, with its total. */
 const day = (name: RegExp) =>
@@ -82,6 +86,15 @@ describe("a list with one heading per day (FR-F23)", () => {
     expect(day(/^Thứ Bảy, 19\/12/)).toHaveTextContent(/2 khoản.*900\.000/);
     expect(screen.getByText("Khoản 3")).toBeInTheDocument();
     expect(screen.queryByText("Khoản 4")).not.toBeInTheDocument();
+  });
+
+  it("names the fund of an income, but no account of the fish (FR-F29)", () => {
+    const { unmount } = showIncomes();
+    expect(screen.getAllByText("Quỹ tiền mặt").length).toBeGreaterThan(0);
+    unmount();
+    showIncomes(incomes, "fish");
+    expect(screen.getAllByText("Tiền mặt").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Quỹ tiền mặt")).toBeNull();
   });
 
   it("unfolds a day with one tap, and all of them at once", () => {

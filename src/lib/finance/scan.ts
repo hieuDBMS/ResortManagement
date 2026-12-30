@@ -605,7 +605,11 @@ function groupBySource(
   const groups = new Map<string | undefined, ReadLine[]>();
   for (const line of lines) {
     if (line.kind === "discount") continue;
-    const id = matchOption(sources, line.category);
+    // The only one there is needs no naming, as with the fish (FR-F29).
+    const id =
+      sources.length === 1
+        ? sources[0].id
+        : matchOption(sources, line.category);
     groups.set(id, [...(groups.get(id) ?? []), line]);
   }
   const all = [...groups].map(([category_id, group]): SourceShare => ({

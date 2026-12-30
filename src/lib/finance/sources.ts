@@ -1,6 +1,8 @@
+import type { FinanceBook } from "@/lib/finance/books";
+
 /**
- * The sources of income (FR-F24): a flat list that managers extend, because the resort
- * lives on more than rooms and meals. A new source needs nothing else: the lists, the
+ * The sources of income (FR-F24): a flat list of each book that managers extend, because the
+ * resort lives on more than rooms and meals. A new source needs nothing else: the lists, the
  * report, Excel and the reading of receipts take whatever is on the list.
  */
 
@@ -14,8 +16,11 @@ const FIXED_NAMES = [ROOM_SOURCE, RESTAURANT_SOURCE, BAR_SOURCE];
 /** True for a source whose name must stay. It can still be taken out of use. */
 export const hasFixedName = (name: string) => FIXED_NAMES.includes(name);
 
-/** What the resort's own fields and ponds bring in, offered until it is on the list. */
-const FARM_SOURCES = ["Bán lúa", "Bán cá", "Bán tôm"];
+/** What the farm brings in, offered until it is on the list. Fish has its own book (FR-F29). */
+const FARM_SOURCES: Record<FinanceBook, string[]> = {
+  resort: ["Bán lúa", "Bán tôm"],
+  fish: [],
+};
 
 export const SOURCE_NAME_LENGTH = 60;
 
@@ -32,12 +37,14 @@ export const sameName = (a: string, b: string): boolean =>
   cleanName(a).toLocaleLowerCase("vi") === cleanName(b).toLocaleLowerCase("vi");
 
 /**
- * The source that the fish of the ponds goes to: "Bán cá", or the only one named after a
- * kind of fish ("Bán cá tra"). Bran ("Bán cám") is none.
+ * The source that the money of a lot goes to, of those in the book of the fish: the only one,
+ * else "Bán cá", or the only one named after a kind of fish ("Bán cá tra"). Bran ("Bán cám")
+ * is none.
  */
 export function fishSource<T extends { name: string }>(
   sources: T[],
 ): T | undefined {
+  if (sources.length === 1) return sources[0];
   const fish = sources.filter(({ name }) =>
     /^bán cá( |$)/.test(cleanName(name).toLocaleLowerCase("vi")),
   );
@@ -48,8 +55,13 @@ export function fishSource<T extends { name: string }>(
 }
 
 /** Farm sources that are not among the names in use. */
-export const suggestedSources = (names: string[]): string[] =>
-  FARM_SOURCES.filter((farm) => !names.some((name) => sameName(name, farm)));
+export const suggestedSources = (
+  book: FinanceBook,
+  names: string[],
+): string[] =>
+  FARM_SOURCES[book].filter(
+    (farm) => !names.some((name) => sameName(name, farm)),
+  );
 
 /** The place of a new source: after the others, before "Khác", which ends the list. */
 export const orderOfNew = (

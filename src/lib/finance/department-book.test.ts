@@ -141,9 +141,10 @@ describe("departments in a period (FR-D16)", () => {
   });
 
   it("says the same as the report, which adds up the entries themselves", () => {
-    const ofReport = resultsByDepartment(
-      entries.filter(({ entry_date }) => entry_date >= DECEMBER.from),
-    );
+    const ofReport = resultsByDepartment({
+      book: "resort",
+      entries: entries.filter(({ entry_date }) => entry_date >= DECEMBER.from),
+    });
     expect(departmentsIn(days, DECEMBER)).toMatchObject(ofReport);
   });
 

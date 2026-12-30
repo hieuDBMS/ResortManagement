@@ -86,6 +86,20 @@ const SHORTCUTS: Command[] = [
     allowed: managers,
   },
   {
+    title: "Ghi khoản thu cá",
+    group: "Thao tác",
+    href: "/fish/money/incomes?new=1",
+    icon: ArrowDownLeft,
+    allowed: managers,
+  },
+  {
+    title: "Tạo khoản chi cá",
+    group: "Thao tác",
+    href: "/fish/money/expenses?new=1",
+    icon: ArrowUpRight,
+    allowed: managers,
+  },
+  {
     title: "Lập phiếu nhập kho",
     group: "Thao tác",
     href: "/inventory/documents?new=receipt",

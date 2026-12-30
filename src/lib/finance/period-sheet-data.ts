@@ -6,6 +6,7 @@ import {
   getExpensesBetween,
   getSoldItems,
 } from "@/lib/finance/data";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { fundsOf } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import {
@@ -17,24 +18,28 @@ import {
 } from "@/lib/finance/range";
 import { loadFinanceReport } from "@/lib/finance/report-data";
 import { getStock, getStockMoves, getStockReport } from "@/lib/inventory/data";
-import { periodStock } from "@/lib/inventory/report";
+import { periodStock, type PeriodStock } from "@/lib/inventory/report";
 import { getPhotos } from "@/lib/receipts/data";
 
 /** Entries can be dated ahead; none is earlier or later than these. */
 const FIRST_DAY = "2000-01-01";
 const LAST_DAY = "2099-12-31";
+const NO_STOCK: PeriodStock = { start: null, days: [], lines: [] };
+const NO_FUNDS = { data: [], error: null };
 
 /**
  * What the Excel file and the page for paper are made of. A part that could not be read
  * fails the whole: a report with something missing would look complete.
  */
 export async function loadReportParts(
+  book: FinanceBook,
   range: ReportRange,
   comparison: Comparison,
   today: string,
 ) {
   const { from, to } = range;
   const ofDays = isSheetPeriod(range);
+  const withStock = ofDays && BOOKS[book].stock;
   const [
     report,
     expenses,
@@ -48,17 +53,17 @@ export async function loadReportParts(
     moves,
     stock,
   ] = await Promise.all([
-    loadFinanceReport(range, comparison, today),
-    getExpensesBetween(from, to),
-    getSoldItems(from, to),
-    getBalances(),
+    loadFinanceReport(book, range, comparison, today),
+    getExpensesBetween(book, from, to),
+    getSoldItems(book, from, to),
+    BOOKS[book].funds ? getBalances() : NO_FUNDS,
     getPhotos("income", from, to),
     getPhotos("expense", from, to),
-    ofDays ? getEntries(addDays(to, 1), LAST_DAY) : null,
-    ofDays ? getStockReport(from, to, null) : null,
-    ofDays ? getStockReport(FIRST_DAY, to, null) : null,
-    ofDays ? getStockMoves(from, to) : null,
-    ofDays ? getStock() : null,
+    ofDays ? getEntries(book, addDays(to, 1), LAST_DAY) : null,
+    withStock ? getStockReport(from, to, null) : null,
+    withStock ? getStockReport(FIRST_DAY, to, null) : null,
+    withStock ? getStockMoves(from, to) : null,
+    withStock ? getStock() : null,
   ]);
   const error =
     report.error ??
@@ -90,16 +95,18 @@ export async function loadReportParts(
             range,
             ...parts,
             funds: fundsOf(parts.balances, parts.report.entries, later.data!),
-            stock: periodStock({
-              rows: moved!.data!.rows,
-              before: before!.data!.rows,
-              items: stock!.data!.items,
-              ...moves!.data!,
-              days: Array.from({ length: daysBetween(from, to) }, (_, i) =>
-                addDays(from, i),
-              ),
-              today,
-            }),
+            stock: withStock
+              ? periodStock({
+                  rows: moved!.data!.rows,
+                  before: before!.data!.rows,
+                  items: stock!.data!.items,
+                  ...moves!.data!,
+                  days: Array.from({ length: daysBetween(from, to) }, (_, i) =>
+                    addDays(from, i),
+                  ),
+                  today,
+                })
+              : NO_STOCK,
           })
         : null,
     },

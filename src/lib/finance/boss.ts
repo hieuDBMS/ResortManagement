@@ -1,3 +1,4 @@
+import type { FinanceBook } from "@/lib/finance/books";
 import { sameName } from "@/lib/finance/sources";
 import type { AccountOption } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -37,22 +38,32 @@ export const payerOptions = (accounts: AccountOption[]) => [
 export const payersFor = (accounts: AccountOption[], current?: string | null) =>
   accounts.filter(({ id, name }) => name !== SETTLED || id === current);
 
-type Spent = { department: string | null; amount: number };
-export type DepartmentTotal = { name: string; total: number };
+type Spent = {
+  department: string | null;
+  amount: number;
+  /** Where it is written down: each department is in one book (FR-F29). */
+  book?: FinanceBook;
+};
+export type DepartmentTotal = {
+  name: string;
+  total: number;
+  book?: FinanceBook;
+};
 
 const sumOf = (rows: Spent[]) =>
   rows.reduce((sum, { amount }) => sum + amount, 0);
 
 /** The largest first. */
 function byDepartment(rows: Spent[]): DepartmentTotal[] {
-  const totals = new Map<string, number>();
-  for (const { department, amount } of rows) {
+  const totals = new Map<string, DepartmentTotal>();
+  for (const { department, amount, book } of rows) {
     const name = department ?? "Khác";
-    totals.set(name, (totals.get(name) ?? 0) + amount);
+    const { total } = totals.get(name) ?? { total: 0 };
+    totals.set(name, { name, total: total + amount, book });
   }
-  return [...totals]
-    .map(([name, total]) => ({ name, total }))
-    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"));
+  return [...totals.values()].sort(
+    (a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi"),
+  );
 }
 
 export type OwedMonth = {

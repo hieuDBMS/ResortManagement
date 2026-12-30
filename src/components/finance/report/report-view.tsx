@@ -39,10 +39,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import {
   getBalances,
   getExpensesBetween,
   getSoldItems,
+  getSoldTotals,
   getUnpaidExpenses,
 } from "@/lib/finance/data";
 import { dayDetails, toBookEntry } from "@/lib/finance/day-book";
@@ -52,21 +54,24 @@ import { loadFinanceReport } from "@/lib/finance/report-data";
 import { can } from "@/lib/permissions";
 import { getPhotos } from "@/lib/receipts/data";
 
-/** The finance report (FR-D05 – FR-D10) for the period in the URL, all its parts. */
+/** The finance report (FR-D05 – FR-D10) of a book for the period in the URL, all its parts. */
 export async function ReportView({
+  book,
   searchParams,
 }: {
+  book: FinanceBook;
   searchParams: MonthSearchParams;
 }) {
   const { range, comparison, today } = await readRange(searchParams);
   // Started together; the report does not wait for these.
-  const balances = getBalances();
-  const unpaid = getUnpaidExpenses();
+  const balances = BOOKS[book].funds ? getBalances() : null;
+  const sold = balances ? null : getSoldTotals(book, range.from, range.to);
+  const unpaid = getUnpaidExpenses(book);
   const withDays = opensDays(range);
   const details = withDays
     ? Promise.all([
-        getExpensesBetween(range.from, range.to),
-        getSoldItems(range.from, range.to),
+        getExpensesBetween(book, range.from, range.to),
+        getSoldItems(book, range.from, range.to),
         getPhotos("income", range.from, range.to),
         getPhotos("expense", range.from, range.to),
       ]).then(([bought, sold, ofIncomes, ofExpenses]) =>
@@ -79,7 +84,7 @@ export async function ReportView({
       )
     : null;
   const [loaded, user] = await Promise.all([
-    loadFinanceReport(range, comparison, today),
+    loadFinanceReport(book, range, comparison, today),
     getCurrentUser(),
   ]);
   if (!can(user.role, "readFinance")) {
@@ -94,7 +99,7 @@ export async function ReportView({
 
   const report = loaded.data;
   const empty = report.entries.length === 0;
-  const book: DayBook = {
+  const days: DayBook = {
     today,
     days: report.days,
     average: report.dayFacts.average,
@@ -103,20 +108,21 @@ export async function ReportView({
   };
 
   return (
-    <DayBookProvider book={book}>
+    <DayBookProvider book={days}>
       {/* While another period loads, the old one steps back a little. */}
       <div className="space-y-3 pt-4 transition-opacity delay-150 group-has-data-pending/report:opacity-60 sm:space-y-4">
         <p className="hidden text-sm print:block">
           {range.label}
           {report.compared ? `, so với ${report.compared.label}` : ""}
         </p>
-        {empty ? <EmptyPeriod label={range.label} /> : null}
+        {empty ? <EmptyPeriod book={book} label={range.label} /> : null}
         <ReportSection part="tong-quan">
           <OverviewPart
             report={report}
             range={range}
             today={today}
             balances={balances}
+            sold={sold}
             unpaid={unpaid}
           />
         </ReportSection>
@@ -124,7 +130,7 @@ export async function ReportView({
           <>
             <ReportSection part="ngay" kind={range.kind}>
               {range.kind === "day" ? (
-                <OneDay book={book} />
+                <OneDay book={days} />
               ) : (
                 <DaysPart report={report} range={range} today={today} />
               )}
@@ -146,7 +152,8 @@ export async function ReportView({
   );
 }
 
-function EmptyPeriod({ label }: { label: string }) {
+function EmptyPeriod({ book, label }: { book: FinanceBook; label: string }) {
+  const { incomes, expenses } = BOOKS[book];
   return (
     <Card className="print:hidden">
       <CardHeader>
@@ -157,10 +164,10 @@ function EmptyPeriod({ label }: { label: string }) {
       </CardHeader>
       <CardContent className="flex gap-2">
         <Button asChild>
-          <NavLink href="/finance/incomes">Ghi khoản thu</NavLink>
+          <NavLink href={incomes.href}>Ghi khoản thu</NavLink>
         </Button>
         <Button asChild variant="outline">
-          <NavLink href="/finance/expenses">Ghi khoản chi</NavLink>
+          <NavLink href={expenses.href}>Ghi khoản chi</NavLink>
         </Button>
       </CardContent>
     </Card>

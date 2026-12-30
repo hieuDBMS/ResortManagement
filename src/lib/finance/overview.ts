@@ -13,12 +13,15 @@ const MONTHS = 6;
 /**
  * What the overview shows of incomes and expenses (FR-D01 – FR-D03, FR-D16): the last six
  * months, of which it adds up days, weeks and months, for the resort and for every
- * department. All of it comes from one read of finance_entries, so no two cards can disagree.
+ * department. All of it comes from one read of its entries, so no two cards can disagree.
  */
 export async function loadFinanceOverview(today: string) {
   const period = parsePeriod(undefined, today);
   const months = monthsEndingAt(period, MONTHS);
-  const loaded = await getEntries(months[0].from, period.to);
+  const [loaded, fish] = await Promise.all([
+    getEntries("resort", months[0].from, period.to),
+    getEntries("fish", months[0].from, period.to),
+  ]);
   if (loaded.error !== null)
     return { data: null, error: loaded.error } as const;
 
@@ -27,6 +30,15 @@ export async function loadFinanceOverview(today: string) {
     data: {
       period,
       entries: all,
+      /**
+       * The days of the fish, which have a book of their own (FR-F29): shown beside the
+       * departments and in no total. Null when they could not be read.
+       */
+      fish:
+        fish.data &&
+        dayTotals(fish.data, months[0].from, period.to).filter(
+          ({ count }) => count > 0,
+        ),
       /** The first day of them. */
       since: months[0].from,
       /** Of the days before today, so that a morning is not set against itself. */

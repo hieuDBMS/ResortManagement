@@ -32,17 +32,17 @@ beforeEach(() => {
 it("does not read shared catalogues for someone who is not active staff", async () => {
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
   getCurrentUser.mockRejectedValue(new Error("redirect /auth/denied"));
-  await expect(getCatalogs()).rejects.toThrow("redirect /auth/denied");
+  await expect(getCatalogs("resort")).rejects.toThrow("redirect /auth/denied");
   expect(loadCatalogs).not.toHaveBeenCalled();
 });
 
 it("reads the shared copy with the secret key, else with the user's session", async () => {
   vi.stubEnv("SUPABASE_SECRET_KEY", "secret");
-  await getCatalogs();
-  expect(loadCatalogs).toHaveBeenLastCalledWith(admin);
+  await getCatalogs("resort");
+  expect(loadCatalogs).toHaveBeenLastCalledWith(admin, "resort");
   vi.stubEnv("SUPABASE_SECRET_KEY", "");
-  await getCatalogs();
-  expect(loadCatalogs).toHaveBeenLastCalledWith(own);
+  await getCatalogs("resort");
+  expect(loadCatalogs).toHaveBeenLastCalledWith(own, "resort");
 });
 
 describe("the fund that really paid (FR-F31)", () => {
@@ -66,9 +66,9 @@ describe("the fund that really paid (FR-F31)", () => {
   });
 
   it("is in every entry, every expense and the balances alike", async () => {
-    const entries = await getEntries("2026-12-01", "2026-12-31");
+    const entries = await getEntries("resort", "2026-12-01", "2026-12-31");
     expect(entries.data!.map((e) => e.account_id)).toEqual(["bank", "till"]);
-    const expenses = await getExpenses("2026-12");
+    const expenses = await getExpenses("resort", "2026-12");
     expect(expenses.data!.map((e) => e.paid_by)).toEqual([
       "Ngân hàng",
       undefined,
@@ -78,13 +78,13 @@ describe("the fund that really paid (FR-F31)", () => {
 
   it("shows no figure when a part of it could not be read", async () => {
     loadFundBook.mockResolvedValue(failed);
-    expect(await getEntries("a", "b")).toEqual(failed);
-    expect(await getExpenses("2026-12")).toEqual(failed);
+    expect(await getEntries("resort", "a", "b")).toEqual(failed);
+    expect(await getExpenses("resort", "2026-12")).toEqual(failed);
     expect(await getBalances()).toEqual(failed);
     loadFundBook.mockResolvedValue(ok(BOOK));
     loadEntries.mockResolvedValue(failed);
     listExpenses.mockResolvedValue(failed);
-    expect(await getEntries("a", "b")).toEqual(failed);
-    expect(await getExpenses("2026-12")).toEqual(failed);
+    expect(await getEntries("resort", "a", "b")).toEqual(failed);
+    expect(await getExpenses("resort", "2026-12")).toEqual(failed);
   });
 });

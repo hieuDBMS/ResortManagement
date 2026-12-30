@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { saveExpense, type FormState } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import {
   errorProps,
   Field,
@@ -23,9 +24,11 @@ import {
   type SentItem,
 } from "@/lib/finance/amount-draft";
 import { isOwed, payersFor, paysFromFunds } from "@/lib/finance/boss";
+import { BOOKS } from "@/lib/finance/books";
 import {
   cashDefaults,
   EDITABLE_EXPENSE_STATUSES,
+  onlyOne,
   type EditableExpenseStatus,
 } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
@@ -78,6 +81,9 @@ export function ExpenseForm({
       : "draft",
   );
   const [methodId, setMethodId] = useState(defaults.payment_method_id ?? "");
+  const { examples, funds, payer } = BOOKS[useBook()];
+  /** Nothing to choose from: every expense of the fish is of the ponds (FR-F29). */
+  const department = onlyOne(catalogs.departments);
   const owed = catalogs.accounts.find(isOwed)?.id;
   /** The restaurant has funds; the boss pays back the other departments (FR-F30). */
   const payerFor = (departmentId: string, current: string) => {
@@ -93,7 +99,7 @@ export function ExpenseForm({
     // A record, and what was left unsaved, keep what somebody chose.
     return defaults.id || defaults.request_id
       ? given
-      : payerFor(defaults.department_id ?? "", given);
+      : payerFor(department ?? defaults.department_id ?? "", given);
   });
   const paying = status === "paid";
   const fromCash =
@@ -124,7 +130,7 @@ export function ExpenseForm({
             id="description"
             name="description"
             defaultValue={defaults.description}
-            placeholder="Ví dụ: Hải sản cho BBQ cuối tuần"
+            placeholder={examples.expense}
             required
             {...errorProps("description", errors.description)}
           />
@@ -139,7 +145,10 @@ export function ExpenseForm({
         errors={errors}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      {department ? (
+        <input type="hidden" name="department_id" value={department} />
+      ) : null}
+      <div className={cn("grid gap-4", !department && "sm:grid-cols-2")}>
         <Field id="category_id" label="Hạng mục" error={errors.category_id}>
           <NativeSelect
             id="category_id"
@@ -154,23 +163,29 @@ export function ExpenseForm({
             {...errorProps("category_id", errors.category_id)}
           />
         </Field>
-        <Field id="department_id" label="Bộ phận" error={errors.department_id}>
-          <NativeSelect
+        {department ? null : (
+          <Field
             id="department_id"
-            name="department_id"
-            defaultValue={defaults.department_id ?? ""}
-            onChange={(event) =>
-              setAccountId(payerFor(event.target.value, accountId))
-            }
-            placeholder="Chọn bộ phận"
-            options={catalogs.departments.map((d) => ({
-              value: d.id,
-              label: d.name,
-            }))}
-            required
-            {...errorProps("department_id", errors.department_id)}
-          />
-        </Field>
+            label="Bộ phận"
+            error={errors.department_id}
+          >
+            <NativeSelect
+              id="department_id"
+              name="department_id"
+              defaultValue={defaults.department_id ?? ""}
+              onChange={(event) =>
+                setAccountId(payerFor(event.target.value, accountId))
+              }
+              placeholder="Chọn bộ phận"
+              options={catalogs.departments.map((d) => ({
+                value: d.id,
+                label: d.name,
+              }))}
+              required
+              {...errorProps("department_id", errors.department_id)}
+            />
+          </Field>
+        )}
       </div>
 
       <Field id="supplier_name" label="Nhà cung cấp (không bắt buộc)">
@@ -200,7 +215,7 @@ export function ExpenseForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           id="account_id"
-          label={paying ? "Chi từ quỹ" : "Chi từ quỹ (khi chi)"}
+          label={paying ? payer.label : `${payer.label} (khi chi)`}
           error={errors.account_id}
         >
           <NativeSelect
@@ -208,7 +223,7 @@ export function ExpenseForm({
             name="account_id"
             value={accountId}
             onChange={(event) => setAccountId(event.target.value)}
-            placeholder="Chọn quỹ"
+            placeholder={funds ? "Chọn quỹ" : "Chọn người trả"}
             options={payersFor(catalogs.accounts, defaults.account_id).map(
               (a) => ({ value: a.id, label: a.name }),
             )}
@@ -216,14 +231,16 @@ export function ExpenseForm({
             {...errorProps("account_id", errors.account_id)}
           />
           {/* Keeps its place: nothing under it moves when another fund is chosen. */}
-          <p
-            className={cn(
-              "text-xs text-muted-foreground",
-              !fromCash && "invisible",
-            )}
-          >
-            Tiền mặt không đủ thì khoản này tự tính vào chuyển khoản.
-          </p>
+          {funds ? (
+            <p
+              className={cn(
+                "text-xs text-muted-foreground",
+                !fromCash && "invisible",
+              )}
+            >
+              Tiền mặt không đủ thì khoản này tự tính vào chuyển khoản.
+            </p>
+          ) : null}
         </Field>
         <Field id="payment_method_id" label="Phương thức (không bắt buộc)">
           <NativeSelect

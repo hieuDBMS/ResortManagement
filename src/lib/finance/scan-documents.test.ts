@@ -154,17 +154,17 @@ describe("scanFinanceDocuments (FR-F08)", () => {
     readReceipts.mockResolvedValue({ data: [[answer]] });
     const sent = [{ id: "s-1", type: "image/jpeg" }];
     takeScans.mockResolvedValueOnce([photo()]);
-    const state = await scanFromDrive("expense", sent);
+    const state = await scanFromDrive("expense", "resort", sent);
     expect(state?.results?.[0][0].data?.amount).toBe(1_200_000);
     expect(takeScans).toHaveBeenCalledWith(sent);
 
     server = fakeClient({ isManager: true, queries: catalogQueries() });
     takeScans.mockResolvedValueOnce(null);
-    expect(await scanFromDrive("expense", sent)).toBeNull();
+    expect(await scanFromDrive("expense", "resort", sent)).toBeNull();
 
     takeScans.mockClear();
     server = fakeClient({ isManager: false });
-    expect(await scanFromDrive("expense", sent)).toEqual({
+    expect(await scanFromDrive("expense", "resort", sent)).toEqual({
       message: NO_PERMISSION,
       stop: true,
     });
@@ -199,6 +199,32 @@ describe("scanFinanceDocuments (FR-F08)", () => {
     ]);
     // Only the six catalogue reads: no insert or update.
     expect(server.from).toHaveBeenCalledTimes(5);
+  });
+
+  it("chooses only from the book of the form that asks (FR-F29)", async () => {
+    const booksOf = async (send: () => Promise<unknown>) => {
+      const queries = catalogQueries();
+      server = fakeClient({ isManager: true, queries });
+      readReceipts.mockResolvedValue({ data: [[answer]] });
+      await send();
+      const asked = queries.flatMap(({ calls }) =>
+        calls.filter((call) => call[1] === "book").map((call) => call[2]),
+      );
+      return [...new Set(asked)];
+    };
+    const sent = form(photo(), "income");
+    sent.set("book", "fish");
+    expect(await booksOf(() => scanFinanceDocuments(sent))).toEqual(["fish"]);
+    takeScans.mockResolvedValue([photo()]);
+    expect(
+      await booksOf(() =>
+        scanFromDrive("income", "fish", [{ id: "s", type: "image/jpeg" }]),
+      ),
+    ).toEqual(["fish"]);
+    // What a page from before the update sends says no book.
+    expect(
+      await booksOf(() => scanFinanceDocuments(form(photo(), "income"))),
+    ).toEqual(["resort"]);
   });
 
   it("accepts a PDF e-invoice", async () => {

@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
+import type { FinanceBook } from "@/lib/finance/books";
 import { closingByDay, fundsOf, shortNotes } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import { comparisonOf, parseRange } from "@/lib/finance/range";
@@ -209,15 +210,19 @@ async function fileOf(
   params: Record<string, string>,
   stock: PeriodStock = STOCK,
   entries = ALL,
+  book: FinanceBook = "resort",
 ) {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
-  getEntries.mockImplementation(async (from: string, to: string) => ({
-    data: inRange(entries, from, to),
-    error: null,
-  }));
+  getEntries.mockImplementation(
+    async (_: string, from: string, to: string) => ({
+      data: inRange(entries, from, to),
+      error: null,
+    }),
+  );
   const range = parseRange(params, TODAY);
   const comparison = comparisonOf(range, "previous", TODAY);
-  const report = (await loadFinanceReport(range, comparison, TODAY)).data!;
+  const report = (await loadFinanceReport(book, range, comparison, TODAY))
+    .data!;
   const sold = {
     "2": [
       { name: "Bia Tiger", quantity: 2, unit: "lon", unit_price: 20_000 },
@@ -234,7 +239,7 @@ async function fileOf(
     expenses,
     sold,
     funds: fundsOf(
-      BALANCES,
+      book === "resort" ? BALANCES : [],
       report.entries,
       entries.filter((e) => e.entry_date > range.to),
     ),
@@ -502,6 +507,76 @@ describe("what the boss pays back (FR-F30)", () => {
   });
 });
 
+describe("the file of the fish, which have no funds (FR-F29)", () => {
+  const fish = (more: Partial<FinanceEntry>, amount: number): FinanceEntry => ({
+    ...entry(String(amount), "income", "2026-12-23", amount),
+    category: "Bán cá",
+    account_id: "sold",
+    account: "Tiền bán cá",
+    ...more,
+  });
+  const spent: Partial<FinanceEntry> = {
+    kind: "expense",
+    category: "Thức ăn cá",
+    department: "Ao cá",
+    payment_method: null,
+  };
+  const FISH = [
+    fish({}, 80_000_000),
+    fish({ payment_method: "Chuyển khoản" }, 9_000_000),
+    fish(spent, 1_000_000),
+    fish(
+      { ...spent, account_id: "owed", account: "Sếp trả cuối tháng" },
+      5_000_000,
+    ),
+  ];
+
+  it("says what came in, was spent and is left, never a balance", async () => {
+    for (const params of [
+      { date: "2026-12-23" },
+      { week: "2026-12-21" },
+    ] as Array<Record<string, string>>) {
+      const { sheets } = await fileOf(params, NO_STOCK, FISH, "fish");
+      expect(sheets[0].sheet).toBe("Báo cáo thu chi");
+      const text = rowsOf(sheets[0]).flat().join("|").replace(/\s/g, " ");
+      expect(text).toContain("Báo cáo thu chi cá");
+      expect(text).toContain("|Tổng thu|89000000|2|");
+      expect(text).toContain("|Tổng chi|6000000|2|");
+      expect(text).toContain("|Trong đó sếp trả cuối tháng|5000000|");
+      expect(text).toContain("|Lãi / lỗ (thu − chi)|83000000|");
+      expect(text).not.toMatch(/quỹ|số dư/i);
+    }
+  });
+
+  it("tells incomes apart by how they were paid, expenses by who paid", async () => {
+    const { sheets } = await fileOf(
+      { date: "2026-12-23" },
+      NO_STOCK,
+      FISH,
+      "fish",
+    );
+    const heads = (name: string) =>
+      rowsOf(sheets.find(({ sheet }) => sheet === name)!).find(
+        (row) => row[0] === "STT",
+      )!;
+    expect(heads("Chi tiết thu").slice(4, 7)).toEqual([
+      "Chuyển khoản",
+      "Tiền mặt",
+      "Tổng cộng",
+    ]);
+    expect(heads("Chi tiết chi").slice(4, 7)).toEqual([
+      "Tiền bán cá",
+      "Sếp trả cuối tháng",
+      "Tổng cộng",
+    ]);
+    expect(heads("Chi tiết chi")).toContain("Nhà cung cấp");
+    const file = await writeXlsxFile(sheets, {
+      features: [chartFeature, linksFeature, sheetXmlFeature],
+    }).toBuffer();
+    expect(file.subarray(0, 2).toString()).toBe("PK");
+  });
+});
+
 it("groups the columns by kind of fund when there are many", () => {
   const many = Array.from({ length: 5 }, (_, i) => ({
     ...balance(i === 0 ? "cash" : `bank${i}`, `Quỹ ${i}`, 100),
@@ -512,7 +587,7 @@ it("groups the columns by kind of fund when there are many", () => {
   }));
   const sheet = periodSheet({
     range: parseRange({ date: "2026-12-23" }, TODAY),
-    report: { entries, days: [] },
+    report: { book: "resort", entries, days: [] },
     expenses: [],
     sold: {},
     funds: fundsOf(many, entries, []),

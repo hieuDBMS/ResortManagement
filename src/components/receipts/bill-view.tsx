@@ -5,16 +5,23 @@ import { ChevronRight } from "lucide-react";
 import { NavLink } from "@/components/manager/nav-link";
 import { AddPictures, NOT_CONNECTED } from "@/components/receipts/add-pictures";
 import { PictureGrid } from "@/components/receipts/picture-grid";
+import { BOOKS } from "@/lib/finance/books";
 import { formatDate, formatVND } from "@/lib/format";
 import { keepPictures, shownPictures, useOutbox } from "@/lib/receipts/outbox";
 import type { Bill } from "@/lib/receipts/queries";
 import type { ReceiptOwner } from "@/lib/receipts/types";
 
-const KINDS: Record<ReceiptOwner, { label: string; list: string }> = {
-  income: { label: "Khoản thu", list: "/finance/incomes" },
-  expense: { label: "Khoản chi", list: "/finance/expenses" },
-  document: { label: "Phiếu kho", list: "/inventory/documents" },
+const LABELS: Record<ReceiptOwner, string> = {
+  income: "Khoản thu",
+  expense: "Khoản chi",
+  document: "Phiếu kho",
 };
+
+/** The list that a record stands in. */
+const listOf = ({ owner, book }: Bill["record"]) =>
+  owner === "document"
+    ? "/inventory/documents"
+    : BOOKS[book][owner === "income" ? "incomes" : "expenses"].href;
 
 /** What a record is, and every photo of its bill (FR-F26). */
 export function BillView({
@@ -28,14 +35,13 @@ export function BillView({
   canEdit: boolean;
 }) {
   const pictures = shownPictures(record.id, kept, useOutbox());
-  const kind = KINDS[record.owner];
   return (
     <div className="space-y-4">
       <section className="panel p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">
-              {kind.label} {record.number} · {formatDate(record.date)}
+              {LABELS[record.owner]} {record.number} · {formatDate(record.date)}
             </p>
             <p className="mt-0.5 font-medium break-words">{record.text}</p>
           </div>
@@ -46,7 +52,7 @@ export function BillView({
           ) : null}
         </div>
         <NavLink
-          href={`${kind.list}?month=${record.date.slice(0, 7)}`}
+          href={`${listOf(record)}?month=${record.date.slice(0, 7)}`}
           className="mt-2 flex w-fit items-center gap-1 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring print:hidden pointer-coarse:min-h-11"
         >
           Mở danh sách tháng {Number(record.date.slice(5, 7))}

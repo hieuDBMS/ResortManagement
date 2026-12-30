@@ -337,7 +337,7 @@ describe("what was sold with an income (FR-F25)", () => {
   it("leaves every income that is there already as it is", async () => {
     // Back to the day before the migration, with incomes in the table.
     await database.db.exec(`
-      drop function public.sold_item_totals(date, date);
+      drop function public.sold_item_totals(date, date, public.finance_book);
       alter table public.incomes drop column items;`);
     await database.db.exec("delete from public.incomes where amount = 1470000");
     const snapshot = async () => ({

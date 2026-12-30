@@ -1,4 +1,5 @@
 import type { SentItem } from "@/lib/finance/amount-draft";
+import type { FinanceBook } from "@/lib/finance/books";
 import type { ScanKind } from "@/lib/finance/scan";
 import { parseVND } from "@/lib/format";
 
@@ -9,6 +10,11 @@ import { parseVND } from "@/lib/format";
  * tab can read it, and it is gone when the tab is closed for good.
  */
 export type Draft = { savedAt: number; fields: Record<string, string> };
+
+/** Each form of each book keeps its own: an income of the fish is offered nowhere else. */
+export type DraftKey = ScanKind | `fish:${ScanKind}`;
+export const draftKey = (book: FinanceBook, kind: ScanKind): DraftKey =>
+  book === "resort" ? kind : `${book}:${kind}`;
 
 const KEY = "finance-draft:";
 const MAX_AGE_MS = 12 * 60 * 60 * 1000;
@@ -22,10 +28,10 @@ function tryStorage<T>(run: (storage: Storage) => T): T | null {
   }
 }
 
-export function readDraft(kind: ScanKind): Draft | null {
+export function readDraft(key: DraftKey): Draft | null {
   return tryStorage((storage) => {
     const draft = JSON.parse(
-      storage.getItem(KEY + kind) ?? "null",
+      storage.getItem(KEY + key) ?? "null",
     ) as Draft | null;
     return draft?.fields && Date.now() - draft.savedAt < MAX_AGE_MS
       ? draft
@@ -42,19 +48,21 @@ export function draftOf(form: HTMLFormElement): Draft {
   return { savedAt: Date.now(), fields };
 }
 
-export function writeDraft(kind: ScanKind, form: HTMLFormElement) {
+export function writeDraft(key: DraftKey, form: HTMLFormElement) {
   const draft = draftOf(form);
-  tryStorage((storage) => storage.setItem(KEY + kind, JSON.stringify(draft)));
+  tryStorage((storage) => storage.setItem(KEY + key, JSON.stringify(draft)));
 }
 
-export function clearDraft(kind: ScanKind) {
-  tryStorage((storage) => storage.removeItem(KEY + kind));
+export function clearDraft(key: DraftKey) {
+  tryStorage((storage) => storage.removeItem(KEY + key));
 }
 
 /** For the sign-in page: the next person must not see the last one's draft. */
 export function clearAllDrafts() {
-  clearDraft("income");
-  clearDraft("expense");
+  for (const kind of ["income", "expense"] as const) {
+    clearDraft(draftKey("resort", kind));
+    clearDraft(draftKey("fish", kind));
+  }
 }
 
 type Row = Record<string, unknown>;

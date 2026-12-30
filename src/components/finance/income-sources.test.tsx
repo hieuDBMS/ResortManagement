@@ -39,12 +39,12 @@ describe("IncomeSources (FR-F24)", () => {
     show();
     const offers = within(screen.getByRole("group", { name: "Gợi ý" }));
     expect(offers.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Bán cá",
       "Bán tôm",
     ]);
     fireEvent.click(offers.getByRole("button", { name: "Bán tôm" }));
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenCalledWith({
+        book: "resort",
         name: "Bán tôm",
         is_active: true,
       }),
@@ -62,6 +62,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.submit(name.closest("form")!);
     await waitFor(() => expect(name).not.toBeInTheDocument());
     expect(saveIncomeSource).toHaveBeenCalledWith({
+      book: "resort",
       id: "rice",
       name: "Bán lúa ST25",
       is_active: true,
@@ -88,6 +89,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ẩn Tiền phòng" }));
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenLastCalledWith({
+        book: "resort",
         id: "room",
         name: "Tiền phòng",
         is_active: false,
@@ -98,6 +100,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.click(back);
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenLastCalledWith({
+        book: "resort",
         id: "spa",
         name: "Spa",
         is_active: true,

@@ -2,6 +2,7 @@ import "server-only";
 
 import { managerClient } from "@/lib/auth";
 import { warmDrive } from "@/lib/drive/drive";
+import type { FinanceBook } from "@/lib/finance/books";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { todayInResort } from "@/lib/finance/period";
 import { loadCatalogs } from "@/lib/finance/queries";
@@ -39,6 +40,10 @@ function checkFile(file: unknown): string | undefined {
   }
 }
 
+/** The form that asks is in one book, and only its sources and funds may fill it (FR-F29). */
+const bookOf = (asked: unknown): FinanceBook =>
+  asked === "fish" ? "fish" : "resort";
+
 type Catalogs = ReturnType<typeof loadCatalogs>;
 type Shared = Omit<Parameters<typeof readReceipts>[0], "files" | "signal">;
 
@@ -75,7 +80,7 @@ export async function scanFinanceDocuments(
   const supabase = await managerClient();
   if (!supabase) return { message: NO_PERMISSION, stop: true };
   return scan(formData.get("kind"), formData.getAll("file"), () =>
-    loadCatalogs(supabase),
+    loadCatalogs(supabase, bookOf(formData.get("book"))),
   );
 }
 
@@ -85,12 +90,13 @@ export async function scanFinanceDocuments(
  */
 export async function scanFromDrive(
   kind: unknown,
+  book: unknown,
   sent: SentScan[],
 ): Promise<ScanBatchState | null> {
   warmDrive();
   const supabase = await managerClient();
   if (!supabase) return { message: NO_PERMISSION, stop: true };
-  const catalogs = loadCatalogs(supabase);
+  const catalogs = loadCatalogs(supabase, bookOf(book));
   // Handled below, unless the photos are missing.
   catalogs.catch(() => {});
   const files = await takeScans(sent);

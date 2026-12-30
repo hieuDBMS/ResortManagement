@@ -3,6 +3,7 @@
 import { ArrowLeft, Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
+import { useBook } from "@/components/finance/book";
 import { NavLink } from "@/components/manager/nav-link";
 import { Button } from "@/components/ui/button";
 import { downloadReport } from "@/lib/finance/export-client";
@@ -19,6 +20,7 @@ export function PaperActions({
   /** What a phone or a browser calls the PDF. */
   fileName: string;
 }) {
+  const book = useBook();
   const [working, setWorking] = useState(false);
   const [problem, setProblem] = useState<string>();
 
@@ -51,7 +53,7 @@ export function PaperActions({
           disabled={working}
           onClick={async () => {
             setWorking(true);
-            setProblem(await downloadReport(query));
+            setProblem(await downloadReport(book, query));
             setWorking(false);
           }}
         >

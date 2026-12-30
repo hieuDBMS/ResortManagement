@@ -141,6 +141,7 @@ describe("the page of one bill", () => {
   const record = {
     id: "r2",
     owner: "income" as const,
+    book: "resort" as const,
     date: "2026-12-24",
     number: "PT-1",
     text: "Bàn 5",
@@ -168,6 +169,21 @@ describe("the page of one bill", () => {
     expect(screen.getByRole("link", { name: /Mở danh sách/ })).toHaveAttribute(
       "href",
       "/finance/incomes?month=2026-12",
+    );
+  });
+
+  it("goes back to the list of its own book (FR-F29)", () => {
+    render(
+      <BillView
+        record={{ ...record, book: "fish" }}
+        pictures={[]}
+        ready
+        canEdit={false}
+      />,
+    );
+    expect(screen.getByRole("link", { name: /Mở danh sách/ })).toHaveAttribute(
+      "href",
+      "/fish/money/incomes?month=2026-12",
     );
   });
 

@@ -107,7 +107,11 @@ export async function sendScan(formData: FormData): Promise<ScanBatchState> {
     const sent = await overDrive(files);
     let response = sent
       ? await fetch("/finance/scan", {
-          ...json({ kind: formData.get("kind"), files: sent }),
+          ...json({
+            kind: formData.get("kind"),
+            book: formData.get("book"),
+            files: sent,
+          }),
           signal,
         })
       : undefined;

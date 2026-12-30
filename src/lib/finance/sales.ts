@@ -1,6 +1,7 @@
 import type { SentItem } from "@/lib/finance/amount-draft";
 import { goodsOf, itemKey, type LineItem } from "@/lib/finance/items";
 import { RESTAURANT_SOURCE, ROOM_SOURCE } from "@/lib/finance/sources";
+import type { SoldTotal } from "@/lib/finance/types";
 import { matches, searchText, searchWords } from "@/lib/menu/search";
 import type { Dish } from "@/lib/menu/types";
 
@@ -30,6 +31,20 @@ export function knownItems(
   }
   for (const { items } of incomes) goodsOf(items).forEach(add);
   return [...known.values()];
+}
+
+/** What was sold by the kilo, and what one of them brought, to a đồng; null while nothing was. */
+export function soldByWeight(
+  sold: Pick<SoldTotal, "unit" | "quantity" | "amount">[],
+): { kg: number; average: number | null } {
+  // A price below zero is a discount, whatever its unit says.
+  const weighed = sold.filter(
+    ({ unit, amount }) => searchText(unit) === "kg" && amount > 0,
+  );
+  const sum = (of: "quantity" | "amount") =>
+    weighed.reduce((all, row) => all + row[of], 0);
+  const kg = Math.round(sum("quantity") * 100) / 100;
+  return { kg, average: kg > 0 ? Math.round(sum("amount") / kg) : null };
 }
 
 const MAX_SUGGESTIONS = 6;

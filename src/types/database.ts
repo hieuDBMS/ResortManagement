@@ -261,6 +261,7 @@ export type Database = {
       };
       departments: {
         Row: {
+          book: Database["public"]["Enums"]["finance_book"];
           code: string;
           created_at: string;
           id: string;
@@ -269,6 +270,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          book?: Database["public"]["Enums"]["finance_book"];
           code: string;
           created_at?: string;
           id?: string;
@@ -276,6 +278,7 @@ export type Database = {
           name: string;
         };
         Update: {
+          book?: Database["public"]["Enums"]["finance_book"];
           code?: string;
           created_at?: string;
           id?: string;
@@ -398,6 +401,7 @@ export type Database = {
       };
       expense_categories: {
         Row: {
+          book: Database["public"]["Enums"]["finance_book"];
           created_at: string;
           id: string;
           is_active: boolean;
@@ -406,6 +410,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          book?: Database["public"]["Enums"]["finance_book"];
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -413,6 +418,7 @@ export type Database = {
           sort_order?: number;
         };
         Update: {
+          book?: Database["public"]["Enums"]["finance_book"];
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -777,6 +783,7 @@ export type Database = {
       };
       income_categories: {
         Row: {
+          book: Database["public"]["Enums"]["finance_book"];
           created_at: string;
           id: string;
           is_active: boolean;
@@ -785,6 +792,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          book?: Database["public"]["Enums"]["finance_book"];
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -792,6 +800,7 @@ export type Database = {
           sort_order?: number;
         };
         Update: {
+          book?: Database["public"]["Enums"]["finance_book"];
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -1222,6 +1231,7 @@ export type Database = {
         Row: {
           account_no: string | null;
           bank_name: string | null;
+          book: Database["public"]["Enums"]["finance_book"] | null;
           created_at: string;
           id: string;
           is_active: boolean;
@@ -1234,6 +1244,7 @@ export type Database = {
         Insert: {
           account_no?: string | null;
           bank_name?: string | null;
+          book?: Database["public"]["Enums"]["finance_book"] | null;
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -1245,6 +1256,7 @@ export type Database = {
         Update: {
           account_no?: string | null;
           bank_name?: string | null;
+          book?: Database["public"]["Enums"]["finance_book"] | null;
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -1974,6 +1986,7 @@ export type Database = {
           account: string | null;
           account_id: string | null;
           amount: number | null;
+          book: Database["public"]["Enums"]["finance_book"] | null;
           category: string | null;
           department: string | null;
           description: string | null;
@@ -1991,6 +2004,7 @@ export type Database = {
           account_no: string | null;
           balance: number | null;
           bank_name: string | null;
+          book: Database["public"]["Enums"]["finance_book"] | null;
           id: string | null;
           is_active: boolean | null;
           kind: Database["public"]["Enums"]["account_kind"] | null;
@@ -2278,7 +2292,11 @@ export type Database = {
         Returns: undefined;
       };
       sold_item_totals: {
-        Args: { p_from: string; p_to: string };
+        Args: {
+          p_book?: Database["public"]["Enums"]["finance_book"];
+          p_from: string;
+          p_to: string;
+        };
         Returns: {
           amount: number;
           name: string;
@@ -2363,6 +2381,7 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
+      finance_book: "resort" | "fish";
       fish_box_rule: "kg" | "baskets" | "manual";
       menu_order_status: "new" | "printed" | "done" | "cancelled";
       menu_place_kind: "table" | "room";
@@ -2520,6 +2539,7 @@ export const Constants = {
         "rejected",
         "void",
       ],
+      finance_book: ["resort", "fish"],
       fish_box_rule: ["kg", "baskets", "manual"],
       menu_order_status: ["new", "printed", "done", "cancelled"],
       menu_place_kind: ["table", "room"],

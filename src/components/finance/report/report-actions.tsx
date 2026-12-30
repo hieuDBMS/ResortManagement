@@ -3,13 +3,14 @@
 import { Printer } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
+import { useBook } from "@/components/finance/book";
 import { ExportDialog } from "@/components/finance/report/export-dialog";
 import { NavLink } from "@/components/manager/nav-link";
 import { Button } from "@/components/ui/button";
+import { paperPath } from "@/lib/finance/books";
 import { todayInResort } from "@/lib/finance/period";
 import {
   isSheetPeriod,
-  PAPER_PATH,
   parseCompare,
   parseRange,
   reportQuery,
@@ -21,6 +22,7 @@ import {
  */
 export function ReportActions() {
   const params = Object.fromEntries(useSearchParams());
+  const book = useBook();
   const today = todayInResort();
   const shown = parseRange(params, today);
   const compare = parseCompare(params);
@@ -29,7 +31,9 @@ export function ReportActions() {
       <ExportDialog shown={shown} compare={compare} today={today} />
       {isSheetPeriod(shown) ? (
         <Button asChild variant="outline" className="max-sm:hidden">
-          <NavLink href={`${PAPER_PATH}?${reportQuery(shown.query, compare)}`}>
+          <NavLink
+            href={`${paperPath(book)}?${reportQuery(shown.query, compare)}`}
+          >
             <Printer aria-hidden />
             In / PDF
           </NavLink>

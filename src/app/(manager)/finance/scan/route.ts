@@ -15,13 +15,14 @@ export const maxDuration = 60;
  * after another, so a stuck one would hold up the next reading and even the
  * save (FR-F20). The functions below check that the caller is a manager.
  *
- * The photos lie on Drive already, { kind, files: [{ id, type }] }, or come with the request
+ * The photos lie on Drive already, { kind, book, files: [{ id, type }] }, or come with the request
  * as form data when that did not work (FR-F28).
  */
 export async function POST(request: Request) {
   if (request.headers.get("content-type")?.startsWith("application/json")) {
     const said = (await request.json().catch(() => null)) as {
       kind?: unknown;
+      book?: unknown;
       files?: unknown;
     } | null;
     const files = Array.isArray(said?.files) ? said.files : [];
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     );
     const answer =
       known && files.length > 0 && files.length <= SCAN_GROUP
-        ? await scanFromDrive(said?.kind, files)
+        ? await scanFromDrive(said?.kind, said?.book, files)
         : null;
     return answer
       ? Response.json(answer)

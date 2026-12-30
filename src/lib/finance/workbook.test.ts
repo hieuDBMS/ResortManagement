@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
+import type { FinanceBook } from "@/lib/finance/books";
 import { addDays, comparisonOf, parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
 import type {
@@ -113,15 +114,18 @@ const soldTotal = (
 async function sheetsOf(
   params: Record<string, string>,
   entries = ALL,
+  book: FinanceBook = "resort",
 ): Promise<ReportSheet[]> {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
-  getEntries.mockImplementation(async (from: string, to: string) => ({
-    data: inRange(entries, from, to),
-    error: null,
-  }));
+  getEntries.mockImplementation(
+    async (_: string, from: string, to: string) => ({
+      data: inRange(entries, from, to),
+      error: null,
+    }),
+  );
   const range = parseRange(params, TODAY);
   const comparison = comparisonOf(range, "previous", TODAY);
-  const report = await loadFinanceReport(range, comparison, TODAY);
+  const report = await loadFinanceReport(book, range, comparison, TODAY);
   const between = ({ from, to }: { from: string; to: string }) =>
     EXPENSES.filter((e) => e.expense_date >= from && e.expense_date <= to);
   return reportSheets({
@@ -197,6 +201,21 @@ describe("reportSheets", () => {
   it("leaves the month sheets out of the file of one month", async () => {
     const month = await sheetsOf({ month: "2026-12" });
     expect(month.some((s) => /^T\d/.test(s.sheet))).toBe(false);
+  });
+
+  it("says whose money it is, and no department where all have the same (FR-F29)", async () => {
+    const text = (from: ReportSheet[]) => JSON.stringify(from.map(values));
+    expect(text(sheets)).toContain("Bộ phận");
+    const fish = await sheetsOf({ quarter: "2026-Q4" }, ALL, "fish");
+    expect(values(fish[0])[0][0]).toBe("Thu chi cá Quý 4/2026");
+    expect(text(fish)).not.toContain("Bộ phận");
+    // The columns that are left still add up.
+    const spent = fish.find((s) => s.sheet === "Khoản chi")!;
+    expect(rowOf(spent, "Tổng cộng")).toContain(1_250_000);
+    for (const sheet of fish) {
+      const widest = Math.max(...sheet.data.map((row) => row.length));
+      expect(sheet.columns?.length ?? widest, sheet.sheet).toBe(widest);
+    }
   });
 
   it("gives the same totals on every sheet", () => {

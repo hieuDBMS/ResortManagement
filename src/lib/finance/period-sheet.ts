@@ -2,6 +2,7 @@ import { WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import { MONEY_ACCOUNT_KIND } from "@/lib/domain";
 import { besideFunds, isBoss, type DepartmentTotal } from "@/lib/finance/boss";
 import { fundOf, insteadNote } from "@/lib/finance/cash-first";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import {
   closingByDay,
   shortNotes,
@@ -35,6 +36,7 @@ export type SheetLine = {
   category: string;
   /** How an income was paid; whom an expense went to and for which department. */
   party: string;
+  /** The fund. In a book without funds how an income was paid, and who pays an expense. */
   account_id: string;
   account: string;
   amount: number;
@@ -45,7 +47,7 @@ export type SheetLine = {
 /** The incomes or expenses of one day. */
 export type SheetDay = { date: string; total: number; lines: SheetLine[] };
 
-/** One column of amounts: a fund, or all funds of one kind when there are many. */
+/** One column of amounts: a fund (`account_id`), or all funds of one kind when there are many. */
 export type MoneyColumn = { name: string; accounts: ReadonlySet<string> };
 
 export type SheetSide = {
@@ -55,7 +57,12 @@ export type SheetSide = {
 };
 
 export type PeriodSheet = {
+  /** Whose money it is (FR-F29). */
+  book: FinanceBook;
+  /** "Báo cáo ngày 23/12/2026" */
   title: string;
+  /** "Ngày 23/12/2026" */
+  period: string;
   /** "Thứ Bảy", or "Từ thứ Hai 21/12 đến Chủ Nhật 27/12". */
   subtitle: string;
   /** "ngày" or "tuần": "Số dư đầu ngày". */
@@ -98,8 +105,17 @@ export const dayTitle = (date: string): string =>
  * The funds that the money of these lines went through, the usual order of the funds. What
  * the boss pays back comes last, in one column.
  */
-function moneyColumns(lines: SheetLine[], funds: Fund[]): MoneyColumn[] {
-  const used = new Set(lines.map((line) => line.account_id));
+function moneyColumns(lines: SheetLine[], funds: Fund[] | null): MoneyColumn[] {
+  const used = new Map(lines.map((line) => [line.account_id, line.account]));
+  if (funds === null) {
+    return [...used]
+      .map(([id, name]) => ({ name, accounts: new Set([id]) }))
+      .sort(
+        (a, b) =>
+          Number(isBoss(a)) - Number(isBoss(b)) ||
+          a.name.localeCompare(b.name, "vi"),
+      );
+  }
   const own = funds.filter((fund) => used.has(fund.id));
   const owed = lines.filter(({ account }) => isBoss({ name: account }));
   const last: MoneyColumn[] =
@@ -121,7 +137,7 @@ function moneyColumns(lines: SheetLine[], funds: Fund[]): MoneyColumn[] {
   ];
 }
 
-function side(lines: SheetLine[], funds: Fund[]): SheetSide {
+function side(lines: SheetLine[], funds: Fund[] | null): SheetSide {
   const days = new Map<string, SheetDay>();
   for (const line of lines) {
     const day = days.get(line.date) ?? { date: line.date, total: 0, lines: [] };
@@ -149,7 +165,7 @@ export function periodSheet({
   stock,
 }: {
   range: ReportRange;
-  report: Pick<FinanceReport, "entries" | "days">;
+  report: Pick<FinanceReport, "book" | "entries" | "days">;
   expenses: ExpenseRow[];
   sold: SoldItems;
   funds: PeriodFunds;
@@ -157,7 +173,16 @@ export function periodSheet({
   photos: Record<string, readonly unknown[]>;
   stock: PeriodStock;
 }): PeriodSheet {
+  const { departments, funds: hasFunds, paper } = BOOKS[report.book];
   const bought = new Map(expenses.map((row) => [row.id, row]));
+  /** Without funds an income is told apart by how it was paid (FR-F29). */
+  const placeOf = (entry: FinanceEntry) =>
+    hasFunds || entry.kind === "expense"
+      ? { account_id: entry.account_id, account: fundOf(entry) }
+      : {
+          account_id: entry.payment_method ?? "",
+          account: entry.payment_method ?? "Không ghi",
+        };
   const lineOf = (entry: FinanceEntry): SheetLine => {
     const row = bought.get(entry.id);
     const items = (entry.kind === "income" ? sold[entry.id] : row?.items) ?? [];
@@ -172,9 +197,10 @@ export function periodSheet({
       party:
         entry.kind === "income"
           ? (entry.payment_method ?? "")
-          : [row?.supplier_name, entry.department].filter(Boolean).join(" · "),
-      account_id: entry.account_id,
-      account: fundOf(entry),
+          : [row?.supplier_name, departments ? entry.department : null]
+              .filter(Boolean)
+              .join(" · "),
+      ...placeOf(entry),
       amount: entry.amount,
       photos: photos[entry.id]?.length ?? 0,
     };
@@ -182,7 +208,7 @@ export function periodSheet({
   const of = (kind: FinanceEntry["kind"]) =>
     side(
       report.entries.filter((entry) => entry.kind === kind).map(lineOf),
-      funds,
+      hasFunds ? funds : null,
     );
   const unpaid = expenses.filter(
     (row) =>
@@ -196,7 +222,9 @@ export function periodSheet({
   );
   const unit = range.kind === "day" ? "ngày" : "tuần";
   return {
-    title: `Báo cáo ${range.label.toLowerCase()}`,
+    book: report.book,
+    title: `${paper} ${range.label.toLowerCase()}`,
+    period: range.label,
     subtitle:
       range.kind === "day"
         ? WEEKDAY_NAMES[weekdayOf(range.from)]
@@ -208,7 +236,7 @@ export function periodSheet({
     notes: [insteadNote(report.entries), ...shortNotes(short, unit)].filter(
       (note) => note !== null,
     ),
-    results: resultsByDepartment(report.entries),
+    results: resultsByDepartment(report),
     income: of("income"),
     expense: of("expense"),
     days: report.days.map(({ date, income, expense }) => ({

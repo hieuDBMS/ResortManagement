@@ -37,6 +37,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Days off that were not taken are kept as time off in lieu, "Nghỉ bù" (FR-H17): the payroll, its Excel
   file and the day list of the attendance show how many days a person has. They replace the extra pay
   for unused days off.
+- "Thu chi cá" (FR-F29): the fish ponds have a money book of their own, with a report (on paper and in Excel too),
+  incomes and expenses. Nothing of it is in the figures of the resort. It has no funds: an expense says who pays,
+  the boss at the end of the month or the money of the fish. "Ghi khoản thu" of a lot that was weighed writes into
+  this book, and the overview has a line for it under the departments.
 - Reports by day and by week (FR-D12): the balance of every fund before and after, every income and
   expense under its fund, and the stock. A day lists every dish with its quantity, price and amount, and says
   of every item in the stock what came and went, why, and what is left, in packs too. A week shows what was

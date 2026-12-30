@@ -7,6 +7,7 @@ import {
   saveIncomeSource,
   type FormState,
 } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import { FormMessage, NativeSelect } from "@/components/finance/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,12 +21,13 @@ const OFFLINE = "Đang mất mạng nên chưa lưu. Hãy thử lại khi có m�
 /** Trying again is safe: a name that is there already is found, not added twice. */
 const NO_ANSWER = "Không kết nối được máy chủ. Hãy bấm lại khi có mạng.";
 
-/** Saves a source of income (FR-F24) and keeps the answer until `clear`. */
+/** Saves a source of income (FR-F24) in the open book and keeps the answer until `clear`. */
 export function useSaveSource() {
+  const book = useBook();
   const [result, setResult] = useState<FormState>({});
   const [pending, startTransition] = useTransition();
   function save(
-    source: Parameters<typeof saveIncomeSource>[0],
+    source: Omit<Parameters<typeof saveIncomeSource>[0], "book">,
     onSaved?: (id: string) => void,
   ) {
     if (!navigator.onLine) {
@@ -35,7 +37,7 @@ export function useSaveSource() {
     startTransition(async () => {
       let state: FormState;
       try {
-        state = await saveIncomeSource(source);
+        state = await saveIncomeSource({ ...source, book });
       } catch {
         state = { message: NO_ANSWER };
       }
@@ -67,7 +69,7 @@ export function NewSource({
 }) {
   const [name, setName] = useState("");
   const { save, pending, result } = useSaveSource();
-  const suggestions = suggestedSources(names);
+  const suggestions = suggestedSources(useBook(), names);
 
   function add(wanted: string) {
     if (pending || !cleanName(wanted)) return;

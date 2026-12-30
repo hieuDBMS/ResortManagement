@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { FinanceBook } from "@/lib/finance/books";
 import type { ReceiptOwner } from "@/lib/receipts/types";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -10,6 +11,8 @@ export type Client = Awaited<ReturnType<typeof createClient>>;
 export type BillRecord = {
   id: string;
   owner: ReceiptOwner;
+  /** Whose money it is (FR-F29); the stock is the resort's. */
+  book: FinanceBook;
   /** ISO date. */
   date: string;
   number: string;
@@ -47,6 +50,7 @@ export async function findRecords(
       data: data.map((doc) => ({
         id: doc.id,
         owner,
+        book: "resort",
         date: doc.doc_date,
         number: doc.number,
         text: doc.note ? `${doc.number} ${doc.note}` : doc.number,
@@ -59,17 +63,22 @@ export async function findRecords(
     owner === "income"
       ? await supabase
           .from("incomes")
-          .select("id, number, date:income_date, description, amount")
+          .select(
+            "id, number, date:income_date, description, amount, category:income_categories!inner(book)",
+          )
           .in("id", ids)
       : await supabase
           .from("expenses")
-          .select("id, number, date:expense_date, description, amount")
+          .select(
+            "id, number, date:expense_date, description, amount, category:expense_categories!inner(book)",
+          )
           .in("id", ids);
   if (error) return failure(error);
   return {
-    data: data.map(({ description, ...row }) => ({
+    data: data.map(({ description, category, ...row }) => ({
       ...row,
       owner,
+      book: category.book,
       text: description,
     })),
     error: null,

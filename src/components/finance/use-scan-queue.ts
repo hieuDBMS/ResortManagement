@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useBook } from "@/components/finance/book";
+import type { FinanceBook } from "@/lib/finance/books";
 import {
   SCAN_GROUP,
   SCAN_MAX_BYTES,
@@ -124,6 +126,7 @@ function revoke(items: ScanItem[]) {
  * `typed` gives what is in the form now, or null when it may already be saved.
  */
 export function useScanQueue(kind: ScanKind, typed: () => Draft | null) {
+  const book = useBook();
   const [queue, setQueue] = useState<Queue>(EMPTY);
   const [limited, setLimited] = useState(false);
   // The current queue for the reading loop, which outlives a render.
@@ -204,7 +207,7 @@ export function useScanQueue(kind: ScanKind, typed: () => Draft | null) {
       for (const item of waiting.slice(group.length, SCAN_GROUP)) {
         update(item.id, { status: "waiting" });
       }
-      const { changes, stop } = await read(kind, group);
+      const { changes, stop } = await read(book, kind, group);
       if (session.current !== mine) return;
       group.forEach(({ item }, i) => settle(item.id, changes[i]));
       if (stop) {
@@ -417,12 +420,15 @@ type Change = Partial<ScanItem>;
  * every file not sent yet when another request would fail as well.
  */
 async function read(
+  book: FinanceBook,
   kind: ScanKind,
   group: Upload[],
 ): Promise<{ changes: Change[][]; stop?: Change }> {
   const changes: Change[][] = group.map(() => []);
   const send: number[] = [];
-  const keys = group.map(({ item }) => `${kind}|${fingerprint(item.file)}`);
+  const keys = group.map(
+    ({ item }) => `${book}|${kind}|${fingerprint(item.file)}`,
+  );
   group.forEach(({ file }, i) => {
     const results = alreadyRead.get(keys[i]);
     if (results) {
@@ -442,6 +448,7 @@ async function read(
 
   const formData = new FormData();
   formData.set("kind", kind);
+  formData.set("book", book);
   for (const i of send) formData.append("file", group[i].file);
   let stop: Change | undefined;
   const state = await sendScan(formData);

@@ -46,7 +46,7 @@ async function EmployeesContent() {
   const [user, employees, catalogs, today] = await Promise.all([
     getCurrentUser(),
     getEmployees(),
-    getCatalogs(),
+    getCatalogs("resort"),
     getToday(),
   ]);
   if (!can(user.role, "readPeople")) return <ManagersOnly />;

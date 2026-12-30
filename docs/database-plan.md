@@ -340,6 +340,18 @@ applied to the hosted project on 2026-12-25:
 - Access: whoever may read incomes reads the book, managers write through the functions alone;
   changes and deletions are in `audit_log`, new boxes and baskets are not.
 
+### 5.13 What `finance_books` built
+
+See [ADR 0029](adr/0029-two-money-books.md). Migration `20261230000000_finance_books.sql`:
+
+- `book` (`resort` or `fish`) on `income_categories`, `expense_categories`, `money_accounts` and
+  `departments`. Names of sources and kinds are unique within a book. An account without a book (what the boss
+  pays back, FR-F30) may be named in both.
+- The catalogues of the fish: the source "Bán cá", eight kinds of expense, the department "Ao cá", and one
+  account, "Tiền bán cá", which stands for the money of the fish and is no fund.
+- Triggers: a record's fund and department are of the book of its source or kind; a book never changes.
+- `finance_entries` and `money_account_balances` say the book; `sold_item_totals()` takes it.
+
 ## 6. Diagram (core tables)
 
 ```mermaid
@@ -392,6 +404,7 @@ erDiagram
 | Hồ sơ nhân viên `/attendance/employees` | `employees`, `departments` | `employees` |
 | Bảng lương `/attendance/payroll` | as `/attendance`, `payroll_month()` | `payroll_rules`, `employee_pay` |
 | Sổ cân cá `/fish`, `/fish/[id]`, `/fish/weigh` | `fish_book()`, `sync_fish_lot()` | via `sync_fish_lot()`, `split_fish_lot()`, `merge_fish_lots()`; `incomes` |
+| Thu chi cá `/fish/money` and its tabs | as `/finance`, of the book `fish` | `incomes`, `expenses` |
 | Tài khoản `/staff` | `profiles` | `profiles` (role, active) |
 | Cài đặt `/settings` | `app_settings`, `payment_methods`, `departments`, `warehouses`, `expense_categories` | same |
 

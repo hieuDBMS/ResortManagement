@@ -4,6 +4,7 @@ import { BrandMark, RESORT_NAME } from "@/components/manager/brand";
 import { NavLink } from "@/components/manager/nav-link";
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
 import { besideFundsNote } from "@/lib/finance/boss";
+import { BOOKS, paperPath, type FinanceBook } from "@/lib/finance/books";
 import { formatQuantity, itemAmount, type LineItem } from "@/lib/finance/items";
 import {
   dayTitle,
@@ -12,7 +13,6 @@ import {
   type SheetLine,
   type SheetSide,
 } from "@/lib/finance/period-sheet";
-import { PAPER_PATH } from "@/lib/finance/range";
 import { RESULT, resultName } from "@/lib/finance/result";
 import { formatDate, formatUnitPrice, formatVND } from "@/lib/format";
 import {
@@ -91,9 +91,23 @@ export function PeriodPaper({
   const beside = besideFundsNote(sheet.beside);
   const { results } = sheet;
   const net = income.total - expense.total;
-  const hasResults = results.length > 1 || unit === "tuần";
-  /** The parts after the results move up when there are none. */
-  const after = hasResults ? 3 : 2;
+  const hasFunds = BOOKS[sheet.book].funds;
+  /** The parts that this report has are numbered without a gap. */
+  const parts = [
+    ...(hasFunds ? ["Báo cáo quỹ"] : []),
+    ...(results.length > 1 || unit === "tuần" ? ["Lãi lỗ"] : []),
+    "Chi tiết thu tiền",
+    "Chi tiết chi tiền",
+    `Hàng trong kho${unit === "tuần" ? " từng ngày" : ""}`,
+  ];
+  const numbered = (name: string) => `${parts.indexOf(name) + 1}. ${name}`;
+  const notPaid =
+    unpaid.count > 0 ? (
+      <p className="mt-2 text-xs text-muted-foreground">
+        Chưa tính {unpaid.count} khoản đã ghi nhưng chưa chi:{" "}
+        {formatVND(unpaid.amount)}.
+      </p>
+    ) : null;
   return (
     <article className="@container panel p-4 text-sm sm:p-5 print:break-inside-auto print:rounded-none print:border-0 print:bg-white print:p-px print:text-xs print:text-black print:[page:request] tiny:text-[0.8125rem]">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b pb-4">
@@ -111,7 +125,12 @@ export function PeriodPaper({
         </div>
       </header>
 
-      <dl className="mt-4 grid grid-cols-2 gap-2 @2xl:grid-cols-5">
+      <dl
+        className={cn(
+          "mt-4 grid grid-cols-2 gap-2",
+          hasFunds ? "@2xl:grid-cols-5" : "@2xl:grid-cols-3",
+        )}
+      >
         <Figure name="Thu" value={income.total} />
         <Figure name="Chi" value={expense.total} />
         <Figure
@@ -119,90 +138,111 @@ export function PeriodPaper({
           value={Math.abs(net)}
           className="border-foreground/40 bg-muted @max-2xl:col-span-2"
         />
-        <Figure name={`Số dư đầu ${unit}`} value={total.opening} />
-        <Figure name={`Số dư cuối ${unit}`} value={total.closing} />
-      </dl>
-
-      <Part title="1. Báo cáo quỹ">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr>
-              <th scope="col" className={HEAD}>
-                Quỹ
-              </th>
-              <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-                Số dư đầu {unit}
-              </th>
-              <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-                Thu
-              </th>
-              <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-                Chi
-              </th>
-              <BothHead />
-              <th scope="col" className={cn(HEAD, NUM)}>
-                <span className={WIDE}>Số dư cuối {unit}</span>
-                <span className="@2xl:hidden">Còn</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {funds.map((fund) => (
-              <tr key={fund.id}>
-                <td className={CELL}>{fund.name}</td>
-                <td className={cn(CELL, NUM, WIDE)}>{plain(fund.opening)}</td>
-                <td className={cn(CELL, NUM, WIDE)}>{plain(fund.income)}</td>
-                <td className={cn(CELL, NUM, WIDE)}>{plain(fund.expense)}</td>
-                <BothCell {...fund} className={CELL} />
-                <td className={cn(CELL, NUM, "font-medium")}>
-                  {plain(fund.closing)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot className={FOOT}>
-            <tr>
-              <th scope="row" className={cn(TOTAL, "text-left")}>
-                Tổng
-              </th>
-              <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.opening)}</td>
-              <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.income)}</td>
-              <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.expense)}</td>
-              <BothCell {...total} className={TOTAL} />
-              <td className={cn(TOTAL, NUM)}>{plain(total.closing)}</td>
-            </tr>
-          </tfoot>
-        </table>
-        {[...sheet.notes, ...(beside ? [beside] : [])].map((note) => (
-          <p key={note} className="mt-2 text-xs text-muted-foreground">
-            {note}
-          </p>
-        ))}
-        {unpaid.count > 0 ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Chưa tính {unpaid.count} khoản đã ghi nhưng chưa chi:{" "}
-            {formatVND(unpaid.amount)}.
-          </p>
+        {hasFunds ? (
+          <>
+            <Figure name={`Số dư đầu ${unit}`} value={total.opening} />
+            <Figure name={`Số dư cuối ${unit}`} value={total.closing} />
+          </>
         ) : null}
-      </Part>
+      </dl>
+      {hasFunds ? null : (
+        <>
+          {sheet.beside.map(({ name, total }) => (
+            <p key={name} className="mt-2 text-xs text-muted-foreground">
+              Trong phần chi có {formatVND(total)} sếp trả cuối tháng.
+            </p>
+          ))}
+          {notPaid}
+        </>
+      )}
 
-      {hasResults ? (
-        <Part title="2. Lãi lỗ">
-          {results.length > 1 ? <Results results={results} /> : null}
-          {unit === "tuần" ? <Days days={days} /> : null}
+      {hasFunds ? (
+        <Part title={numbered("Báo cáo quỹ")}>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                <th scope="col" className={HEAD}>
+                  Quỹ
+                </th>
+                <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+                  Số dư đầu {unit}
+                </th>
+                <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+                  Thu
+                </th>
+                <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+                  Chi
+                </th>
+                <BothHead />
+                <th scope="col" className={cn(HEAD, NUM)}>
+                  <span className={WIDE}>Số dư cuối {unit}</span>
+                  <span className="@2xl:hidden">Còn</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {funds.map((fund) => (
+                <tr key={fund.id}>
+                  <td className={CELL}>{fund.name}</td>
+                  <td className={cn(CELL, NUM, WIDE)}>{plain(fund.opening)}</td>
+                  <td className={cn(CELL, NUM, WIDE)}>{plain(fund.income)}</td>
+                  <td className={cn(CELL, NUM, WIDE)}>{plain(fund.expense)}</td>
+                  <BothCell {...fund} className={CELL} />
+                  <td className={cn(CELL, NUM, "font-medium")}>
+                    {plain(fund.closing)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className={FOOT}>
+              <tr>
+                <th scope="row" className={cn(TOTAL, "text-left")}>
+                  Tổng
+                </th>
+                <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.opening)}</td>
+                <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.income)}</td>
+                <td className={cn(TOTAL, NUM, WIDE)}>{plain(total.expense)}</td>
+                <BothCell {...total} className={TOTAL} />
+                <td className={cn(TOTAL, NUM)}>{plain(total.closing)}</td>
+              </tr>
+            </tfoot>
+          </table>
+          {[...sheet.notes, ...(beside ? [beside] : [])].map((note) => (
+            <p key={note} className="mt-2 text-xs text-muted-foreground">
+              {note}
+            </p>
+          ))}
+          {notPaid}
         </Part>
       ) : null}
 
-      <Part title={`${after}. Chi tiết thu tiền`}>
-        <Lines side={income} weekly={unit === "tuần"} kind="thu" unit={unit} />
+      {parts.includes("Lãi lỗ") ? (
+        <Part title={numbered("Lãi lỗ")}>
+          {results.length > 1 ? <Results results={results} /> : null}
+          {unit === "tuần" ? <Days days={days} hasFunds={hasFunds} /> : null}
+        </Part>
+      ) : null}
+
+      <Part title={numbered("Chi tiết thu tiền")}>
+        <Lines
+          book={sheet.book}
+          side={income}
+          weekly={unit === "tuần"}
+          kind="thu"
+          unit={unit}
+        />
       </Part>
-      <Part title={`${after + 1}. Chi tiết chi tiền`}>
-        <Lines side={expense} weekly={unit === "tuần"} kind="chi" unit={unit} />
+      <Part title={numbered("Chi tiết chi tiền")}>
+        <Lines
+          book={sheet.book}
+          side={expense}
+          weekly={unit === "tuần"}
+          kind="chi"
+          unit={unit}
+        />
       </Part>
       {stock.start ? (
-        <Part
-          title={`${after + 2}. Hàng trong kho${unit === "tuần" ? " từng ngày" : ""}`}
-        >
+        <Part title={numbered(parts[parts.length - 1])}>
           {stock.lines.length === 0 ? (
             <p className="border-y py-3 text-muted-foreground">
               Kho được ghi từ ngày {formatDate(stock.start)}, nên{" "}
@@ -289,7 +329,10 @@ function Results({ results }: Pick<PeriodSheet, "results">) {
   );
 }
 
-function Days({ days }: Pick<PeriodSheet, "days">) {
+function Days({
+  days,
+  hasFunds,
+}: Pick<PeriodSheet, "days"> & { hasFunds: boolean }) {
   return (
     <table className="w-full border-collapse not-first:mt-4">
       <thead>
@@ -307,9 +350,11 @@ function Days({ days }: Pick<PeriodSheet, "days">) {
           <th scope="col" className={cn(HEAD, NUM)}>
             {RESULT}
           </th>
-          <th scope="col" className={cn(HEAD, NUM, WIDE)}>
-            Số dư cuối ngày
-          </th>
+          {hasFunds ? (
+            <th scope="col" className={cn(HEAD, NUM, WIDE)}>
+              Số dư cuối ngày
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -321,9 +366,11 @@ function Days({ days }: Pick<PeriodSheet, "days">) {
                 {dayTitle(date)
                   .replace(/\/\d{4}$/, "")
                   .replace("Thứ ", "")}
-                <span className="block text-xs text-muted-foreground tabular-nums">
-                  Quỹ còn {plain(closing) === "–" ? "0" : plain(closing)}
-                </span>
+                {hasFunds ? (
+                  <span className="block text-xs text-muted-foreground tabular-nums">
+                    Quỹ còn {plain(closing) === "–" ? "0" : plain(closing)}
+                  </span>
+                ) : null}
               </span>
             </td>
             <td className={cn(CELL, NUM, WIDE)}>{plain(income)}</td>
@@ -332,7 +379,9 @@ function Days({ days }: Pick<PeriodSheet, "days">) {
             <td className={cn(CELL, NUM, "font-medium")}>
               {resultCell(income - expense)}
             </td>
-            <td className={cn(CELL, NUM, WIDE)}>{plain(closing)}</td>
+            {hasFunds ? (
+              <td className={cn(CELL, NUM, WIDE)}>{plain(closing)}</td>
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -391,11 +440,13 @@ function ItemRow({
 }
 
 function Lines({
+  book,
   side: { days, columns, total },
   weekly,
   kind,
   unit,
 }: {
+  book: FinanceBook;
   side: SheetSide;
   weekly: boolean;
   kind: "thu" | "chi";
@@ -469,7 +520,7 @@ function Lines({
                 className={cn(GROUP, "text-left font-medium")}
               >
                 <NavLink
-                  href={`${PAPER_PATH}?date=${day.date}`}
+                  href={`${paperPath(book)}?date=${day.date}`}
                   className="underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground print:no-underline"
                 >
                   {dayTitle(day.date)}

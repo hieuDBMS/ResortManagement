@@ -20,6 +20,11 @@ const months = owedByMonth([
   { entry_date: "2026-12-08", department: "Nuôi gà", amount: 700_000 },
   { entry_date: "2026-12-09", department: "Vườn", amount: 300_000 },
 ]);
+const of = (department: string) => ({
+  entry_date: "2026-12-08",
+  department,
+  amount: 1_000,
+});
 const show = (canSettle = true) =>
   render(
     <OwedMonths months={months} thisMonth="2026-12" canSettle={canSettle} />,
@@ -36,6 +41,26 @@ describe("what the boss pays back (FR-F30)", () => {
       /2 khoản1\.000\.000 ₫Nuôi gà700\.000 ₫Vườn300\.000 ₫/,
     );
     expect(box("Chờ sếp trả tháng 11/2026")).toHaveTextContent("50.000");
+  });
+
+  it("opens the expenses of a department, those of the ponds in their own book", () => {
+    render(
+      <OwedMonths
+        months={owedByMonth([
+          { ...of("Vườn"), book: "resort" },
+          { ...of("Ao cá"), book: "fish" },
+        ])}
+        thisMonth="2026-12"
+        canSettle={false}
+      />,
+    );
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => decodeURIComponent(link.getAttribute("href")!));
+    expect(hrefs).toEqual([
+      "/fish/money/expenses?month=2026-12",
+      "/finance/expenses?month=2026-12&department=Vườn",
+    ]);
   });
 
   it("marks a month as paid back, after asking", async () => {

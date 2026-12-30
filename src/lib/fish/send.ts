@@ -136,9 +136,9 @@ export async function readFishIncomes(
     supabase
       .from("incomes")
       .select(
-        "id, number, income_date, amount, description, income_categories!inner(name), fish_lots(deleted_at)",
+        "id, number, income_date, amount, description, income_categories!inner(book), fish_lots(deleted_at)",
       )
-      .ilike("income_categories.name", "%cá%")
+      .eq("income_categories.book", "fish")
       .is("voided_at", null)
       .gte("income_date", addDays(day, -3))
       .lte("income_date", addDays(day, 30))

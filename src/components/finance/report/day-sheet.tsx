@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { useBook } from "@/components/finance/book";
 import type { DayBook } from "@/components/finance/report/day-book";
 import { NavLink } from "@/components/manager/nav-link";
 import { StatusBadge } from "@/components/manager/status-badge";
@@ -35,6 +36,7 @@ import {
   weekdayOf,
 } from "@/lib/calendar";
 import { EXPENSE_STATUS } from "@/lib/domain";
+import { BOOKS } from "@/lib/finance/books";
 import {
   dayParts,
   netOf,
@@ -281,6 +283,7 @@ function Entries({
   /** Undefined while loading, null when it failed. */
   details?: DayDetails | null;
 }) {
+  const { incomes, expenses } = BOOKS[useBook()];
   const entries = (book.entries ?? []).filter((e) => e.entry_date === day.date);
   const unpaid =
     details?.unpaid.filter((bill) => bill.expense_date === day.date) ?? [];
@@ -293,7 +296,7 @@ function Entries({
         total={day.income}
         color="var(--chart-1)"
         empty="Chưa ghi khoản thu nào."
-        href={`/finance/incomes?month=${month}`}
+        href={`${incomes.href}?month=${month}`}
         link="Mở danh sách thu"
       >
         <Parts entries={entries} kind="income" details={details} />
@@ -303,7 +306,7 @@ function Entries({
         total={day.expense}
         color="var(--chart-2)"
         empty="Chưa chi khoản nào."
-        href={`/finance/expenses?month=${month}`}
+        href={`${expenses.href}?month=${month}`}
         link="Mở danh sách chi"
       >
         <Parts entries={entries} kind="expense" details={details} />

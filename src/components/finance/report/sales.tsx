@@ -12,18 +12,18 @@ const MAX_ITEMS = 30;
 
 /** What each source of income sold (FR-F25, FR-D10), from the items of the incomes. */
 export async function Sales({
-  report: { entries, sides, lastDay },
+  report: { book, entries, sides, lastDay },
   range,
   comparison,
 }: {
-  report: Pick<FinanceReport, "entries" | "sides" | "lastDay">;
+  report: Pick<FinanceReport, "book" | "entries" | "sides" | "lastDay">;
   range: ReportRange;
   comparison: Comparison;
 }) {
   // Up to today, as the days it is compared with.
   const [now, before] = await Promise.all([
-    getSoldTotals(range.from, lastDay),
-    comparison ? getSoldTotals(comparison.from, comparison.to) : null,
+    getSoldTotals(book, range.from, lastDay),
+    comparison ? getSoldTotals(book, comparison.from, comparison.to) : null,
   ]);
   if (now.error !== null) return <LoadError message={now.error} />;
 

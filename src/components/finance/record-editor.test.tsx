@@ -1,9 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InBook } from "@/components/finance/book";
 import { ExpenseEditor } from "@/components/finance/expense-editor";
 import { IncomeEditor } from "@/components/finance/income-editor";
 import { clearAllDrafts } from "@/lib/finance/drafts";
+import { cashDefaults } from "@/lib/finance/forms";
+import type { FinanceCatalogs } from "@/lib/finance/types";
 
 const saveIncome = vi.fn();
 const saveExpense = vi.fn();
@@ -14,7 +17,10 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
 
 const CATALOGS = {
   hiddenIncomeCategories: [],
-  incomeCategories: [{ id: "room", name: "Tiền phòng" }],
+  incomeCategories: [
+    { id: "room", name: "Tiền phòng" },
+    { id: "bar", name: "Quầy bar" },
+  ],
   expenseCategories: [{ id: "food", name: "Thực phẩm" }],
   departments: [{ id: "bep", name: "Bếp" }],
   paymentMethods: [],
@@ -130,5 +136,109 @@ describe("drafts of a new record (NFR-10)", () => {
     hidePage();
     clearAllDrafts();
     expect(sessionStorage).toHaveLength(0);
+  });
+});
+
+describe("the forms of the fish (FR-F29)", () => {
+  const FISH = {
+    ...CATALOGS,
+    incomeCategories: [{ id: "fish", name: "Bán cá" }],
+    departments: [{ id: "pond", name: "Ao cá" }],
+    paymentMethods: [
+      { id: "cash", name: "Tiền mặt", kind: "cash", default_account_id: "own" },
+      {
+        id: "ck",
+        name: "Chuyển khoản",
+        kind: "bank",
+        default_account_id: "own",
+      },
+    ],
+    accounts: [
+      { id: "own", name: "Tiền bán cá", kind: "clearing" },
+      { id: "owed", name: "Sếp trả cuối tháng", kind: "clearing" },
+      { id: "settled", name: "Sếp đã trả", kind: "clearing" },
+    ],
+  } satisfies FinanceCatalogs;
+  const sent = (name: string) =>
+    document.querySelector<HTMLInputElement>(`[name=${name}]`)!.value;
+
+  it("ask for no department where there is one, and send it", () => {
+    render(
+      <InBook book="fish">
+        <ExpenseEditor {...props} catalogs={FISH} defaults={{}} />
+      </InBook>,
+    );
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Tạo khoản chi cá");
+    expect(screen.queryByLabelText("Bộ phận")).toBeNull();
+    expect(
+      document.querySelector<HTMLInputElement>("[name=department_id]"),
+    ).toHaveValue("pond");
+  });
+
+  it("ask who pays, and take the boss until somebody says otherwise (FR-F30)", () => {
+    render(
+      <InBook book="fish">
+        <ExpenseEditor
+          {...props}
+          catalogs={FISH}
+          defaults={{ status: "paid", ...cashDefaults(FISH) }}
+        />
+      </InBook>,
+    );
+    const payer = screen.getByLabelText<HTMLSelectElement>("Ai trả");
+    expect([...payer.options].map(({ text }) => text)).toEqual([
+      "Chọn người trả",
+      "Tiền bán cá",
+      "Sếp trả cuối tháng",
+    ]);
+    expect(payer).toHaveValue("owed");
+    // Paid by bank transfer, yet still by the boss; and no fund runs out of cash.
+    type("Phương thức (không bắt buộc)", "ck");
+    expect(payer).toHaveValue("owed");
+    expect(screen.queryByText(/Tiền mặt không đủ/)).toBeNull();
+  });
+
+  it("ask how an income was paid, not where it goes: there is one place", () => {
+    render(
+      <InBook book="fish">
+        <IncomeEditor
+          {...props}
+          catalogs={FISH}
+          defaults={{ category_id: "fish", ...cashDefaults(FISH) }}
+        />
+      </InBook>,
+    );
+    expect(screen.queryByLabelText("Vào quỹ")).toBeNull();
+    expect(sent("account_id")).toBe("own");
+    type("Phương thức", "ck");
+    // Nor can one source be split into several.
+    expect(screen.queryByText("Tách nhiều nguồn thu")).toBeNull();
+    expect(sent("payment_method_id")).toBe("ck");
+    expect(sent("account_id")).toBe("own");
+  });
+
+  it("keep what was typed apart from the resort's", () => {
+    const first = render(
+      <InBook book="fish">
+        <IncomeEditor {...props} catalogs={FISH} defaults={{}} />
+      </InBook>,
+    );
+    expect(document.querySelector<HTMLInputElement>("[name=book]")).toHaveValue(
+      "fish",
+    );
+    totalOnly();
+    type("Số tiền", "9.000.000");
+    hidePage();
+    first.unmount();
+
+    const resort = render(<IncomeEditor {...props} defaults={{}} />);
+    expect(screen.queryByText(/nội dung chưa lưu/)).toBeNull();
+    resort.unmount();
+    render(
+      <InBook book="fish">
+        <IncomeEditor {...props} catalogs={FISH} defaults={{}} />
+      </InBook>,
+    );
+    expect(screen.getByText(/nội dung chưa lưu/)).toBeInTheDocument();
   });
 });

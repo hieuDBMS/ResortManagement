@@ -74,7 +74,7 @@ async function AccountsContent() {
   const month = monthPeriod((await getToday()).slice(0, 7));
   const [balances, entries, user] = await Promise.all([
     getBalances(),
-    getEntries(month.from, month.to),
+    getEntries("resort", month.from, month.to),
     getCurrentUser(),
   ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;

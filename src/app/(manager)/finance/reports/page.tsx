@@ -1,25 +1,12 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
-import { ReportActions } from "@/components/finance/report/report-actions";
-import {
-  ReportBar,
-  ReportBarSkeleton,
-} from "@/components/finance/report/report-bar";
-import {
-  ReportPeriod,
-  ReportPeriodSkeleton,
-} from "@/components/finance/report/report-period";
-import {
-  ReportSkeleton,
-  ReportView,
-} from "@/components/finance/report/report-view";
-import { PageHeader } from "@/components/manager/page-header";
-import { Skeleton } from "@/components/manager/skeletons";
+import { ReportScreen } from "@/components/finance/report/report-screen";
+import { BOOKS } from "@/lib/finance/books";
 import type { MonthSearchParams } from "@/lib/finance/read-period";
+import { RESORT_NAME } from "@/lib/resort";
 
 export const metadata: Metadata = {
-  title: "Báo cáo thu chi · Retreat Tây Ninh",
+  title: `${BOOKS.resort.report.title} · ${RESORT_NAME}`,
 };
 
 export default function ReportsPage({
@@ -27,30 +14,5 @@ export default function ReportsPage({
 }: {
   searchParams: MonthSearchParams;
 }) {
-  return (
-    <div className="group/report">
-      <PageHeader
-        title="Báo cáo thu chi"
-        description="Tính từ các khoản thu và các khoản đã chi."
-      >
-        <Suspense
-          fallback={
-            <>
-              <ReportPeriodSkeleton />
-              <Skeleton className="h-9 w-22 sm:w-54 pointer-coarse:h-11" />
-            </>
-          }
-        >
-          <ReportPeriod />
-          <ReportActions />
-        </Suspense>
-      </PageHeader>
-      <Suspense fallback={<ReportBarSkeleton />}>
-        <ReportBar />
-      </Suspense>
-      <Suspense fallback={<ReportSkeleton />}>
-        <ReportView searchParams={searchParams} />
-      </Suspense>
-    </div>
-  );
+  return <ReportScreen book="resort" searchParams={searchParams} />;
 }

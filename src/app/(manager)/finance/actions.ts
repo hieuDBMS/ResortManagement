@@ -5,6 +5,7 @@ import { updateTag } from "next/cache";
 import { managerClient } from "@/lib/auth";
 import { CATALOG_TAG, FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
 import { BOSS, OWED, owedByMonth, SETTLED } from "@/lib/finance/boss";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
   departmentCode,
@@ -263,6 +264,8 @@ async function withStock(
 ): Promise<FormState> {
   const ids = state.ids ?? (state.id ? [state.id] : []);
   if (!state.ok || ids.length !== rows.length) return state;
+  // The stock is the resort's: fish from the ponds never came out of it (FR-F29).
+  if (formData.get("book") === "fish") return state;
   const incomes = rows
     .map((row, i): SoldIncome => ({
       id: ids[i],
@@ -388,11 +391,12 @@ export async function deleteIncomes(ids: string[]): Promise<FormState> {
 // ---------------------------------------------------------------- Income sources
 
 /**
- * Adds, renames, hides or brings back a source of income (FR-F24). Adding a name that is
- * on the list already gives that one, brought back if it was hidden: a second tap, or
- * another manager who was faster, never makes two.
+ * Adds, renames, hides or brings back a source of income (FR-F24) of one book (FR-F29).
+ * Adding a name that is on its list already gives that one, brought back if it was
+ * hidden: a second tap, or another manager who was faster, never makes two.
  */
 export async function saveIncomeSource(source: {
+  book: FinanceBook;
   id?: string;
   name: string;
   is_active: boolean;
@@ -404,7 +408,8 @@ export async function saveIncomeSource(source: {
 
   const { data: sources, error } = await supabase
     .from("income_categories")
-    .select("id, name, is_active, sort_order");
+    .select("id, name, is_active, sort_order")
+    .eq("book", source.book);
   if (error) return { message: financeErrorMessage(error) };
   const current = sources.find(({ id }) => id === source.id);
   const namesake = sources.find(
@@ -429,7 +434,7 @@ export async function saveIncomeSource(source: {
       : writeSource(
           supabase,
           null,
-          { name, sort_order: orderOfNew(sources) },
+          { name, book: source.book, sort_order: orderOfNew(sources) },
           `Đã thêm nguồn thu "${name}".`,
         );
   }
@@ -467,7 +472,12 @@ const SOURCE_GONE: FormState = {
 async function writeSource(
   supabase: Client,
   id: string | null,
-  values: { name?: string; is_active?: boolean; sort_order?: number },
+  values: {
+    name?: string;
+    book?: FinanceBook;
+    is_active?: boolean;
+    sort_order?: number;
+  },
   message: string,
 ): Promise<FormState> {
   const table = supabase.from("income_categories");
@@ -659,7 +669,7 @@ export async function recordedExpenses(
   const supabase = await managerClient();
   if (!supabase) return { data: null, error: NO_PERMISSION };
   if (!isIsoDate(from) || !isIsoDate(to)) return { data: [], error: null };
-  const { data, error } = await listExpenses(supabase, {
+  const { data, error } = await listExpenses(supabase, "resort", {
     period: { from, to },
   });
   if (error !== null) return { data: null, error };
@@ -773,10 +783,10 @@ async function idsOf(
   }
   // Only the columns that both tables have, and what a new entry needs from the others.
   const { data, error } = await (table === "departments"
-    ? supabase.from("departments").select("id, name, is_active, code")
+    ? supabase.from("departments").select("id, name, is_active, book, code")
     : supabase
         .from("expense_categories")
-        .select("id, name, is_active, sort_order"));
+        .select("id, name, is_active, book, sort_order"));
   if (error) return { error: financeErrorMessage(error) };
   type Entry = {
     id: string;
@@ -785,13 +795,23 @@ async function idsOf(
     code?: string;
     sort_order?: number;
   };
-  const known: Entry[] = [...data];
+  const known: Entry[] = data.filter(({ book }) => book === "resort");
+  // What the ponds spend is written in their own book (FR-F29).
+  const elsewhere = data.filter(({ book }) => book !== "resort");
+  const isElsewhere = (name: string) =>
+    table === "departments" &&
+    elsewhere.some((entry) => sameName(entry.name, name));
   let changed = false;
   for (const typed of names) {
     const name = cleanName(String(typed ?? ""));
     if (!name) return { error: "Nhập tên bộ phận và hạng mục." };
     const there = known.find((entry) => sameName(entry.name, name));
     if (there?.is_active) continue;
+    if (!there && isElsewhere(name)) {
+      return {
+        error: `"${name}" có sổ riêng. Hãy ghi ở "${BOOKS.fish.report.title}", hoặc chọn bộ phận khác.`,
+      };
+    }
     const saved = await (there
       ? supabase
           .from(table)
@@ -805,7 +825,7 @@ async function idsOf(
               name,
               code: departmentCode(
                 name,
-                known.map(({ code = "" }) => code),
+                data.map((entry) => ("code" in entry ? entry.code : "")),
               ),
             })
             .select("id")

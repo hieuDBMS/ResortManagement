@@ -31,10 +31,10 @@ export async function ResultBoard() {
     loadFinanceOverview(today),
     getBalances(),
     can(user.role, "readPeople") ? readPay(recent, today) : {},
-    ...recent.map(getExpenses),
+    ...recent.map((key) => getExpenses("resort", key)),
   ]);
   if (overview.error !== null) return <LoadError message={overview.error} />;
-  const { entries, since, average, months } = overview.data;
+  const { entries, fish, since, average, months } = overview.data;
   return (
     <div className={GRID}>
       <Board
@@ -47,6 +47,7 @@ export async function ResultBoard() {
           expenses.flatMap(({ data }) => data ?? []),
           monthPeriod(month.prev).from,
         )}
+        fish={fish}
         pay={{
           ...pay,
           ...Object.fromEntries(

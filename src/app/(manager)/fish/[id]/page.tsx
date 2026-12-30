@@ -44,7 +44,7 @@ async function LotContent({ params }: Props) {
   const [lot, book, catalogs, user] = await Promise.all([
     getFishLot(id),
     getFishBook(),
-    getCatalogs(),
+    getCatalogs("fish"),
     getCurrentUser(),
   ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;

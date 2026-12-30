@@ -9,6 +9,7 @@ import {
   soldBySource,
   withPrices,
 } from "@/lib/finance/analysis";
+import { BOOKS } from "@/lib/finance/books";
 import { besideFunds } from "@/lib/finance/boss";
 import { fundOf, insteadNote, shortText } from "@/lib/finance/cash-first";
 import { weekdayIncome } from "@/lib/finance/day-book";
@@ -94,6 +95,7 @@ export type WorkbookInput = {
   today: string;
   report: Pick<
     FinanceReport,
+    | "book"
     | "entries"
     | "sides"
     | "lastDay"
@@ -128,6 +130,18 @@ export type WorkbookInput = {
   /** Of one day or one week (FR-D12): it has sheets of its own. */
   sheet: PeriodSheet | null;
 };
+
+const DEPARTMENT: [name: string, width: number] = ["Bộ phận", 18];
+
+/** What is said of a department, left out of a book where all have the same one. */
+const ofDepartments = <T>({ report }: Pick<WorkbookInput, "report">, one: T) =>
+  BOOKS[report.book].departments ? [one] : [];
+/** The fund of an income, left out of a book where all money comes to one place. */
+const ofFunds = <T>({ report }: Pick<WorkbookInput, "report">, one: T) =>
+  BOOKS[report.book].funds ? [one] : [];
+/** What an expense names: its fund, or who pays it. */
+const payerOf = ({ report }: Pick<WorkbookInput, "report">) =>
+  BOOKS[report.book].payer;
 
 /** Every sheet of the file, most important first. */
 export function reportSheets(input: WorkbookInput): ReportSheet[] {
@@ -177,7 +191,7 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
         : []),
       ...(soldItems ? [soldItems] : []),
       ...(boughtItems ? [boughtItems] : []),
-      ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
+      ...(unpaid.length > 0 ? [unpaidSheet(input, unpaid)] : []),
       ...(range.kind === "week"
         ? [analysisSheet(input, "income"), analysisSheet(input, "expense")]
         : []),
@@ -197,11 +211,13 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
     ...(soldItems ? [soldItems] : []),
     expenseSheet(input, paid, bought),
     ...(boughtItems ? [boughtItems] : []),
-    ...(unpaid.length > 0 ? [unpaidSheet(range.label, unpaid)] : []),
+    ...(unpaid.length > 0 ? [unpaidSheet(input, unpaid)] : []),
     ...(months.length > 1
       ? months.flatMap((month) => {
           const rows = inRange(report.entries, month.from, month.to);
-          return rows.length > 0 ? [monthSheet(month, rows, bought)] : [];
+          return rows.length > 0
+            ? [monthSheet(input, month, rows, bought)]
+            : [];
         })
       : []),
   ];
@@ -252,7 +268,7 @@ function overviewSheet({
 
   const data: Row[] = [
     ...heading(
-      `Báo cáo thu chi ${range.label}`,
+      `${BOOKS[r.book].report.title} ${range.label}`,
       `Từ ${formatDate(range.from)} đến ${formatDate(range.to)}. Xuất ngày ${formatDate(today)}. Đơn vị: đồng.`,
     ),
     [],
@@ -265,6 +281,11 @@ function overviewSheet({
     ]),
     figure("Tổng thu", "income"),
     figure("Tổng chi", "expense"),
+    ...(BOOKS[r.book].funds
+      ? []
+      : besideFunds(r.entries).map(({ total }) =>
+          only("Trong đó sếp trả cuối tháng", money(total, LINE)),
+        )),
     figure(`${RESULT} (thu − chi)`, "net", TOTAL, result),
     [
       text("Tỷ lệ lãi / tổng thu", LINE),
@@ -304,8 +325,11 @@ function overviewSheet({
     );
   }
 
-  if (current.expense > 0 && !hasWages(r.entries)) note(NO_WAGES);
-  data.push(...resultRows(resultsByDepartment(r.entries)));
+  const { departments, funds: hasFunds } = BOOKS[r.book];
+  if (departments && current.expense > 0 && !hasWages(r.entries)) {
+    note(NO_WAGES);
+  }
+  data.push(...resultRows(resultsByDepartment(r)));
 
   data.push([], across(text("Điểm cần chú ý", HEAD), 5));
   for (const insight of r.insights) {
@@ -319,47 +343,49 @@ function overviewSheet({
     data.push(...Array.from({ length: CHART_ROWS }, () => []));
   }
 
-  data.push(
-    [],
-    headRow([
-      "Số dư quỹ hiện tại",
-      "!Số dư",
-      "!Thu trong kỳ",
-      "!Chi trong kỳ",
-      "!",
-    ]),
-  );
-  const moved = byAccount(r.entries);
-  const beside = besideFunds(r.entries);
-  for (const account of open) {
-    const row = moved.get(account.id);
+  if (hasFunds) {
+    data.push(
+      [],
+      headRow([
+        "Số dư quỹ hiện tại",
+        "!Số dư",
+        "!Thu trong kỳ",
+        "!Chi trong kỳ",
+        "!",
+      ]),
+    );
+    const moved = byAccount(r.entries);
+    const beside = besideFunds(r.entries);
+    for (const account of open) {
+      const row = moved.get(account.id);
+      data.push([
+        text(account.name, LINE),
+        money(account.balance, LINE),
+        money(row?.in ?? 0, LINE),
+        money(row?.out ?? 0, LINE),
+        text("", LINE),
+      ]);
+    }
     data.push([
-      text(account.name, LINE),
-      money(account.balance, LINE),
-      money(row?.in ?? 0, LINE),
-      money(row?.out ?? 0, LINE),
-      text("", LINE),
+      text("Tổng các quỹ", TOTAL),
+      money(
+        open.reduce((sum, a) => sum + a.balance, 0),
+        TOTAL,
+      ),
+      money(current.income, TOTAL),
+      money(
+        beside.reduce((sum, { total }) => sum - total, current.expense),
+        TOTAL,
+      ),
+      text("", TOTAL),
     ]);
+    for (const { name, short } of open) {
+      if (short > 0) note(`${name}: ${shortText(short)}.`);
+    }
+    const instead = insteadNote(r.entries);
+    if (instead) note(instead);
+    data.push(...besideRows(beside));
   }
-  data.push([
-    text("Tổng các quỹ", TOTAL),
-    money(
-      open.reduce((sum, a) => sum + a.balance, 0),
-      TOTAL,
-    ),
-    money(current.income, TOTAL),
-    money(
-      beside.reduce((sum, { total }) => sum - total, current.expense),
-      TOTAL,
-    ),
-    text("", TOTAL),
-  ]);
-  for (const { name, short } of open) {
-    if (short > 0) note(`${name}: ${shortText(short)}.`);
-  }
-  const instead = insteadNote(r.entries);
-  if (instead) note(instead);
-  data.push(...besideRows(beside));
 
   if (series.length > 0) {
     data.push(
@@ -544,11 +570,17 @@ function analysisSheet(
       ? [
           ["Nguồn thu", incomeBy.category],
           ["Phương thức", incomeBy.method],
-          ["Vào quỹ", by((e) => e.account)],
+          ...ofFunds<[string, BreakdownRow[]]>({ report }, [
+            "Vào quỹ",
+            by((e) => e.account),
+          ]),
         ]
       : [
           ["Hạng mục", expenseBy.category],
-          ["Bộ phận", expenseBy.department],
+          ...ofDepartments<[string, BreakdownRow[]]>({ report }, [
+            "Bộ phận",
+            expenseBy.department,
+          ]),
           [
             "Nhà cung cấp",
             breakdown(
@@ -559,7 +591,7 @@ function analysisSheet(
             ),
           ],
           ["Phương thức", by((e) => e.payment_method || "Không ghi")],
-          ["Chi từ quỹ", by((e) => e.account)],
+          [payerOf({ report }).label, by((e) => e.account)],
         ];
 
   const data: Row[] = heading(
@@ -927,7 +959,7 @@ const incomeSheet = (input: WorkbookInput, entries: FinanceEntry[]) =>
       ["Nguồn thu", 24],
       ["!Số tiền", 18],
       ["Phương thức", 18],
-      ["Vào quỹ", 26],
+      ...ofFunds<[string, number]>(input, ["Vào quỹ", 26]),
       ["!Số món", 10],
       ["Hóa đơn", 14],
     ],
@@ -940,7 +972,7 @@ const incomeSheet = (input: WorkbookInput, entries: FinanceEntry[]) =>
       text(e.category),
       money(e.amount),
       text(e.payment_method),
-      text(fundOf(e)),
+      ...ofFunds(input, text(fundOf(e))),
       itemCount(input.sold[e.id]),
       billCell(input, e.id),
     ]),
@@ -960,10 +992,10 @@ const expenseSheet = (
       ["Nội dung", 52],
       ["Hạng mục", 24],
       ["!Số tiền", 18],
-      ["Bộ phận", 18],
+      ...ofDepartments(input, DEPARTMENT),
       ["Nhà cung cấp", 26],
       ["Phương thức", 18],
-      ["Chi từ quỹ", 38],
+      [payerOf(input).label, 38],
       ["!Số món", 10],
       ["Người ghi", 22],
       ["Hóa đơn", 14],
@@ -978,7 +1010,7 @@ const expenseSheet = (
         text(e.description),
         text(e.category),
         money(e.amount),
-        text(e.department),
+        ...ofDepartments(input, text(e.department)),
         text(row?.supplier_name),
         text(e.payment_method),
         text(fundOf(e)),
@@ -1042,17 +1074,17 @@ function itemsSheet(
   );
 }
 
-const unpaidSheet = (label: string, rows: ExpenseRow[]) =>
+const unpaidSheet = (input: WorkbookInput, rows: ExpenseRow[]) =>
   listSheet(
     "Chưa chi",
-    `Khoản chưa chi ${label} (không tính vào tổng chi)`,
+    `Khoản chưa chi ${input.range.label} (không tính vào tổng chi)`,
     [
       ["Ngày", 13],
       ["Số phiếu", 16],
       ["Nội dung", 52],
       ["Hạng mục", 24],
       ["!Số tiền", 18],
-      ["Bộ phận", 18],
+      ...ofDepartments(input, DEPARTMENT),
       ["Nhà cung cấp", 26],
       ["Trạng thái", 14],
     ],
@@ -1064,7 +1096,7 @@ const unpaidSheet = (label: string, rows: ExpenseRow[]) =>
       text(row.description),
       text(row.category),
       money(row.amount),
-      text(row.department),
+      ...ofDepartments(input, text(row.department)),
       text(row.supplier_name),
       text(EXPENSE_STATUS[row.status].label),
     ]),
@@ -1072,11 +1104,13 @@ const unpaidSheet = (label: string, rows: ExpenseRow[]) =>
 
 /** One month on its own: what came in, what went out, and every entry. */
 function monthSheet(
+  input: WorkbookInput,
   month: Period,
   entries: FinanceEntry[],
   bought: Map<string, ExpenseRow>,
 ): ReportSheet {
   const t = totals(entries);
+  const hasFunds = BOOKS[input.report.book].funds;
   const group = (kind: "income" | "expense", name: string, style: Style) => {
     const rows = breakdown(entries, kind, (e) => e.category, null);
     const place = (value: Cell, share: Cell, rest: Style): Row =>
@@ -1133,8 +1167,8 @@ function monthSheet(
       "!Chi",
       "!Lũy kế",
       "Phương thức",
-      "Quỹ",
-      "Bộ phận",
+      payerOf(input).short,
+      ...ofDepartments(input, DEPARTMENT[0]),
       "Nhà cung cấp",
     ]),
   ];
@@ -1151,8 +1185,8 @@ function monthSheet(
       income ? text("", LINE) : money(e.amount, LINE),
       money(sum, LINE),
       text(e.payment_method, LINE),
-      text(fundOf(e), LINE),
-      text(e.department, LINE),
+      text(e.kind === "income" && !hasFunds ? "" : fundOf(e), LINE),
+      ...ofDepartments(input, text(e.department, LINE)),
       text(bought.get(e.id)?.supplier_name, LINE),
     ]);
   }
@@ -1161,13 +1195,17 @@ function monthSheet(
     money(t.income, TOTAL),
     money(t.expense, TOTAL),
     money(t.net, TOTAL),
-    ...Array.from({ length: 4 }, () => text("", TOTAL)),
+    ...[1, 1, ...ofDepartments(input, 1), 1].map(() => text("", TOTAL)),
   ]);
   return {
     // A sheet name may not contain a slash.
     sheet: `${month.short}-${month.key.slice(0, 4)}`,
     data,
-    columns: widths(13, 16, 46, 24, 18, 18, 18, 18, 38, 18, 26),
+    columns: widths(
+      ...[13, 16, 46, 24, 18, 18, 18, 18, 38],
+      ...ofDepartments(input, DEPARTMENT[1]),
+      26,
+    ),
     orientation: "landscape",
     showGridLines: false,
   };

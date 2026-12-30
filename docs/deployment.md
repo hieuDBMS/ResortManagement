@@ -232,6 +232,22 @@ record that is already there.
 | 5 | **Ghi khoản thu** | An income with the kilos and prices as items; the lot shows its number. An income of the same sum that was there before is offered instead |
 | 6 | As a receptionist or the director | The book can be read, nothing can be changed |
 
+### Money book of the fish
+
+Apply the `finance_books` migration (`npm run db:push`) **before** deploying the code that needs it (FR-F29,
+ADR 0029). It adds a column to four catalogues and the source, kinds of expense and department of the fish, and
+changes no income or expense. Until the code is deployed, the old forms show the new kinds and "Tiền bán cá"
+too; the database refuses to mix the books.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | Note the totals of **Báo cáo thu chi** and **Tài khoản quỹ** before, and look again after | The same figures |
+| 2 | **Sổ cân cá** → a closed lot → **Ghi khoản thu** | "Ghi khoản thu cá", with the kilos and prices; it asks how it was paid, and for no fund |
+| 3 | **Thu chi cá** → **Báo cáo**, **Thu**, **Chi** | The income is there, with the kilos sold and their average price |
+| 4 | **Chi** → **Tạo khoản chi** | "Ai trả" says "Sếp trả cuối tháng"; saved so, it waits in "Cần xử lý" on the overview with "Ao cá" |
+| 5 | **Tổng quan** | "Thu chi cá" is a line under the departments and in none of the figures above it |
+| 6 | **Báo cáo thu chi**, **Khoản thu**, **Tài khoản quỹ** | Nothing of the fish |
+
 ### Report by day and appearance
 
 Needs no migration: the days are worked out from the incomes and expenses (ADR 0023), and income

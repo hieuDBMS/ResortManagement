@@ -4,12 +4,16 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 import { RESORT_NAME } from "@/components/manager/brand";
+import { BOOKS } from "@/lib/finance/books";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
 
 const SCREENS = [
   ...MANAGER_NAV.flatMap((group) => group.items),
   // Opened from a report or a file, not from the menu.
   { href: "/finance/bill", title: "Ảnh hóa đơn" },
+  // Tabs behind one item of the menu.
+  BOOKS.fish.incomes,
+  BOOKS.fish.expenses,
 ];
 
 /**

@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PaperActions } from "@/components/finance/report/paper-actions";
 import { PeriodPaper } from "@/components/finance/report/period-paper";
+import type { FinanceBook } from "@/lib/finance/books";
 import { fundsOf } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import { parseRange } from "@/lib/finance/range";
@@ -83,11 +84,12 @@ const paper = (
   {
     stock = NO_STOCK,
     sold = {},
-  }: { stock?: PeriodStock; sold?: SoldItems } = {},
+    book = "resort",
+  }: { stock?: PeriodStock; sold?: SoldItems; book?: FinanceBook } = {},
 ) => {
   const sheet = periodSheet({
     range: parseRange(params, TODAY),
-    report: { entries, days: [] },
+    report: { book, entries, days: [] },
     expenses: [
       {
         id: "9",
@@ -99,7 +101,7 @@ const paper = (
       },
     ] as unknown as ExpenseRow[],
     sold,
-    funds: fundsOf([CASH], entries, []),
+    funds: fundsOf(book === "resort" ? [CASH] : [], entries, []),
     photos: { "2": ["photo"] },
     stock,
   });
@@ -138,6 +140,54 @@ describe("PeriodPaper (FR-D12)", () => {
       "2. Chi tiết thu tiền",
       "3. Chi tiết chi tiền",
     ]);
+  });
+
+  it("has no funds for the fish: how it was paid, and by whom (FR-F29)", () => {
+    const lot = {
+      ...entry("3", "income", 90_000_000, "Bán cá đợt 1"),
+      category: "Bán cá",
+      payment_method: "Chuyển khoản",
+      account_id: "own",
+      account: "Tiền bán cá",
+    };
+    const feed = {
+      ...entry("4", "expense", 6_000_000, "Cám cá"),
+      category: "Thức ăn cá",
+      department: "Ao cá",
+      account_id: "owed",
+      account: "Sếp trả cuối tháng",
+    };
+    const ice = {
+      ...feed,
+      id: "5",
+      description: "Nước đá",
+      amount: 200_000,
+      account_id: "own",
+      account: "Tiền bán cá",
+    };
+    paper(
+      { date: "2026-12-23" },
+      [lot, { ...lot, id: "6", payment_method: "Tiền mặt" }, feed, ice],
+      { book: "fish" },
+    );
+    const page = screen.getByRole("article");
+    const text = page.textContent!.replace(/\s/g, " ");
+    expect(text).toContain("Báo cáo thu chi cá ngày 23/12/2026");
+    expect(text).toContain("Lãi trong ngày173.800.000");
+    expect(text).toContain("Trong phần chi có 6.000.000 ₫ sếp trả cuối tháng.");
+    expect(text).not.toMatch(/quỹ|Số dư|Ao cá/i);
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map(({ textContent }) => textContent),
+    ).toEqual(["1. Chi tiết thu tiền", "2. Chi tiết chi tiền"]);
+    for (const name of ["Chuyển khoản", "Tiền mặt", "Tiền bán cá", "Sếp trả"]) {
+      expect(
+        within(page).getByRole("columnheader", {
+          name: new RegExp(`^${name}`),
+        }),
+      ).toBeInTheDocument();
+    }
   });
 
   it("says when the bank paid for the cash fund (FR-F31)", () => {

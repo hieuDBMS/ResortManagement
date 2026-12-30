@@ -25,6 +25,7 @@ describe("manager navigation", () => {
       "/finance/accounts",
       "/finance/exchange",
       "/fish",
+      "/fish/money",
       "/inventory/stock",
       "/inventory/documents",
       "/inventory/report",
@@ -52,6 +53,9 @@ describe("manager navigation", () => {
       "/finance/expenses",
     );
     expect(activeHref("/staffx", hrefs)).toBeUndefined();
+    // Incomes of the fish are not a lot that was weighed (FR-F29).
+    expect(activeHref("/fish/money/incomes", hrefs)).toBe("/fish/money");
+    expect(activeHref("/fish/some-lot", hrefs)).toBe("/fish");
   });
 });
 

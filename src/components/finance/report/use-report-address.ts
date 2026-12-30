@@ -3,11 +3,12 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 
+import { useBook } from "@/components/finance/book";
+import { BOOKS } from "@/lib/finance/books";
 import {
   parseCompare,
   parseRange,
   parseView,
-  REPORT_PATH,
   reportQuery,
 } from "@/lib/finance/range";
 
@@ -15,6 +16,7 @@ import {
 export function useReportAddress(today: string) {
   const params = Object.fromEntries(useSearchParams());
   const router = useRouter();
+  const { report } = BOOKS[useBook()];
   const [pending, startTransition] = useTransition();
   const range = parseRange(params, today);
   const compare = parseCompare(params);
@@ -26,7 +28,7 @@ export function useReportAddress(today: string) {
     /** True while another period is on its way from the server. */
     pending,
     href: (query: string, mode = compare, part = view) =>
-      `${REPORT_PATH}?${reportQuery(query, mode, part)}`,
+      `${report.href}?${reportQuery(query, mode, part)}`,
     go: (url: string) =>
       startTransition(() => router.push(url, { scroll: false })),
   };

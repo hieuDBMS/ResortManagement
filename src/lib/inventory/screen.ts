@@ -16,7 +16,7 @@ export async function getDocumentCatalogs(): Promise<Loaded<DocumentCatalogs>> {
     getStock(),
     getInventoryCatalogs(),
     getSuppliers(),
-    getCatalogs(),
+    getCatalogs("resort"),
     getToday(),
   ]);
   const error = stock.error ?? lists.error ?? suppliers.error ?? finance.error;

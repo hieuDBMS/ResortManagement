@@ -65,6 +65,7 @@ const income = {
   date: "2026-12-24",
   description: "Bàn 5",
   amount: 1_250_000,
+  category: { book: "resort" },
 };
 /** A file as Drive describes it. */
 const onDrive = (id: string, head: Uint8Array = JPEG) => ({

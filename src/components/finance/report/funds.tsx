@@ -1,56 +1,93 @@
 import { StatTilesSkeleton } from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
-import type { getBalances, getUnpaidExpenses } from "@/lib/finance/data";
-import { formatDate, formatVND } from "@/lib/format";
+import type {
+  getBalances,
+  getSoldTotals,
+  getUnpaidExpenses,
+} from "@/lib/finance/data";
+import { soldByWeight } from "@/lib/finance/sales";
+import { formatDate, formatUnitPrice, formatVND } from "@/lib/format";
+import { formatKg } from "@/lib/fish/kg";
 
 /**
- * Money in hand and money still to pay. Both are as of now, whatever period
- * is on screen, and say so. An error here never takes the report down.
+ * Figures of the report that it does not wait for. An error here never takes the report
+ * down. The first one takes the whole width under the others on a phone.
  */
-export async function FundTiles({
+const LAST_ON_A_PHONE = "max-sm:order-last max-sm:col-span-2";
+
+/** Money in hand: as of now, whatever period is on screen, and it says so. */
+export async function FundsTile({
   balances,
-  unpaid,
 }: {
   balances: ReturnType<typeof getBalances>;
+}) {
+  const { data } = await balances;
+  return (
+    <StatTile
+      href="/finance/accounts"
+      className={LAST_ON_A_PHONE}
+      label="Số dư các quỹ, hiện tại"
+      value={
+        data ? formatVND(data.reduce((sum, a) => sum + a.balance, 0)) : "—"
+      }
+      hint={
+        data
+          ? `${data.length} tài khoản: tiền mặt, ngân hàng, ví, OTA`
+          : "Chưa đọc được số dư."
+      }
+    />
+  );
+}
+
+/** What a book without funds sold in the period: kilos, and what one of them brought. */
+export async function SoldTile({
+  sold,
+}: {
+  sold: ReturnType<typeof getSoldTotals>;
+}) {
+  const { data } = await sold;
+  const { kg, average } = soldByWeight(data ?? []);
+  return (
+    <StatTile
+      className={LAST_ON_A_PHONE}
+      label="Đã bán trong kỳ"
+      value={data ? `${formatKg(kg)} kg` : "—"}
+      hint={
+        !data
+          ? "Chưa đọc được số kg đã bán."
+          : average === null
+            ? "Tính từ các khoản thu có ghi số kg."
+            : `Bình quân ${formatUnitPrice(average)} một kg.`
+      }
+    />
+  );
+}
+
+/** Money still to pay, of every period. */
+export async function UnpaidTile({
+  href,
+  unpaid,
+}: {
+  /** The list of expenses. */
+  href: string;
   unpaid: ReturnType<typeof getUnpaidExpenses>;
 }) {
-  const [funds, bills] = await Promise.all([balances, unpaid]);
-  const oldest = bills.data?.at(-1)?.expense_date;
+  const { data } = await unpaid;
+  const oldest = data?.at(-1)?.expense_date;
   return (
-    <>
-      <StatTile
-        href="/finance/accounts"
-        className="max-sm:order-last max-sm:col-span-2"
-        label="Số dư các quỹ, hiện tại"
-        value={
-          funds.data
-            ? formatVND(funds.data.reduce((sum, a) => sum + a.balance, 0))
-            : "—"
-        }
-        hint={
-          funds.data
-            ? `${funds.data.length} tài khoản: tiền mặt, ngân hàng, ví, OTA`
-            : "Chưa đọc được số dư."
-        }
-      />
-      <StatTile
-        // The list shows one month: open the one with the oldest bill.
-        href={`/finance/expenses${oldest ? `?month=${oldest.slice(0, 7)}` : ""}`}
-        label="Chưa chi, mọi kỳ"
-        value={
-          bills.data
-            ? formatVND(bills.data.reduce((sum, e) => sum + e.amount, 0))
-            : "—"
-        }
-        hint={
-          !bills.data
-            ? "Chưa đọc được khoản chưa chi."
-            : oldest
-              ? `${bills.data.length} khoản, cũ nhất ngày ${formatDate(oldest)}`
-              : "Không còn khoản nào phải trả."
-        }
-      />
-    </>
+    <StatTile
+      // The list shows one month: open the one with the oldest bill.
+      href={`${href}${oldest ? `?month=${oldest.slice(0, 7)}` : ""}`}
+      label="Chưa chi, mọi kỳ"
+      value={data ? formatVND(data.reduce((sum, e) => sum + e.amount, 0)) : "—"}
+      hint={
+        !data
+          ? "Chưa đọc được khoản chưa chi."
+          : oldest
+            ? `${data.length} khoản, cũ nhất ngày ${formatDate(oldest)}`
+            : "Không còn khoản nào phải trả."
+      }
+    />
   );
 }
 
@@ -60,7 +97,7 @@ export function FundTilesSkeleton() {
       <StatTilesSkeleton count={1} hint="h-8" />
       <StatTilesSkeleton
         count={1}
-        className="max-sm:order-last max-sm:col-span-2"
+        className={LAST_ON_A_PHONE}
         hint="h-4 sm:h-8"
       />
     </>

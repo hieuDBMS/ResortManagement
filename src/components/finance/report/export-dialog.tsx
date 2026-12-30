@@ -3,6 +3,7 @@
 import { Check, Download, Loader2, Printer } from "lucide-react";
 import { useState } from "react";
 
+import { useBook } from "@/components/finance/book";
 import { KindTabs } from "@/components/finance/report/kind-tabs";
 import { PeriodGrid } from "@/components/finance/report/period-grid";
 import { NavLink } from "@/components/manager/nav-link";
@@ -16,10 +17,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { BOOKS, paperPath, type FinanceBook } from "@/lib/finance/books";
 import { downloadReport } from "@/lib/finance/export-client";
 import {
   isSheetPeriod,
-  PAPER_PATH,
   rangeAt,
   reportQuery,
   type CompareMode,
@@ -27,21 +28,32 @@ import {
 } from "@/lib/finance/range";
 
 /** What the file of a day or a week holds, in the order of the paper report (FR-D12). */
-const sheetContents = (unit: "ngày" | "tuần") => [
-  `Quỹ: số dư đầu ${unit}, thu, chi, số dư cuối ${unit}`,
-  "Chi tiết thu và chi, chia cột theo quỹ, có đường dẫn xem hóa đơn",
-  unit === "ngày"
-    ? "Hàng trong kho: đầu ngày, nhập, xuất, còn cuối ngày"
-    : "Hàng trong kho: đầu tuần, nhập, xuất, còn lại cuối mỗi ngày",
+const sheetContents = (book: FinanceBook, unit: "ngày" | "tuần") => [
+  ...(BOOKS[book].funds
+    ? [
+        `Quỹ: số dư đầu ${unit}, thu, chi, số dư cuối ${unit}`,
+        "Chi tiết thu và chi, chia cột theo quỹ, có đường dẫn xem hóa đơn",
+      ]
+    : [
+        `Tổng thu, tổng chi, lãi lỗ trong ${unit}`,
+        "Chi tiết thu và chi, ai trả, có đường dẫn xem hóa đơn",
+      ]),
+  ...(!BOOKS[book].stock
+    ? []
+    : unit === "ngày"
+      ? ["Hàng trong kho: đầu ngày, nhập, xuất, còn cuối ngày"]
+      : ["Hàng trong kho: đầu tuần, nhập, xuất, còn lại cuối mỗi ngày"]),
   unit === "ngày"
     ? "Từng món đã bán, đã mua và khoản chưa chi"
     : "Từng ngày trong tuần có biểu đồ, món đã bán, đã mua, phân tích thu chi",
 ];
 
-const CONTENTS = [
+const contents = (book: FinanceBook) => [
   "Tổng quan, biểu đồ và so sánh với kỳ trước",
   "Thu chi theo tháng và theo từng ngày",
-  "Nguồn thu, hạng mục, bộ phận, phương thức, quỹ",
+  BOOKS[book].departments
+    ? "Nguồn thu, hạng mục, bộ phận, phương thức, quỹ"
+    : "Nguồn thu, hạng mục, phương thức, ai trả",
   "Từng khoản thu, khoản chi và giá từng món đã mua",
 ];
 
@@ -99,6 +111,7 @@ function ExportForm({
   onPrint: () => void;
   onLeave: () => void;
 }) {
+  const book = useBook();
   const [range, setRange] = useState(shown);
   const [state, setState] = useState<"idle" | "working" | "done">("idle");
   const [error, setError] = useState<string>();
@@ -114,7 +127,10 @@ function ExportForm({
   async function download() {
     setState("working");
     setError(undefined);
-    const problem = await downloadReport(reportQuery(range.query, compare));
+    const problem = await downloadReport(
+      book,
+      reportQuery(range.query, compare),
+    );
     setError(problem);
     setState(problem ? "idle" : "done");
   }
@@ -158,9 +174,9 @@ function ExportForm({
         <p className="mb-1.5 font-medium">Trong tệp có:</p>
         <ul className="space-y-1 text-muted-foreground">
           {(isSheetPeriod(range)
-            ? sheetContents(range.kind === "day" ? "ngày" : "tuần")
+            ? sheetContents(book, range.kind === "day" ? "ngày" : "tuần")
             : [
-                ...CONTENTS,
+                ...contents(book),
                 ...(range.kind === "month"
                   ? []
                   : ["Mỗi tháng một trang chi tiết riêng"]),
@@ -203,7 +219,7 @@ function ExportForm({
       {isSheetPeriod(range) ? (
         <Button asChild variant="outline" className="w-full">
           <NavLink
-            href={`${PAPER_PATH}?${reportQuery(range.query, compare)}`}
+            href={`${paperPath(book)}?${reportQuery(range.query, compare)}`}
             onClick={onLeave}
           >
             <Printer aria-hidden />

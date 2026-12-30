@@ -9,7 +9,7 @@ import {
   type BoardKind,
   type BoardPeriod,
 } from "@/lib/finance/board";
-import { REPORT_PATH } from "@/lib/finance/range";
+import { BOOKS } from "@/lib/finance/books";
 import { resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -94,7 +94,7 @@ export function ResultCard({
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-semibold">{shown.name}</h2>
           <NavLink
-            href={`${REPORT_PATH}?${range.query}`}
+            href={`${BOOKS.resort.report.href}?${range.query}`}
             className="-my-2 -mr-2 flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:py-3"
           >
             Báo cáo

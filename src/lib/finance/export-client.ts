@@ -1,13 +1,15 @@
+import { BOOKS, exportPath, type FinanceBook } from "@/lib/finance/books";
+
 /** How long the server may take for the file of a whole year. */
 const LIMIT_MS = 60_000;
 
 /**
- * Downloads the Excel report for a query string of the report screen. Returns
+ * Downloads the Excel report of a book for a query string of the report screen. Returns
  * what went wrong in words, or undefined. A plain link would show the
  * server's error as a page, or save it as a broken file.
  */
-export const downloadReport = (query: string) =>
-  downloadFile(`/finance/reports/export?${query}`, "bao-cao-thu-chi.xlsx");
+export const downloadReport = (book: FinanceBook, query: string) =>
+  downloadFile(`${exportPath(book)}?${query}`, `${BOOKS[book].file}.xlsx`);
 
 /** Downloads an Excel file; `fallback` is its name if the server gives none. */
 export async function downloadFile(

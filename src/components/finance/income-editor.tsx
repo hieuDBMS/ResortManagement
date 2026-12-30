@@ -1,5 +1,6 @@
 "use client";
 
+import { useBook } from "@/components/finance/book";
 import {
   IncomeForm,
   type IncomeDefaults,
@@ -8,6 +9,7 @@ import {
   RecordEditor,
   type EditorProps,
 } from "@/components/finance/record-editor";
+import { BOOKS } from "@/lib/finance/books";
 import { incomeFieldsFromDraft } from "@/lib/finance/drafts";
 import { incomeFieldsFromScan } from "@/lib/finance/scan";
 import type { KnownItem } from "@/lib/finance/sales";
@@ -31,6 +33,8 @@ export function IncomeEditor({
   ...props
 }: EditorProps<IncomeCatalogs, IncomeDefaults>) {
   const { id, number } = props.defaults;
+  const { incomes, examples } = BOOKS[useBook()];
+  const name = incomes.title.toLowerCase();
   return (
     <RecordEditor
       {...props}
@@ -38,11 +42,11 @@ export function IncomeEditor({
       fieldsFromScan={incomeFieldsFromScan}
       fieldsFromDraft={incomeFieldsFromDraft}
       wide
-      title={id ? `Sửa khoản thu ${number ?? ""}`.trim() : "Ghi khoản thu"}
+      title={id ? `Sửa ${name} ${number ?? ""}`.trim() : `Ghi ${name}`}
       description={
         id
           ? "Số phiếu giữ nguyên. Tổng thu và số dư quỹ được tính lại khi lưu."
-          : "Tiền phòng, nhà hàng, bán lúa, bán cá, bán tôm..."
+          : examples.sources
       }
     >
       {({ key, ...form }) => (

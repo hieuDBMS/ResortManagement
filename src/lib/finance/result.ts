@@ -1,3 +1,4 @@
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { cleanName, ROOM_SOURCE, sameName } from "@/lib/finance/sources";
 import type { FinanceEntry } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -106,10 +107,15 @@ export const resultOf = (
 export const bestFirst = (a: Result, b: Result): number =>
   b.net - a.net || a.name.localeCompare(b.name, "vi");
 
-/** The best first. Together they are the result of the resort. */
-export function resultsByDepartment(
-  entries: Pick<FinanceEntry, "kind" | "category" | "department" | "amount">[],
-): Result[] {
+/** The best first. Together they are the result of the book; none where it has one only. */
+export function resultsByDepartment({
+  book,
+  entries,
+}: {
+  book: FinanceBook;
+  entries: Pick<FinanceEntry, "kind" | "category" | "department" | "amount">[];
+}): Result[] {
+  if (!BOOKS[book].departments) return [];
   const sums = new Map<string, { income: number; expense: number }>();
   for (const entry of entries) {
     const name = departmentOfEntry(entry);

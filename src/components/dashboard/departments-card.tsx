@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/card";
 import { dayMonth, WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import type { BoardPeriod } from "@/lib/finance/board";
+import { BOOKS, expensesPath } from "@/lib/finance/books";
 import type {
   DepartmentDay,
   DepartmentResult,
@@ -222,14 +223,18 @@ function DepartmentRow({
             {sources.map((source) => (
               <RecordsLink
                 key={source}
-                href={`/finance/incomes?month=${month}&source=${encodeURIComponent(source)}`}
+                href={`${BOOKS.resort.incomes.href}?month=${month}&source=${encodeURIComponent(source)}`}
               >
                 Khoản thu {source}
               </RecordsLink>
             ))}
             {expense > 0 ? (
               <RecordsLink
-                href={`/finance/expenses?month=${month}${name === NO_DEPARTMENT ? "" : `&department=${encodeURIComponent(name)}`}`}
+                href={expensesPath(
+                  "resort",
+                  month,
+                  name === NO_DEPARTMENT ? undefined : name,
+                )}
               >
                 Khoản chi {name}
               </RecordsLink>
@@ -281,7 +286,7 @@ function DayItem({ day, shared }: { day: DepartmentDay; shared: boolean }) {
   return (
     <li className="border-t border-dashed">
       <Link
-        href={dayHref(date)}
+        href={dayHref("resort", date)}
         // As many as there are days: loading each one when a finger passes would use up
         // the free plan's time (ADR 0013).
         prefetch={false}

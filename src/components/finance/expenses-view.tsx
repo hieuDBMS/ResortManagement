@@ -4,6 +4,7 @@ import { FileSpreadsheet, Plus } from "lucide-react";
 import { useCallback, useDeferredValue, useState } from "react";
 
 import { deleteExpenses } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import {
   DeleteDialog,
   LIST_ABOVE_BUTTON,
@@ -35,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EXPENSE_STATUS, type ExpenseStatus } from "@/lib/domain";
 import { INSTEAD } from "@/lib/finance/cash-first";
+import { BOOKS } from "@/lib/finance/books";
 import { cashDefaults } from "@/lib/finance/forms";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -92,6 +94,7 @@ export function ExpensesView({
   defaultDate: string;
   today: string;
 }) {
+  const { departments: hasDepartments, payer } = BOOKS[useBook()];
   const editor = usePart(loadExpenseEditor, canEdit);
   const pictures = usePictures("expense", pictureBook, canEdit);
   const [editing, setEditing] = useState<ExpenseDefaults | null>(null);
@@ -186,7 +189,7 @@ export function ExpensesView({
   // "?new=excel" opens the file import, anything else a new expense.
   useNewParam((what) => {
     if (!canEdit) return;
-    if (what === "excel") setImporting(true);
+    if (what === "excel" && hasDepartments) setImporting(true);
     else setEditing(newExpense());
   }, loadNew);
 
@@ -272,7 +275,7 @@ export function ExpensesView({
         </span>
         {canEdit && shown.length > 0 ? selection.toggle : null}
         {foldAll}
-        {canEdit ? (
+        {canEdit && hasDepartments ? (
           <Button
             variant="outline"
             aria-label="Nhập từ Excel"
@@ -308,7 +311,10 @@ export function ExpensesView({
       <SelectionBar
         rows={selection.selected}
         onClear={selection.clear}
-        onMove={() => setMoving(selection.selected)}
+        onMove={{
+          label: payer.change,
+          start: () => setMoving(selection.selected),
+        }}
         onDelete={() => setDeleting(selection.selected)}
       />
 
@@ -387,20 +393,22 @@ export function ExpensesView({
           {
             key: "category",
             phone: "meta",
-            header: "Hạng mục · Bộ phận",
+            header: hasDepartments ? "Hạng mục · Bộ phận" : "Hạng mục",
             cell: (row) => (
               <span>
                 <span className="block stacked:inline">{row.category}</span>
-                <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
-                  {row.department}
-                </span>
+                {hasDepartments ? (
+                  <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
+                    {row.department}
+                  </span>
+                ) : null}
               </span>
             ),
           },
           {
             key: "account",
             phone: "meta",
-            header: "Chi từ quỹ",
+            header: payer.label,
             cell: (row) =>
               row.paid_by ? (
                 <>
@@ -482,6 +490,7 @@ export function ExpensesView({
 
       {moving ? (
         <MoveFundDialog
+          title={payer.change}
           rows={moving}
           catalogs={catalogs}
           onClose={() => setMoving(null)}

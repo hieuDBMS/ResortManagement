@@ -51,7 +51,7 @@ async function RequestContent({ params }: Props) {
   if (!id) return <Missing />;
   const [request, catalogs, user, next] = await Promise.all([
     getRequest(id),
-    getCatalogs(),
+    getCatalogs("resort"),
     getCurrentUser(),
     nextAfter(id),
   ]);

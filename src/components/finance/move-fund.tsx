@@ -27,11 +27,14 @@ import { formatVND } from "@/lib/format";
  * the month (FR-F30). Says how much that is for every department.
  */
 export function MoveFundDialog({
+  title,
   rows,
   catalogs,
   onClose,
   onDone,
 }: {
+  /** "Đổi quỹ" */
+  title: string;
   rows: ExpenseRow[];
   catalogs: Pick<FinanceCatalogs, "accounts">;
   onClose: () => void;
@@ -80,7 +83,9 @@ export function MoveFundDialog({
     <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Đổi quỹ của {rows.length} khoản chi</DialogTitle>
+          <DialogTitle>
+            {title} của {rows.length} khoản chi
+          </DialogTitle>
           <DialogDescription>
             Chỉ đổi nơi tiền được lấy ra. Ngày, nội dung và số tiền giữ nguyên.
           </DialogDescription>
@@ -88,7 +93,7 @@ export function MoveFundDialog({
         <Field id="move-fund" label="Chuyển sang">
           <NativeSelect
             id="move-fund"
-            placeholder="Chọn quỹ"
+            placeholder="Chọn nơi trả"
             value={payer}
             onChange={(event) => setPayer(event.target.value)}
             options={payers}

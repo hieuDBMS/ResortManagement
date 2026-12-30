@@ -81,6 +81,7 @@ src/
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
     m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
+    (manager)/fish/money/  # money book of the fish (FR-F29): the finance screens with book="fish"
     fish/weigh/        # weighing fish (FR-W02): outside the console's layout, opens without a network
   components/
     ui/                # shadcn/ui components (owned code, edit freely)
@@ -366,6 +367,12 @@ text label (`StatusBadge`), never colour alone.
   through `src/lib/finance/report.ts` (ADR 0003). A day is worked out, never stored (ADR 0023).
 - Staff without `readFinance` get no rows, not an error: leave finance parts out for them, never show zero;
   a whole screen shows `FinanceReadersOnly`.
+- Two money books (FR-F29, ADR 0029): `resort` and `fish`. A record is of the book of its source or kind, and its
+  account and department must be too (triggers). Every read of `data.ts` takes the book first; never add up the
+  two. What differs is in `src/lib/finance/books.ts`: screens are shared, forms and lists ask `useBook()`,
+  never write `/finance/...` in them. Overview, purchasing, stock and payroll are `"resort"`; the overview has one
+  line beside it for the fish. They have no funds: never show a balance of "Tiền bán cá". What the boss pays back
+  (`getOwed()`) is of both books.
 - A list query must read every page (`readAll` in `queries.ts`): Supabase cuts
   an answer at 1000 rows without an error.
 - Compare a running period with the same number of days, and leave entries

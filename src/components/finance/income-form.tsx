@@ -4,6 +4,7 @@ import { RotateCcw, Split } from "lucide-react";
 import { useState } from "react";
 
 import { saveIncome, type FormState } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import {
   errorProps,
   Field,
@@ -35,7 +36,8 @@ import {
   type SentItem,
 } from "@/lib/finance/amount-draft";
 import { isBoss } from "@/lib/finance/boss";
-import type { IncomeField } from "@/lib/finance/forms";
+import { BOOKS } from "@/lib/finance/books";
+import { onlyOne, type IncomeField } from "@/lib/finance/forms";
 import {
   changedFields,
   movedNote,
@@ -58,6 +60,7 @@ import {
   type SaleStock,
 } from "@/lib/inventory/sales";
 import { newRequestId } from "@/lib/request-id";
+import { cn } from "@/lib/utils";
 
 export type IncomeDefaults = Partial<
   Pick<
@@ -121,6 +124,11 @@ export function IncomeForm({
   onDone: (state: FormState) => void;
 }) {
   const editing = Boolean(defaults.id);
+  const book = useBook();
+  /** An income goes into a fund, never to what the boss pays back (FR-F30). */
+  const funds = catalogs.accounts.filter((account) => !isBoss(account));
+  /** Without funds there is one place for the money, and nothing to ask (FR-F29). */
+  const place = BOOKS[book].funds ? undefined : onlyOne(funds);
   const [requestId] = useState(() => defaults.request_id || newRequestId());
   /** A photo may have been read with an accent missing; a saved name stays. */
   const named = <T extends Pick<IncomeDefaults, "items">>(from: T): T =>
@@ -202,6 +210,7 @@ export function IncomeForm({
     >
       <input type="hidden" name="id" value={defaults.id ?? ""} />
       <input type="hidden" name="request_id" value={requestId} />
+      <input type="hidden" name="book" value={book} />
       <input
         type="hidden"
         name="updated_at"
@@ -276,7 +285,7 @@ export function IncomeForm({
           was={was("amount", formatVND(amountOf(saved.money) ?? 0))}
           errors={errors}
         >
-          {editing ? null : (
+          {editing || onlyOne(catalogs.incomeCategories) ? null : (
             <Button
               type="button"
               variant="outline"
@@ -290,7 +299,7 @@ export function IncomeForm({
         </AmountFields>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={cn("grid gap-4", !place && "sm:grid-cols-2")}>
         <Field
           id="payment_method_id"
           label={LABELS.payment_method_id}
@@ -322,28 +331,31 @@ export function IncomeForm({
             {...errorProps("payment_method_id", errors.payment_method_id)}
           />
         </Field>
-        <Field
-          id="account_id"
-          label={LABELS.account_id}
-          error={errors.account_id}
-          was={was("account_id", defaults.account)}
-        >
-          <NativeSelect
+        {place ? (
+          <input type="hidden" name="account_id" value={place} />
+        ) : (
+          <Field
             id="account_id"
-            name="account_id"
-            value={values.account_id}
-            onChange={(event) => change({ account_id: event.target.value })}
-            placeholder="Chọn quỹ"
-            options={withCurrent(
-              // An income goes into a fund, never to what the boss pays back (FR-F30).
-              catalogs.accounts.filter((account) => !isBoss(account)),
-              defaults.account_id,
-              defaults.account,
-            )}
-            required
-            {...errorProps("account_id", errors.account_id)}
-          />
-        </Field>
+            label={LABELS.account_id}
+            error={errors.account_id}
+            was={was("account_id", defaults.account)}
+          >
+            <NativeSelect
+              id="account_id"
+              name="account_id"
+              value={values.account_id}
+              onChange={(event) => change({ account_id: event.target.value })}
+              placeholder="Chọn quỹ"
+              options={withCurrent(
+                funds,
+                defaults.account_id,
+                defaults.account,
+              )}
+              required
+              {...errorProps("account_id", errors.account_id)}
+            />
+          </Field>
+        )}
       </div>
 
       {parts ? null : (
@@ -362,7 +374,7 @@ export function IncomeForm({
             name="description"
             value={values.description}
             onChange={(event) => change({ description: event.target.value })}
-            placeholder={usual || "Ví dụ: Doanh thu nhà hàng ca sáng"}
+            placeholder={usual || BOOKS[book].examples.income}
             required={!usual}
             {...errorProps("description", errors.description)}
           />

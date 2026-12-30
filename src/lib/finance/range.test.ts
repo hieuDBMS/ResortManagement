@@ -216,10 +216,13 @@ describe("the parts of the report", () => {
   });
 
   it("opens a day in the report of its month", () => {
-    expect(dayHref("2026-11-28")).toBe(
+    expect(dayHref("resort", "2026-11-28")).toBe(
       "/finance/reports?month=2026-11&view=ngay&day=2026-11-28",
     );
-    expect(dayHref("2026-11-28", "yoy")).toContain("compare=yoy");
+    expect(dayHref("fish", "2026-11-28")).toBe(
+      "/fish/money?month=2026-11&view=ngay&day=2026-11-28",
+    );
+    expect(dayHref("resort", "2026-11-28", "yoy")).toContain("compare=yoy");
     expect(opensDays(rangeAt("month", "2026-12-18"))).toBe(true);
     expect(opensDays(rangeAt("quarter", "2026-12-18"))).toBe(false);
   });

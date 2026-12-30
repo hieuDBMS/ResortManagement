@@ -45,7 +45,7 @@ async function PurchasingContent() {
   await prefetch();
   const [requests, catalogs, user] = await Promise.all([
     getRequests(),
-    getCatalogs(),
+    getCatalogs("resort"),
     getCurrentUser(),
   ]);
   if (requests.error !== null || catalogs.error !== null) {

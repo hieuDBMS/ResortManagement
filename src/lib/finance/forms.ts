@@ -7,7 +7,7 @@ import {
   type LineItem,
 } from "@/lib/finance/items";
 import { isIsoDate } from "@/lib/finance/period";
-import type { FinanceCatalogs } from "@/lib/finance/types";
+import type { FinanceCatalogs, Option } from "@/lib/finance/types";
 
 /**
  * Reads and checks the finance forms. The database checks the same rules
@@ -102,6 +102,10 @@ export function cashDefaults({
     account_id: cash?.default_account_id ?? undefined,
   };
 }
+
+/** What a list with one entry leaves no choice about, as in the book of the fish. */
+export const onlyOne = (options: Option[]): string | undefined =>
+  options.length === 1 ? options[0].id : undefined;
 
 // ---------------------------------------------------------------- Receipt lines
 

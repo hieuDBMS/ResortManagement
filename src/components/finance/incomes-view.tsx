@@ -10,6 +10,7 @@ import {
   SelectionBar,
   useRowSelection,
 } from "@/components/finance/delete-records";
+import { useBook } from "@/components/finance/book";
 import { EditorPart } from "@/components/finance/editor-part";
 import type { IncomeDefaults } from "@/components/finance/income-form";
 import { IncomeSources } from "@/components/finance/income-sources";
@@ -34,7 +35,8 @@ import { usePart } from "@/components/manager/use-part";
 import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
 import { INCOME_STATUS } from "@/lib/domain";
-import { cashDefaults } from "@/lib/finance/forms";
+import { BOOKS } from "@/lib/finance/books";
+import { cashDefaults, onlyOne } from "@/lib/finance/forms";
 import { knownItems } from "@/lib/finance/sales";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
@@ -98,6 +100,7 @@ export function IncomesView({
   defaultDate: string;
   today: string;
 }) {
+  const { funds: hasFunds } = BOOKS[useBook()];
   const editor = usePart(loadIncomeEditor, canEdit);
   const saleItems = usePart(loadSaleItems, false);
   const pictures = usePictures("income", pictureBook, canEdit);
@@ -191,6 +194,7 @@ export function IncomesView({
   }
   const newIncome = () => ({
     income_date: defaultDate,
+    category_id: onlyOne(catalogs.incomeCategories),
     ...cashDefaults(catalogs),
   });
   useNewParam((what) => {
@@ -411,15 +415,17 @@ export function IncomesView({
           {
             key: "method",
             phone: "meta",
-            header: "Phương thức · Quỹ",
+            header: hasFunds ? "Phương thức · Quỹ" : "Phương thức",
             cell: (row) => (
               <span>
                 <span className="block stacked:inline">
                   {row.payment_method}
                 </span>
-                <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
-                  {row.account}
-                </span>
+                {hasFunds ? (
+                  <span className="text-xs text-muted-foreground stacked:before:whitespace-pre stacked:before:content-['_·_']">
+                    {row.account}
+                  </span>
+                ) : null}
               </span>
             ),
           },

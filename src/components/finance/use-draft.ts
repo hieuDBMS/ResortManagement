@@ -7,8 +7,8 @@ import {
   readDraft,
   writeDraft,
   type Draft,
+  type DraftKey,
 } from "@/lib/finance/drafts";
-import type { ScanKind } from "@/lib/finance/scan";
 
 const WRITE_AFTER_MS = 400;
 
@@ -19,13 +19,13 @@ const WRITE_AFTER_MS = 400;
  */
 export function useDraft(
   ref: RefObject<HTMLElement | null>,
-  kind: ScanKind,
+  key: DraftKey,
   { enabled, filled }: { enabled: boolean; filled: boolean },
 ) {
   const typed = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [offered, setOffered] = useState<Draft | null>(() =>
-    enabled ? readDraft(kind) : null,
+    enabled ? readDraft(key) : null,
   );
   const [restored, setRestored] = useState<Draft | null>(null);
 
@@ -34,7 +34,7 @@ export function useDraft(
     const write = () => {
       clearTimeout(timer.current);
       const form = ref.current?.querySelector("form");
-      if ((typed.current || filled) && form) writeDraft(kind, form);
+      if ((typed.current || filled) && form) writeDraft(key, form);
     };
     // The last moment a phone gives a page before it may close it.
     const onHide = () => {
@@ -47,7 +47,7 @@ export function useDraft(
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", write);
     };
-  }, [ref, kind, enabled, filled]);
+  }, [ref, key, enabled, filled]);
 
   function onChange() {
     if (!enabled) return;
@@ -57,7 +57,7 @@ export function useDraft(
     // After React has updated the hidden fields that follow from the typing.
     timer.current = setTimeout(() => {
       const form = ref.current?.querySelector("form");
-      if (form) writeDraft(kind, form);
+      if (form) writeDraft(key, form);
     }, WRITE_AFTER_MS);
   }
 
@@ -66,7 +66,7 @@ export function useDraft(
     clearTimeout(timer.current);
     typed.current = false;
     setOffered(null);
-    clearDraft(kind);
+    clearDraft(key);
   }
 
   function restore() {

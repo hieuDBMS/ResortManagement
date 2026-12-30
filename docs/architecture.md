@@ -53,6 +53,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - The number of a box of fish is its place among the boxes that have baskets, worked out and never
   stored. A closed lot takes no more weights or prices until it is opened again (ADR 0025).
 - A lot of fish is not an income: its money counts once a manager records it as one.
+- There are two money books, the resort's and the fish's (FR-F29, ADR 0029). A record belongs to the book of
+  its source or kind, its fund must be of the same one, and no figure adds up the two. The fish have no funds.
+  Only what the boss pays back is of both: it is one debt.
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -107,6 +110,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (add, rename, hide, bring back; an existing name gives that source). `SourceSelect` adds one from
   within the income form, `IncomeSources` shows the whole list. `sources.ts` has the three names
   that code looks up, which cannot be renamed, and the farm's sources that are offered.
+- **Money books** (FR-F29, ADR 0029): `books.ts` says what differs between the resort's screens under
+  `/finance` and those of the fish under `/fish/money`; both are the same components
+  (`incomes-screen.tsx`, `expenses-screen.tsx`, `report/report-screen.tsx`,
+  `report/sheet-screen.tsx`, `export-report.ts`). Every read takes the book as its first argument; client
+  components ask `useBook()`, which is the fish inside `fish/layout.tsx`. The fish have no funds and no
+  departments to compare: `books.ts` has a flag for each, and the report, the paper and the Excel file leave
+  those parts out. `FishLine` on the overview adds up their days for the chosen period.
 - **Finance report** (FR-D05 to FR-D10, ADR 0023): `range.ts` reads the period, the
   comparison and the part from the URL (`?date=`, `?week=`, `?month=`, `?quarter=`, `?year=`, `?from=&to=`,
   `&compare=`, `&view=`); `report-data.ts` works out every figure from one read of

@@ -198,11 +198,11 @@ try {
   // Catalogues (same reads as loadCatalogs).
   const [incomeCats, expenseCats, departments, methods, accounts, settings] =
     await Promise.all([
-      m.from("income_categories").select("id, name"),
-      m.from("expense_categories").select("id, name"),
+      m.from("income_categories").select("id, name").eq("book", "resort"),
+      m.from("expense_categories").select("id, name").eq("book", "resort"),
       m.from("departments").select("id, name"),
       m.from("payment_methods").select("id, name, default_account_id"),
-      m.from("money_accounts").select("id, name"),
+      m.from("money_accounts").select("id, name").eq("book", "resort"),
       m.from("app_settings").select("approval_threshold").maybeSingle(),
     ]);
   const threshold = Number(settings.data?.approval_threshold);

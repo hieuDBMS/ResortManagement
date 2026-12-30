@@ -6,6 +6,7 @@ import {
   itemsOfNote,
   knownItems,
   saleExample,
+  soldByWeight,
   suggestItems,
   withKnownNames,
 } from "@/lib/finance/sales";
@@ -16,6 +17,29 @@ const item = (name: string, unit_price: number, unit = "", quantity = 1) => ({
   unit,
   unit_price,
 });
+describe("soldByWeight (FR-F29)", () => {
+  const row = (unit: string, quantity: number, amount: number) => ({
+    unit,
+    quantity,
+    amount,
+  });
+
+  it("adds up the kilos and what one of them brought", () => {
+    const sold = [
+      row("kg", 100.1, 3_000_000),
+      row("KG", 50.2, 1_509_000),
+      // Neither baskets nor a discount weigh anything.
+      row("rổ", 3, 90_000),
+      row("kg", 1, -500_000),
+    ];
+    expect(soldByWeight(sold)).toEqual({ kg: 150.3, average: 30_000 });
+  });
+
+  it("has no price while nothing was weighed", () => {
+    expect(soldByWeight([row("", 1, 5_000)])).toEqual({ kg: 0, average: null });
+  });
+});
+
 const MENU = [
   { name: "Lẩu cá lăng", price: 550_000 },
   { name: "Cá lăng kho tộ", price: 280_000 },

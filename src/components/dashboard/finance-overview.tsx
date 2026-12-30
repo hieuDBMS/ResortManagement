@@ -12,9 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { BOOKS } from "@/lib/finance/books";
 import { getToday } from "@/lib/finance/data";
 import { loadFinanceOverview } from "@/lib/finance/overview";
-import { REPORT_PATH } from "@/lib/finance/range";
 import { sumBy } from "@/lib/finance/report";
 import { can } from "@/lib/permissions";
 
@@ -40,7 +40,7 @@ export async function TrendCard({ className }: { className?: string }) {
         <CardTitle>Thu và chi 6 tháng gần nhất</CardTitle>
         <CardDescription>Tháng này tính đến hôm nay.</CardDescription>
         <CardAction>
-          <CardLink href={REPORT_PATH}>Báo cáo</CardLink>
+          <CardLink href={BOOKS.resort.report.href}>Báo cáo</CardLink>
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -89,7 +89,9 @@ export async function SpendingCard({ className }: { className?: string }) {
         <CardTitle>Chi theo hạng mục</CardTitle>
         <CardDescription>{data.period.label}</CardDescription>
         <CardAction>
-          <CardLink href={`${REPORT_PATH}?view=phan-tich`}>Phân tích</CardLink>
+          <CardLink href={`${BOOKS.resort.report.href}?view=phan-tich`}>
+            Phân tích
+          </CardLink>
         </CardAction>
       </CardHeader>
       <CardContent>

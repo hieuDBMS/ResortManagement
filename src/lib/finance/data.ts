@@ -11,6 +11,7 @@ import {
   SCREEN_LIFE,
 } from "@/lib/cache";
 import { byPayer, withPayer } from "@/lib/finance/cash-first";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
   listExpenses,
@@ -34,6 +35,8 @@ import { createClient } from "@/lib/supabase/server";
  *
  * To add a read: write the query in `queries.ts`, then wrap it here with the
  * same lines. FINANCE_TAG makes it refresh after every save and delete.
+ *
+ * `book` says whose money it is, the resort's or that of the fish (FR-F29).
  */
 
 const lifeOf = (result: Loaded<unknown>) =>
@@ -57,75 +60,87 @@ export async function getHour(): Promise<number> {
  * Categories, departments, payment methods and accounts (names only, no
  * balances), from the server's copy shared by all staff (ADR 0008).
  */
-export async function getCatalogs() {
+export async function getCatalogs(book: FinanceBook) {
   // The shared copy is read with the secret key: check the caller first.
   // Redirects anyone who is not active staff, as the RLS policies would.
   await getCurrentUser();
   return process.env.SUPABASE_SECRET_KEY
-    ? readSharedCatalogs()
-    : readOwnCatalogs();
+    ? readSharedCatalogs(book)
+    : readOwnCatalogs(book);
 }
 
 /** Never call this without checking the caller: it bypasses RLS. */
-async function readSharedCatalogs() {
+async function readSharedCatalogs(book: FinanceBook) {
   "use cache: remote"; // Vercel's function instances do not share memory.
   cacheTag(CATALOG_TAG);
-  const result = await loadCatalogs(createAdminClient()!);
+  const result = await loadCatalogs(createAdminClient()!, book);
   cacheLife(result.error === null ? CATALOG_LIFE : NOT_KEPT);
   return result;
 }
 
 /** Without a secret key: read with the user's own session, as before. */
-async function readOwnCatalogs() {
+async function readOwnCatalogs(book: FinanceBook) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await loadCatalogs(await createClient());
+  const result = await loadCatalogs(await createClient(), book);
   cacheLife(lifeOf(result));
   return result;
 }
 
 /** Incomes of one month, `month` as "2026-12". */
-export async function getIncomes(month: string) {
+export async function getIncomes(book: FinanceBook, month: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await listIncomes(await createClient(), monthPeriod(month));
+  const result = await listIncomes(
+    await createClient(),
+    book,
+    monthPeriod(month),
+  );
   cacheLife(lifeOf(result));
   return result;
 }
 
 /** What was sold with each income from `from` to `to` (FR-F25). */
-export async function getSoldItems(from: string, to: string) {
+export async function getSoldItems(
+  book: FinanceBook,
+  from: string,
+  to: string,
+) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await listSoldItems(await createClient(), from, to);
+  const result = await listSoldItems(await createClient(), book, from, to);
   cacheLife(lifeOf(result));
   return result;
 }
 
 /** The same added up by source, item and unit. */
-export async function getSoldTotals(from: string, to: string) {
+export async function getSoldTotals(
+  book: FinanceBook,
+  from: string,
+  to: string,
+) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await loadSoldTotals(await createClient(), from, to);
+  const result = await loadSoldTotals(await createClient(), book, from, to);
   cacheLife(lifeOf(result));
   return result;
 }
 
 /** Expenses of one month, `month` as "2026-12", with the fund that really paid. */
-export async function getExpenses(month: string) {
-  const [expenses, book] = await Promise.all([
-    readExpenses(month),
-    getFundBook(),
+export async function getExpenses(book: FinanceBook, month: string) {
+  const [expenses, funds] = await Promise.all([
+    readExpenses(book, month),
+    BOOKS[book].funds ? getFundBook() : null,
   ]);
-  if (expenses.error !== null) return expenses;
-  if (book.error !== null) return book;
-  return { data: withPayer(expenses.data, book.data), error: null };
+  if (expenses.error !== null || funds === null) return expenses;
+  if (funds.error !== null) return funds;
+  return { data: withPayer(expenses.data, funds.data), error: null };
 }
 
-async function readExpenses(month: string) {
+async function readExpenses(book: FinanceBook, month: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await listExpenses(await createClient(), {
+  const result = await listExpenses(await createClient(), book, {
     period: monthPeriod(month),
   });
   cacheLife(lifeOf(result));
@@ -133,10 +148,14 @@ async function readExpenses(month: string) {
 }
 
 /** Expenses dated from `from` to `to`, paid or not, for the Excel file. */
-export async function getExpensesBetween(from: string, to: string) {
+export async function getExpensesBetween(
+  book: FinanceBook,
+  from: string,
+  to: string,
+) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await listExpenses(await createClient(), {
+  const result = await listExpenses(await createClient(), book, {
     period: { from, to },
   });
   cacheLife(lifeOf(result));
@@ -144,15 +163,17 @@ export async function getExpensesBetween(from: string, to: string) {
 }
 
 /** Expenses written down but not paid yet, of every month. */
-export async function getUnpaidExpenses() {
+export async function getUnpaidExpenses(book: FinanceBook) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await listExpenses(await createClient(), { status: "draft" });
+  const result = await listExpenses(await createClient(), book, {
+    status: "draft",
+  });
   cacheLife(lifeOf(result));
   return result;
 }
 
-/** What the boss has to pay back, of every month (FR-F30). */
+/** What the boss has to pay back, of every month and both books (FR-F30). */
 export async function getOwed() {
   "use cache: private";
   cacheTag(FINANCE_TAG);
@@ -166,27 +187,28 @@ export async function getOwed() {
  * and file is made of these, so none of them can say something else about a fund.
  */
 export async function getEntries(
+  book: FinanceBook,
   from: string,
   to: string,
 ): Promise<Loaded<FinanceEntry[]>> {
-  const [entries, book] = await Promise.all([
-    readEntries(from, to),
-    getFundBook(),
+  const [entries, funds] = await Promise.all([
+    readEntries(book, from, to),
+    BOOKS[book].funds ? getFundBook() : null,
   ]);
-  if (entries.error !== null) return entries;
-  if (book.error !== null) return book;
-  return { data: byPayer(entries.data, book.data), error: null };
+  if (entries.error !== null || funds === null) return entries;
+  if (funds.error !== null) return funds;
+  return { data: byPayer(entries.data, funds.data), error: null };
 }
 
-async function readEntries(from: string, to: string) {
+async function readEntries(book: FinanceBook, from: string, to: string) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
-  const result = await loadEntries(await createClient(), from, to);
+  const result = await loadEntries(await createClient(), book, from, to);
   cacheLife(lifeOf(result));
   return result;
 }
 
-/** The funds, and what the bank paid for the cash fund (FR-F31). */
+/** The funds, all of them the resort's, and what the bank paid for the cash fund (FR-F31). */
 async function getFundBook() {
   "use cache: private";
   cacheTag(FINANCE_TAG);
@@ -196,6 +218,8 @@ async function getFundBook() {
 }
 
 export async function getBalances(): Promise<Loaded<AccountBalance[]>> {
-  const book = await getFundBook();
-  return book.error !== null ? book : { data: book.data.balances, error: null };
+  const funds = await getFundBook();
+  return funds.error !== null
+    ? funds
+    : { data: funds.data.balances, error: null };
 }

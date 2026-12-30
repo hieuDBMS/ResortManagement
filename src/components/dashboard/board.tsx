@@ -11,9 +11,13 @@ import {
   firstShown,
   type BoardKind,
 } from "@/lib/finance/board";
+import { FishLine } from "@/components/dashboard/fish-line";
+import type { DayTotal } from "@/lib/finance/day-book";
 import {
+  daysIn,
   departmentsIn,
   quietDepartments,
+  sumOfDays,
   type DepartmentDay,
 } from "@/lib/finance/department-book";
 
@@ -25,6 +29,7 @@ export function Board({
   today,
   since,
   days,
+  fish,
   average,
   pay,
   funds,
@@ -33,6 +38,8 @@ export function Board({
   /** The first day that `days` can have. */
   since: string;
   days: DepartmentDay[];
+  /** Days of the fish, in no figure of the resort (FR-F29); null when they were not read. */
+  fish: DayTotal[] | null;
   /** An ordinary day. */
   average: { income: number; expense: number };
   /** By month, "2026-12": what is known of its pay. */
@@ -46,6 +53,7 @@ export function Board({
   const shown =
     periods.find(({ range }) => range.query === picked) ?? firstShown(periods);
   const departments = departmentsIn(days, shown.range);
+  const ofFish = fish && sumOfDays(daysIn(fish, shown.range));
 
   return (
     <>
@@ -73,6 +81,9 @@ export function Board({
         departments={departments}
         quiet={quietDepartments(days, shown.range)}
       >
+        {ofFish === null || ofFish.count > 0 ? (
+          <FishLine sums={ofFish} query={shown.range.query} />
+        ) : null}
         {departments.length > 0 ? (
           <MonthResult
             name={shown.name.toLowerCase()}

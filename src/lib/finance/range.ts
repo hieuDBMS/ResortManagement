@@ -1,4 +1,5 @@
 import { dayMonth, WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import {
   isIsoDate,
   monthPeriod,
@@ -226,10 +227,6 @@ export type ReportViewId = (typeof REPORT_VIEWS)[number]["id"];
 export const parseView = (value: string | null | undefined): ReportViewId =>
   REPORT_VIEWS.find(({ id }) => id === value)?.id ?? "tong-quan";
 
-export const REPORT_PATH = "/finance/reports";
-/** The report of a day or a week on paper (FR-D12). */
-export const PAPER_PATH = `${REPORT_PATH}/sheet`;
-
 /** Query string of the report; what is the default stays out of it. */
 export function reportQuery(
   query: string,
@@ -244,8 +241,12 @@ export function reportQuery(
 }
 
 /** The report of the month of `date`, with that day open (FR-D09). */
-export const dayHref = (date: string, compare: CompareMode = "previous") =>
-  `${REPORT_PATH}?${reportQuery(`month=${date.slice(0, 7)}`, compare, "ngay")}&day=${date}`;
+export const dayHref = (
+  book: FinanceBook,
+  date: string,
+  compare: CompareMode = "previous",
+) =>
+  `${BOOKS[book].report.href}?${reportQuery(`month=${date.slice(0, 7)}`, compare, "ngay")}&day=${date}`;
 
 /** Longest period whose entries go along with the page, to open a day at once. */
 const MAX_DAYS_WITH_ENTRIES = 62;

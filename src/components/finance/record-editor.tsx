@@ -3,12 +3,13 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
 import { useDraft } from "@/components/finance/use-draft";
 import { addNotes, useScanQueue } from "@/components/finance/use-scan-queue";
 import { Button } from "@/components/ui/button";
-import { draftOf, type Draft } from "@/lib/finance/drafts";
+import { draftKey, draftOf, type Draft } from "@/lib/finance/drafts";
 import type { ScanKind, ScanResult } from "@/lib/finance/scan";
 
 /** What a list passes to the editor of its records. */
@@ -64,7 +65,7 @@ export function RecordEditor<Defaults extends { id?: string }>({
     return form && !form.dataset.sent ? draftOf(form) : null;
   });
   const { shown } = queue;
-  const draft = useDraft(formRef, kind, {
+  const draft = useDraft(formRef, draftKey(useBook(), kind), {
     enabled: !defaults.id,
     filled: Boolean(shown?.result),
   });
