@@ -90,7 +90,23 @@ export const departmentOfEntry = ({
 }: Pick<FinanceEntry, "kind" | "category" | "department">): string =>
   kind === "income" ? departmentOf(category) : (department ?? NO_DEPARTMENT);
 
-/** From the largest profit to the largest loss. Together they are the result of the resort. */
+/** What a department comes to: incomes less expenses, or spent for the whole resort. */
+export const resultOf = (
+  name: string,
+  { income, expense }: { income: number; expense: number },
+): Result => ({
+  name,
+  income,
+  expense,
+  net: income - expense,
+  shared: income === 0 && SHARED.some((other) => sameName(other, name)),
+});
+
+/** From the largest profit to the largest loss. */
+export const bestFirst = (a: Result, b: Result): number =>
+  b.net - a.net || a.name.localeCompare(b.name, "vi");
+
+/** The best first. Together they are the result of the resort. */
 export function resultsByDepartment(
   entries: Pick<FinanceEntry, "kind" | "category" | "department" | "amount">[],
 ): Result[] {
@@ -101,13 +117,5 @@ export function resultsByDepartment(
     sum[entry.kind] += entry.amount;
     sums.set(name, sum);
   }
-  return [...sums]
-    .map(([name, { income, expense }]) => ({
-      name,
-      income,
-      expense,
-      net: income - expense,
-      shared: income === 0 && SHARED.some((other) => sameName(other, name)),
-    }))
-    .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name, "vi"));
+  return [...sums].map(([name, sum]) => resultOf(name, sum)).sort(bestFirst);
 }

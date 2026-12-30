@@ -3,15 +3,16 @@ import { Suspense } from "react";
 
 import { AttentionCard } from "@/components/dashboard/attention-card";
 import { BalancesCard } from "@/components/dashboard/balances-card";
-import { DepartmentCard } from "@/components/dashboard/department-card";
 import {
-  FinanceOverview,
-  FinanceOverviewSkeleton,
   MethodsCard,
   SpendingCard,
   TrendCard,
 } from "@/components/dashboard/finance-overview";
 import { PayrollCard } from "@/components/dashboard/payroll-card";
+import {
+  ResultBoard,
+  ResultBoardSkeleton,
+} from "@/components/dashboard/result-board";
 import { Welcome, WelcomeSkeleton } from "@/components/dashboard/welcome";
 import { CardSkeleton } from "@/components/manager/skeletons";
 import { FestiveHero } from "@/festive/components/festive-parts";
@@ -33,8 +34,8 @@ export default function DashboardPage() {
         <Welcome />
       </Suspense>
 
-      <Suspense fallback={<FinanceOverviewSkeleton />}>
-        <FinanceOverview />
+      <Suspense fallback={<ResultBoardSkeleton />}>
+        <ResultBoard />
       </Suspense>
 
       <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -64,17 +65,6 @@ export default function DashboardPage() {
           }
         >
           <SpendingCard className={LAST} />
-        </Suspense>
-        <Suspense
-          fallback={
-            <CardSkeleton
-              className={FULL}
-              bodyClassName="h-266 sm:h-242"
-              description
-            />
-          }
-        >
-          <DepartmentCard className={FULL} />
         </Suspense>
         {/* The last one: it leaves no gap for who may not read pay (FR-D13). */}
         <Suspense

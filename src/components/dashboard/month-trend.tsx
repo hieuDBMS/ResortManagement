@@ -20,13 +20,16 @@ export function MonthTrend({
 }) {
   const router = useRouter();
   return (
-    <ColumnChart
-      title="Thu và chi theo tháng"
-      data={data}
-      series={FINANCE_SERIES}
-      showDifference
-      onOpen={(index) => router.push(`${REPORT_PATH}?month=${months[index]}`)}
-      openLabel="Mở tháng"
-    />
+    <div className="[--trend:220px] xl:[--trend:18.5rem]">
+      <ColumnChart
+        height="var(--trend)"
+        title="Thu và chi theo tháng"
+        data={data}
+        series={FINANCE_SERIES}
+        showDifference
+        onOpen={(index) => router.push(`${REPORT_PATH}?month=${months[index]}`)}
+        openLabel="Mở tháng"
+      />
+    </div>
   );
 }

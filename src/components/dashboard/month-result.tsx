@@ -6,61 +6,63 @@ import { formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
- * The month under its departments (FR-D15): incomes less expenses, and what is left of that
- * after the pay, which no expense holds until somebody writes it down (FR-H11).
+ * What is known of the pay of a month. "recorded": it is among the expenses already.
+ * Otherwise what the attendance comes to, and the payroll it is taken from.
+ */
+export type Pay = "recorded" | { label: string; amount: number; href: string };
+
+/**
+ * The period under its departments (FR-D15): incomes less expenses, and for a month what is
+ * left of that after the pay, which no expense holds until somebody writes it down (FR-H11).
  */
 export function MonthResult({
   name,
   net,
-  wages,
+  pay = null,
 }: {
   /** "tháng 12/2026" */
   name: string;
   net: number;
-  /**
-   * "recorded": among the expenses already. "unknown": not worked out, or not for this
-   * reader to know. Otherwise what the attendance comes to.
-   */
-  wages: "recorded" | "unknown" | { label: string; amount: number };
+  /** Null when it is not worked out, or not for this reader to know. */
+  pay?: Pay | null;
 }) {
-  const pay = typeof wages === "object" ? wages : null;
+  if (pay === null || pay === "recorded") {
+    return (
+      <p className="text-xs text-pretty text-muted-foreground">
+        {pay === "recorded"
+          ? "Đã gồm lương ghi trong khoản chi."
+          : "Chưa trừ lương nhân viên."}
+      </p>
+    );
+  }
   return (
     <section
-      aria-label={`Lãi lỗ ${name}`}
-      className="mt-4 rounded-xl border bg-muted/40 p-3 sm:px-4"
+      aria-label={`Lãi lỗ ${name} sau khi trừ lương`}
+      className="rounded-xl border bg-muted/40 p-3 sm:px-4"
     >
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 tiny:grid-cols-1">
         <Figure name="Thu trừ chi">
           <ResultText net={net} />
         </Figure>
-        {pay ? (
-          <>
-            <Figure name={pay.label}>
-              <span className="font-semibold">{formatVND(pay.amount)}</span>
-            </Figure>
-            <Figure name="Sau khi trừ lương" className="max-sm:col-span-2">
-              <ResultText net={net - pay.amount} />
-            </Figure>
-          </>
-        ) : null}
+        <Figure name={pay.label}>
+          <span className="font-semibold">{formatVND(pay.amount)}</span>
+        </Figure>
+        <Figure
+          name="Sau khi trừ lương"
+          className="max-sm:col-span-2 tiny:col-span-1"
+        >
+          <ResultText net={net - pay.amount} />
+        </Figure>
       </dl>
       <p className="mt-2 text-xs text-pretty text-muted-foreground">
-        {wages === "recorded" ? (
-          "Đã gồm lương ghi trong khoản chi."
-        ) : pay ? (
-          <>
-            Lương tính từ{" "}
-            <NavLink
-              href="/attendance/payroll"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              chấm công
-            </NavLink>
-            , chưa ghi vào khoản chi nào.
-          </>
-        ) : (
-          "Chưa trừ lương nhân viên."
-        )}
+        Lương tính từ{" "}
+        <NavLink
+          href={pay.href}
+          className="underline underline-offset-2 hover:text-foreground"
+        >
+          chấm công
+        </NavLink>
+        , chưa ghi vào khoản chi nào.
       </p>
     </section>
   );

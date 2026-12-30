@@ -9,6 +9,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- One switch for the whole overview (FR-D16): "Ngày", "Tuần" or "Tháng", and a tap on a column for one of the days,
+  weeks or months before. Income, expenses and profit or loss of the resort and of every department follow at once.
+  A department opens to its days and leads to its own incomes and expenses in the lists.
 - Profit or loss beside income and expenses (FR-D15), in words: "Lãi" or "Lỗ" on the overview, in the report and
   its days, on the paper of a day or a week and in Excel. "Lãi lỗ theo bộ phận" shows what each department
   brought in, spent and is left with. The overview also says what is left of the month after the pay, for those
@@ -334,6 +337,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The overview starts with the result and the departments (FR-D11, FR-D14). Each department has its income, expenses and
+  profit or loss in one line; before, they stood near the end of the page, for this month only. What the boss has to pay
+  back is a line of "Cần xử lý" that opens to the departments.
 - Two days off a month are paid (FR-H11): only more than that is taken off the pay, by the day or half day.
   "Quy tắc" says from which month on; earlier months keep the pay they had.
 - Reading a receipt no longer waits for a slow upload (FR-F28): the photo goes straight from the phone to

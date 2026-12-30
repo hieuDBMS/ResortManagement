@@ -13,7 +13,11 @@ import {
 import type { ExpenseDefaults } from "@/components/finance/expense-form";
 import { EditorPart } from "@/components/finance/editor-part";
 import { ItemsTable, ItemsToggle } from "@/components/finance/items-table";
-import { chipOptions, FilterChips } from "@/components/finance/list-parts";
+import {
+  chipOptions,
+  chosenOption,
+  FilterChips,
+} from "@/components/finance/list-parts";
 import {
   Notice,
   RowActions,
@@ -24,7 +28,7 @@ import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
-import { useNewParam } from "@/components/manager/use-new-param";
+import { useNewParam, useOnceParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
 import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
@@ -127,13 +131,8 @@ export function ExpensesView({
     (row) => row.department,
     amountOf,
   );
-  // A filter without rows, such as after a change of month, is off.
-  const categoryId = categories.some((o) => o.value === category)
-    ? category
-    : "";
-  const departmentId = departments.some((o) => o.value === department)
-    ? department
-    : "";
+  const categoryId = chosenOption(categories, category);
+  const departmentId = chosenOption(departments, department);
   const shown = listed.filter(
     (row) =>
       (!categoryId || row.category_id === categoryId) &&
@@ -190,6 +189,14 @@ export function ExpensesView({
     if (what === "excel") setImporting(true);
     else setEditing(newExpense());
   }, loadNew);
+
+  // "?department=Vườn" shows the expenses of that department and nothing else.
+  useOnceParam("department", (name) => {
+    setDepartment(name);
+    setCategory("");
+    setQuery("");
+    setFilter("all");
+  });
 
   function toggleItems(id: string) {
     setOpenIds((current) => {

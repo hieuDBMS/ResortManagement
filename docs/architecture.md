@@ -80,8 +80,12 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   finds screens and actions in the browser, `?new=1` in an address opens the form of a new
   record (`useNewParam`), and `appearance.ts` sets the light or dark appearance and the folded
   menu on `<html>` before the first paint, from `localStorage`.
-- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13, FR-D14): `src/components/dashboard`. `loadFinanceOverview()`
-  has today, the last 7 days and the months from one read of `finance_entries`;
+- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
+  reads the `finance_entries` of the last six months once, for all cards. `ResultBoard` turns them into one row per
+  department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
+  browser: `boardPeriods()` (`board.ts`) and `departmentsIn()` add up any day, week or month of them, so that a
+  choice needs no request, and the resort is always the sum of its departments. Things bought are named for this month
+  and the last one only, to keep the page small.
   `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
   line has its own `<Suspense>` of a fixed height. Who may not read finance (`readFinance`) gets
   no finance parts: the database would answer with no rows, which reads as zero. Whole screens show
@@ -89,9 +93,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   The pay of the month (`payroll-card.tsx`) takes its words and amounts from `payGlance()` in
   `src/lib/attendance/pay-glance.ts`, which uses `payrollOf()` like the payroll screen. It is the last card, so
   that nothing moves for staff who may not read pay.
-  Above it, `department-card.tsx` shows the profit or loss of every department and its days
-  (`department-book.ts`), from the entries of the overview and the list of expenses, below what the boss has to pay
-  back (`getOwed()`), and the month after the pay under them. Both cards are lists of `DetailsRow`.
+  `MonthResult` under the departments has the month after the pay. What the boss has to pay back (`getOwed()`) is a line
+  of "Cần xử lý" (`owed-months.tsx`). A link with `?department=` or `?source=` sets the filter of a list (`useOnceParam`).
 - **Finance** (`src/lib/finance`, ADR 0003): `queries.ts` reads with the
   user's session, `forms.ts` validates the forms, `report.ts` aggregates
   `finance_entries` for every chart and total, `errors.ts` turns database

@@ -3,14 +3,6 @@ import { prefetch } from "next/cache";
 import { BarList, type BarDatum } from "@/components/charts/bar-list";
 import { CardLink } from "@/components/dashboard/card-link";
 import { MonthTrend } from "@/components/dashboard/month-trend";
-import { TodayCard } from "@/components/dashboard/today-card";
-import { LoadError } from "@/components/finance/load-error";
-import {
-  Loading,
-  Skeleton,
-  StatTilesSkeleton,
-} from "@/components/manager/skeletons";
-import { StatTile } from "@/components/manager/stat-tile";
 import { getCurrentUser } from "@/lib/auth";
 import {
   Card,
@@ -20,13 +12,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { hasBase } from "@/lib/finance/analysis";
-import { getBalances, getToday } from "@/lib/finance/data";
+import { getToday } from "@/lib/finance/data";
 import { loadFinanceOverview } from "@/lib/finance/overview";
 import { REPORT_PATH } from "@/lib/finance/range";
 import { sumBy } from "@/lib/finance/report";
-import { resultName } from "@/lib/finance/result";
-import { formatCompactVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
 /**
@@ -40,92 +29,11 @@ async function readOverview() {
   return can(user.role, "readFinance") ? loadFinanceOverview(today) : null;
 }
 
-const GRID = "grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4";
-/** Beside the four tiles on a wide screen, above them on the others. */
-const LEAD = "col-span-2 md:col-span-4 xl:col-span-2 xl:row-span-2";
-
-/** Today, and the month so far against the same days of last month (FR-D01, FR-D11). */
-export async function FinanceOverview() {
-  await prefetch(); // Query only when the user heads here, not for every link.
-  const [overview, balances] = await Promise.all([
-    readOverview(),
-    getBalances(),
-  ]);
-  if (!overview) return null;
-  if (overview.error !== null) return <LoadError message={overview.error} />;
-  const o = overview.data;
-  const against = (
-    key: "income" | "expense" | "net",
-    as?: "percent" | "result",
-  ) =>
-    hasBase(o)
-      ? {
-          change: {
-            current: o.toDate[key],
-            previous: o.previous[key],
-            period: o.comparePeriod,
-            as,
-          },
-        }
-      : { hint: `Chưa có số liệu ${o.comparePeriod}` };
-  const funds = balances.data;
-
-  return (
-    <div className={GRID}>
-      <TodayCard days={o.days} average={o.average} className={LEAD} />
-      <StatTile
-        href="/finance/incomes"
-        label="Thu tháng này"
-        value={formatCompactVND(o.current.income)}
-        {...against("income")}
-      />
-      <StatTile
-        href="/finance/expenses"
-        label="Chi tháng này"
-        value={formatCompactVND(o.current.expense)}
-        upIsGood={false}
-        {...against("expense")}
-      />
-      <StatTile
-        href={REPORT_PATH}
-        label={`${resultName(o.current.net)} tháng này`}
-        value={formatCompactVND(Math.abs(o.current.net))}
-        {...against("net", "result")}
-      />
-      <StatTile
-        href="/finance/accounts"
-        label="Số dư các quỹ"
-        value={
-          funds
-            ? formatCompactVND(funds.reduce((sum, a) => sum + a.balance, 0))
-            : "—"
-        }
-        hint={
-          funds
-            ? `Hiện tại, trong ${funds.length} tài khoản`
-            : "Chưa đọc được số dư."
-        }
-      />
-    </div>
-  );
-}
-
-export function FinanceOverviewSkeleton() {
-  return (
-    <Loading className={GRID}>
-      <Skeleton className={`h-82 rounded-2xl sm:h-71 short:h-65 ${LEAD}`} />
-      {[1, 2, 3, 4].map((i) => (
-        <StatTilesSkeleton key={i} count={1} hint="h-10.5 xl:h-7" />
-      ))}
-    </Loading>
-  );
-}
-
 /** Six months next to each other (FR-D03). A month opens in the report. */
 export async function TrendCard({ className }: { className?: string }) {
   await prefetch();
   const data = (await readOverview())?.data;
-  if (!data) return null; // The first card says what went wrong.
+  if (!data) return null; // ResultBoard says what went wrong.
   return (
     <Card className={className}>
       <CardHeader>

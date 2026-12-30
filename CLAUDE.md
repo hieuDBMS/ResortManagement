@@ -89,10 +89,11 @@ src/
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
                        # NoAccess / FinanceReadersOnly (a screen that a role may not read),
-                       # useNewParam ("?new=" opens a form), AppearancePicker (light, dark, device),
+                       # useNewParam ("?new=" opens a form), useOnceParam (any other), AppearancePicker (light, dark, device),
                        # useWakeLock (a screen that stays lit),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
-    dashboard/         # the overview (FR-D11): Welcome, TodayCard, "Cần xử lý" (AttentionCard), one file per card
+    dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period for ResultCard and
+                       # DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
@@ -135,6 +136,7 @@ src/
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
                        # expenses from Excel (expense-import.ts), what the boss pays back (boss.ts),
                        # who really paid (cash-first.ts), profit or loss (result.ts, department-book.ts),
+                       # the periods of the overview (board.ts),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
                        # (period-sheet.ts, period-sheet-data.ts, funds.ts, workbook-day.ts), Excel file (workbook.ts;
@@ -298,6 +300,8 @@ text label (`StatusBadge`), never colour alone.
   `getEntries`, `getExpenses` and `getBalances`, and name a fund with `fundOf()`.
 - Profit or loss (FR-D15) is incomes less all expenses, said as "Lãi" or "Lỗ" with `result.ts`, never as a minus or
   "Chênh lệch". Pay is not in it unless it was written down: say so, and show its amount only to `readPeople`.
+- The top of the overview has one period for the resort and all departments (FR-D16), added up in the browser from
+  `departmentDays()`: a figure there follows that choice, or says which period it is of.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
   the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.

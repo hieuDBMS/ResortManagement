@@ -17,6 +17,7 @@ import { ItemsTable, ItemsToggle } from "@/components/finance/items-table";
 import {
   ChipButton,
   chipOptions,
+  chosenOption,
   FilterChips,
 } from "@/components/finance/list-parts";
 import { Notice, RowActions } from "@/components/finance/record-sheet";
@@ -28,7 +29,7 @@ import { useDayGroups } from "@/components/finance/use-day-groups";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
-import { useNewParam } from "@/components/manager/use-new-param";
+import { useNewParam, useOnceParam } from "@/components/manager/use-new-param";
 import { usePart } from "@/components/manager/use-part";
 import { usePictures } from "@/components/receipts/use-pictures";
 import { Button } from "@/components/ui/button";
@@ -160,9 +161,8 @@ export function IncomesView({
     (row) => row.payment_method,
     amountOf,
   );
-  // A filter without rows, such as after a change of month, is off.
-  const sourceId = sources.some((o) => o.value === source) ? source : "";
-  const methodId = methods.some((o) => o.value === method) ? method : "";
+  const sourceId = chosenOption(sources, source);
+  const methodId = chosenOption(methods, method);
 
   const shown = rows.filter(
     (row) =>
@@ -198,6 +198,13 @@ export function IncomesView({
     if (what === "source") setSourcesOpen(true);
     else setEditing(newIncome());
   }, editor.load);
+
+  // "?source=Nhà hàng" shows the incomes of that source and nothing else.
+  useOnceParam("source", (name) => {
+    setSource(name);
+    setMethod("");
+    setQuery("");
+  });
 
   function toggleItems(id: string) {
     setOpenIds((current) => {

@@ -248,3 +248,52 @@ describe("the ways to the import from Excel (FR-E08)", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("a link from the overview (FR-D16)", () => {
+  const cost = (id: string, department: string) =>
+    ({
+      id,
+      number: `PC-${id}`,
+      expense_date: "2026-12-22",
+      amount: 100_000,
+      description: `Chi ${id}`,
+      category_id: "farm",
+      category: "Trồng trọt",
+      department_id: `id of ${department}`,
+      department,
+      account: "Sếp trả cuối tháng",
+      supplier_name: null,
+      status: "paid",
+      items: [],
+    }) as unknown as ExpenseRow;
+
+  it("shows the expenses of one department, by its name", () => {
+    params = new URLSearchParams("department=Vườn");
+    render(
+      <ExpensesView
+        rows={[cost("1", "Vườn"), cost("2", "Ao tôm")]}
+        catalogs={catalogs}
+        canEdit={false}
+        defaultDate="2026-12-22"
+        today="2026-12-22"
+      />,
+    );
+    expect(screen.getByText("Chi 1")).toBeInTheDocument();
+    expect(screen.queryByText("Chi 2")).toBeNull();
+    const chip = screen.getByRole("button", { name: /^Vườn/ });
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(chip);
+    expect(screen.getByText("Chi 2")).toBeInTheDocument();
+  });
+
+  it("shows the incomes of one source, and all of them for an unknown one", () => {
+    params = new URLSearchParams("source=Nhà hàng");
+    const { unmount } = showIncomes();
+    expect(screen.getByText("Khoản 2")).toBeInTheDocument();
+    expect(screen.queryByText("Khoản 1")).toBeNull();
+    unmount();
+    params = new URLSearchParams("source=Bán cá");
+    showIncomes();
+    expect(screen.getByText("Khoản 1")).toBeInTheDocument();
+  });
+});

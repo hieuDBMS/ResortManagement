@@ -6,6 +6,7 @@ import {
   givenName,
   greetingAt,
   ordersAttention,
+  owedAttention,
   requestsAttention,
   shortcutsOf,
   SHORTCUTS,
@@ -13,6 +14,7 @@ import {
   unpaidAttention,
 } from "@/lib/dashboard";
 import type { UserRole } from "@/lib/domain";
+import { owedByMonth } from "@/lib/finance/boss";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { stockRows, type StockRow } from "@/lib/inventory/stock";
 import type { PurchaseRequest } from "@/lib/purchasing/types";
@@ -117,6 +119,51 @@ const bill = (id: string, expense_date: string, amount: number): ExpenseRow =>
     supplier_name: null,
     department: "Bếp",
   }) as ExpenseRow;
+
+describe("owedAttention (FR-F30)", () => {
+  const spent = (entry_date: string, department: string, amount: number) => ({
+    entry_date,
+    department,
+    amount,
+  });
+  const NOTHING = { month: "2026-12", settled: 0 };
+
+  it("says which departments spent and how much waits", () => {
+    const december = [
+      spent("2026-12-08", "Nuôi gà", 1_500_000),
+      spent("2026-12-09", "Vườn", 11_000_000),
+    ];
+    expect(owedAttention(owedByMonth(december), NOTHING)).toMatchObject({
+      waits: true,
+      title: "Chờ sếp trả tháng 12/2026",
+      detail: "Vườn, Nuôi gà",
+      value: "12,5 tr",
+    });
+    expect(
+      owedAttention(
+        owedByMonth([...december, spent("2026-11-08", "Vườn", 500_000)]),
+        NOTHING,
+      ),
+    ).toMatchObject({
+      title: "Chờ sếp trả 2 tháng",
+      detail: "Vườn, Nuôi gà",
+      value: "13 tr",
+    });
+  });
+
+  it("says what is paid back, and when there was nothing", () => {
+    const paid = owedAttention([], { month: "2026-12", settled: 700_000 });
+    expect(paid).toMatchObject({ waits: false, title: "Sếp đã trả đủ" });
+    expect(paid.detail.replace(/\s/g, " ")).toBe(
+      "700.000 ₫ của tháng 12/2026.",
+    );
+    expect(owedAttention([], NOTHING)).toMatchObject({
+      waits: false,
+      title: "Sếp trả cuối tháng",
+      detail: "Không có khoản nào chờ trả.",
+    });
+  });
+});
 
 describe("unpaidAttention", () => {
   it("puts the oldest bill first and opens its month", () => {

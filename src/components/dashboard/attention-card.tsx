@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  HandCoins,
   ReceiptText,
   ShoppingCart,
   type LucideIcon,
@@ -13,6 +14,7 @@ import {
 import { prefetch } from "next/cache";
 import { Suspense, type ReactNode } from "react";
 
+import { OwedMonths } from "@/components/dashboard/owed-months";
 import { NavLink } from "@/components/manager/nav-link";
 import { RetryButton } from "@/components/manager/retry-button";
 import { Skeleton } from "@/components/manager/skeletons";
@@ -23,12 +25,19 @@ import { getCurrentUser } from "@/lib/auth";
 import {
   attendanceAttention,
   ordersAttention,
+  owedAttention,
   requestsAttention,
   stockAttention,
   unpaidAttention,
   type Attention,
 } from "@/lib/dashboard";
-import { getToday, getUnpaidExpenses } from "@/lib/finance/data";
+import { owedByMonth, SETTLED } from "@/lib/finance/boss";
+import {
+  getExpenses,
+  getOwed,
+  getToday,
+  getUnpaidExpenses,
+} from "@/lib/finance/data";
 import type { Loaded } from "@/lib/finance/queries";
 import { getStock } from "@/lib/inventory/data";
 import { stockRows } from "@/lib/inventory/stock";
@@ -52,6 +61,7 @@ export function AttentionCard({ className }: { className?: string }) {
         <ul className="divide-y divide-border/60">
           {[
             RequestsLine,
+            OwedLine,
             UnpaidLine,
             StockLine,
             OrdersLine,
@@ -75,6 +85,34 @@ async function RequestsLine() {
       name="Đề xuất mua hàng"
       {...say(await getPendingRequests(), requestsAttention)}
     />
+  );
+}
+
+/** What the departments without a fund spent, for the boss to pay back (FR-F30). */
+async function OwedLine() {
+  await prefetch();
+  const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
+  if (!can(user.role, "readFinance")) return null;
+  const month = today.slice(0, 7);
+  const [owed, expenses] = await Promise.all([getOwed(), getExpenses(month)]);
+  const months = owedByMonth(owed.data ?? []);
+  const settled = (expenses.data ?? [])
+    .filter(({ account }) => account === SETTLED)
+    .reduce((sum, { amount }) => sum + amount, 0);
+  return (
+    <AttentionLine
+      icon={HandCoins}
+      name="Sếp trả cuối tháng"
+      {...say(owed, () => owedAttention(months, { month, settled }))}
+    >
+      {months.length > 0 ? (
+        <OwedMonths
+          months={months}
+          thisMonth={month}
+          canSettle={user.isManager}
+        />
+      ) : null}
+    </AttentionLine>
   );
 }
 
@@ -145,8 +183,14 @@ const ROW = `${SIZE} w-full rounded-lg text-left outline-none hover:bg-accent fo
 function AttentionLine({
   icon,
   name,
+  children,
   ...said
-}: { icon: LucideIcon; name: string } & Said) {
+}: {
+  icon: LucideIcon;
+  name: string;
+  /** What the line opens to, where links do not say it all. */
+  children?: ReactNode;
+} & Said) {
   if (said.error !== undefined) {
     return (
       <li className={cn(SIZE, "items-start")}>
@@ -184,7 +228,7 @@ function AttentionLine({
     </>
   );
 
-  if (items.length === 0) {
+  if (items.length === 0 && !children) {
     return (
       <li className="py-0.5">
         <NavLink href={href} className={ROW}>
@@ -209,7 +253,8 @@ function AttentionLine({
             <ChevronDown className="transition-transform group-open/line:rotate-180 motion-reduce:transition-none" />
           </Tail>
         </summary>
-        <ul className="mb-1 ml-6.5 border-l-2 pl-1 sm:ml-14">
+        {children}
+        <ul className="mb-1 ml-6.5 border-l-2 pl-1 empty:hidden sm:ml-14">
           {items.map((item) => (
             <li key={item.id}>
               <NavLink

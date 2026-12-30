@@ -1,5 +1,7 @@
 import type { TodaySummary } from "@/lib/attendance/types";
 import type { Labelled, UserRole } from "@/lib/domain";
+import type { OwedMonth } from "@/lib/finance/boss";
+import { monthPeriod } from "@/lib/finance/period";
 import type { ExpenseRow } from "@/lib/finance/types";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
 import { formatStock, stockStatus, type StockRow } from "@/lib/inventory/stock";
@@ -145,6 +147,40 @@ export function requestsAttention(rows: PurchaseRequest[]): Attention {
       value: row.total_amount > 0 ? formatVND(row.total_amount) : undefined,
       href: `/purchasing/${row.id}`,
     })),
+  };
+}
+
+/** What the boss has to pay back to the departments without a fund (FR-F30). */
+export function owedAttention(
+  months: OwedMonth[],
+  /** This month, "2026-12", and what of it is paid back already. */
+  paid: { month: string; settled: number },
+): Attention {
+  const nameOf = (month: string) => monthPeriod(month).label.toLowerCase();
+  const base = { href: "/finance/expenses", screen: "Khoản chi", items: [] };
+  if (months.length === 0) {
+    return {
+      ...base,
+      waits: false,
+      title: paid.settled > 0 ? "Sếp đã trả đủ" : "Sếp trả cuối tháng",
+      detail:
+        paid.settled > 0
+          ? `${formatVND(paid.settled)} của ${nameOf(paid.month)}.`
+          : "Không có khoản nào chờ trả.",
+    };
+  }
+  const total = months.reduce((sum, month) => sum + month.total, 0);
+  const departments = [
+    ...new Set(months.flatMap((month) => month.departments.map((d) => d.name))),
+  ];
+  return {
+    ...base,
+    waits: true,
+    title: `Chờ sếp trả ${
+      months.length === 1 ? nameOf(months[0].month) : `${months.length} tháng`
+    }`,
+    detail: departments.join(", "),
+    value: formatCompactVND(total),
   };
 }
 

@@ -30,7 +30,8 @@ export function ColumnChart({
 }: {
   data: ColumnDatum[];
   series: ColumnSeries[];
-  height?: number;
+  /** In pixels, or a length of CSS that can follow the screen. */
+  height?: number | string;
   /** For two series, also show series 1 minus series 2 in the tooltip and table. */
   showDifference?: boolean;
   /** Accessible name of the chart. */

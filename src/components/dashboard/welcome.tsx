@@ -67,7 +67,7 @@ export async function Welcome() {
   return (
     <div className={BOX}>
       <div className="min-w-0">
-        <p className="truncate font-display text-xl leading-8 font-semibold tracking-tight lg:text-[1.75rem] lg:leading-9">
+        <p className="truncate font-display text-xl leading-8 font-semibold tracking-tight xl:text-[1.75rem] xl:leading-9">
           {greetingAt(hour)}, {givenName(user.name)}
         </p>
         <p className="text-sm text-muted-foreground">
@@ -105,7 +105,7 @@ export function WelcomeSkeleton() {
   return (
     <Loading className={BOX}>
       <div>
-        <Skeleton className="h-8 w-56 lg:h-9" />
+        <Skeleton className="h-8 w-56 xl:h-9" />
         <Skeleton className="mt-0.5 h-4.5 w-36" />
       </div>
       <div className={SHORTCUT_ROW}>

@@ -1,33 +1,34 @@
 import { formatQuantity, itemAmount } from "@/lib/finance/items";
 import {
+  bestFirst,
   departmentOfEntry,
-  resultsByDepartment,
+  resultOf,
   type Result,
 } from "@/lib/finance/result";
 import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
 /**
- * What every department brought in and spent in a month, day by day (FR-D14, FR-D15): the
- * garden, the ponds and the animals beside the restaurant. The amounts come from the same
- * entries as the report; the list of expenses only says what was bought.
+ * What every department brought in and spent, day by day (FR-D14, FR-D15): the garden, the
+ * ponds and the animals beside the restaurant. The amounts come from the same entries as the
+ * report; the lists of expenses only say what was bought. A day is the smallest part: any
+ * period is some of these days added up, in the browser and without asking the server again.
  */
 
 export type DepartmentDay = {
+  /** Of the department. */
+  name: string;
   date: string;
   income: number;
-  /** How many incomes there were. */
-  incomes: number;
   expense: number;
+  /** Incomes and expenses that were written down. */
+  count: number;
+  /** Where the income came from, "Tiền phòng". */
+  sources: string[];
+  /** Things bought with their amounts; none for older months. */
   what: string[];
+  /** Things bought that `what` does not name. */
   more: number;
-};
-export type DepartmentMonth = Result & {
-  incomes: number;
-  /** Things bought: items, or the expense itself when it lists none. */
-  lines: number;
-  /** The latest day first. */
-  days: DepartmentDay[];
 };
 
 /** A day with up to this many things names all of them. */
@@ -66,45 +67,99 @@ function named(bought: Bought[]) {
   };
 }
 
-const NOTHING = { income: 0, incomes: 0, expense: 0 };
-type Day = typeof NOTHING & { bought: Bought[] };
-
-export function departmentBook(
-  /** Of the month. */
+/** Every day on which a department brought in or spent something, the latest first. */
+export function departmentDays(
   entries: FinanceEntry[],
-  expenses: ExpenseRow[],
-): DepartmentMonth[] {
+  /** For the items of the expenses. */
+  expenses: Pick<ExpenseRow, "id" | "items">[],
+  /** Days before this one have their amounts only. */
+  namedFrom: string,
+): DepartmentDay[] {
   const items = new Map(expenses.map((row) => [row.id, row.items]));
-  const departments = new Map<string, Map<string, Day>>();
+  const days = new Map<string, { day: DepartmentDay; bought: Bought[] }>();
   for (const entry of entries) {
     const name = departmentOfEntry(entry);
-    const days = departments.get(name) ?? new Map<string, Day>();
-    departments.set(name, days);
-    const day = days.get(entry.entry_date) ?? { ...NOTHING, bought: [] };
-    days.set(entry.entry_date, day);
+    const key = `${entry.entry_date} ${name}`;
+    const found = days.get(key) ?? {
+      day: {
+        name,
+        date: entry.entry_date,
+        income: 0,
+        expense: 0,
+        count: 0,
+        sources: [],
+        what: [],
+        more: 0,
+      },
+      bought: [],
+    };
+    days.set(key, found);
+    const { day, bought } = found;
     day[entry.kind] += entry.amount;
-    if (entry.kind === "income") day.incomes += 1;
-    else {
-      day.bought.push(
+    day.count += 1;
+    if (entry.kind === "income") {
+      if (!day.sources.includes(entry.category))
+        day.sources.push(entry.category);
+    } else if (entry.entry_date >= namedFrom) {
+      bought.push(
         ...boughtWith({ ...entry, items: items.get(entry.id) ?? [] }),
       );
     }
   }
-  return resultsByDepartment(entries).map((result) => {
-    const days = [...departments.get(result.name)!];
-    const adding = (of: (day: Day) => number) =>
-      days.reduce((sum, [, day]) => sum + of(day), 0);
-    return {
-      ...result,
-      incomes: adding((day) => day.incomes),
-      lines: adding((day) => day.bought.length),
-      days: days
-        .map(([date, { bought, ...day }]) => ({
-          date,
-          ...day,
-          ...named(bought),
-        }))
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    };
-  });
+  return [...days.values()]
+    .map(({ day, bought }) => ({ ...day, ...named(bought) }))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+export type DepartmentResult = Result & {
+  sources: string[];
+  /** The latest first. */
+  days: DepartmentDay[];
+};
+
+type Dates = { from: string; to: string };
+type Amounts = { date: string; income: number; expense: number; count: number };
+
+export const daysIn = <Day extends { date: string }>(
+  days: Day[],
+  { from, to }: Dates,
+): Day[] => days.filter(({ date }) => date >= from && date <= to);
+
+export const sumOfDays = (days: Amounts[]) =>
+  days.reduce(
+    (sum, { income, expense, count }) => ({
+      income: sum.income + income,
+      expense: sum.expense + expense,
+      count: sum.count + count,
+    }),
+    { income: 0, expense: 0, count: 0 },
+  );
+
+/** Every department that has something in the period, the best first. */
+export function departmentsIn(
+  days: DepartmentDay[],
+  period: Dates,
+): DepartmentResult[] {
+  const departments = new Map<string, DepartmentDay[]>();
+  for (const day of daysIn(days, period)) {
+    departments.set(day.name, [...(departments.get(day.name) ?? []), day]);
+  }
+  return [...departments]
+    .map(([name, own]) => ({
+      ...resultOf(name, sumOfDays(own)),
+      sources: [...new Set(own.flatMap(({ sources }) => sources))],
+      days: own,
+    }))
+    .sort(bestFirst);
+}
+
+/** Departments that have something on other days but nothing in the period. */
+export const quietDepartments = (
+  days: DepartmentDay[],
+  period: Dates,
+): string[] => {
+  const busy = new Set(daysIn(days, period).map(({ name }) => name));
+  return [...new Set(days.map(({ name }) => name))]
+    .filter((name) => !busy.has(name))
+    .sort((a, b) => a.localeCompare(b, "vi"));
+};

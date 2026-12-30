@@ -103,6 +103,14 @@ export function chipOptions<T>(
 }
 
 /**
+ * The option that is chosen, by its value or by its name: a link from the overview only
+ * knows the name (FR-D16). Without rows, such as after a change of month, a filter is off.
+ */
+export const chosenOption = (options: ChipOption[], chosen: string): string =>
+  options.find(({ value, label }) => value === chosen || label === chosen)
+    ?.value ?? "";
+
+/**
  * A breakdown that is also a filter (FR-F06): each part with its amount, and a tap
  * leaves only its rows in the list; a second tap brings the others back. Round
  * buttons as in the forms, filled only while they filter. One line to swipe through
