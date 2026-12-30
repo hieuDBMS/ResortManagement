@@ -6,6 +6,7 @@ import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { DocumentsView } from "@/components/inventory/documents-view";
 import { PageHeader } from "@/components/manager/page-header";
+import { PeriodMove } from "@/components/manager/period-move";
 import {
   ListToolsSkeleton,
   Loading,
@@ -65,11 +66,13 @@ async function DocumentsContent({ searchParams }: Props) {
     );
   }
   return (
-    <DocumentsView
-      rows={documents.data}
-      catalogs={catalogs.data}
-      pictures={pictures}
-      canEdit={user.isManager}
-    />
+    <PeriodMove at={period.key}>
+      <DocumentsView
+        rows={documents.data}
+        catalogs={catalogs.data}
+        pictures={pictures}
+        canEdit={user.isManager}
+      />
+    </PeriodMove>
   );
 }

@@ -91,7 +91,7 @@ src/
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
                        # NoAccess / FinanceReadersOnly (a screen that a role may not read),
                        # useNewParam ("?new=" opens a form), useOnceParam (any other), AppearancePicker (light, dark, device),
-                       # useWakeLock (a screen that stays lit),
+                       # useWakeLock (a screen that stays lit), useGlide and PeriodMove (movements, FR-M10),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period for ResultCard and
                        # DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
@@ -258,9 +258,14 @@ text label (`StatusBadge`), never colour alone.
   form in `FormFooter`, and keep fixed elements above `--tab-bar`. A table becomes blocks by its own width:
   style that with `stacked:` / `unstacked:`, not `md:`. One that scrolls sideways shows whole columns
   only (`MonthTable`): half a number reads as another one. `tiny:` is a 320 px phone, `short:` one on its side.
+- Glass (FR-M10, ADR 0031, `src/app/glass.css`): only what floats blurs what is behind it, with `glass`,
+  `glass-switch` or `glass-thick`. A `panel` is clear without a blur: give it no `bg-card` of its own. Text on
+  glass needs 4.5:1 with the darkest card behind it. Weak phones (`data-solid`) and holiday themes get solid ones.
+- Movements come from `src/app/motion.css` (`glide` with `useGlide`, `pressable`, `settle`, `arrive`, `grow-up`) and
+  `PeriodMove`. One for a group, never one for each element, and no view transitions: a slow phone cannot keep
+  up. Never count a figure up. A choice of a few is `switch-box` with `switch-option`.
 - Nothing may jump on a phone (NFR-13): a skeleton has the size of what replaces it
-  (change both together), animate only `transform` and `opacity`, and no
-  `backdrop-blur` on bars that stay while scrolling.
+  (change both together), and animate only `transform` and `opacity`.
 - No sample data or screens without tables (FR-M06).
 - Holiday decoration stays in `src/festive`; a theme is one folder and one entry in `registry.ts`.
   It never touches status or chart colours, covers figures, or shows on paper. The resort is in

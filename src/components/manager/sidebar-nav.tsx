@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 
 import { NavIcon, NavLink, NavPending } from "@/components/manager/nav-link";
+import { useGlide } from "@/components/manager/use-glide";
 import { MANAGER_NAV, activeHref, type NavGroup } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -56,8 +57,11 @@ function NavLinks({
 type LinksProps = { onNavigate?: () => void; current?: string };
 
 function NavList({ onNavigate, current }: LinksProps) {
+  const list = useRef<HTMLElement>(null);
+  useGlide(list);
   return (
     <nav
+      ref={list}
       aria-label="Điều hướng quản lý"
       className="flex flex-col gap-4 p-3 rail:gap-2 rail:px-2"
     >
@@ -82,11 +86,9 @@ function NavList({ onNavigate, current }: LinksProps) {
                 aria-current={isActive ? "page" : undefined}
                 title={title}
                 className={cn(
-                  "group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 rail:justify-center rail:px-0",
-                  // A bar at the edge marks the screen that is open.
-                  "before:absolute before:inset-y-2 before:-left-3 before:w-1 before:rounded-r-full before:bg-primary before:opacity-0 before:transition-opacity rail:before:-left-2",
+                  "group glide flex h-9 items-center gap-2.5 rounded-full px-3 text-sm transition-colors duration-200 outline-none [--glide-shadow:var(--elevation-mark)] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 rail:justify-center rail:px-0",
                   isActive
-                    ? "bg-card font-medium text-foreground shadow-card before:opacity-100"
+                    ? "font-medium text-foreground"
                     : "text-foreground/75 hover:bg-accent hover:text-accent-foreground",
                 )}
               >
@@ -146,7 +148,7 @@ function NavTiles({ onNavigate, current }: LinksProps) {
                   onClick={isActive ? onNavigate : undefined}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-19 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center text-xs leading-tight font-medium text-balance transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]",
+                    "flex min-h-19 pressable flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center text-xs leading-tight font-medium text-balance outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isActive
                       ? "border-primary/40 bg-accent text-accent-foreground"
                       : "bg-card hover:bg-accent/60",

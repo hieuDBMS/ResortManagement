@@ -8,6 +8,7 @@ import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
+import { PeriodMove } from "@/components/manager/period-move";
 import { Skeleton } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { getCurrentUser } from "@/lib/auth";
@@ -67,7 +68,7 @@ async function ExpensesContent({ book, searchParams }: Props) {
   const unpaid = expenses.data.filter((row) => row.status === "draft");
 
   return (
-    <div className="space-y-4">
+    <PeriodMove at={period.key} className="space-y-4">
       <ListSummary
         label={`Đã chi ${period.label.toLowerCase()}`}
         total={sum(paid)}
@@ -99,6 +100,6 @@ async function ExpensesContent({ book, searchParams }: Props) {
         defaultDate={defaultDateFor(period, today)}
         today={today}
       />
-    </div>
+    </PeriodMove>
   );
 }

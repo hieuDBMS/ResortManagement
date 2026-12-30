@@ -74,13 +74,15 @@ export function ReportPeriod({
   };
 
   return (
-    <div className="flex min-w-0 rounded-xl border border-input bg-card shadow-xs group-has-data-no-access/report:hidden max-sm:flex-1 sm:h-9 print:hidden pointer-coarse:h-11">
+    <div className="flex min-w-0 rounded-full border border-input bg-card shadow-xs group-has-data-no-access/report:hidden max-sm:flex-1 sm:h-9 print:hidden pointer-coarse:h-11">
       <Arrow href={href(range.prev)} label="Kỳ trước" icon={ChevronLeft} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className="flex min-w-0 flex-1 flex-col items-center justify-center border-x border-input px-2 text-sm leading-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-w-40 sm:px-3">
           <span className="flex max-w-full items-center gap-1 font-medium">
             <span aria-live="polite" className="truncate">
-              {shortLabel(range, today)}
+              <span key={range.query} className="settle max-sm:inline-block">
+                {shortLabel(range, today)}
+              </span>
             </span>
             {pending ? (
               <Loader2
@@ -135,7 +137,7 @@ function Arrow({
       href={href}
       scroll={false}
       aria-label={label}
-      className="grid w-10 shrink-0 place-items-center rounded-xl outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:w-11 [&_svg]:size-4"
+      className="grid w-10 shrink-0 pressable place-items-center rounded-full outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:w-11 [&_svg]:size-4"
     >
       <NavIcon icon={icon} />
     </NavLink>

@@ -5,6 +5,9 @@ import { cn } from "@/lib/utils";
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 
+import { leaving } from "@/components/ui/leave";
+import { pullDown } from "@/components/ui/swipe";
+
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
 }
@@ -34,8 +37,9 @@ function SheetOverlay({
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn("fixed inset-0 z-50 bg-brand-ink/45", className)}
+      className={cn("fixed inset-0 z-50 bg-brand-ink/35", className)}
       {...props}
+      ref={leaving}
     />
   );
 }
@@ -62,14 +66,16 @@ function SheetContent({
         data-side={side}
         data-still={still || undefined}
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-background shadow-float outline-none",
+          "fixed z-50 flex flex-col gap-4 outline-none",
+          // Glass where it only covers a part; a form that fills the screen is solid.
+          side === "bottom" ? "glass-thick" : "bg-background shadow-float",
           // The whole screen of a phone; a panel with a rim of page around it elsewhere.
           side === "right" &&
-            "inset-y-0 right-0 h-dvh w-full overflow-hidden sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-3/4 sm:max-w-sm sm:rounded-2xl sm:border",
+            "inset-y-0 right-0 h-dvh w-full overflow-hidden sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-3/4 sm:max-w-sm sm:rounded-3xl sm:border",
           side === "left" &&
             "inset-y-0 left-0 h-dvh w-3/4 border-r sm:max-w-sm",
           side === "top" && "inset-x-0 top-0 h-auto border-b",
-          side === "bottom" && "inset-x-0 bottom-0 h-auto border-t",
+          side === "bottom" && "inset-x-0 bottom-0 h-auto",
           className,
         )}
         onEscapeKeyDown={(event) => {
@@ -84,10 +90,17 @@ function SheetContent({
           onEscapeKeyDown?.(event);
         }}
         {...props}
+        ref={leaving}
       >
         {children}
+        {showCloseButton && side === "bottom" ? (
+          <div aria-hidden onPointerDown={pullDown} className="sheet-grip" />
+        ) : null}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-2 right-2 z-20 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none">
+          <SheetPrimitive.Close
+            data-sheet-close
+            className="absolute top-2 right-2 z-20 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none"
+          >
             <XIcon className="size-5" />
             <span className="sr-only">Đóng</span>
           </SheetPrimitive.Close>

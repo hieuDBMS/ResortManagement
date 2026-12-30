@@ -306,7 +306,7 @@ function NewRequests({
   return (
     <section
       aria-label="Đề xuất mới"
-      className="fixed inset-x-3 top-[4.25rem] z-30 space-y-3 rounded-2xl border bg-popover p-4 text-popover-foreground shadow-xl motion-safe:animate-notice sm:left-auto sm:w-96 lg:right-8 print:hidden"
+      className="fixed inset-x-3 top-[4.25rem] z-30 space-y-3 rounded-3xl glass-thick p-4 text-popover-foreground motion-safe:animate-notice sm:left-auto sm:w-96 lg:right-8 print:hidden"
     >
       <p className="flex items-center gap-2 text-sm font-medium">
         <span className="grid size-7 place-items-center rounded-full bg-primary text-primary-foreground">

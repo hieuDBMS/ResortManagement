@@ -27,6 +27,7 @@ import {
   PartSkeleton,
   ReportSection,
 } from "@/components/finance/report/report-bar";
+import { PeriodMove } from "@/components/manager/period-move";
 import { NavLink } from "@/components/manager/nav-link";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { Loading } from "@/components/manager/skeletons";
@@ -110,7 +111,10 @@ export async function ReportView({
   return (
     <DayBookProvider book={days}>
       {/* While another period loads, the old one steps back a little. */}
-      <div className="space-y-3 pt-4 transition-opacity delay-150 group-has-data-pending/report:opacity-60 sm:space-y-4">
+      <PeriodMove
+        at={range.from}
+        className="space-y-3 pt-4 transition-opacity delay-150 group-has-data-pending/report:opacity-60 sm:space-y-4"
+      >
         <p className="hidden text-sm print:block">
           {range.label}
           {report.compared ? `, so với ${report.compared.label}` : ""}
@@ -147,7 +151,7 @@ export async function ReportView({
         <ReportSection part="thang">
           <MonthsPart report={report} range={range} today={today} />
         </ReportSection>
-      </div>
+      </PeriodMove>
     </DayBookProvider>
   );
 }

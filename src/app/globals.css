@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "../festive/festive.css";
+@import "./glass.css";
+@import "./motion.css";
 
 @custom-variant dark (&:is(.dark *));
 /* The menu of a wide screen folded to its icons (FR-M09, lib/appearance.ts). */
@@ -68,6 +70,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 14px);
   /* Two heights above the page: a card lies on it, a menu or the dock floats. */
   --shadow-card: var(--elevation-card);
   --shadow-float: var(--elevation-float);
@@ -130,7 +133,7 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.75rem;
+  --radius: 0.875rem;
   /* The phone's bottom bar (MobileTabBar) floats: its height with the gap below it.
    * Anything fixed to the bottom of the screen goes above this. None from lg up. */
   --tab-bar-gap: max(0.5rem, env(safe-area-inset-bottom));
@@ -164,11 +167,17 @@
   --feature-foreground: oklch(0.985 0.012 95);
   --feature-muted: oklch(0.87 0.03 150);
   --elevation-card:
-    0 1px 2px oklch(0.3 0.03 160 / 5%),
-    0 8px 24px -16px oklch(0.3 0.03 160 / 16%);
+    0 1px 1px oklch(0.3 0.03 160 / 3%), 0 2px 6px -2px oklch(0.3 0.03 160 / 5%),
+    0 16px 32px -20px oklch(0.3 0.03 160 / 18%);
   --elevation-float:
-    0 2px 6px oklch(0.3 0.03 160 / 7%),
-    0 18px 40px -16px oklch(0.3 0.03 160 / 32%);
+    0 1px 2px oklch(0.3 0.03 160 / 5%),
+    0 6px 16px -4px oklch(0.3 0.03 160 / 10%),
+    0 28px 56px -20px oklch(0.3 0.03 160 / 34%);
+  /* The mark of what is chosen, on a sunken switch. */
+  --elevation-mark:
+    0 1px 2px oklch(0.3 0.03 160 / 10%),
+    0 3px 8px -3px oklch(0.3 0.03 160 / 16%);
+  --mark: oklch(1 0 0);
   /* The logo and the landscape (brand.tsx, brand-scene.tsx). Never for figures or status. */
   --brand-sun: oklch(0.81 0.14 78);
   --brand-clay: oklch(0.6 0.13 42);
@@ -215,7 +224,11 @@
     --feature: oklch(0.29 0.045 163);
     --feature-foreground: oklch(0.97 0.012 95);
     --feature-muted: oklch(0.84 0.03 150);
-    --elevation-card: 0 1px 2px oklch(0 0 0 / 30%);
+    /* No shadow shows on a dark page: light on the upper rim lifts the card instead. */
+    --elevation-card:
+      inset 0 1px 0 oklch(1 0 0 / 5%), 0 1px 2px oklch(0 0 0 / 30%);
+    --elevation-mark: 0 1px 3px oklch(0 0 0 / 40%);
+    --mark: oklch(1 0 0 / 15%);
     --elevation-float:
       0 2px 8px oklch(0 0 0 / 35%), 0 18px 44px -14px oklch(0 0 0 / 70%);
     --brand-sun: oklch(0.78 0.13 78);
@@ -239,6 +252,9 @@
 /* On the leading card the data colours are the ones for a dark ground: 3:1 or more. */
 @media screen {
   [data-surface="feature"] {
+    --mark: var(--feature-foreground);
+    --panel-line: oklch(1 0 0 / 14%);
+    --panel-rim: inset 0 1px 0 oklch(1 0 0 / 24%);
     --foreground: var(--feature-foreground);
     --muted-foreground: var(--feature-muted);
     --border: oklch(1 0 0 / 16%);
@@ -250,6 +266,12 @@
     --chart-2: #e76624;
     color: var(--feature-foreground);
     background-color: var(--feature);
+    /* Lit from the same side as the page. The figures stand on the darker part. */
+    background-image: radial-gradient(
+      85% 120% at 100% 0%,
+      color-mix(in oklch, var(--feature) 80%, oklch(0.75 0.12 155)),
+      transparent 75%
+    );
   }
 }
 
@@ -315,20 +337,64 @@
   }
 }
 
+/* A row of choices of which one holds: a sunken capsule, its options are "switch-option". */
+@utility switch-box {
+  @apply rounded-full bg-muted p-1;
+}
+
+@utility switch-option {
+  --glide: var(--mark);
+  --glide-shadow: var(--elevation-mark);
+
+  color: var(--option-foreground, var(--muted-foreground));
+
+  @apply glide rounded-full font-medium whitespace-nowrap transition-colors duration-200 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
+
+  &:is(
+    [data-state="active"],
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-current="page"]
+  ) {
+    color: var(--mark-foreground, var(--foreground));
+  }
+}
+
 /* The box around a card, a tile, a table or a note: one look for all of them. */
 @utility panel {
-  @apply rounded-2xl border border-border/70 bg-card text-card-foreground shadow-card;
+  @apply rounded-2xl border text-card-foreground;
+
+  border-color: var(--panel-line);
+  background-color: var(--panel-tint);
+  box-shadow: var(--panel-rim), var(--elevation-card);
 }
 
 /* A bar over the content, such as the save button of a table: a floating card above
  * the phone's dock, in the middle of the content beside the menu of a wide screen. */
 @utility floating-bar {
-  @apply fixed right-3 bottom-[calc(var(--tab-bar)+0.75rem)] left-[calc(var(--sidebar)+0.75rem)] z-30 mx-auto max-w-3xl rounded-2xl border border-border bg-popover p-3 text-popover-foreground shadow-float;
+  @apply fixed right-3 bottom-[calc(var(--tab-bar)+0.75rem)] left-[calc(var(--sidebar)+0.75rem)] z-30 mx-auto max-w-3xl rounded-3xl glass-thick p-3 text-popover-foreground;
 }
 
 /* The round button that adds a record, under the thumb. */
 @utility floating-button {
-  @apply fixed right-4 bottom-[calc(var(--tab-bar)+0.75rem)] z-20 h-13 rounded-full px-5 text-base shadow-float;
+  @apply fixed right-4 bottom-[calc(var(--tab-bar)+0.75rem)] z-20 h-13 rounded-full px-5 text-base behind-glass;
+
+  background-color: color-mix(in oklch, var(--primary) 90%, transparent);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 30%),
+    inset 0 -1px 0 oklch(1 0 0 / 8%),
+    var(--elevation-float);
+}
+
+/* What a sheet at the bottom of a phone is pulled down with (ui/swipe.ts): a short line, and
+ * room for the finger around it. A mouse has the cross. */
+@utility sheet-grip {
+  @apply absolute inset-x-14 top-0 z-10 hidden h-7 touch-none pointer-coarse:block;
+
+  &::after {
+    content: "";
+    @apply absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-muted-foreground/35;
+  }
 }
 
 /* A native drop-down with the app's own arrow instead of the browser's. */
@@ -347,71 +413,6 @@
 
   &::-webkit-scrollbar {
     display: none;
-  }
-}
-
-/* Dialogs and sheets slide in from their own side. Only with "transform" and
- * "opacity": anything else, such as a margin, lays the page out again for
- * every frame, which a phone cannot keep up with. "translate" places a dialog. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot="sheet-content"][data-state="open"]:not([data-still]) {
-    animation: enter-right 220ms cubic-bezier(0.32, 0.72, 0, 1);
-  }
-
-  [data-slot="sheet-content"][data-side="left"][data-state="open"] {
-    animation-name: enter-left;
-  }
-
-  [data-slot="sheet-content"][data-side="bottom"][data-state="open"] {
-    animation-name: enter-up;
-  }
-
-  [data-slot="dropdown-menu-content"][data-state="open"],
-  [data-slot="select-content"][data-state="open"] {
-    animation: enter-pop 140ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  [data-slot="dialog-content"][data-state="open"] {
-    animation: enter-up 220ms cubic-bezier(0.32, 0.72, 0, 1);
-  }
-
-  [data-slot="sheet-overlay"][data-state="open"]:not([data-still]),
-  [data-slot="dialog-overlay"][data-state="open"] {
-    animation: enter-fade 180ms ease-out;
-  }
-}
-
-@keyframes enter-right {
-  from {
-    opacity: 0;
-    transform: translateX(2rem);
-  }
-}
-
-@keyframes enter-left {
-  from {
-    opacity: 0;
-    transform: translateX(-2rem);
-  }
-}
-
-@keyframes enter-up {
-  from {
-    opacity: 0;
-    transform: translateY(2rem);
-  }
-}
-
-@keyframes enter-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.97);
-  }
-}
-
-@keyframes enter-fade {
-  from {
-    opacity: 0;
   }
 }
 

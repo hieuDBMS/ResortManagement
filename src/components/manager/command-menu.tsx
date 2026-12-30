@@ -195,7 +195,7 @@ export function CommandButton({ onClick }: { onClick?: () => void }) {
       onClick={onClick}
       disabled={!onClick}
       aria-keyshortcuts="Control+K Meta+K"
-      className="flex h-9 w-72 items-center gap-2 rounded-lg border bg-background px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:hidden pointer-coarse:h-10"
+      className="flex h-9 w-72 items-center gap-2 rounded-full border border-(--panel-line) bg-(--panel-tint) px-3.5 text-sm text-muted-foreground shadow-card transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:hidden pointer-coarse:h-10"
     >
       <Search aria-hidden className="size-4" />
       <span className="flex-1 text-left">Tìm màn hình, thao tác</span>

@@ -218,4 +218,4 @@ export function ChipButton({
 
 /** 36 px to look at, 44 px to tap. */
 export const CHIP =
-  "relative flex h-9 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-[0.8125rem] whitespace-nowrap text-muted-foreground shadow-xs transition-colors outline-none after:absolute after:inset-x-0 after:-inset-y-1.25 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  "relative flex h-9 shrink-0 pressable items-center gap-1.5 rounded-full border bg-card px-3.5 text-[0.8125rem] whitespace-nowrap text-muted-foreground shadow-xs outline-none after:absolute after:inset-x-0 after:-inset-y-1.25 hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50";

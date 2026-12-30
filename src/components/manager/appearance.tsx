@@ -1,8 +1,9 @@
 "use client";
 
 import { Monitor, Moon, PanelLeft, Sun } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
+import { useGlide } from "@/components/manager/use-glide";
 import { Button } from "@/components/ui/button";
 import {
   APPEARANCE_KEY,
@@ -51,14 +52,14 @@ export function AppearanceSync() {
 export function AppearancePicker({ className }: { className?: string }) {
   const [stored, setStored] = useStoredText(APPEARANCE_KEY);
   const current = readAppearance(stored);
+  const choices = useRef<HTMLDivElement>(null);
+  useGlide(choices);
   return (
     <div
+      ref={choices}
       role="radiogroup"
       aria-label="Giao diện"
-      className={cn(
-        "grid grid-cols-3 gap-1 rounded-xl bg-muted p-1",
-        className,
-      )}
+      className={cn("grid grid-cols-3 switch-box", className)}
     >
       {CHOICES.map(({ value, label, icon: Icon }) => (
         <button
@@ -67,7 +68,7 @@ export function AppearancePicker({ className }: { className?: string }) {
           role="radio"
           aria-checked={current === value}
           onClick={() => setStored(value === "light" ? null : value)}
-          className="flex h-8 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-sm pointer-coarse:h-10"
+          className="switch-option flex h-8 items-center justify-center gap-1.5 px-1 text-xs pointer-coarse:h-10"
         >
           <Icon aria-hidden className="size-3.5" />
           {label}

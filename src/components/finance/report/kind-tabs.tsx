@@ -48,7 +48,7 @@ export function KindTabs({
         aria-label={label}
         // Six names do not fit in one line of a phone.
         className={cn(
-          "w-full gap-y-1 group-data-[orientation=horizontal]/tabs:h-auto max-sm:grid pointer-coarse:group-data-[orientation=horizontal]/tabs:h-auto",
+          "h-auto w-full gap-y-1 max-sm:grid max-sm:rounded-3xl pointer-coarse:h-auto",
           custom ? "max-sm:grid-cols-3" : "max-sm:grid-cols-5",
         )}
       >

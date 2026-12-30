@@ -23,6 +23,13 @@ const GUEST_PATH = "/m/";
 const DARK_BAR = "#09110e";
 const BAR_ID = "dark-bar";
 
+/**
+ * Glass is drawn again for every line that scrolls past it (FR-M10). A phone with 2 GB of
+ * memory or less stutters then, so it gets solid bars. Browsers that do not tell are not
+ * asked twice: Safari does not, and its phones can.
+ */
+const WEAK_GB = 2;
+
 /** Puts a choice on the page. appearanceScript does the same before the first paint. */
 export function applyAppearance(appearance: Appearance, systemIsDark: boolean) {
   const dark =
@@ -49,6 +56,7 @@ export function applyAppearance(appearance: Appearance, systemIsDark: boolean) {
 export const appearanceScript = `(function(){try{
 var d=document.documentElement,g=function(k){try{return localStorage.getItem(k)}catch(e){return null}};
 if(g("${SIDEBAR_KEY}")==="rail")d.setAttribute("data-sidebar","rail");
+if(navigator.deviceMemory<=${WEAK_GB})d.setAttribute("data-solid","");
 var a=g("${APPEARANCE_KEY}");
 if(location.pathname.indexOf("${GUEST_PATH}")===0)return;
 if(a==="dark"||(a==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)){

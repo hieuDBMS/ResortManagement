@@ -12,11 +12,12 @@ import {
 } from "lucide-react";
 import { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useRef, useState, type ReactNode } from "react";
 
 import { AppearancePicker } from "@/components/manager/appearance";
 import { NavIcon, NavLink } from "@/components/manager/nav-link";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
+import { useGlide } from "@/components/manager/use-glide";
 import {
   Sheet,
   SheetContent,
@@ -45,25 +46,23 @@ const OTHER_TABS: typeof FINANCE_TABS = [
 ];
 
 const ITEM =
-  "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.125rem] text-[0.6875rem] leading-4 font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[0.6875rem] leading-4 font-medium text-(--option-foreground) transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 /**
- * Bottom bar of the console on phones and tablets (FR-M05). It floats over the
- * page, which fades out behind it; solid, because a blur would have to be drawn
- * again for every line that scrolls past (NFR-13).
+ * Bottom bar of the console on phones and tablets (FR-M05): a pane of glass that floats
+ * over the page (FR-M10).
  */
 export function MobileTabBar({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const bar = useRef<HTMLElement>(null);
+  useGlide(bar);
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-2 pb-(--tab-bar-gap) lg:hidden print:hidden">
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[calc(var(--tab-bar)+0.75rem)] bg-linear-to-t from-background from-35% to-transparent"
-      />
       <nav
+        ref={bar}
         aria-label="Điều hướng nhanh"
-        className="pointer-events-auto relative mx-auto flex h-15 max-w-lg rounded-[1.375rem] border bg-card p-1 shadow-float"
+        className="pointer-events-auto relative mx-auto flex h-15 max-w-lg rounded-full glass-switch p-1"
       >
         {children}
         <Sheet open={open} onOpenChange={setOpen}>
@@ -73,7 +72,7 @@ export function MobileTabBar({ children }: { children: ReactNode }) {
           </SheetTrigger>
           <SheetContent
             side="bottom"
-            className="mx-auto max-h-[90dvh] max-w-xl gap-0 rounded-t-3xl border-x"
+            className="mx-auto max-h-[90dvh] max-w-xl gap-0 rounded-t-3xl border-x pt-2"
           >
             <SheetHeader>
               <SheetTitle className="font-display text-lg">
@@ -129,7 +128,7 @@ function TabLinks({ tabs, current }: TabsProps & { current?: string }) {
         href={href}
         preload="frame"
         aria-current={active ? "page" : undefined}
-        className={cn(ITEM, active && "bg-primary text-primary-foreground")}
+        className={cn(ITEM, "glide", active && "font-semibold text-primary")}
       >
         <TabIcon icon={icon} />
         {title}

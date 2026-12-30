@@ -6,6 +6,8 @@ import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
+import { leaving } from "@/components/ui/leave";
+import { pullDown } from "@/components/ui/swipe";
 
 function Dialog({
   ...props
@@ -38,8 +40,9 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn("fixed inset-0 z-50 bg-brand-ink/45", className)}
+      className={cn("fixed inset-0 z-50 bg-brand-ink/35", className)}
       {...props}
+      ref={leaving}
     />
   );
 }
@@ -59,15 +62,24 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 grid max-h-[92dvh] w-full gap-4 overflow-y-auto rounded-t-3xl border bg-background p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-float outline-none sm:inset-x-auto sm:top-[50%] sm:bottom-auto sm:left-[50%] sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-2xl sm:p-6",
+          "fixed inset-x-0 bottom-0 z-50 grid max-h-[92dvh] w-full gap-4 overflow-y-auto rounded-t-3xl glass-thick p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-none sm:inset-x-auto sm:top-[50%] sm:bottom-auto sm:left-[50%] sm:max-w-lg sm:translate-x-[-50%] sm:translate-y-[-50%] sm:rounded-3xl sm:p-6",
           className,
         )}
         {...props}
+        ref={leaving}
       >
         {children}
+        {showCloseButton ? (
+          <div
+            aria-hidden
+            onPointerDown={pullDown}
+            className="sheet-grip sm:hidden"
+          />
+        ) : null}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
+            data-sheet-close
             className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5"
           >
             <XIcon />

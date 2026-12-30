@@ -15,6 +15,7 @@ import {
   useCallback,
   useDeferredValue,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
@@ -36,6 +37,7 @@ import { PeriodNav } from "@/components/finance/period-nav";
 import { NavLink } from "@/components/manager/nav-link";
 import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
+import { useGlide } from "@/components/manager/use-glide";
 import { Button } from "@/components/ui/button";
 import {
   byDepartment,
@@ -90,6 +92,8 @@ export function AttendanceView({
     [sheet.month, sheet.holidays],
   );
   const byMonth = params.get("view") === "month";
+  const views = useRef<HTMLDivElement>(null);
+  useGlide(views);
   const asked = params.get("day") ?? sheet.today;
   const dayNumber = asked.startsWith(`${sheet.month}-`)
     ? Math.min(Math.max(Number(asked.slice(8)) || 1, 1), days.length)
@@ -164,9 +168,10 @@ export function AttendanceView({
     <div className={cn("space-y-4", marks.count > 0 && "pb-32")}>
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
         <div
+          ref={views}
           role="group"
           aria-label="Cách xem"
-          className="grid grid-cols-2 rounded-xl bg-muted p-1 lg:w-56"
+          className="grid grid-cols-2 switch-box lg:w-56"
         >
           {[
             { view: "day", title: "Theo ngày", icon: CalendarDays },
@@ -179,12 +184,7 @@ export function AttendanceView({
                 type="button"
                 aria-pressed={pressed}
                 onClick={() => show({ view })}
-                className={cn(
-                  "flex h-8 items-center justify-center gap-2 rounded-lg text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:h-10",
-                  pressed
-                    ? "bg-card shadow-sm dark:bg-input"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
+                className="switch-option flex h-8 items-center justify-center gap-2 text-sm pointer-coarse:h-10"
               >
                 <Icon aria-hidden className="size-4" />
                 {title}

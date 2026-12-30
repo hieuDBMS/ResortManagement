@@ -8,6 +8,7 @@ import { useRef, type ReactNode } from "react";
 import { compareModes } from "@/components/finance/report/report-period";
 import { useReportAddress } from "@/components/finance/report/use-report-address";
 import { Skeleton } from "@/components/manager/skeletons";
+import { useGlide } from "@/components/manager/use-glide";
 import {
   Select,
   SelectContent,
@@ -39,6 +40,8 @@ export function ReportBar({
 }) {
   const { range, compare, view, href, go, pending } = useReportAddress(today);
   const start = useRef<HTMLDivElement>(null);
+  const parts = useRef<HTMLElement>(null);
+  useGlide(parts);
   const comparison = comparisonOf(range, compare, today);
   const modes = compareModes(range);
   const picked = modes.find(({ mode }) => mode === compare) ?? modes[0];
@@ -58,10 +61,11 @@ export function ReportBar({
     <>
       <div ref={start} aria-hidden className="scroll-mt-14" />
       {/* A phone on its side has no height to spare for a bar that stays. */}
-      <div className="sticky top-14 z-20 -mx-(--gutter) flex items-center gap-3 border-b border-border/70 bg-background px-(--gutter) py-2 group-has-data-no-access/report:hidden sm:py-2.5 print:hidden short:static">
+      <div className="sticky top-14 z-20 -mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 group-has-data-no-access/report:hidden sm:py-2.5 print:hidden short:static">
         <nav
+          ref={parts}
           aria-label="Các phần của báo cáo"
-          className="grid h-10 auto-cols-fr grid-flow-col rounded-xl bg-muted p-1 text-sm font-medium max-sm:flex-1 pointer-coarse:h-11"
+          className="grid h-11 auto-cols-fr grid-flow-col rounded-full glass-switch p-1 text-sm max-sm:flex-1"
         >
           {REPORT_VIEWS.map(({ id }) => (
             <Link
@@ -74,10 +78,7 @@ export function ReportBar({
                 show(id);
               }}
               aria-current={view === id ? "page" : undefined}
-              className={cn(
-                "grid place-items-center rounded-lg px-1 whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:px-4 tiny:text-xs",
-                "aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm dark:aria-[current=page]:bg-input",
-              )}
+              className="switch-option grid place-items-center px-1 sm:px-4 tiny:text-xs"
             >
               {viewName(id, range.kind)}
             </Link>
@@ -115,8 +116,8 @@ export function ReportBar({
 
 export function ReportBarSkeleton() {
   return (
-    <div className="-mx-(--gutter) flex items-center gap-3 border-b border-border/70 px-(--gutter) py-2 sm:py-2.5">
-      <Skeleton className="h-10 rounded-xl max-sm:flex-1 sm:w-110 pointer-coarse:h-11" />
+    <div className="-mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 sm:py-2.5">
+      <Skeleton className="h-11 rounded-full max-sm:flex-1 sm:w-110" />
       <Skeleton className="ml-auto h-9 w-36 max-sm:hidden pointer-coarse:h-11" />
     </div>
   );
@@ -158,7 +159,10 @@ export function ReportSection({
   return (
     <section
       aria-label={name}
-      className={cn("space-y-3 sm:space-y-4", !shown && "hidden print:block")}
+      className={cn(
+        "arrive space-y-3 sm:space-y-4",
+        !shown && "hidden print:block",
+      )}
     >
       <h2 className="hidden font-display text-xl font-semibold print:block">
         {name}

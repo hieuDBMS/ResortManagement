@@ -21,30 +21,35 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-1">
       <AppearanceSync />
+      <div aria-hidden className="ground" />
       <FishOutbox />
-      <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 flex-col border-r bg-secondary/50 lg:flex print:hidden">
-        <div
-          data-festive-surface="header"
-          className="relative flex h-14 shrink-0 items-center border-b px-4 rail:justify-center rail:px-0"
-        >
-          <span className="rail:hidden">
-            <Brand />
-          </span>
-          <span className="hidden rail:flex">
-            <BrandMark />
-          </span>
-          <FestiveTrim />
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-          <SidebarNav />
-          <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70 rail:hidden" />
+      {/* A pane of its own beside the content, with a rim of the ground around it. */}
+      <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 py-2.5 pl-2.5 lg:flex print:hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden panel rounded-3xl">
+          <div
+            data-festive-surface="header"
+            className="relative flex h-14 shrink-0 items-center px-4 rail:justify-center rail:px-0"
+          >
+            <span className="rail:hidden">
+              <Brand />
+            </span>
+            <span className="hidden rail:flex">
+              <BrandMark />
+            </span>
+            <FestiveTrim />
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+            <SidebarNav />
+            <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70 rail:hidden" />
+          </div>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div aria-hidden className="glass-top print:hidden" />
         <header
           data-festive-surface="header"
-          className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-(--gutter) print:hidden"
+          className="sticky top-0 z-20 flex h-14 items-center gap-2 px-(--gutter) print:hidden"
         >
           <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
             <Brand compact />
@@ -66,7 +71,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           </Suspense>
           <FestiveTrim />
         </header>
-        <main className="flex-1 px-(--gutter) pt-4 pb-[calc(var(--tab-bar)+1.5rem)] sm:pt-6 lg:pb-10 print:p-0">
+        <main className="flex-1 overflow-x-clip px-(--gutter) pt-4 pb-[calc(var(--tab-bar)+1.5rem)] sm:pt-6 lg:pb-10 print:p-0">
           {children}
         </main>
         <MobileTabBar>

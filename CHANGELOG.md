@@ -9,6 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A clear and smooth look (FR-M10): a softly lit ground, cards that let it through, and glass for the bars at the top
+  and bottom, menus and dialogs. The mark of a choice glides to the new one, another month comes from its side, forms
+  open and close with a short movement, and a sheet at the bottom of a phone can be pulled down with a finger. Weak
+  phones and devices set to less transparency or motion get a solid, still version.
 - One switch for the whole overview (FR-D16): "Ngày", "Tuần" or "Tháng", and a tap on a column for one of the days,
   weeks or months before. Income, expenses and profit or loss of the resort and of every department follow at once.
   A department opens to its days and leads to its own incomes and expenses in the lists.

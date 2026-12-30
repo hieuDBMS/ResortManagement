@@ -1,0 +1,166 @@
+/* Clear and light (FR-M10, ADR 0031): a softly lit ground, cards that let it through, and
+ * glass for what floats over the content.
+ *
+ * Only what floats blurs what is behind it ("glass"): the bars at the top and the bottom,
+ * buttons over a list, menus and dialogs. They are few and small, because a phone draws the
+ * blur again for every line that scrolls past. A card ("panel") lies on the still ground, so it
+ * is clear without any blur and costs nothing. Text never stands on less than this much tint. */
+
+:root {
+  --glass-tint: oklch(1 0 0 / 76%);
+  --glass-thick: oklch(0.995 0.003 95 / 90%);
+  --glass-line: oklch(0.3 0.03 160 / 9%);
+  /* Light on the rim, from above. */
+  --glass-rim:
+    inset 0 1px 0 oklch(1 0 0 / 90%), inset 1px 0 0 oklch(1 0 0 / 35%),
+    inset -1px 0 0 oklch(1 0 0 / 35%), inset 0 -1px 0 oklch(1 0 0 / 25%);
+  --panel-tint: oklch(1 0 0 / 70%);
+  --panel-line: oklch(1 0 0 / 75%);
+  --panel-rim: inset 0 1px 0 oklch(1 0 0 / 80%);
+  /* The two lights of the ground. A picture, not a status: the resort's hills and its sun. */
+  --light-hill: oklch(from var(--primary) 0.87 0.075 h / 46%);
+  --light-sun: oklch(from var(--brand-sun) 0.9 0.085 h / 50%);
+}
+
+@media screen {
+  .dark {
+    --glass-tint: oklch(0.29 0.022 168 / 74%);
+    --glass-thick: oklch(0.25 0.02 168 / 91%);
+    --glass-line: oklch(1 0 0 / 12%);
+    --glass-rim:
+      inset 0 1px 0 oklch(1 0 0 / 22%), inset 1px 0 0 oklch(1 0 0 / 6%),
+      inset -1px 0 0 oklch(1 0 0 / 6%);
+    --panel-tint: oklch(1 0 0 / 5.5%);
+    --panel-line: oklch(1 0 0 / 8%);
+    --panel-rim: inset 0 1px 0 oklch(1 0 0 / 9%);
+    --light-hill: color-mix(in oklch, var(--primary) 20%, transparent);
+    --light-sun: color-mix(in oklch, var(--brand-sun) 9%, transparent);
+  }
+}
+
+/* What falls behind the cards on a holiday (src/festive) must not show among the figures. */
+html[data-festive] {
+  --panel-tint: var(--card);
+}
+
+/* Nothing shines through for who asked the device for that, on a phone too weak to draw it
+ * (data-solid, lib/appearance.ts), and where a browser cannot blur. */
+html[data-solid],
+html[data-solid].dark {
+  --glass-tint: var(--popover);
+  --glass-thick: var(--popover);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  .dark {
+    --glass-tint: var(--popover);
+    --glass-thick: var(--popover);
+    --panel-tint: var(--card);
+  }
+}
+
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  :root,
+  .dark {
+    --glass-tint: var(--popover);
+    --glass-thick: var(--popover);
+  }
+}
+
+/* The ground of the console: one layer that stands still while the content scrolls over it. */
+@utility ground {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse max(46rem, 70vw) 34rem at 92% -4%,
+      var(--light-hill),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse max(30rem, 45vw) 30rem at -6% 38%,
+      var(--light-sun),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse max(40rem, 60vw) 30rem at 78% 108%,
+      var(--light-hill),
+      transparent 74%
+    );
+
+  @media print {
+    display: none;
+  }
+}
+
+/* What is behind glass is blurred. Written out and not kept in a variable: older iPhones know
+ * only the name with the prefix, and not every one of them reads a variable there. */
+@utility behind-glass {
+  -webkit-backdrop-filter: blur(14px) saturate(1.8);
+  backdrop-filter: blur(14px) saturate(1.8);
+
+  html[data-solid] & {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* What floats over the content. */
+@utility glass {
+  border: 1px solid var(--glass-line);
+  background-color: var(--glass-tint);
+  @apply behind-glass;
+  box-shadow: var(--glass-rim), var(--elevation-float);
+}
+
+/* A row of choices that floats: its mark is a tint and its text is darker than on a card,
+ * because anything may pass behind it. */
+@utility glass-switch {
+  @apply glass;
+
+  --elevation-mark: none;
+  --mark: color-mix(in oklch, var(--primary) 14%, transparent);
+  --mark-foreground: var(--primary);
+  --option-foreground: color-mix(in oklch, var(--foreground) 82%, transparent);
+}
+
+/* The same with more body, for what is read or filled in: menus, dialogs, notes. */
+@utility glass-thick {
+  border: 1px solid var(--glass-line);
+  background-color: var(--glass-thick);
+  @apply behind-glass;
+  box-shadow: var(--glass-rim), var(--elevation-float);
+}
+
+/* Behind the bar at the top, which has no edge: the content dissolves under it. */
+@utility glass-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 3.5rem;
+  margin-bottom: -3.5rem;
+  background: linear-gradient(
+    color-mix(in oklch, var(--background) 92%, transparent) 25%,
+    color-mix(in oklch, var(--background) 66%, transparent)
+  );
+  @apply behind-glass;
+  mask-image: linear-gradient(#000 78%, transparent);
+  pointer-events: none;
+
+  /* Clear like the page until something lies under it, where the browser can tell. */
+  @supports (animation-timeline: scroll()) {
+    animation: appear linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 1.75rem;
+  }
+}

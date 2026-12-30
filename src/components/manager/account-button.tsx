@@ -52,7 +52,7 @@ export function AccountButton({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Tài khoản: ${name}, ${role}`}
-          className="flex h-9 shrink-0 items-center gap-2 rounded-full outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring lg:rounded-xl lg:px-1.5 pointer-coarse:h-10"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-full outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring lg:px-1.5 pointer-coarse:h-10"
         >
           <span
             aria-hidden

@@ -5,16 +5,16 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,scale] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 pressable rounded-full text-sm font-medium whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] hover:bg-primary/90",
+          "bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.08)] hover:bg-primary/90",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20",
         outline:
-          "border bg-card text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground",
+          "border border-input/80 bg-card/70 text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
@@ -22,9 +22,9 @@ const buttonVariants = cva(
       },
       size: {
         // Fingers need about 44 px, a mouse does not (NFR-11).
-        default: "h-9 px-4 py-2 has-[>svg]:px-3 pointer-coarse:h-11",
-        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5 pointer-coarse:h-10",
-        lg: "h-10 rounded-md px-6 has-[>svg]:px-4 pointer-coarse:h-12",
+        default: "h-9 px-4 py-2 has-[>svg]:px-3.5 pointer-coarse:h-11",
+        sm: "h-8 gap-1.5 px-3.5 has-[>svg]:px-3 pointer-coarse:h-10",
+        lg: "h-10 px-6 has-[>svg]:px-4 pointer-coarse:h-12",
         icon: "size-9 pointer-coarse:size-11",
       },
     },

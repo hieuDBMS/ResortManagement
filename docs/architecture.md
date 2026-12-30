@@ -82,7 +82,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   One frame serves every size (FR-M09, ADR 0023): `CommandMenu` ("Tìm nhanh", Ctrl K)
   finds screens and actions in the browser, `?new=1` in an address opens the form of a new
   record (`useNewParam`), and `appearance.ts` sets the light or dark appearance and the folded
-  menu on `<html>` before the first paint, from `localStorage`.
+  menu on `<html>` before the first paint, from `localStorage`. The look of glass is in `src/app/glass.css`
+  and all movements are in `src/app/motion.css` (FR-M10, ADR 0031).
 - **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
   reads the `finance_entries` of the last six months once, for all cards. `ResultBoard` turns them into one row per
   department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the

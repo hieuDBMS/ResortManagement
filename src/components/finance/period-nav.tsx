@@ -42,7 +42,9 @@ export function PeriodNav({
         className="min-w-32 text-center text-sm font-medium max-sm:min-w-0 max-sm:flex-1"
         aria-live="polite"
       >
-        {period.label}
+        <span key={period.key} className="inline-block settle">
+          {period.label}
+        </span>
       </span>
       <Button asChild variant="outline" size="icon">
         <NavLink href={href(period.next)} aria-label="Tháng sau">

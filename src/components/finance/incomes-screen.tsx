@@ -8,6 +8,7 @@ import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
+import { PeriodMove } from "@/components/manager/period-move";
 import { getCurrentUser } from "@/lib/auth";
 import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { getCatalogs, getIncomes } from "@/lib/finance/data";
@@ -59,7 +60,7 @@ async function IncomesContent({ book, searchParams }: Props) {
 
   const posted = incomes.data.filter((row) => !row.void_reason);
   return (
-    <div className="space-y-4">
+    <PeriodMove at={period.key} className="space-y-4">
       <ListSummary
         label={`Tổng thu ${period.label.toLowerCase()}`}
         total={posted.reduce((sum, row) => sum + row.amount, 0)}
@@ -82,6 +83,6 @@ async function IncomesContent({ book, searchParams }: Props) {
         defaultDate={defaultDateFor(period, today)}
         today={today}
       />
-    </div>
+    </PeriodMove>
   );
 }

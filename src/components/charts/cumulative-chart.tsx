@@ -160,7 +160,7 @@ export function CumulativeChart({
               />
               <div
                 className={cn(
-                  "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-lg border bg-popover p-2.5 text-xs text-popover-foreground shadow-float sm:block",
+                  "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-xl glass-thick p-2.5 text-xs text-popover-foreground sm:block",
                   active > count / 2 ? "-translate-x-[calc(100%+8px)]" : "ml-2",
                 )}
                 style={{ left: `${x(active)}%` }}

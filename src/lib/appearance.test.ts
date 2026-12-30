@@ -24,6 +24,7 @@ function clean() {
   root.className = "";
   root.removeAttribute("data-sidebar");
   root.removeAttribute("data-festive");
+  root.removeAttribute("data-solid");
   document.head.innerHTML = "";
   window.history.replaceState(null, "", "/dashboard");
 }
@@ -72,6 +73,17 @@ it("folds the menu before the first paint", () => {
   localStorage.setItem(SIDEBAR_KEY, "rail");
   new Function(appearanceScript)();
   expect(root).toHaveAttribute("data-sidebar", "rail");
+});
+
+it.each([
+  [1, true],
+  [2, true],
+  [4, false],
+  [undefined, false],
+])("draws solid bars with %s GB of memory: %s (FR-M10)", (memory, solid) => {
+  vi.stubGlobal("navigator", { deviceMemory: memory });
+  new Function(appearanceScript)();
+  expect(root.hasAttribute("data-solid")).toBe(solid);
 });
 
 it("lets the holiday script run after it in the same <script> (FR-M07)", () => {

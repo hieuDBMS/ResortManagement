@@ -36,7 +36,8 @@ export function StatTile({
       {/* As large as its tile allows, so billions fit half a phone. */}
       <p className="@container mt-1 font-semibold tracking-tight">
         <span
-          className="block leading-8 whitespace-nowrap"
+          key={value}
+          className="block settle leading-8 whitespace-nowrap"
           style={{
             fontSize: `clamp(0.75rem, ${(165 / value.length).toFixed(1)}cqw, 1.5rem)`,
           }}
@@ -64,7 +65,7 @@ export function StatTile({
     <NavLink
       href={href}
       className={cn(
-        "block rounded-2xl transition-shadow outline-none hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring",
+        "block pressable rounded-2xl outline-none hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

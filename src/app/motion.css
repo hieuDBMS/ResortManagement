@@ -1,0 +1,264 @@
+/* How the app moves (FR-M10, ADR 0031): a few movements, each with one meaning, and the same
+ * ones on every screen. They only use transform and opacity (NFR-13), none is longer than half
+ * a second, nothing waits for them, and there are none for who asked the device for less
+ * motion. A figure is never counted up: what is on screen is right from the first moment. */
+
+:root {
+  /* Comes to rest softly: whatever arrives. */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  /* A spring that hardly overshoots: whatever follows the finger. */
+  --ease-spring: cubic-bezier(0.3, 1.15, 0.5, 1);
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.081,
+      0.25,
+      0.434,
+      0.599,
+      0.731,
+      0.83,
+      0.899,
+      0.945,
+      0.974,
+      0.99,
+      0.999,
+      1.004,
+      1.005,
+      1.005,
+      1.004,
+      1.003,
+      1.002,
+      1.002,
+      1.001,
+      1
+    );
+  }
+}
+
+/* ---------------------------------------------------------------- Chosen: the mark glides */
+
+/* One option of a switch, a row of tabs or a menu. The mark of the chosen one is a layer behind
+ * its text; useGlide() lets it glide over from the option before it. Without JavaScript, and on
+ * the first paint, it simply is where it belongs. */
+@utility glide {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--glide, var(--mark));
+    box-shadow: var(--glide-shadow, 0 0 #0000);
+    opacity: 0;
+    transform-origin: 0 0;
+  }
+
+  &:is(
+      [data-state="active"],
+      [aria-pressed="true"],
+      [aria-checked="true"],
+      [aria-current="page"]
+    )::before {
+    opacity: 1;
+  }
+
+  /* The others stay readable while the mark passes behind them. */
+  &:not(
+    [data-state="active"],
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [aria-current="page"]
+  ) {
+    z-index: 1;
+  }
+}
+
+/* ---------------------------------------------------------------- Pressed: it gives way */
+
+@utility pressable {
+  transition:
+    scale 260ms var(--ease-spring),
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 200ms;
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      scale: 0.97;
+      transition-duration: 90ms;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- Changed: it settles in */
+
+/* A figure that is another one now; give it a "key" of its text. */
+@utility settle {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    animation: settle-in 280ms var(--ease-soft);
+  }
+}
+
+/* The columns of a chart stand up from their line. One movement for all of them: a phone works
+ * for every element that moves, and a report has a hundred bars. "--at" lets a few follow each
+ * other. */
+@utility grow-up {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    transform-origin: bottom;
+    animation: grow-up 460ms var(--ease-soft) calc(var(--at, 0) * 14ms)
+      backwards;
+  }
+}
+
+/* A part of the screen that is shown instead of another one. */
+@utility arrive {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    animation: arrive 220ms ease-out;
+  }
+}
+
+@layer base {
+  /* Not on paper: a part that only paper shows would start invisible. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    /* Another screen, or what comes in place of its placeholders: it clears up, as a whole and
+     * from the first moment it can be read. It does not travel, or the buttons that are fixed
+     * to the screen would travel along. */
+    :where(main > *) {
+      animation: arrive 220ms ease-out;
+    }
+
+    /* Lines that open under their heading. */
+    :where(details[open] > :not(summary)) {
+      animation: drop-in 240ms var(--ease-soft);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- Opened and closed */
+
+/* Sheets and dialogs come from their own side and leave the same way, faster. "translate"
+ * places a dialog, so only "transform" moves it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="sheet-content"] {
+    --from: translateX(3rem);
+  }
+
+  [data-slot="sheet-content"][data-side="left"] {
+    --from: translateX(-3rem);
+  }
+
+  [data-slot="sheet-content"][data-side="bottom"],
+  [data-slot="dialog-content"] {
+    --from: translateY(3rem);
+  }
+
+  [data-slot="sheet-content"][data-side="bottom"] {
+    --gone: translateY(100%);
+  }
+
+  [data-slot="sheet-content"][data-state="open"]:not([data-still]),
+  [data-slot="dialog-content"][data-state="open"] {
+    animation:
+      move-in 420ms var(--ease-spring),
+      appear 160ms ease-out;
+  }
+
+  [data-slot="sheet-content"][data-state="closed"],
+  [data-slot="dialog-content"][data-state="closed"] {
+    animation: move-out 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  @media (width >= 40rem) {
+    [data-slot="dialog-content"] {
+      --from: scale(0.96) translateY(0.5rem);
+    }
+  }
+
+  [data-slot="sheet-overlay"][data-state="open"]:not([data-still]),
+  [data-slot="dialog-overlay"][data-state="open"] {
+    animation: appear 220ms ease-out;
+  }
+
+  [data-slot="sheet-overlay"][data-state="closed"],
+  [data-slot="dialog-overlay"][data-state="closed"] {
+    animation: disappear 170ms ease-in forwards;
+  }
+
+  /* A menu grows out of its button. */
+  [data-slot="dropdown-menu-content"][data-state="open"],
+  [data-slot="select-content"][data-state="open"] {
+    --from: scale(0.94);
+
+    transform-origin: var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-select-content-transform-origin)
+    );
+    animation:
+      move-in 240ms var(--ease-spring),
+      appear 120ms ease-out;
+  }
+
+  [data-slot="dropdown-menu-content"][data-state="closed"] {
+    animation: disappear 110ms ease-in forwards;
+  }
+}
+
+/* ---------------------------------------------------------------- The movements */
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0.2;
+  }
+}
+
+@keyframes disappear {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes move-in {
+  from {
+    transform: var(--from);
+  }
+}
+
+@keyframes move-out {
+  to {
+    opacity: 0;
+    transform: var(--gone, var(--from));
+  }
+}
+
+@keyframes settle-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}

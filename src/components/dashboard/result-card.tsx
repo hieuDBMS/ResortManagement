@@ -1,8 +1,9 @@
 import { ChevronRight } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 
 import { Delta } from "@/components/finance/report/delta";
 import { NavLink } from "@/components/manager/nav-link";
+import { useGlide } from "@/components/manager/use-glide";
 import {
   BOARD_KINDS,
   type BoardComparison,
@@ -40,6 +41,8 @@ export function ResultCard({
   funds: number | null;
   className?: string;
 }) {
+  const kinds = useRef<HTMLDivElement>(null);
+  useGlide(kinds);
   const { income, expense, count, range } = shown;
   const net = income - expense;
   const change = (side: "income" | "expense" | "net") => {
@@ -73,9 +76,10 @@ export function ResultCard({
       )}
     >
       <div
+        ref={kinds}
         role="group"
         aria-label="Xem theo"
-        className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+        className="grid grid-cols-3 switch-box"
       >
         {BOARD_KINDS.map((option) => (
           <button
@@ -83,7 +87,7 @@ export function ResultCard({
             type="button"
             aria-pressed={option.kind === kind}
             onClick={() => onKindChange(option.kind)}
-            className="h-8 rounded-lg text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-feature-foreground aria-pressed:text-feature pointer-coarse:h-10"
+            className="switch-option h-8 text-sm [--mark-foreground:var(--feature)] pointer-coarse:h-10"
           >
             {option.name}
           </button>
@@ -92,7 +96,9 @@ export function ResultCard({
 
       <div>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-semibold">{shown.name}</h2>
+          <h2 key={shown.name} className="settle font-semibold">
+            {shown.name}
+          </h2>
           <NavLink
             href={`${BOOKS.resort.report.href}?${range.query}`}
             className="-my-2 -mr-2 flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:py-3"
@@ -186,8 +192,9 @@ function Amount({
         }
       >
         <span
+          key={text}
           className={cn(
-            "block text-[clamp(0.875rem,var(--fit),1.75rem)] leading-9 whitespace-nowrap tabular-nums",
+            "block settle text-[clamp(0.875rem,var(--fit),1.75rem)] leading-9 whitespace-nowrap tabular-nums",
             last && "@max-lg/result:text-right",
           )}
         >
@@ -236,7 +243,7 @@ function Columns({
       aria-label="Chọn kỳ khác"
       className="-mx-1.5 grid max-h-80 flex-1 auto-cols-fr grid-flow-col"
     >
-      {periods.map((period) => {
+      {periods.map((period, index) => {
         const { range, name, short, income, expense } = period;
         const net = income - expense;
         const chosen = range.query === shown.range.query;
@@ -248,13 +255,16 @@ function Columns({
             aria-label={`${name}: thu ${formatVND(income)}, chi ${formatVND(expense)}, ${resultText(net).toLowerCase()}`}
             title={`${name}\nThu ${formatVND(income)}\nChi ${formatVND(expense)}\n${resultText(net)}`}
             onClick={() => onPick(period)}
-            className="flex min-w-0 flex-col items-center rounded-lg px-0.5 pt-2 pb-1.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
+            className="flex min-w-0 pressable flex-col items-center rounded-xl px-0.5 pt-2 pb-1.5 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-muted"
           >
             <span
               aria-hidden
               className="relative min-h-14 w-full flex-1 md:min-h-16 short:min-h-10"
             >
-              <span className="absolute inset-0 flex items-end justify-center gap-0.5">
+              <span
+                className="absolute inset-0 flex grow-up items-end justify-center gap-0.5"
+                style={{ "--at": index } as CSSProperties}
+              >
                 <Column part={income / largest} color="var(--chart-1)" />
                 <Column part={expense / largest} color="var(--chart-2)" />
               </span>
@@ -279,7 +289,7 @@ function Columns({
 
 const Column = ({ part, color }: { part: number; color: string }) => (
   <span
-    className="w-full max-w-3 rounded-t-[3px]"
+    className="w-full max-w-3 rounded-t-[4px]"
     style={{
       height: part === 0 ? "1px" : `max(3px, ${part * 100}%)`,
       background: color,
