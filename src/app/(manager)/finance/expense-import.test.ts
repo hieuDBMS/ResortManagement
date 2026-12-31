@@ -112,7 +112,7 @@ describe("importExpenses (FR-E08)", () => {
 
     expect(state.ok).toBe(true);
     expect(plain(state.message)).toBe(
-      "Đã ghi 2 khoản chi từ file Excel: Trồng trọt 50.000 ₫; Gà vịt 750.000 ₫.",
+      "Đã ghi 2 khoản chi từ file Excel: Vườn 50.000 ₫; Gà vịt 750.000 ₫.",
     );
     const rows = argOf(insert, "insert") as Array<{ id: string }>;
     expect(rows).toMatchObject([
@@ -330,6 +330,7 @@ describe("importContext (FR-E08)", () => {
       kinds(),
       fakeQuery({ data: [{ id: FUND, name: "Quỹ tiền mặt", kind: "cash" }] }),
       fakeQuery({ data: [{ default_account_id: FUND }] }),
+      none(),
       none(),
       none(),
       none(),

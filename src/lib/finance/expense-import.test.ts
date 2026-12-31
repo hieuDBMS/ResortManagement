@@ -362,7 +362,7 @@ describe("names", () => {
   it("knows the area of a department by its words, not by letters inside one", () => {
     expect(
       ["Vườn", "Ruộng lúa", "ao tôm", "Nuôi cá", "gà", "Nuôi vịt"].map(areaOf),
-    ).toEqual(["garden", "garden", "fish", "fish", "poultry", "poultry"]);
+    ).toEqual(["garden", "field", "fish", "fish", "poultry", "poultry"]);
     for (const name of ["Nhà hàng", "Báo cáo", "Kế toán", ""]) {
       expect(areaOf(name)).toBe("resort");
     }

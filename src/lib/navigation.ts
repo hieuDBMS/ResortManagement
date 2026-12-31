@@ -23,6 +23,7 @@ import {
   Users,
   Wallet,
   Waves,
+  Wheat,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ export const BOOK_ICONS: Record<FinanceBook, LucideIcon> = {
   resort: UtensilsCrossed,
   fish: Fish,
   garden: Sprout,
+  field: Wheat,
   poultry: Egg,
 };
 
@@ -99,6 +101,7 @@ export const MANAGER_NAV: NavGroup[] = [
       // Each a money book of its own (FR-F29).
       moneyOf("fish"),
       moneyOf("garden"),
+      moneyOf("field"),
       moneyOf("poultry"),
     ],
   },

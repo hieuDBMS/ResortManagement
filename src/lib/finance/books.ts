@@ -36,7 +36,13 @@ type BookInfo = {
   /** What an expense is asked for: the fund it came from, or who pays it. */
   payer: { label: string; short: string; change: string };
   /** Examples in the forms. */
-  examples: { sources: string; income: string; expense: string };
+  examples: {
+    sources: string;
+    income: string;
+    expense: string;
+    /** One thing that is bought. */
+    bought: string;
+  };
 };
 
 /** An area without funds: it sells and spends, and the boss pays back what it spent. */
@@ -80,6 +86,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
       sources: "Tiền phòng, nhà hàng, quầy bar, tour...",
       income: "Ví dụ: Doanh thu nhà hàng ca sáng",
       expense: "Ví dụ: Hải sản cho BBQ cuối tuần",
+      bought: "Mực",
     },
   },
   fish: {
@@ -110,35 +117,67 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
       sources: "Tiền bán tôm, cá của một đợt, hoặc bán lẻ.",
       income: "Ví dụ: Bán cá rô phi cho thương lái",
       expense: "Ví dụ: Thức ăn cá, 20 bao",
+      bought: "Thức ăn cá",
     },
   },
   garden: {
     ...FARM,
-    name: "Trồng trọt",
-    area: "Vườn, ruộng",
+    name: "Vườn",
+    area: "Vườn",
     report: {
       href: "/garden",
-      title: "Thu chi trồng trọt",
-      description: `Vườn và ruộng. ${APART}`,
+      title: "Thu chi vườn",
+      description: `Vườn rau, cây trái. ${APART}`,
     },
     incomes: {
       href: "/garden/incomes",
-      title: "Khoản thu trồng trọt",
-      description: "Tiền bán lúa, rau, trái cây.",
+      title: "Khoản thu vườn",
+      description: "Tiền bán rau, trái cây.",
     },
     expenses: {
       href: "/garden/expenses",
-      title: "Khoản chi trồng trọt",
+      title: "Khoản chi vườn",
       description: `Cây giống, phân bón, thuốc, công làm... ${COUNTED}`,
     },
-    paper: "Báo cáo trồng trọt",
-    file: "bao-cao-trong-trot",
+    paper: "Báo cáo vườn",
+    file: "bao-cao-vuon",
     departments: false,
     staff: true,
     examples: {
-      sources: "Tiền bán lúa, rau, trái cây.",
-      income: "Ví dụ: Bán 2 tấn lúa cho thương lái",
+      sources: "Tiền bán rau, trái cây.",
+      income: "Ví dụ: Bán 100 kg xoài",
       expense: "Ví dụ: Phân bò, 20 bao",
+      bought: "Phân bò",
+    },
+  },
+  field: {
+    ...FARM,
+    name: "Ruộng",
+    area: "Ruộng",
+    report: {
+      href: "/field",
+      title: "Thu chi ruộng",
+      description: `Ruộng lúa. ${APART}`,
+    },
+    incomes: {
+      href: "/field/incomes",
+      title: "Khoản thu ruộng",
+      description: "Tiền bán lúa.",
+    },
+    expenses: {
+      href: "/field/expenses",
+      title: "Khoản chi ruộng",
+      description: `Lúa giống, phân, thuốc, công làm, máy cày, máy gặt... ${COUNTED}`,
+    },
+    paper: "Báo cáo ruộng",
+    file: "bao-cao-ruong",
+    departments: false,
+    staff: false,
+    examples: {
+      sources: "Tiền bán lúa.",
+      income: "Ví dụ: Bán 2 tấn lúa cho thương lái",
+      expense: "Ví dụ: Lúa giống, 5 bao",
+      bought: "Lúa giống",
     },
   },
   poultry: {
@@ -168,6 +207,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
       sources: "Tiền bán gà, vịt, trứng.",
       income: "Ví dụ: Bán 50 con vịt",
       expense: "Ví dụ: Cám gà, 5 bao",
+      bought: "Cám gà",
     },
   },
 };
@@ -177,6 +217,7 @@ export const BOOK_ORDER: FinanceBook[] = [
   "resort",
   "fish",
   "garden",
+  "field",
   "poultry",
 ];
 

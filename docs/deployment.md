@@ -257,11 +257,23 @@ is moved and the message says so. Note the totals of the month for every departm
 
 | # | Do | Expect |
 |---|----|--------|
-| 1 | **Tổng quan** | Four areas side by side; the spending of the farm is the total noted before, that of the restaurant is lower by it |
+| 1 | **Tổng quan** | The areas side by side; the spending of the farm is the total noted before, that of the restaurant is lower by it |
 | 2 | Tap an area, then **Tuần** and a column | Its result, departments and days follow; the funds stand under the restaurant only |
-| 3 | **Thu chi trồng trọt** → **Chi** | The expenses of the garden with their days and items; the switch above leads to the same month of another area |
+| 3 | **Thu chi vườn** → **Chi** | The expenses of the garden with their days and items; the switch above leads to the same month of another area |
 | 4 | **Tài khoản quỹ** | The same balances as before |
 | 5 | **Chi** of any area → **Nhập từ Excel** with a file entered before | Every sheet names its area, and nothing is new |
+
+### Rice fields
+
+Apply `field_book_name` and `field_book` (`npm run db:push`, both at once) **before** deploying the code that needs
+them (FR-F29, ADR 0033). They add the book "Ruộng" with its department, kinds of expenses and source "Bán lúa", and
+change no income or expense. Until the code is deployed, "Bán lúa" is missing from the sources of the garden.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Tổng quan** | "Vườn" with the same figures as "Trồng trọt" before, and "Ruộng" with "Chưa ghi khoản" |
+| 2 | **Thu chi ruộng** → **Chi** → **Tạo khoản chi** | The kinds of the rice fields, "Ruộng" as department, "Sếp trả cuối tháng" |
+| 3 | **Thu chi ruộng** → **Thu** → **Tạo khoản thu** | "Bán lúa" as source |
 
 ### Fish farming
 

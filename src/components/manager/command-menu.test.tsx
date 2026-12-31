@@ -32,7 +32,8 @@ describe("findCommands", () => {
       expect.arrayContaining([
         "Ghi khoản chi nhà hàng",
         "Ghi khoản chi tôm, cá",
-        "Ghi khoản chi trồng trọt",
+        "Ghi khoản chi vườn",
+        "Ghi khoản chi ruộng",
         "Ghi khoản chi gà vịt",
       ]),
     );

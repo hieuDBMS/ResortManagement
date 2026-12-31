@@ -49,4 +49,8 @@ Rejected:
   folder of routes.
 - The stock and the purchase requests stay shared: a goods issue or a request may name a department of any area.
 - A source of the farm that already had incomes would stay with the resort; there was none.
+- The same day the manager asked for the garden and the rice fields apart: `garden` is the garden alone ("Vườn")
+  and `field` the fields ("Ruộng"). Everything recorded stayed with the garden, because one day of its hand-kept book
+  lists things for both and only people can tell them apart. "Bán lúa" had no income yet and moved. The overview has
+  five tiles: on a phone the restaurant above the four of the farm. Where this record says four, it is five now.
 - Line 5 of ADR 0029 (one line for the fish on the overview) and its last three consequences no longer hold.

@@ -55,9 +55,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - A lot of fish is not an income: its money counts once a manager records it as one.
 - A pond has one crop at a time. A crop has a log of events; fish alive, size, feed, cost and reminders are worked
   out from it and never stored, and it writes no income or expense (FR-N01–N11, ADR 0034).
-- Every area has a money book (FR-F29, ADR 0033): the restaurant with the rooms, the ponds, the crops, the
-  poultry. A record belongs to the book of its source or kind, its fund and department must be of the same one,
-  and no figure adds up two of them. Only the restaurant has funds.
+- Every area has a money book (FR-F29, ADR 0033): the restaurant with the rooms, the ponds, the garden,
+  the rice fields, the poultry. A record belongs to the book of its source or kind, its fund and department must be
+  of the same one, and no figure adds up two of them. Only the restaurant has funds.
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -92,7 +92,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   reads the `finance_entries` of the last six months once for each money book. `ResultBoard` turns them into one row
   per department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
   browser: `boardPeriods()` (`board.ts`) and `departmentsIn()` add up any day, week or month of them, so that a
-  choice needs no request, and an area is always the sum of its departments. `AreaTiles` has the four areas with the
+  choice needs no request, and an area is always the sum of its departments. `AreaTiles` has the five areas with the
   one switch of the period; the cards below show the area that was tapped. Things bought are named for this month
   and the last one only, to keep the page small.
   `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
@@ -117,8 +117,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   within the income form, `IncomeSources` shows the whole list. `sources.ts` has the three names
   that code looks up, which cannot be renamed, and the farm's sources that are offered.
 - **Money books** (FR-F29, ADR 0029, 0033): `books.ts` says what differs between the resort's screens under
-  `/finance` and those of the farm under `/fish/money`, `/garden` and `/poultry`; all are the same components
-  (`incomes-screen.tsx`, `expenses-screen.tsx`, `report/report-screen.tsx`,
+  `/finance` and those of the farm under `/fish/money`, `/garden`, `/field` and `/poultry`; all are the same
+  components (`incomes-screen.tsx`, `expenses-screen.tsx`, `report/report-screen.tsx`,
   `report/sheet-screen.tsx`, `export-report.ts`). Every read takes the book as its first argument; client
   components ask `useBook()`, which the layout of each area sets (`InBook`) together with `BookBar`, the switch
   between the areas. Farm areas have no funds and mostly no departments to compare: `books.ts` has a flag for

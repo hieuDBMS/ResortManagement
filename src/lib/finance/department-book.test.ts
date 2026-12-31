@@ -131,7 +131,7 @@ it("keeps an area that is not divided in one piece, whatever its entries name (F
     DECEMBER.from,
   );
   expect(days).toMatchObject([
-    { name: "Vườn, ruộng", income: 900_000, expense: 200_000, count: 3 },
+    { name: "Vườn", income: 900_000, expense: 200_000, count: 3 },
   ]);
 });
 

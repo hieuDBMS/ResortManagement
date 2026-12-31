@@ -150,7 +150,7 @@ describe("owedAttention (FR-F30)", () => {
       title: "Chờ sếp trả tháng 12/2026",
       href: "/garden/expenses",
     });
-    expect(plain(said.detail)).toBe("Trồng trọt 11 tr; Gà vịt 1,5 tr.");
+    expect(plain(said.detail)).toBe("Vườn 11 tr; Gà vịt 1,5 tr.");
     expect(said.value).toBeUndefined();
 
     const two = owedAttention(
@@ -158,7 +158,7 @@ describe("owedAttention (FR-F30)", () => {
       NOTHING,
     );
     expect(two.title).toBe("Chờ sếp trả 2 tháng");
-    expect(plain(two.detail)).toBe("Trồng trọt 11,5 tr; Gà vịt 1,5 tr.");
+    expect(plain(two.detail)).toBe("Vườn 11,5 tr; Gà vịt 1,5 tr.");
   });
 
   it("says what is paid back, and when there was nothing", () => {
@@ -206,7 +206,7 @@ describe("unpaidAttention", () => {
       bill("a", "2026-12-18", 5_000_000),
       bill("b", "2026-12-20", 1_000_000, "garden"),
     ]);
-    expect(said.detail).toBe("Nhà hàng; Trồng trọt · cũ nhất 18/12/2026");
+    expect(said.detail).toBe("Nhà hàng; Vườn · cũ nhất 18/12/2026");
     expect(said.value).toBeUndefined();
     expect(said.items[1].href).toBe("/garden/expenses?month=2026-12");
   });

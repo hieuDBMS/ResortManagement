@@ -1,6 +1,6 @@
 # 0029. Two money books: the resort's and the fish's
 
-- Status: accepted, extended to four books by [ADR 0033](0033-a-money-book-for-every-area.md)
+- Status: accepted, extended to a book for every area by [ADR 0033](0033-a-money-book-for-every-area.md)
 - Date: 2026-12-30
 
 ## Context

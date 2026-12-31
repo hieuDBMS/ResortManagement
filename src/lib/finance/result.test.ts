@@ -39,7 +39,7 @@ describe("departmentOf", () => {
     ["Quầy bar", "Quầy bar"],
     ["Bán cá rô phi", "Ao tôm"],
     ["Bán tôm", "Ao tôm"],
-    ["Bán lúa", "Vườn"],
+    ["Bán lúa", "Ruộng"],
     ["Bán rau", "Vườn"],
     ["Bán gà", "Nuôi gà"],
     ["Bán trứng gà", "Nuôi gà"],

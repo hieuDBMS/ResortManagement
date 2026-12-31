@@ -42,17 +42,15 @@ const SHARED = ["Lễ tân", "Kỹ thuật", "Hành chính", "Kinh doanh"];
 const SAME_NAME = ["Nhà hàng", "Quầy bar", "Spa"];
 
 /**
- * What the garden, the ponds and the animals sell: a source called "Bán …" goes to the first
+ * What the garden, the fields, the ponds and the animals sell: a source called "Bán …" goes to the first
  * department with one of its words. "Bán trứng vịt" is of the ducks, not of the chickens.
  */
 const SELLERS: Array<[department: string, words: string]> = [
   ["Nuôi vịt", "vịt"],
   ["Nuôi gà", "gà"],
   ["Ao tôm", "cá tôm cua ốc ếch lươn"],
-  [
-    "Vườn",
-    "lúa gạo rau củ quả trái cây hoa dừa chuối xoài mít bưởi ổi chanh nấm",
-  ],
+  ["Ruộng", "lúa gạo"],
+  ["Vườn", "rau củ quả trái cây hoa dừa chuối xoài mít bưởi ổi chanh nấm"],
 ];
 
 /**

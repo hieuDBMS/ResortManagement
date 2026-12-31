@@ -81,7 +81,7 @@ src/
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
     m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
-    (manager)/fish/money/, garden/, poultry/  # money books of the farm (FR-F29): the finance screens with their book
+    (manager)/fish/money/, garden/, field/, poultry/  # money books of the farm (FR-F29): the finance screens with their book
     (manager)/fish/ponds/  # "Nuôi cá" (FR-N01–N11): ponds, a crop, its log on paper
     fish/weigh/        # weighing fish (FR-W02): outside the console's layout, opens without a network
   components/
@@ -386,9 +386,10 @@ text label (`StatusBadge`), never colour alone.
   through `src/lib/finance/report.ts` (ADR 0003). A day is worked out, never stored (ADR 0023).
 - Staff without `readFinance` get no rows, not an error: leave finance parts out for them, never show zero;
   a whole screen shows `FinanceReadersOnly`.
-- Four money books (FR-F29, ADR 0029, 0033): `resort` (restaurant and rooms), `fish` (ponds: shrimp and fish),
-  `garden`, `poultry`. A record is of the book of its source or kind, and its account and department must be too
-  (triggers). Every read of `data.ts` takes the book first; never add up two books, on no screen and in no text.
+- Five money books (FR-F29, ADR 0029, 0033): `resort` (restaurant and rooms), `fish` (ponds: shrimp and fish),
+  `garden`, `field` (rice), `poultry`. A record is of the book of its source or kind, and its account and
+  department must be too (triggers). Every read of `data.ts` takes the book first; never add up two books, on no
+  screen and in no text.
   What differs is in `src/lib/finance/books.ts`: screens are shared, forms and lists ask `useBook()`, never write
   `/finance/...` in them, and `BookBar` leads from one book to another. Only the resort has funds: never show a balance
   of "Tiền bán ...". What the boss pays back (`getOwed()`) is a line for each book. Stock and purchasing serve

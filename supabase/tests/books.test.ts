@@ -41,7 +41,10 @@ const addIncome = async (
   )[0];
 
 const addExpense = async (
-  [category, book]: [string, "resort" | "fish" | "garden" | "poultry"],
+  [category, book]: [
+    string,
+    "resort" | "fish" | "garden" | "field" | "poultry",
+  ],
   department: string,
   fund: string | null,
   amount = 200_000,
@@ -123,17 +126,23 @@ describe("the books", () => {
     expect(await addExpense(["Khác", "resort"], "Spa", CASH)).toBeDefined();
   });
 
-  it("keep the garden and the animals apart as well", async () => {
+  it("keep the garden, the fields and the animals apart as well", async () => {
     const before = await balances();
-    const rice = await addIncome("Bán lúa", "Tiền bán nông sản");
+    const fruit = await addIncome("Bán rau, trái cây", "Tiền bán nông sản");
+    const rice = await addIncome("Bán lúa", "Tiền bán lúa");
     const eggs = await addIncome("Bán trứng vịt", "Tiền bán gà, vịt");
     const seeds = await addExpense(["Phân bón", "garden"], "Vườn", OWED);
+    const plough = await addExpense(
+      ["Thuê máy cày, máy gặt", "field"],
+      "Ruộng",
+      OWED,
+    );
     const chicks = await addExpense(["Con giống", "poultry"], "Nuôi gà", OWED);
     expect(
       await Promise.all(
-        [rice, eggs, seeds, chicks].map(({ id }) => bookOf(id)),
+        [fruit, rice, eggs, seeds, plough, chicks].map(({ id }) => bookOf(id)),
       ),
-    ).toEqual(["garden", "poultry", "garden", "poultry"]);
+    ).toEqual(["garden", "field", "poultry", "garden", "field", "poultry"]);
     expect(await balances()).toMatchObject({
       [CASH]: before[CASH],
       [SOLD]: before[SOLD],
@@ -147,7 +156,7 @@ describe("the books", () => {
     ).rejects.toThrow(/chọn nơi tiền vào, ra của cùng sổ/);
     // Settled together below.
     await database.db.exec(
-      `delete from public.expenses where id in ('${seeds.id}', '${chicks.id}')`,
+      `delete from public.expenses where id in ('${seeds.id}', '${plough.id}', '${chicks.id}')`,
     );
   });
 
@@ -292,6 +301,7 @@ describe("the books that are there already", () => {
       ...funds,
       [SOLD]: 0,
       "Tiền bán nông sản": 0,
+      "Tiền bán lúa": 0,
       "Tiền bán gà, vịt": 0,
       [OWED]: 0,
       "Sếp đã trả": 0,
@@ -374,10 +384,42 @@ describe("the books that are there already", () => {
       "Ao tôm",
       "Nuôi gà",
       "Nuôi vịt",
+      "Ruộng",
       "Vườn",
     ]);
     await old.db.close();
   }, 60_000);
+
+  it.each([
+    ["moves to the fields while nothing was sold", false, ["field"]],
+    ["stays with what the garden sold of it", true, ["field", "garden"]],
+  ])(
+    "rice %s",
+    async (_, sold, books) => {
+      const old = await createDatabase({ before: "20261231030000" });
+      const user = await old.createUser("quan-ly", "manager");
+      if (sold) {
+        await addIncome("Bán lúa", "Tiền bán nông sản", { db: old, user });
+      }
+      const written = async () =>
+        (
+          await old.db.query(
+            "select id, kind, amount, book::text, category from public.finance_entries order by id",
+          )
+        ).rows;
+      const before = await written();
+
+      await old.migrate();
+
+      expect(await written()).toEqual(before);
+      const { rows } = await old.db.query<{ book: string }>(
+        "select book::text from public.income_categories where name = 'Bán lúa' order by 1",
+      );
+      expect(rows.map(({ book }) => book)).toEqual(books);
+      await old.db.close();
+    },
+    60_000,
+  );
 
   it("stay as they are when a fund of the resort paid for the garden", async () => {
     const old = await createDatabase({ before: "20261231000000" });

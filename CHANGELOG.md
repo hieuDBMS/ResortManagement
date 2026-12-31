@@ -14,10 +14,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   are typed in and come with what to do; a sample tells the size of the fish, the day they can be sold and the
   profit to expect. Costs, the cost of a kilo and the lessons of every crop stay, and the log prints as the
   resort's own form "Nhật ký nuôi". The overview says what waits at the ponds.
-- A money book for every area (FR-F29): the restaurant with the rooms, the ponds (shrimp and fish), the crops, and the
-  chickens and ducks each have their own report, incomes, expenses and profit or loss, and nothing adds them up any
-  more. "Thu chi trồng trọt" and "Thu chi gà vịt" are new in the menu, "Thu chi cá" is "Thu chi tôm, cá" now, and a
-  switch leads from one book to the same screen of another. What the farm had spent so far moved there.
+- A money book for every area (FR-F29): the restaurant with the rooms, the ponds (shrimp and fish), the garden, the
+  rice fields, and the chickens and ducks each have their own report, incomes, expenses and profit or loss, and nothing
+  adds them up any more. "Thu chi vườn", "Thu chi ruộng" and "Thu chi gà vịt" are new in the menu, "Thu chi cá" is
+  "Thu chi tôm, cá" now, and a switch leads from one book to the same screen of another. What the farm had spent so
+  far moved there; "Ruộng" starts empty, with "Bán lúa" and the usual kinds of expenses.
 - A clear and smooth look (FR-M10): a softly lit ground, cards that let it through, and a bar of glass at the bottom
   of a phone. The mark of a choice glides to the new one, forms open and close with a short movement, and a sheet at
   the bottom of a phone can be pulled down with a finger. Weak phones and devices set to less transparency or motion
@@ -446,10 +447,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- On a computer the head of the side menu stood lower than the bar beside it, and scroll bars pushed parts aside
 - The kitchen screen missed an order that a guest sent in the first seconds after it was opened, and showed it up to two
   minutes later (FR-Q09). It is there at once now, or within a few seconds while the connection is being made.
   The sound for a new order works after the first tap anywhere on the screen.
+- On a computer the head of the side menu stood lower than the bar beside it, and scroll bars pushed parts aside
   (NFR-11). The menu, the bar and the content stand on one line now.
 - After a new version of the app, the weighing page that a phone keeps for the pond opened with a weak
   signal but answered no key: its files are taken from the phone first now (FR-W02).

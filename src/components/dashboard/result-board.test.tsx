@@ -38,6 +38,7 @@ vi.mock("@/lib/finance/data", () => ({
       { id: "1", name: "Nhà hàng", book: "resort" },
       { id: "2", name: "Ao tôm", book: "fish" },
       { id: "3", name: "Vườn", book: "garden" },
+      { id: "4", name: "Nuôi gà", book: "poultry" },
     ],
     error: null,
   }),
@@ -102,7 +103,14 @@ const ALL: Entries = {
 const withEntries = (entries: Entries) =>
   loadFinanceOverview.mockResolvedValue({
     data: {
-      entries: { resort: [], fish: [], garden: [], poultry: [], ...entries },
+      entries: {
+        resort: [],
+        fish: [],
+        garden: [],
+        field: [],
+        poultry: [],
+        ...entries,
+      },
       since: months[0].from,
       months,
     },
@@ -164,9 +172,7 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
       "Nhà hàng: thu 5.000.000 ₫, chi 1.000.000 ₫, lãi 4.000.000 ₫",
     );
     expect(said("Tôm, cá")).toBe("Tôm, cá: chưa ghi khoản nào");
-    expect(said("Trồng trọt")).toBe(
-      "Trồng trọt: thu 0 ₫, chi 300.000 ₫, lỗ 300.000 ₫",
-    );
+    expect(said("Vườn")).toBe("Vườn: thu 0 ₫, chi 300.000 ₫, lỗ 300.000 ₫");
     expect(said("Gà vịt")).toBe("Gà vịt: thu 0 ₫, chi 800.000 ₫, lỗ 800.000 ₫");
     // 5.000.000 less everything that was spent anywhere.
     expect(text()).not.toMatch(/2\.100\.000|2\.900\.000/);
@@ -211,9 +217,9 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
 
   it("shows the days at once where an area is not divided", async () => {
     await show();
-    fireEvent.click(tile("Trồng trọt"));
+    fireEvent.click(tile("Vườn"));
     expect(screen.queryByRole("list", { name: /từng bộ phận/ })).toBeNull();
-    expect(text()).toContain("Chi tiết trồng trọt");
+    expect(text()).toContain("Chi tiết vườn");
     expect(text()).toContain("1 ngày có thu, chi");
     expect(screen.getByText("Tiền công: 300.000 ₫")).toBeVisible();
     expect(screen.getByRole("link", { name: "Khoản chi" })).toHaveAttribute(
@@ -273,7 +279,11 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
 describe("the month after the pay (FR-D15)", () => {
   const afterPay = () =>
     screen.queryByRole("region", { name: /sau khi trừ lương$/ });
-  const paid = (total: number | null, ponds: number | null = null) => {
+  const paid = (
+    total: number | null,
+    ponds: number | null = null,
+    hens: number | null = null,
+  ) => {
     getSheet.mockImplementation(async (month: string) => ({
       data: { month },
       error: null,
@@ -287,6 +297,7 @@ describe("the month after the pay (FR-D15)", () => {
           total: total !== null && month === "2026-11" ? 1_000_000 : total,
         },
         { name: "Ao tôm", total: ponds },
+        { name: "Nuôi gà", total: hens },
       ],
       status: { label: month === "2026-12" ? "Tạm tính" : "Đã chốt" },
     }));
@@ -316,6 +327,15 @@ describe("the month after the pay (FR-D15)", () => {
     press(/^Tháng 12\/2026/);
     fireEvent.click(tile("Gà vịt"));
     expect(text()).not.toMatch(/lương/i);
+  });
+
+  it("follows as soon as somebody works in an area that had nobody", async () => {
+    paid(9_000_000, null, 200_000);
+    await show();
+    fireEvent.click(tile("Gà vịt"));
+    expect(plain(afterPay())).toMatch(
+      /Lỗ800\.000 ₫Lương \(tạm tính\)200\.000 ₫Sau khi trừ lươngLỗ1\.000\.000 ₫/,
+    );
   });
 
   it("takes a month's pay off no day and no week", async () => {

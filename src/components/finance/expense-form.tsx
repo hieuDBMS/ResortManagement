@@ -141,6 +141,7 @@ export function ExpenseForm({
         money={money}
         setMoney={setMoney}
         legend="Các món mua"
+        example={{ name: examples.bought }}
         totalOnly="Chỉ ghi tổng tiền (lương, tiền điện...)"
         errors={errors}
       />

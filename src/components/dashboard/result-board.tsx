@@ -1,5 +1,6 @@
 import { prefetch } from "next/cache";
 
+import { AREA_GRID } from "@/components/dashboard/area-grid";
 import { Board, type Area } from "@/components/dashboard/board";
 import type { Pay } from "@/components/dashboard/month-result";
 import type { Foot } from "@/components/dashboard/result-card";
@@ -173,11 +174,11 @@ export function ResultBoardSkeleton() {
           <Skeleton className="ml-1 h-5 w-32" />
           <Skeleton className="h-10 w-50 rounded-full pointer-coarse:h-12 tiny:w-full" />
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 xl:gap-4">
+        <div className={AREA_GRID}>
           {BOOK_ORDER.map((book) => (
             <PanelSkeleton
               key={book}
-              className="h-26.5 sm:h-27.5 tiny:h-30.5"
+              className="h-26.5 first:h-19.5 sm:h-27.5 sm:first:h-20.5 xl:first:h-27.5 tiny:not-first:h-30.5"
             />
           ))}
         </div>

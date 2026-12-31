@@ -91,8 +91,12 @@ export function HeroCard({
 }: Figure & { income: number; expense: number; children?: ReactNode }) {
   const spent = income > 0 ? expense / income : null;
   return (
-    // The leading card of the report: on the resort's own green.
-    <div data-surface="feature" className="col-span-2 panel p-4 sm:p-5">
+    // The leading card of the report: on the resort's own green. Never lower than its
+    // placeholder, also where nothing was sold yet (NFR-13).
+    <div
+      data-surface="feature"
+      className="col-span-2 flex min-h-52 flex-col panel p-4 sm:min-h-55 sm:p-5 print:min-h-0"
+    >
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
@@ -115,28 +119,32 @@ export function HeroCard({
           so với {change.label}
         </p>
       ) : null}
-      {spent !== null ? (
-        <div className="mt-4 space-y-2">
-          <div
-            aria-hidden
-            className="h-2 overflow-hidden rounded-full bg-chart-1/25"
-          >
+      <div className="mt-auto pt-4">
+        {spent !== null ? (
+          <div className="space-y-2">
             <div
-              className="h-full rounded-full bg-chart-2"
-              style={{ width: `${Math.min(1, spent) * 100}%` }}
-            />
+              aria-hidden
+              className="h-2 overflow-hidden rounded-full bg-chart-1/25"
+            >
+              <div
+                className="h-full rounded-full bg-chart-2"
+                style={{ width: `${Math.min(1, spent) * 100}%` }}
+              />
+            </div>
+            <p className="flex justify-between gap-3 text-xs">
+              <span>Đã chi {formatPercent(spent)} số tiền thu</span>
+              <span className="text-muted-foreground">
+                {spent > 1
+                  ? `Vượt ${formatPercent(spent - 1)}`
+                  : `Còn ${formatPercent(1 - spent)}`}
+              </span>
+            </p>
           </div>
-          <p className="flex justify-between gap-3 text-xs">
-            <span>Đã chi {formatPercent(spent)} số tiền thu</span>
-            <span className="text-muted-foreground">
-              {spent > 1
-                ? `Vượt ${formatPercent(spent - 1)}`
-                : `Còn ${formatPercent(1 - spent)}`}
-            </span>
-          </p>
-        </div>
-      ) : null}
-      {children}
+        ) : expense > 0 ? (
+          <p className="text-xs">Chưa có khoản thu nào trong kỳ.</p>
+        ) : null}
+        {children}
+      </div>
     </div>
   );
 }

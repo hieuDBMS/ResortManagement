@@ -30,7 +30,8 @@ export const DAILY_CATEGORY = "Chi hằng ngày";
 const AREA_WORDS: Array<[FinanceBook, RegExp]> = [
   ["poultry", /(^| )(gà|vịt|heo|bò|dê|chăn nuôi)( |$)/],
   ["fish", /(^| )(ao|tôm|cá)( |$)/],
-  ["garden", /(^| )(vườn|ruộng|lúa|rau|trồng trọt)( |$)/],
+  ["field", /(^| )(ruộng|lúa)( |$)/],
+  ["garden", /(^| )(vườn|rau|trồng trọt)( |$)/],
 ];
 /** The area that a department which is not on the list yet belongs to, by its name. */
 export const areaOf = (department: string): FinanceBook => {

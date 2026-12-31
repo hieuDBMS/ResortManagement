@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties } from "react";
 
+import { AREA_GRID } from "@/components/dashboard/area-grid";
 import { ResultText } from "@/components/finance/result";
 import { useGlide } from "@/components/manager/use-glide";
 import { useSettle } from "@/components/manager/use-settle";
@@ -75,7 +76,7 @@ export function AreaTiles({
         ref={tiles}
         role="group"
         aria-label="Chọn khu vực"
-        className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4 xl:gap-4"
+        className={AREA_GRID}
       >
         {BOOK_ORDER.map((book) => (
           <Tile
@@ -118,36 +119,39 @@ function Tile({
       onClick={onChoose}
       className="group/tile min-w-0 pressable panel p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary sm:p-3.5"
     >
+      {/* A wide one has its result beside the name. */}
       <span className="@container/tile block">
-        <span className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary group-aria-pressed/tile:bg-primary group-aria-pressed/tile:text-primary-foreground [&_svg]:size-4"
-          >
-            <Icon />
-          </span>
-          <span className="truncate text-sm font-medium">{name}</span>
-        </span>
-        {/* As large as its place allows: a billion fits half a phone. */}
-        <span
-          className="mt-2 block h-6 leading-6"
-          style={
-            {
-              fontSize: `clamp(0.6875rem, ${(160 / (words.length + 2)).toFixed(1)}cqw, 1.0625rem)`,
-            } as CSSProperties
-          }
-        >
-          {count === 0 ? (
-            <span className="text-xs text-muted-foreground">
-              Chưa ghi khoản
+        <span className="grid items-center gap-x-2 @min-[16rem]/tile:grid-cols-[minmax(0,1fr)_auto]">
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              aria-hidden
+              className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary group-aria-pressed/tile:bg-primary group-aria-pressed/tile:text-primary-foreground [&_svg]:size-4"
+            >
+              <Icon />
             </span>
-          ) : (
-            <ResultText net={net} />
-          )}
-        </span>
-        <span className="mt-1 flex justify-between gap-x-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums tiny:flex-col">
-          <Side name="Thu" amount={income} />
-          <Side name="Chi" amount={expense} />
+            <span className="truncate text-sm font-medium">{name}</span>
+          </span>
+          {/* As large as its place allows: a billion fits half a phone. A wide tile has it beside the name. */}
+          <span
+            className="mt-2 block h-6 leading-6 @min-[16rem]/tile:mt-0"
+            style={
+              {
+                fontSize: `clamp(0.6875rem, ${(160 / (words.length + 2)).toFixed(1)}cqw, 1.0625rem)`,
+              } as CSSProperties
+            }
+          >
+            {count === 0 ? (
+              <span className="text-xs text-muted-foreground">
+                Chưa ghi khoản
+              </span>
+            ) : (
+              <ResultText net={net} />
+            )}
+          </span>
+          <span className="mt-1 flex justify-between gap-x-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[16rem]/tile:col-span-2 @min-[16rem]/tile:mt-2 tiny:@max-[16rem]/tile:flex-col">
+            <Side name="Thu" amount={income} />
+            <Side name="Chi" amount={expense} />
+          </span>
         </span>
       </span>
     </button>

@@ -127,7 +127,7 @@ describe("settleMonth", () => {
     const state = await settleMonth("garden", "2026-12", 90_000);
     expect(state.ok).toBe(true);
     expect(plain(state.message)).toBe(
-      "Đã ghi sếp trả 90.000 ₫: Trồng trọt, tháng 12/2026.",
+      "Đã ghi sếp trả 90.000 ₫: Vườn, tháng 12/2026.",
     );
     expect(own.calls).toContainEqual(["eq", "book", "garden"]);
     expect(update.calls).toEqual([

@@ -65,7 +65,7 @@ const chosenFor = (options: Option[], name: string) =>
 
 /**
  * The department a sheet is of: the one with its name, or the only one of its area, so that
- * "Ruộng" adds no second department to an area that is not divided.
+ * "Vườn rau" adds no second department to an area that is not divided.
  */
 function departmentFor({ departments }: ImportPlaces, name: string): string {
   const area = areaOf(name);
@@ -506,8 +506,8 @@ export function ExpenseImport({
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>
-                Tên sheet là tên bộ phận: Vườn, Ao tôm, Gà, Vịt. Mỗi sheet tự
-                vào sổ của khu đó.
+                Tên sheet là tên bộ phận: Vườn, Ruộng, Ao tôm, Gà, Vịt. Mỗi
+                sheet tự vào sổ của khu đó.
               </li>
               <li>
                 Ngày ghi 02/12 hoặc 02/12/2026. Để trống là cùng ngày trên.

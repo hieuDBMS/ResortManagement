@@ -20,7 +20,8 @@ export const hasFixedName = (name: string) => FIXED_NAMES.includes(name);
 const FARM_SOURCES: Record<FinanceBook, string[]> = {
   resort: [],
   fish: ["Bán cá", "Bán tôm"],
-  garden: ["Bán lúa", "Bán rau, trái cây"],
+  garden: ["Bán rau, trái cây"],
+  field: ["Bán lúa"],
   poultry: ["Bán gà", "Bán vịt", "Bán trứng gà", "Bán trứng vịt"],
 };
 

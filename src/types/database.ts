@@ -2592,7 +2592,7 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
-      finance_book: "resort" | "fish" | "garden" | "poultry";
+      finance_book: "resort" | "fish" | "garden" | "field" | "poultry";
       fish_box_rule: "kg" | "baskets" | "manual";
       fish_entry_kind:
         | "prepare"
@@ -2763,7 +2763,7 @@ export const Constants = {
         "rejected",
         "void",
       ],
-      finance_book: ["resort", "fish", "garden", "poultry"],
+      finance_book: ["resort", "fish", "garden", "field", "poultry"],
       fish_box_rule: ["kg", "baskets", "manual"],
       fish_entry_kind: [
         "prepare",

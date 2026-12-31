@@ -62,6 +62,7 @@ export function Board({
   const periods = lists[BOOK_ORDER.indexOf(book)];
   const shown = periods[place];
   const { days, average, pay, foot } = areas[book];
+  const wages = (kind === "month" && pay[shown.range.from.slice(0, 7)]) || null;
 
   return (
     <>
@@ -104,11 +105,11 @@ export function Board({
         departments={departmentsIn(days, shown.range)}
         quiet={quietDepartments(days, shown.range)}
       >
-        {shown.count > 0 && BOOKS[book].staff ? (
+        {shown.count > 0 && (BOOKS[book].staff || wages) ? (
           <MonthResult
             name={shown.name.toLowerCase()}
             net={shown.income - shown.expense}
-            pay={kind === "month" ? pay[shown.range.from.slice(0, 7)] : null}
+            pay={wages}
           />
         ) : null}
       </DepartmentsCard>

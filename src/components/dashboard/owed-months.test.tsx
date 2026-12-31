@@ -47,9 +47,9 @@ describe("what the boss pays back (FR-F30)", () => {
         .getAllByRole("region")
         .map((one) => one.getAttribute("aria-label")),
     ).toEqual([
-      "Chờ sếp trả Trồng trọt, tháng 12/2026",
+      "Chờ sếp trả Vườn, tháng 12/2026",
       DECEMBER,
-      "Chờ sếp trả Trồng trọt, tháng 11/2026",
+      "Chờ sếp trả Vườn, tháng 11/2026",
     ]);
     expect(box(DECEMBER).textContent!.replace(/\s/g, " ")).toMatch(
       /2 khoản1\.000\.000 ₫Nuôi gà700\.000 ₫Nuôi vịt300\.000 ₫/,

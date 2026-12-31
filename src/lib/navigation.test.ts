@@ -28,6 +28,7 @@ describe("manager navigation", () => {
       "/fish",
       "/fish/money",
       "/garden",
+      "/field",
       "/poultry",
       "/inventory/stock",
       "/inventory/documents",

@@ -129,7 +129,7 @@ describe("ExpenseImport (FR-E08)", () => {
     await open();
     const garden = screen.getByRole("region", { name: "Phần Vườn" });
     const hens = screen.getByRole("region", { name: "Phần gà" });
-    expect(garden).toHaveTextContent("Vào sổ Trồng trọt, sếp trả cuối tháng");
+    expect(garden).toHaveTextContent("Vào sổ Vườn, sếp trả cuối tháng");
     expect(hens).toHaveTextContent("Vào sổ Gà vịt, sếp trả cuối tháng");
     fireEvent.change(within(hens).getByLabelText(/^Bộ phận/), {
       target: { value: "pond" },
@@ -161,12 +161,12 @@ describe("ExpenseImport (FR-E08)", () => {
 
   it("adds no second department to an area that is not divided", async () => {
     readWorkbook.mockResolvedValue([
-      { sheet: "Ruộng lúa", data: [HEAD, ["02/12/2026", "Giống lúa", 900]] },
+      { sheet: "Vườn rau", data: [HEAD, ["02/12/2026", "Giống rau", 900]] },
     ]);
     await open();
-    const field = screen.getByLabelText("Bộ phận của phần Ruộng lúa");
-    expect(field).toHaveDisplayValue("Vườn");
-    expect(field).not.toHaveTextContent("thêm mới");
+    const garden = screen.getByLabelText("Bộ phận của phần Vườn rau");
+    expect(garden).toHaveDisplayValue("Vườn");
+    expect(garden).not.toHaveTextContent("thêm mới");
   });
 
   it("saves the days that are chosen", async () => {

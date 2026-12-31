@@ -9,6 +9,7 @@ import { supabaseFetch } from "@/lib/supabase/fetch";
 export const PROTECTED_PREFIXES = [
   "/attendance",
   "/dashboard",
+  "/field",
   "/finance",
   "/fish",
   "/garden",

@@ -34,6 +34,7 @@ it("leads to the same screen of every area, in the same period", () => {
     "/finance/expenses?month=2026-11",
     "/fish/money/expenses?month=2026-11",
     "/garden/expenses?month=2026-11",
+    "/field/expenses?month=2026-11",
     "/poultry/expenses?month=2026-11",
   ]);
   expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(

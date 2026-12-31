@@ -34,13 +34,9 @@ describe("names of income sources", () => {
   });
 
   it("offers what the farm sells until it is on the list", () => {
-    expect(suggestedSources("garden", ["Khác"])).toEqual([
-      "Bán lúa",
-      "Bán rau, trái cây",
-    ]);
-    expect(suggestedSources("garden", ["bán LÚA"])).toEqual([
-      "Bán rau, trái cây",
-    ]);
+    expect(suggestedSources("garden", ["Khác"])).toEqual(["Bán rau, trái cây"]);
+    expect(suggestedSources("field", ["Khác"])).toEqual(["Bán lúa"]);
+    expect(suggestedSources("field", ["bán LÚA"])).toEqual([]);
     // Each area sells its own things, the restaurant none of them (FR-F29).
     expect(suggestedSources("resort", ["Tiền phòng"])).toEqual([]);
   });
