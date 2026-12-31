@@ -149,20 +149,13 @@ function statusOf({ closed_at, finished }: Payroll): Labelled {
     : { label: "Tạm tính", tone: "info" };
 }
 
-function factsOf(
-  { sum, terms, days }: Payroll,
-  rows: PayRow[],
-): PayGlance["facts"] {
+function factsOf({ sum, terms }: Payroll, rows: PayRow[]): PayGlance["facts"] {
   const add = (of: (row: PayRow) => number) =>
     rows.reduce((total, row) => total + of(row), 0);
   const saved = add((row) => row.saved);
   const paid = terms.rules?.days_off_paid === true;
   /** What the days off over the allowance cost their people. */
-  const taken = Math.round(
-    add(({ over, salary, wage }) =>
-      wage !== null ? over * wage : (over * (salary ?? 0)) / days,
-    ),
-  );
+  const taken = Math.round(add(({ over, daily }) => over * (daily ?? 0)));
   return [
     {
       label: "Ngày công",
@@ -175,7 +168,7 @@ function factsOf(
           value: `${formatDays(add((row) => row.paidOff + row.leave))} ngày`,
           note:
             saved > 0
-              ? `Còn để dành ${formatDays(saved)} ngày nghỉ bù`
+              ? `${formatDays(saved)} ngày nghỉ bù cho tháng sau`
               : "Trong số ngày được nghỉ",
         }
       : {
@@ -216,13 +209,12 @@ function personDetail(row: PayRow, gap: number): string[] {
   const turns = (days: number) => `${inTurns(days, share)} ${unit}`;
   const rate =
     wage !== null
-      ? `${formatVND(wage)}/ngày`
+      ? `${formatVND(wage)}/${unit}`
       : salary !== null
         ? `${formatVND(salary)}/tháng`
         : "Chưa có mức lương";
   return [
     rate,
-    share < 1 ? "1 buổi/ngày" : null,
     share < 1 ? `làm ${turns(totals.work)}` : `${formatDays(totals.work)} công`,
     row.leave > 0 ? `${formatDays(row.leave)} ngày phép, lễ` : null,
     row.paidOff > 0 ? `nghỉ ${turns(row.paidOff)} có lương` : null,

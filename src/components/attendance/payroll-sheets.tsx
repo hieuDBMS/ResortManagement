@@ -12,6 +12,7 @@ import {
   NativeSelect,
   SlowNote,
 } from "@/components/finance/fields";
+import { askToLeave } from "@/components/manager/ask";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { useSubmit } from "@/components/finance/use-submit";
 import { FormSection } from "@/components/inventory/parts";
@@ -35,9 +36,7 @@ type SheetProps = {
   onDone: (message?: string) => void;
 };
 
-const mayClose = (changed: boolean) =>
-  !changed ||
-  window.confirm("Thay đổi chưa được lưu. Đóng và bỏ các thay đổi?");
+const mayClose = async (changed: boolean) => !changed || (await askToLeave());
 
 const UNIT =
   "pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground";
@@ -91,7 +90,9 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
     <RecordSheet
       open
       onOpenChange={(open) =>
-        !open && !pending && mayClose(changed) && onClose()
+        !open &&
+        !pending &&
+        void mayClose(changed).then((yes) => yes && onClose())
       }
       title="Quy tắc tính lương"
       description={`Áp dụng từ ${label} cho đến lần đổi sau. Tháng trước đó và tháng đã chốt giữ nguyên.`}
@@ -105,7 +106,7 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
         <input type="hidden" name="month" value={payroll.month} />
         <FormSection
           title="Ngày nghỉ"
-          hint="Nhân viên tự chọn ngày. Khi có lương: nghỉ quá thì trừ lương theo ngày, nửa ngày trừ nửa; không nghỉ hết thì để dành nghỉ bù, không trả thành tiền."
+          hint="Nhân viên tự chọn ngày. Khi có lương: nghỉ quá thì trừ lương theo ngày, nửa ngày trừ nửa; không nghỉ hết thì được nghỉ bù trong tháng sau, không cộng dồn, không trả thành tiền."
         >
           <div className="grid grid-cols-2 gap-4">
             {field("days_off", "Nghỉ mỗi tháng", "ngày")}
@@ -140,7 +141,8 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
         </FormSection>
         <p className="text-sm text-muted-foreground">
           Lương một ngày = lương cứng chia cho số ngày của tháng ({payroll.days}{" "}
-          ngày trong {label}); người trả theo ngày thì dùng mức của người đó.
+          ngày trong {label}); người trả theo ngày hoặc buổi thì dùng mức của
+          người đó.
         </p>
         <div aria-hidden className="-mt-4 flex-1" />
         <FormFooter>
@@ -156,29 +158,32 @@ export function RulesSheet({ payroll, onClose, onDone }: SheetProps) {
 }
 
 /**
- * "half": a salary for one session a day (FR-H19); "day": a wage for each day worked
- * (FR-H18), and for as many days off as are given with it (FR-H20).
+ * "month": a salary; "day": a wage for each day worked (FR-H18); "session": the same for
+ * who works one session a day (FR-H19). Both pay as many days off as are given with the
+ * wage (FR-H20).
  */
-type PayKind = "month" | "half" | "day";
+type PayKind = "month" | "day" | "session";
 type Typed = { kind: PayKind; amount: number | null; off: string };
 const KINDS: Array<{ value: PayKind; label: string }> = [
   { value: "month", label: "Tháng" },
-  { value: "half", label: "Buổi" },
   { value: "day", label: "Ngày" },
+  { value: "session", label: "Buổi" },
 ];
+/** "Lương cả tháng", "Lương một ngày" and "Lương một buổi", for labels and messages. */
+const SPAN: Record<PayKind, string> = {
+  month: "cả tháng",
+  day: "một ngày",
+  session: "một buổi",
+};
 
-/**
- * What a full month brings in: half the salary for one session a day; by the day it is
- * known only for who has paid days off, null for the others.
- */
+/** What a full month brings in; by the day it is known only for who has paid days off. */
 const monthOf = ({ kind, amount, off }: Typed, days: number) => {
   if (kind === "month") return amount;
-  if (kind === "half") return (amount ?? 0) / 2;
   return hasDaysOff(off) ? (amount ?? 0) * days : null;
 };
 const hasDaysOff = (off: string) => (readDecimal(off, 1) ?? 0) > 0;
 
-/** What everybody is paid, in one list and saved together (FR-H12, FR-H18, FR-H19). */
+/** What everybody is paid, in one list and saved together (FR-H12, FR-H18 to FR-H20). */
 export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
   const people = payroll.groups.flatMap((group) =>
     group.rows.map((row) => row.person),
@@ -188,7 +193,7 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
     const off = pay?.days_off ?? null;
     const wage = pay?.daily_wage ?? null;
     return {
-      kind: wage !== null ? "day" : pay?.half_day ? "half" : "month",
+      kind: wage === null ? "month" : pay?.half_day ? "session" : "day",
       amount: wage ?? pay?.salary ?? null,
       off: off === null ? "" : formatDays(off),
     };
@@ -211,8 +216,8 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
     (sum, value) => sum + (monthOf(value, payroll.days) ?? 0),
     0,
   );
-  const byDay = values.filter(
-    ({ kind, off }) => kind === "day" && !hasDaysOff(off),
+  const notInTotal = values.filter(
+    ({ kind, off }) => kind !== "month" && !hasDaysOff(off),
   ).length;
   const change = (person: string, next: Partial<Typed>) =>
     setTyped((all) => ({
@@ -221,13 +226,11 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
     }));
   /** A month's salary must not become a day's pay: the amount is typed again. */
   const changeKind = (person: string, kind: PayKind) => {
-    const [now, saved] = [valueOf(person), savedOf(person)];
-    if (kind === saved.kind) change(person, saved);
-    else if (kind === "day") change(person, { kind, amount: null, off: "" });
-    else {
-      const salary = [now, saved].find((value) => value.kind !== "day");
-      change(person, { amount: null, off: "", ...salary, kind });
-    }
+    const saved = savedOf(person);
+    change(
+      person,
+      kind === saved.kind ? saved : { kind, amount: null, off: "" },
+    );
   };
 
   const { state, pending, onSubmit } = useSubmit(
@@ -236,11 +239,11 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
         payroll.month,
         changed.map(({ id, kind, amount, off }): SalaryChange => ({
           employee_id: id,
-          monthly_salary: kind === "day" ? null : amount,
-          daily_wage: kind === "day" ? amount : null,
-          half_day: kind === "half",
+          monthly_salary: kind === "month" ? amount : null,
+          daily_wage: kind === "month" ? null : amount,
+          half_day: kind === "session",
           days_off:
-            off.trim() && (kind !== "day" || hasDaysOff(off))
+            off.trim() && (kind === "month" || hasDaysOff(off))
               ? readDecimal(off, 1)
               : null,
         })),
@@ -253,13 +256,12 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
     for (const { id, kind, amount, off } of changed) {
       const days = off.trim() ? readDecimal(off, 1) : 0;
       if (amount === null) {
+        wrong[id] = `Nhập lương ${SPAN[kind]}.`;
+      } else if (amount > (kind === "month" ? MAX_SALARY : MAX_DAILY_WAGE)) {
         wrong[id] =
-          kind === "day" ? "Nhập lương một ngày." : "Nhập lương cả tháng.";
-      } else if (amount > (kind === "day" ? MAX_DAILY_WAGE : MAX_SALARY)) {
-        wrong[id] =
-          kind === "day"
-            ? `Lương một ngày tối đa ${formatVND(MAX_DAILY_WAGE)}.`
-            : "Mức lương quá lớn.";
+          kind === "month"
+            ? "Mức lương quá lớn."
+            : `Lương ${SPAN[kind]} tối đa ${formatVND(MAX_DAILY_WAGE)}.`;
       } else if (days === null || days > 31) {
         wrong[id] = "Số ngày nghỉ từ 0 đến 31.";
       }
@@ -280,7 +282,9 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
       open
       wide
       onOpenChange={(open) =>
-        !open && !pending && mayClose(changed.length > 0) && onClose()
+        !open &&
+        !pending &&
+        void mayClose(changed.length > 0).then((yes) => yes && onClose())
       }
       title="Mức lương"
       description={`Lương của từng người, áp dụng từ ${monthPeriod(payroll.month).label.toLowerCase()} cho đến lần đổi sau.`}
@@ -292,18 +296,20 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
       >
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {[
-            ["Tháng", "Lương tháng, làm cả ngày."],
+            [
+              "Tháng",
+              daysOffPaid
+                ? `Lương cứng, được nghỉ ${formatDays(usual)} ngày có lương; nghỉ quá thì trừ theo ngày.`
+                : "Lương cứng của cả tháng.",
+            ],
+            ["Ngày", "Đi làm ngày nào tính lương ngày đó, nửa ngày tính nửa."],
             [
               "Buổi",
-              "Lương tháng, mỗi ngày làm một buổi. Nhập lương như làm cả ngày.",
-            ],
-            [
-              "Ngày",
-              "Đi làm ngày nào tính lương ngày đó, nửa ngày tính nửa. Ghi thêm số ngày nghỉ nếu những ngày đó vẫn có lương.",
+              "Mỗi ngày chỉ làm một buổi, làm buổi nào tính lương buổi đó.",
             ],
             [
               "nghỉ",
-              `Số ngày (buổi) phép riêng của một người; để trống là ${formatDays(usual)} mỗi tháng, trả theo ngày thì là không có.`,
+              `Số ngày nghỉ riêng của một người. Để trống: lương tháng là ${formatDays(usual)}, lương ngày và buổi là không có.`,
             ],
           ].map(([name, meaning]) => (
             <Fragment key={name}>
@@ -323,7 +329,8 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                 const value = valueOf(person.id);
                 const error = errors[person.id];
                 const id = `salary-${person.id}`;
-                const daily = value.kind === "day";
+                const span = SPAN[value.kind];
+                const monthly = value.kind === "month";
                 return (
                   <li
                     key={person.id}
@@ -346,8 +353,8 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                     <MoneyInput
                       id={id}
                       name={id}
-                      aria-label={`${daily ? "Lương một ngày" : "Lương cả tháng"} của ${person.full_name}`}
-                      placeholder={daily ? "Một ngày" : "Cả tháng"}
+                      aria-label={`Lương ${span} của ${person.full_name}`}
+                      placeholder={span[0].toUpperCase() + span.slice(1)}
                       value={value.amount}
                       onValueChange={(amount) => change(person.id, { amount })}
                       {...errorProps(id, error)}
@@ -357,7 +364,7 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                         inputMode="decimal"
                         autoComplete="off"
                         aria-label={`Ngày nghỉ mỗi tháng của ${person.full_name}`}
-                        placeholder={daily ? "0" : formatDays(usual)}
+                        placeholder={monthly ? formatDays(usual) : "0"}
                         className="pr-13 text-right tabular-nums"
                         value={value.off}
                         onChange={(event) =>
@@ -368,20 +375,14 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
                         nghỉ
                       </span>
                     </div>
-                    {value.kind === "half" && value.amount !== null ? (
+                    {!monthly &&
+                    daysOffPaid &&
+                    value.amount !== null &&
+                    hasDaysOff(value.off) ? (
                       <p className="col-span-full text-xs text-muted-foreground">
-                        Một buổi tính nửa ngày: làm đủ tháng nhận{" "}
-                        <span className="tabular-nums">
-                          {formatVND(value.amount / 2)}
-                        </span>
-                      </p>
-                    ) : daily &&
-                      daysOffPaid &&
-                      value.amount !== null &&
-                      hasDaysOff(value.off) ? (
-                      <p className="col-span-full text-xs text-muted-foreground">
-                        Có {value.off.trim()} ngày nghỉ hưởng lương: làm đủ{" "}
-                        {payroll.days} ngày của tháng nhận{" "}
+                        Có {value.off.trim()}{" "}
+                        {value.kind === "session" ? "buổi" : "ngày"} nghỉ hưởng
+                        lương: làm đủ {payroll.days} ngày của tháng nhận{" "}
                         <span className="tabular-nums">
                           {formatVND(value.amount * payroll.days)}
                         </span>
@@ -406,7 +407,9 @@ export function SalarySheet({ payroll, onClose, onDone }: SheetProps) {
           <p className="flex justify-between gap-3 text-sm">
             <span className="text-muted-foreground">
               Tổng lương tháng
-              {byDay > 0 ? ` · ${byDay} người theo ngày` : ""}
+              {notInTotal > 0
+                ? `, chưa kể ${notInTotal} người theo ngày, buổi`
+                : ""}
             </span>
             <strong className="tabular-nums">{formatVND(total)}</strong>
           </p>

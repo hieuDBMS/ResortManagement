@@ -285,6 +285,19 @@ It loosens one check and replaces one function; no pay changes until a manager g
 | 1 | **Bảng lương**, this month and a closed or paid month | The same totals as before |
 | 2 | **Mức lương**: "Ngày", an amount and "2" days off for one person | The amount of a full month below the line; after saving, days worked and up to 2 days off are paid |
 
+### Pay by the session, days off left for the next month only
+
+Deploy the code **first**, then apply `pay_by_the_session` (`npm run db:push`) at once (FR-H17, FR-H19, ADR 0017). The code
+reads a salary for one session a day as before until the migration has turned it into a wage for the session; the
+older code would show half of that wage. In between, nobody can be changed to "Buổi".
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Bảng lương**, a month that was paid | The same total as before |
+| 2 | **Bảng lương**, this month: who works one session a day | "…/buổi", the sessions worked, "Không tính" for days off; the amount times the sessions is the pay |
+| 3 | The same screen, once the month is marked to its last day | "Nghỉ bù tháng sau": the days off of the month less those taken, for a salary |
+| 4 | The next month | Those days beside its own: "0/3 ngày" |
+
 ### Fish farming
 
 Apply the `fish_farming` migration (`npm run db:push`) **before** deploying the code that needs it (FR-N01–N11,

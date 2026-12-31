@@ -134,9 +134,11 @@ describe("a month", () => {
     expect(three({ daily_wage: 1 })).toEqual(["OFF", "OFF", "OFF"]);
     // With paid days off (FR-H20) the days are marked like those of a salary.
     expect(three({ daily_wage: 1, days_off: 2 })).toEqual(["X", "OFF", "L"]);
-    // One session a day (FR-H19): half a day, never a whole one.
-    expect(three({ half_day: true })).toEqual(["X/2", "OFF", "L"]);
-    expect(three({ half_day: false })).toEqual(["X", "OFF", "L"]);
+    // Paid by the session (FR-H19): the same, and half a day where days off are paid.
+    const session = { daily_wage: 1, half_day: true };
+    expect(three(session)).toEqual(["OFF", "OFF", "OFF"]);
+    expect(three({ ...session, days_off: 2 })).toEqual(["X/2", "OFF", "L"]);
+    expect(three({ salary: 1 })).toEqual(["X", "OFF", "L"]);
     expect(quickCodes(codes, days[23]).map((c) => c.code)[0]).toBe("L");
   });
 

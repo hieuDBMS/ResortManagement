@@ -28,23 +28,24 @@ import type {
  *   pay        = daily pay × paid days (work, annual leave, holidays, paid days off)
  *              + overtime hours × hourly pay × rate
  *
- * Days off are paid up to the allowance of the month and the days saved before; each one
- * more is a day's pay less, half a day half of it. Those not taken are saved as time off
- * in lieu, never paid out. Rules without `days_off_paid` (November 2026) pay no day off.
+ * Days off are paid up to the allowance of the month and what the month before left; each
+ * one more is a day's pay less, half a day half of it. Those not taken are time off in lieu
+ * for the next month: never paid out, and gone after it, so they do not add up. Rules
+ * without `days_off_paid` (November 2026) pay no day off.
  *
  * Somebody with a daily wage (FR-H18) gets it for every day worked, half of it for half a
  * day, and for nothing else: no day off, annual leave or holiday is paid or taken off.
  * With days off of their own beside the wage (FR-H20) all of the above holds for them, and
  * only the daily pay is the wage, however long the month is.
  *
- * Somebody who works one session a day (FR-H19) has half a day as a whole one: a session
- * is half a day's pay, no half of it is a day off, and two days off are two sessions.
+ * Somebody who works one session a day (FR-H19) has a wage for a session. Half a day is a
+ * whole one for them: no half of it is a day off, and their days are said in sessions.
  */
 
 /** The resort's standard: everybody may take two days off a month (FR-H11). */
 export const DEFAULT_DAYS_OFF = 2;
 
-/** Paid only for the days worked: no day off is allowed, counted or saved (FR-H18). */
+/** Paid only for the days worked: no day off is allowed or counted (FR-H18). */
 export const isPaidByDay = (terms: PayrollTerms, person: string) =>
   onlyDaysWorked(terms.pay[person]);
 
@@ -57,14 +58,16 @@ export const allowanceOf = (terms: PayrollTerms, person: string) =>
   (terms.pay[person]?.days_off ?? terms.rules?.days_off ?? DEFAULT_DAYS_OFF) *
   shareOf(terms, person);
 
-/** Days off as the person counts them: "1,5 ngày", or "3 buổi" for one session a day. */
+/** Days as the person counts them: "1,5 ngày", or "3 buổi" for one session a day. */
 export const inTurns = (days: number, share: number) =>
   formatDays(days / share);
 export const turnName = (share: number) => (share === 1 ? "ngày" : "buổi");
 
-/** Days off saved in the months before ("nghỉ bù", FR-H17). */
+/** Days off the month before gave and were not taken ("nghỉ bù", FR-H17). */
 export const carriedOf = (terms: PayrollTerms, person: string) =>
-  terms.rules?.days_off_paid ? (terms.carried?.[person] ?? 0) : 0;
+  terms.rules?.days_off_paid && !isPaidByDay(terms, person)
+    ? (terms.carried?.[person] ?? 0)
+    : 0;
 
 /**
  * Days off taken, chosen by the employee. The free half of "X/2" is half a day off;
@@ -163,25 +166,26 @@ export type PayRow = {
   totals: Totals;
   /** Days marked with each symbol. */
   marks: MarkCount[];
-  /** For the month, or for a day of work; both null: not known yet. */
+  /** For the month, or for a day of work (a session for `share` 0.5); both null: not
+   *  known yet. */
   salary: number | null;
   wage: number | null;
+  /** What a whole day is worth; null with them. */
+  daily: number | null;
   /** Paid only for the days worked (FR-H18): nothing is allowed, paid or over. */
   byDay: boolean;
   /** 1, or 0.5 for one session a day; the days below are whole days all the same. */
   share: number;
   /** Annual leave and holidays that are paid. */
   leave: number;
-  /** Days off of this month, and those saved in the months before. */
+  /** Days off the month gives, and those left from the month before. */
   allowance: number;
   carried: number;
   /** Days off taken, those of them that are paid, and those over what the person has. */
   off: number;
   paidOff: number;
   over: number;
-  /** Not taken this month; known only once the whole month is over and marked. */
-  earned: number;
-  /** Saved for the months after this one. */
+  /** Not taken, for the next month; known only once all of this one is over and marked. */
   saved: number;
   /** Days that are paid: work, annual leave, holidays and paid days off. */
   paidDays: number;
@@ -197,10 +201,10 @@ export type PaySum = PayAmounts & {
   overtimeMinutes: number;
   over: number;
   /** People paid only for the days worked, those with a daily wage and paid days off, and
-   *  those who work one session a day. */
+   *  those paid by the session; nobody is in two of them. */
   byDay: number;
   wageWithDaysOff: number;
-  halfDay: number;
+  bySession: number;
   /** People without a salary or wage: the sum is without them. */
   withoutSalary: number;
 };
@@ -256,12 +260,12 @@ function sumOf(rows: PayRow[]): PaySum {
     over: 0,
     byDay: 0,
     wageWithDaysOff: 0,
-    halfDay: 0,
+    bySession: 0,
     withoutSalary: 0,
   };
   for (const { pay, totals, over, salary, wage, byDay, share } of rows) {
-    if (share < 1) sum.halfDay += 1;
-    if (byDay) sum.byDay += 1;
+    if (share < 1) sum.bySession += 1;
+    else if (byDay) sum.byDay += 1;
     else if (wage !== null) sum.wageWithDaysOff += 1;
     else if (salary === null) sum.withoutSalary += 1;
     if (pay) {
@@ -291,11 +295,16 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
     const wage = salaries[person.id]?.daily_wage ?? null;
     const byDay = isPaidByDay(sheet.payroll, person.id);
     const salary = salaries[person.id]?.salary ?? null;
-    const daily = wage ?? (salary === null ? null : salary / days.length);
+    const share = shareOf(sheet.payroll, person.id);
+    const daily =
+      wage !== null
+        ? wage / share
+        : salary === null
+          ? null
+          : salary / days.length;
     const paid = rules?.days_off_paid === true && !byDay;
     const allowance = byDay ? 0 : allowanceOf(sheet.payroll, person.id);
     const carried = carriedOf(sheet.payroll, person.id);
-    const share = shareOf(sheet.payroll, person.id);
     const marks = marksOf(values, codes, share);
     const off = marks.reduce((sum, mark) => sum + mark.off, 0);
     const leave = byDay
@@ -305,7 +314,7 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
       person.start_date <= first &&
       (person.end_date === null || person.end_date >= last);
     // The same sums as days_off_carried() makes for the next month.
-    const earned =
+    const saved =
       paid && finished && wholeMonth && totals.missing === 0
         ? Math.max(0, allowance - off)
         : 0;
@@ -317,6 +326,7 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
       marks,
       salary,
       wage,
+      daily,
       byDay,
       share,
       leave,
@@ -325,10 +335,7 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
       off,
       paidOff,
       over: byDay ? 0 : Math.max(0, off - allowance - carried),
-      earned,
-      saved: byDay
-        ? carried
-        : Math.max(0, carried - Math.max(0, off - allowance)) + earned,
+      saved,
       paidDays,
       pay:
         rules && daily !== null

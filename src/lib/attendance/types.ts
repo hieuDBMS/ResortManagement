@@ -81,7 +81,7 @@ export type PayrollRules = {
   from_month: string;
   /** Days off per month; the employee chooses which. */
   days_off: number;
-  /** They are paid, and those not taken are saved for later. Missing in old copies: no. */
+  /** They are paid, and those not taken are left for the next month. Missing in old copies: no. */
   days_off_paid?: boolean;
   hours_per_day: number;
   /** Overtime pay per hour = hourly pay times this. */
@@ -95,7 +95,7 @@ export type PersonPay = {
   salary: number | null;
   /** For each day worked (FR-H18). Missing in old copies. */
   daily_wage?: number | null;
-  /** Works one session a day (FR-H19); the salary stays that of whole days. */
+  /** Works one session a day (FR-H19): `daily_wage` is the amount for a session. */
   half_day?: boolean;
   /** Days off a month if not those of the rules; sessions for `half_day`. */
   days_off: number | null;
@@ -107,7 +107,7 @@ export type PayrollTerms = {
   rules: PayrollRules | null;
   /** By employee. No entry: the pay is not known yet. */
   pay: Record<string, PersonPay>;
-  /** Days off saved in earlier months ("nghỉ bù", FR-H17), by employee; none is 0. */
+  /** Days off left from the month before ("nghỉ bù", FR-H17), by employee; none is 0. */
   carried?: Record<string, number>;
 };
 

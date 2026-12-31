@@ -1,7 +1,12 @@
 import type { Row } from "write-excel-file/node";
 
 import { formatDays } from "@/lib/attendance/days";
-import type { Payroll, PayRow, PaySum } from "@/lib/attendance/payroll";
+import {
+  turnName,
+  type Payroll,
+  type PayRow,
+  type PaySum,
+} from "@/lib/attendance/payroll";
 import type { PayrollRules } from "@/lib/attendance/types";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatDateTime } from "@/lib/format";
@@ -42,6 +47,16 @@ const days = (value: number, style = {}) => ({
   ...style,
 });
 const hours = (minutes: number) => days(Math.round(minutes / 0.6) / 100);
+/** Days as the person counts them: sessions for who is paid by the session (FR-H19). */
+const turns = (value: number, share: number, style = {}) => {
+  const count = value / share;
+  return share === 1
+    ? days(value, style)
+    : days(count, {
+        format: `${Number.isInteger(count) ? "0" : "0.0#"}" ${turnName(share)}"`,
+        ...style,
+      });
+};
 
 const COLUMNS: Array<[title: string, width: number]> = [
   ["STT", 5],
@@ -51,7 +66,7 @@ const COLUMNS: Array<[title: string, width: number]> = [
   ["Ngày công", 8],
   ["Nghỉ hưởng lương", 9],
   ["Nghỉ quá mức", 8],
-  ["Nghỉ bù còn lại", 8],
+  ["Nghỉ bù tháng sau", 8],
   ["Ngày tính lương", 9],
   ["Tăng ca ngày thường (giờ)", 11],
   ["Tăng ca ngày nghỉ (giờ)", 11],
@@ -68,28 +83,26 @@ const BEFORE_AMOUNTS = 12;
 export const rulesText = (
   rules: PayrollRules,
   monthDays: number,
-  { byDay, wageWithDaysOff, halfDay }: Partial<PaySum> = {},
+  { byDay, wageWithDaysOff, bySession }: Partial<PaySum> = {},
 ): string =>
   [
     `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
     ...(rules.days_off_paid
       ? [
           `được nghỉ ${formatDays(rules.days_off)} ngày/tháng có lương, nghỉ quá thì trừ lương theo ngày hoặc nửa ngày`,
-          "không nghỉ hết thì để dành nghỉ bù, không trả thành tiền",
+          "không nghỉ hết thì được nghỉ bù trong tháng sau, không cộng dồn, không trả thành tiền",
         ]
       : [
           `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
         ]),
-    ...(halfDay
-      ? [
-          `làm 1 buổi mỗi ngày = 0,5 ngày công, được nghỉ ${formatDays(rules.days_off)} buổi`,
-        ]
-      : []),
     ...(wageWithDaysOff
       ? ["lương theo ngày có phép = mức một ngày × ngày tính lương"]
       : []),
     ...(byDay
       ? ["lương theo ngày = mức một ngày × ngày công, không tính ngày nghỉ"]
+      : []),
+    ...(bySession
+      ? ["lương theo buổi = mức một buổi × số buổi tính lương"]
       : []),
     `1 ngày = ${formatDays(rules.hours_per_day)} giờ`,
     `tăng ca ngày thường ×${formatDays(rules.ot_normal)}, ngày nghỉ ×${formatDays(rules.ot_rest_day)}, ngày lễ ×${formatDays(rules.ot_holiday)}`,
@@ -98,21 +111,21 @@ export const rulesText = (
 const blanks = (count: number) => Array.from({ length: count }, () => null);
 
 function personRow(row: PayRow, index: number): Row {
-  const { person, totals, pay } = row;
+  const { person, totals, pay, share } = row;
   return [
     days(index),
     text(person.code),
     text(person.full_name),
     row.wage !== null
-      ? money(row.wage, { format: '#,##0"/ngày"' })
+      ? money(row.wage, { format: `#,##0"/${turnName(share)}"` })
       : row.salary !== null
-        ? money(row.salary, row.share < 1 ? { format: '#,##0" (1 buổi)"' } : {})
+        ? money(row.salary)
         : text("Chưa nhập", { align: "right" }),
-    days(totals.work),
-    days(row.paidDays - totals.work),
-    days(row.over),
-    days(row.saved),
-    days(row.paidDays, { fontWeight: "bold" }),
+    turns(totals.work, share),
+    turns(row.paidDays - totals.work, share),
+    turns(row.over, share),
+    turns(row.saved, share),
+    turns(row.paidDays, share, { fontWeight: "bold" }),
     hours(totals.overtime.normal),
     hours(totals.overtime.rest_day),
     hours(totals.overtime.holiday),

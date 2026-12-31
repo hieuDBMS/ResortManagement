@@ -2416,6 +2416,7 @@ export type Database = {
         Returns: string;
       };
       payroll_month: { Args: { p_month: string }; Returns: Json };
+      payroll_rates: { Args: { p_month: string }; Returns: Json };
       payroll_terms: { Args: { p_month: string }; Returns: Json };
       place_menu_order: {
         Args: {

@@ -78,15 +78,15 @@ export function DayView({
     kinds.set(text, (kinds.get(text) ?? 0) + 1);
   }
   const quick = quickCodes(sheet.codes, day);
-  /** "đã nghỉ 2/4 ngày (2 ngày bù)": employees choose their days off themselves (FR-H13). */
+  /** "đã nghỉ 1/4 ngày (2 ngày bù)": employees choose their days off themselves (FR-H13). */
   const daysOff = (person: string) => {
-    if (isPaidByDay(sheet.payroll, person)) return "tính lương theo ngày";
     const share = shareOf(sheet.payroll, person);
+    const unit = turnName(share);
+    if (isPaidByDay(sheet.payroll, person)) return `tính lương theo ${unit}`;
     const taken = daysOffTaken(values[person] ?? {}, codes, share);
     const carried = carriedOf(sheet.payroll, person);
     if (taken === 0 && carried === 0) return null;
     const allowed = allowanceOf(sheet.payroll, person) + carried;
-    const unit = turnName(share);
     return `đã nghỉ ${inTurns(taken, share)}/${inTurns(allowed, share)} ${unit}${carried > 0 ? ` (${inTurns(carried, share)} ${unit} bù)` : ""}`;
   };
 

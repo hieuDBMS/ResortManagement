@@ -9,6 +9,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Questions in the look of the app (FR-M11): deleting, cancelling and closing without saving are asked about in a dialog
+  that says what happens, with the safe answer chosen first. The browser's box, which some apps leave out, is gone.
+  Cancelling a guest's order offers the usual reasons with one tap (FR-Q09).
+- What is missing in a form is said in Vietnamese under every such field (FR-M11), and the first one comes into view. It
+  was one bubble of the browser before, in the language of the phone.
+- "Back" on a guest's phone closes the open dish, cart, order or search instead of leaving the menu (FR-Q15).
 - A daily wage with paid days off (FR-H20): in "Mức lương", "Ngày" can have a number of days off that are paid. Such a
   person gets the same amount for every day in a short and in a long month, and the days off within the number too.
 - "Nuôi cá" (FR-N01–N11): a crop of tilapia from the empty pond to the sale, made for acid soil. "Việc hôm nay" says
@@ -48,11 +54,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
   worked out from attendance, so it always says the same as "Bảng lương".
 - Pay by the day (FR-H18): somebody can have a wage for each day worked instead of a monthly salary, half
   of it for half a day. "Mức lương" (before "Lương cứng") asks for each person which of the two it is.
-- One session a day (FR-H19): who is hired for half days has two sessions off a month, and is no longer shown as
-  taking half of every day off.
-- Days off that were not taken are kept as time off in lieu, "Nghỉ bù" (FR-H17): the payroll, its Excel
-  file and the day list of the attendance show how many days a person has. They replace the extra pay
-  for unused days off.
+- Days off that were not taken are time off in lieu in the next month, "Nghỉ bù" (FR-H17): who works 29 days out of 30
+  has the whole salary and one more day to take. The payroll, its Excel file and the day list of the attendance show
+  them. They do not add up over the months, and they replace the extra pay for unused days off.
+- Pay by the session (FR-H19): "Buổi" in "Mức lương" is for who works one session a day. Each session worked is paid
+  at the amount for it, and the payroll and its Excel file count sessions instead of half days.
 - "Thu chi cá" (FR-F29): the fish ponds have a money book of their own, with a report (on paper and in Excel too),
   incomes and expenses. Nothing of it is in the figures of the resort. It has no funds: an expense says who pays,
   the boss at the end of the month or the money of the fish. "Ghi khoản thu" of a lot that was weighed writes into
@@ -449,6 +455,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- After "Bắt đầu cân" the form of the new lot stayed open out of sight (FR-W02): a keyboard typed nothing on the weighing
+  screen, and the form was there again on the way back to the book. For the same reason "Tìm nhanh" could stay
+  shut and old figures were not loaded again after a screen was left with a form open (FR-M09, NFR-08).
+- A guest whose order was refused because a dish had sold out is told which dish, in the cart where it can be taken out, and
+  no longer waits without end when the phone has lost its network (FR-Q03, FR-Q11, FR-Q17).
+- The buttons and texts of the guest menu fit in every language and on a phone on its side, and the button of the cart
+  stays above the keyboard (FR-Q15, FR-Q18).
+- A forgotten comma is noticed from the first basket on (FR-W05): 400 kg after baskets of 40 kg was kept without a question.
+- A price written as plain digits at the end of a pasted line is read as a price (FR-P02); it became part of the name.
+- On a phone fields keep letters large enough that the page is not magnified while typing, the editor of a dish's options
+  fits 320 px, and the names of the areas on the overview are shown whole (NFR-11, FR-D16).
+- Searching the menu for a dish that is not there says so instead of showing an empty page (FR-M11).
 - The kitchen screen missed an order that a guest sent in the first seconds after it was opened, and showed it up to two
   minutes later (FR-Q09). It is there at once now, or within a few seconds while the connection is being made.
   The sound for a new order works after the first tap anywhere on the screen.

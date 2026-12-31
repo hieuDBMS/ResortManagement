@@ -26,7 +26,7 @@ import { SearchInput } from "@/components/manager/search-input";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useRowLimit } from "@/components/manager/use-row-limit";
 import { Button } from "@/components/ui/button";
-import { formatDays, formatHours } from "@/lib/attendance/days";
+import { formatHours } from "@/lib/attendance/days";
 import {
   inTurns,
   turnName,
@@ -229,9 +229,9 @@ export function PayrollView({
             align: "right",
             cell: ({ salary, wage, share }) =>
               wage !== null ? (
-                `${formatVND(wage)}/ngày`
+                `${formatVND(wage)}/${turnName(share)}`
               ) : salary !== null ? (
-                `${formatVND(salary)}${share < 1 ? " (1 buổi/ngày)" : ""}`
+                formatVND(salary)
               ) : (
                 <span className="text-muted-foreground">Chưa nhập</span>
               ),
@@ -240,10 +240,12 @@ export function PayrollView({
             key: "work",
             header: "Ngày công",
             align: "right",
-            cell: ({ totals }) =>
-              totals.missing > 0
-                ? `${formatDays(totals.work)} (thiếu ${totals.missing})`
-                : formatDays(totals.work),
+            cell: ({ totals, share }) => {
+              const work = `${inTurns(totals.work, share)}${share < 1 ? ` ${turnName(share)}` : ""}`;
+              return totals.missing > 0
+                ? `${work} (thiếu ${totals.missing})`
+                : work;
+            },
           },
           {
             key: "off",
@@ -268,7 +270,7 @@ export function PayrollView({
             ? [
                 {
                   key: "saved",
-                  header: "Nghỉ bù",
+                  header: "Nghỉ bù tháng sau",
                   align: "right" as const,
                   cell: ({ saved, share }: PayRow) =>
                     saved > 0 ? (

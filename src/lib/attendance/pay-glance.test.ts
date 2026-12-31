@@ -69,7 +69,8 @@ const DECEMBER: Partial<AttendanceSheet> = {
       },
       [id(4)]: {
         from_month: "2026-12-01",
-        salary: 9_300_000,
+        salary: null,
+        daily_wage: 140_000,
         half_day: true,
         days_off: null,
       },
@@ -90,12 +91,12 @@ describe("payGlance", () => {
     ).toEqual(
       payroll.groups.flatMap(({ rows }) => rows.map((r) => r.pay?.total)),
     );
-    // 20 paid days of 300,000; 21 of 200,000 and two hours; 10.5 × 240,000; 21 sessions.
+    // 20 paid days of 300,000; 21 of 200,000 and two hours; 10.5 × 240,000; 20 sessions.
     expect(pay.person("Lan").pay).toBe(6_000_000);
     expect(pay.person("Minh").pay).toBe(4_275_000);
     expect(pay.person("Hoa").pay).toBe(2_520_000);
-    expect(pay.person("Tư").pay).toBe(3_150_000);
-    expect(pay.total).toBe(15_945_000);
+    expect(pay.person("Tư").pay).toBe(2_800_000);
+    expect(pay.total).toBe(15_595_000);
     expect(pay.departments.reduce((sum, d) => sum + d.share, 0)).toBeCloseTo(1);
   });
 
@@ -110,9 +111,7 @@ describe("payGlance", () => {
     expect(person("Hoa").detail).toBe(
       "240.000 ₫/ngày · 10,5 công · 10 ngày chưa chấm",
     );
-    expect(person("Tư").detail).toBe(
-      "9.300.000 ₫/tháng · 1 buổi/ngày · làm 20 buổi · nghỉ 1 buổi có lương",
-    );
+    expect(person("Tư").detail).toBe("140.000 ₫/buổi · làm 20 buổi");
   });
 
   it("knows a daily wage with paid days off, and what a day over it costs (FR-H20)", () => {
@@ -149,7 +148,7 @@ describe("payGlance", () => {
       "Đã tính 4/4 người · chấm công đến 21/12 · 1 người còn ngày chưa chấm",
     );
     expect(fact("Ngày công")).toBe("59,5; 4 người");
-    expect(fact("Nghỉ có lương")).toBe("2,5 ngày; Trong số ngày được nghỉ");
+    expect(fact("Nghỉ có lương")).toBe("2 ngày; Trong số ngày được nghỉ");
     expect(fact("Nghỉ quá mức")).toBe("1 ngày; Trừ 300.000 ₫");
     expect(fact("Tăng ca")).toBe("2 giờ; 75.000 ₫");
   });
@@ -216,7 +215,7 @@ describe("payGlance", () => {
     );
   });
 
-  it("says that a month is over but not closed, and what was saved in it", () => {
+  it("says that a month is over but not closed, and what it leaves", () => {
     const { status, fact } = glance({
       ...DECEMBER,
       today: "2027-01-02",
@@ -224,7 +223,7 @@ describe("payGlance", () => {
       days: { [id(1)]: days(31) },
     });
     expect(status).toEqual({ label: "Chưa chốt công", tone: "warning" });
-    expect(fact("Nghỉ có lương")).toBe("0 ngày; Còn để dành 2 ngày nghỉ bù");
+    expect(fact("Nghỉ có lương")).toBe("0 ngày; 2 ngày nghỉ bù cho tháng sau");
     expect(fact("Nghỉ quá mức")).toBe("0 ngày; Không ai nghỉ quá");
     expect(fact("Tăng ca")).toBe("0 giờ; Không có tiền tăng ca");
   });

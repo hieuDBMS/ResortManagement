@@ -325,6 +325,10 @@ hosted project on 2026-12-21:
   `unused_day_off_rate` is no longer used.
 - Migration `20261231050000_daily_wage_with_days_off.sql` (FR-H20): `days_off` is allowed beside a `daily_wage` and
   must be above 0 then; `days_off_carried()` saves such days off too.
+- Migration `20261231060000_pay_by_the_session.sql` (FR-H17, FR-H19): `half_day` stands beside a `daily_wage`,
+  which is then the amount for a session; a salary written for one session a day becomes such a wage (a sixtieth of
+  it). `days_off_carried()` now looks at the month before only, so days off do not add up; `payroll_rates()` gives it
+  the rules and pay of that month.
 
 ### 5.12 What `fish_weighing` built
 

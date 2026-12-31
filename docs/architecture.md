@@ -88,6 +88,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   and all movements are in `src/app/motion.css` (FR-M10, ADR 0031). A tapped link is marked before its screen comes
   (`useChosen`), the phone's menu is ready before it is opened (`ReadySheet`), and what is not on screen follows
   when the device is idle (`useWhenIdle`, ADR 0032).
+  Questions go through `ask()` to one `AskHost` in the layout, and `Field` / `Checked` turn what the browser finds missing
+  into a message under the field (FR-M11). Next keeps screens that were left in the page, hidden, with a dialog that was open
+  on them: whether one is in sight is asked with `dialogOpen()`, never with a selector.
 - **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
   reads the `finance_entries` of the last six months once for each money book. `ResultBoard` turns them into one row
   per department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
@@ -308,11 +311,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Payroll** (FR-H11 to FR-H15, ADR 0017): `payroll_month()` gives the rules and salaries
   that hold in a month, for a closed one those of its closing. `payrollOf()` in
   `payroll.ts` works out the pay from them and the marked days, for the screen and the Excel
-  file. Amounts are never stored. The days off saved in earlier months (FR-H17) come with the rules:
-  `days_off_carried()` works them out month by month, back to the last closed month.
+  file. Amounts are never stored. The days off that the month before left (FR-H17) come with
+  the rules, from `days_off_carried()`.
   A person has a monthly salary or a daily wage (FR-H18); the wage pays only the days worked,
   or also as many days off as `days_off` says beside it (FR-H20).
-  `half_day` marks who works one session a day (FR-H19).
+  With `half_day` the wage is for a session, one a day (FR-H19).
 - **Holiday themes** (FR-M07, ADR 0018): `src/festive`. A script in `<head>` sets
   `data-festive` on `<html>` before the first paint, from the date and the user's
   choice; the theme's CSS changes the colour tokens and reserves the room for its
@@ -332,7 +335,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   public Storage bucket `menu-images` in three sizes. Each dish carries its own options as
   JSON (`menu_items.options`, `src/lib/menu/options.ts`); the cart keeps the ids of the choices
   and `place_menu_order()` prices them through `menu_line_choices()` (ADR 0022). The guest's past
-  orders come from `menu_order_status()`, which returns their lines (FR-Q17).
+  orders come from `menu_order_status()`, which returns their lines (FR-Q17). Every sheet and the
+  search are a step in the browser's history (`useBackLayers`), so "Back" closes them one by one before it leaves the page.
 - **Fish weighing** (FR-W01 to FR-W14, ADR 0025): `src/lib/fish`. The phone at the pond has no reliable
   network, so the book lives in the browser first. `store.ts` holds an open lot, `keep.ts` writes every
   unsent basket to `localStorage` as an item of its own before the screen shows it, and `send.ts` calls

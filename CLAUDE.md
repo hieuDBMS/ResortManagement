@@ -91,8 +91,10 @@ src/
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
                        # NoAccess / FinanceReadersOnly (a screen that a role may not read),
-                       # useNewParam ("?new=" opens a form), useOnceParam (any other), AppearancePicker (light, dark, device),
-                       # useWakeLock (a screen that stays lit), useGlide and useSettle (movements, FR-M10),
+                       # useNewParam ("?new=" opens a form), useOnceParam (any other; each only on its own address),
+                       # ask, askReason, askToLeave (questions, FR-M11; AskHost shows them),
+                       # AppearancePicker (light, dark, device), useWakeLock (a screen that stays lit),
+                       # useGlide and useSettle (movements, FR-M10),
                        # useChosen (a tapped link is marked at once), useWhenIdle (what is not on screen yet, ADR 0032),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period and area for AreaTiles,
@@ -123,6 +125,8 @@ src/
     freshness.ts       # how old a kept screen is; Arrivals has it loaded again behind its figures (ADR 0032)
     exchange/          # exchange rates: sources and shared copy (data), parsing and converting (rates)
     connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
+    open-dialog.ts     # dialogOpen: is one in sight? Never ask the page itself, hidden screens keep theirs
+    back.ts            # useBackLayers: "Back" closes a sheet of the guest menu (FR-Q15)
     permissions.ts     # what a role may do besides the manager's writes
     request-id.ts      # id a form chooses for a new record (ADR 0010)
     domain.ts          # domain types and Vietnamese status labels
@@ -261,6 +265,9 @@ text label (`StatusBadge`), never colour alone.
   the main button of a list on a phone `floating-button`; at most one leading card per screen has
   `data-surface="feature"`. Income is `--chart-1`, spending `--chart-2` everywhere. Check light and dark.
   Never a coloured line, bar or area along the bottom of a tile, card or cell: the owner does not want it.
+- Never `window.confirm`, `alert` or `prompt` (FR-M11): `await ask({ title, text, yes, destructive })`, or `askReason`.
+  Put every control of a form in a `Field`, or in `Checked` where there is no label above it: it says in Vietnamese what
+  is missing. A search needs words for "nothing found".
 - Phones first (NFR-11): check 320, 390 and 768 px, a phone on its side, and 1440. Give every `DataTable`
   column a `phone` place, use `pointer-coarse:` for 44 px controls, put the save button of a
   form in `FormFooter`, and keep fixed elements above `--tab-bar`. A table becomes blocks by its own width:
@@ -348,17 +355,18 @@ text label (`StatusBadge`), never colour alone.
 - Attendance (FR-H01–H10, ADR 0016): managers write, directors read. An employee is not an account. No row = "Chưa chấm",
   never absent. Days change only through `save_attendance()`, with the `version` on screen, never in a
   closed month. A symbol's values are fixed once used. A write calls `updateTag(ATTENDANCE_TAG)`.
-- Payroll (FR-H11–H19, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
+- Payroll (FR-H11–H20, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
   hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
   is "Chưa tính", never 0. Payroll writes no expense: say so where the overview shows it (FR-D13).
   Days off: 2 a month unless rules or the person say otherwise (`allowanceOf`). They are paid if the rules of the
   month have `days_off_paid` (from December 2026 on); more are taken off the pay by the half day. Those not taken
-  are time off for later (FR-H17), never money: `days_off_carried()` and `payrollOf()` must make the same sums.
+  are time off in the next month only (FR-H17): never money, and they do not add up over the months.
+  `days_off_carried()` and `saved` of `payrollOf()` must make the same sums.
   A person has a monthly salary or a daily wage (FR-H18): the wage pays days worked only, no day off, leave or holiday,
   and "Điền ô trống" writes a day off for them, never a full day (`isPaidByDay`). A wage with `days_off` (FR-H20) is not
   that: it pays those days off and is counted like a salary, only the daily pay is fixed. Ask `row.byDay`, not `wage`.
-  Who works one session a day (`half_day`, FR-H19) has half a day as a whole one (`shareOf`): sums stay in days, the screen
-  says "buổi" (`inTurns`).
+  Who works one session a day (`half_day`, FR-H19) has a `daily_wage` for the session and half a day as a whole one
+  (`shareOf`): use `row.daily` in sums, which stay in days; the screen and Excel say "buổi" (`inTurns`).
 - QR menu (FR-Q01–Q15, ADR 0021): an order records dishes for the kitchen only, never income, payment or
   stock. Guests act only through `place_menu_order()`, `menu_place()` and `menu_order_status()` with the
   place's code; prices and names come from the database, never the phone. Orders change only through

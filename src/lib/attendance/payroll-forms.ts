@@ -43,10 +43,10 @@ export function parseRules(
 
 export type SalaryChange = {
   employee_id: string;
-  /** One of the two: for the month, or for each day worked (FR-H18). */
+  /** One of the two: for the month, or for each day or session worked (FR-H18, FR-H19). */
   monthly_salary: number | null;
   daily_wage: number | null;
-  /** One session a day (FR-H19); only with a salary. */
+  /** One session a day (FR-H19): the wage is for a session. */
   half_day: boolean;
   /** Null: as many days off as the rules give; with a daily wage none is paid (FR-H20). */
   days_off: number | null;
@@ -83,10 +83,8 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
     const half_day = raw?.half_day ?? false;
     const amountIsRight =
       daily_wage === null
-        ? isAmount(monthly_salary, MAX_SALARY)
-        : monthly_salary === null &&
-          half_day === false &&
-          isAmount(daily_wage, MAX_DAILY_WAGE);
+        ? half_day === false && isAmount(monthly_salary, MAX_SALARY)
+        : monthly_salary === null && isAmount(daily_wage, MAX_DAILY_WAGE);
     if (
       !raw ||
       !isUuid(raw.employee_id) ||

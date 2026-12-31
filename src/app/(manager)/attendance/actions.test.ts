@@ -59,8 +59,8 @@ const RULES = {
 const SALARIES = [
   {
     employee_id: id(1),
-    monthly_salary: 7_000_000,
-    daily_wage: null,
+    monthly_salary: null,
+    daily_wage: 140_000,
     half_day: true,
     days_off: null,
   },

@@ -183,7 +183,7 @@ export const onlyDaysWorked = (pay?: PersonPay): boolean =>
 /**
  * What "Điền ô trống" writes: the usual day off as a day off, a public holiday as
  * one, any other day as a full day, or half of it for who works one session a day
- * (FR-H19). Somebody paid only for the days worked was not there on a day without a mark (FR-H18): a
+ * (FR-H19). Somebody paid only for what was worked was not there on a day without a mark (FR-H18): a
  * full day would be money for nothing. Null for a day still to come: nobody knows yet.
  */
 export function usualValue(
