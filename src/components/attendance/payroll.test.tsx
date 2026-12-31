@@ -104,7 +104,7 @@ it("changes a person to pay by the day without keeping the monthly amount", asyn
   expect(screen.getByLabelText("Lương một ngày của Minh")).toHaveValue(
     "240.000",
   );
-  expect(screen.getByLabelText("Ngày nghỉ mỗi tháng của Minh")).toBeDisabled();
+  expect(screen.getByLabelText("Ngày nghỉ mỗi tháng của Minh")).toHaveValue("");
 
   const kind = screen.getByLabelText("Cách trả lương của Lan");
   fireEvent.change(kind, { target: { value: "day" } });
@@ -129,6 +129,35 @@ it("changes a person to pay by the day without keeping the monthly amount", asyn
       daily_wage: 300_000,
       half_day: false,
       days_off: null,
+    },
+  ]);
+});
+
+it("gives a daily wage paid days off, and says what a full month brings (FR-H20)", async () => {
+  saveSalaries.mockResolvedValue({ ok: true, message: "Đã lưu lương." });
+  openPay();
+  const off = screen.getByLabelText("Ngày nghỉ mỗi tháng của Minh");
+  // None is what the empty field says already.
+  fireEvent.change(off, { target: { value: "0" } });
+  expect(screen.queryByText(/ngày nghỉ hưởng lương/)).toBeNull();
+  fireEvent.change(off, { target: { value: "2" } });
+  expect(screen.getByText(/Có 2 ngày nghỉ hưởng lương/)).toHaveTextContent(
+    /làm đủ 30 ngày của tháng nhận 7\.200\.000/,
+  );
+  // Known now: part of the total of a month.
+  expect(screen.queryByText(/người theo ngày/)).toBeNull();
+  expect(screen.getByText(/^16\.200\.000/)).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Lưu lương của 1 người" }),
+  );
+  expect(await screen.findByText("Đã lưu lương.")).toBeInTheDocument();
+  expect(saveSalaries).toHaveBeenCalledWith("2026-11", [
+    {
+      employee_id: id(2),
+      monthly_salary: null,
+      daily_wage: 240_000,
+      half_day: false,
+      days_off: 2,
     },
   ]);
 });
@@ -216,6 +245,37 @@ it("shows a daily wage as one, and explains the pay from it (FR-H18)", () => {
   expect(table.queryByText(/Nghỉ quá mức/)).not.toBeInTheDocument();
   expect(screen.getByText("Tiền ngày công").closest("div")).toHaveTextContent(
     /14 công × 240\.000.*3\.360\.000/,
+  );
+});
+
+it("explains a daily wage with paid days off (FR-H20)", () => {
+  show({
+    today: "2026-12-22",
+    people: [employee(2, "Minh")],
+    days: {
+      [id(2)]: Object.fromEntries(
+        [...Array(3).fill("OFF"), ...Array(27).fill("X")].map((symbol, i) => [
+          i + 1,
+          day(symbol, 1),
+        ]),
+      ),
+    },
+    payroll: {
+      rules: { ...rules, days_off_paid: true },
+      pay: { [id(2)]: { ...mixed[id(2)], days_off: 2 } },
+    },
+  });
+  const table = within(screen.getByRole("table"));
+  expect(table.getByText(/^240\.000.*\/ngày$/)).toBeInTheDocument();
+  expect(table.getByText(/3\/2 ngày/)).toBeInTheDocument();
+  fireEvent.click(
+    table.getByRole("button", { name: "Cách tính lương của Minh" }),
+  );
+  expect(
+    table.getByText("Nghỉ quá mức: 1 ngày").closest("div"),
+  ).toHaveTextContent("Trừ lương: 1 ngày × 240.000");
+  expect(screen.getByText("Tiền ngày công").closest("div")).toHaveTextContent(
+    /\(27 công \+ 2 ngày nghỉ có lương\) × 240\.000.*6\.960\.000/,
   );
 });
 

@@ -1,7 +1,7 @@
 # 0017. Payroll: worked out from attendance, never stored
 
 - Status: accepted
-- Date: 2026-12-21, changed 2026-12-29
+- Date: 2026-12-21, changed 2026-12-29 and 2026-12-31
 - Builds on: [ADR 0016](0016-attendance.md),
   [ADR 0011](0011-detailed-excel-with-native-chart.md)
 
@@ -36,6 +36,11 @@ an Excel file with three departments: Nhà hàng, Vườn and Ao tôm.
   off, annual leave or holiday, nothing is taken off, and no days are saved (those saved
   before stay). A blank day filled in with one press becomes a day off for them: a full day
   would be money for a day nobody saw. Overtime uses the wage as the daily pay.
+- **A daily wage may have paid days off** (2026-12-31). The resort pays most of the restaurant a round amount for
+  a day and still gives them days off. A monthly salary cannot say that: divided by the days of the month it is
+  another amount in a month of 28, 30 or 31 days. So `days_off` beside a `daily_wage` means days off that are paid at
+  the wage, and such a person is treated like one with a salary in all else (leave, holidays, days saved). An empty
+  `days_off` keeps meaning "only the days worked", so nobody's pay changed.
 - **Some people work one session a day** (2026-12-29). `half_day` makes half a day their whole
   one: a session worked leaves no half day off, a day off is half a day, and the days allowed
   are as many sessions. The salary stays that of whole days, as in the resort's own file, so

@@ -132,6 +132,8 @@ describe("a month", () => {
       );
     const three = (more: object) => [1, 7, 24].map((on) => usualFor(on, more));
     expect(three({ daily_wage: 1 })).toEqual(["OFF", "OFF", "OFF"]);
+    // With paid days off (FR-H20) the days are marked like those of a salary.
+    expect(three({ daily_wage: 1, days_off: 2 })).toEqual(["X", "OFF", "L"]);
     // One session a day (FR-H19): half a day, never a whole one.
     expect(three({ half_day: true })).toEqual(["X/2", "OFF", "L"]);
     expect(three({ half_day: false })).toEqual(["X", "OFF", "L"]);

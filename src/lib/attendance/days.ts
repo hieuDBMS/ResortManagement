@@ -174,9 +174,16 @@ export function quickCodes(
 }
 
 /**
+ * Paid for the days worked and nothing else (FR-H18). A daily wage with days off of its
+ * own pays those too, like a salary (FR-H20).
+ */
+export const onlyDaysWorked = (pay?: PersonPay): boolean =>
+  (pay?.daily_wage ?? null) !== null && (pay?.days_off ?? null) === null;
+
+/**
  * What "Điền ô trống" writes: the usual day off as a day off, a public holiday as
  * one, any other day as a full day, or half of it for who works one session a day
- * (FR-H19). Somebody paid by the day was not there on a day without a mark (FR-H18): a
+ * (FR-H19). Somebody paid only for the days worked was not there on a day without a mark (FR-H18): a
  * full day would be money for nothing. Null for a day still to come: nobody knows yet.
  */
 export function usualValue(
@@ -189,7 +196,7 @@ export function usualValue(
   if (day.date > today || !isEmployed(person, day.date)) return null;
   const first = (test: (code: AttendanceCode) => boolean) =>
     codes.find((code) => code.is_active && test(code));
-  const paidByDay = (pay?.daily_wage ?? null) !== null;
+  const paidByDay = onlyDaysWorked(pay);
   const workDays = pay?.half_day ? 0.5 : 1;
   const rest = paidByDay || person.usual_day_off === day.weekday;
   const code =

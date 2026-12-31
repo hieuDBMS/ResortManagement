@@ -68,7 +68,7 @@ const BEFORE_AMOUNTS = 12;
 export const rulesText = (
   rules: PayrollRules,
   monthDays: number,
-  { byDay, halfDay } = { byDay: 0, halfDay: 0 },
+  { byDay, wageWithDaysOff, halfDay }: Partial<PaySum> = {},
 ): string =>
   [
     `Lương 1 ngày = lương cứng / ${monthDays} ngày`,
@@ -80,12 +80,15 @@ export const rulesText = (
       : [
           `được nghỉ ${formatDays(rules.days_off)} ngày/tháng, không tính lương`,
         ]),
-    ...(halfDay > 0
+    ...(halfDay
       ? [
           `làm 1 buổi mỗi ngày = 0,5 ngày công, được nghỉ ${formatDays(rules.days_off)} buổi`,
         ]
       : []),
-    ...(byDay > 0
+    ...(wageWithDaysOff
+      ? ["lương theo ngày có phép = mức một ngày × ngày tính lương"]
+      : []),
+    ...(byDay
       ? ["lương theo ngày = mức một ngày × ngày công, không tính ngày nghỉ"]
       : []),
     `1 ngày = ${formatDays(rules.hours_per_day)} giờ`,

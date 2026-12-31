@@ -323,6 +323,8 @@ hosted project on 2026-12-21:
   `monthly_salary` or a `daily_wage`, checked to be exactly one, and `half_day` for one session a day; `payroll_rules.days_off_paid`, and
   `days_off_carried()`, whose result `payroll_terms()` returns as `carried`, so a closed month keeps it too.
   `unused_day_off_rate` is no longer used.
+- Migration `20261231050000_daily_wage_with_days_off.sql` (FR-H20): `days_off` is allowed beside a `daily_wage` and
+  must be above 0 then; `days_off_carried()` saves such days off too.
 
 ### 5.12 What `fish_weighing` built
 

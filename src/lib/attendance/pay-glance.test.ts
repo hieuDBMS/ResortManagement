@@ -115,6 +115,29 @@ describe("payGlance", () => {
     );
   });
 
+  it("knows a daily wage with paid days off, and what a day over it costs (FR-H20)", () => {
+    const { person, fact } = glance({
+      ...DECEMBER,
+      payroll: {
+        rules: RULES,
+        pay: {
+          ...DECEMBER.payroll!.pay,
+          [id(1)]: {
+            from_month: "2026-12-01",
+            salary: null,
+            daily_wage: 240_000,
+            days_off: 2,
+          },
+        },
+      },
+    });
+    expect(person("Lan").pay).toBe(20 * 240_000);
+    expect(person("Lan").detail).toBe(
+      "240.000 ₫/ngày · 18 công · nghỉ 2 ngày có lương · nghỉ quá 1 ngày",
+    );
+    expect(fact("Nghỉ quá mức")).toBe("1 ngày; Trừ 240.000 ₫");
+  });
+
   it("adds up the attendance behind the total", () => {
     const { fact, detail, status, name, href } = glance(DECEMBER);
     expect({ name, href }).toEqual({

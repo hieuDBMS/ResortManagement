@@ -159,7 +159,9 @@ function factsOf(
   const paid = terms.rules?.days_off_paid === true;
   /** What the days off over the allowance cost their people. */
   const taken = Math.round(
-    add(({ over, salary }) => (over * (salary ?? 0)) / days),
+    add(({ over, salary, wage }) =>
+      wage !== null ? over * wage : (over * (salary ?? 0)) / days,
+    ),
   );
   return [
     {
@@ -206,7 +208,7 @@ const given = (part: string | null): part is string => part !== null;
 function personDetail(row: PayRow, gap: number): string[] {
   const { salary, wage, share, totals } = row;
   /** Days off that are not paid and not over: rules that pay no day off. */
-  const free = wage === null ? row.off - row.paidOff - row.over : 0;
+  const free = row.byDay ? 0 : row.off - row.paidOff - row.over;
   const unpaid = row.marks
     .filter((mark) => mark.paid === 0 && mark.off === 0)
     .reduce((days, mark) => days + mark.count, 0);

@@ -207,6 +207,90 @@ describe("paid days off (FR-H11, FR-H17)", () => {
   });
 });
 
+describe("a daily wage with paid days off (FR-H20)", () => {
+  /** 240,000 a day and two days off a month that are paid. */
+  const leave = (
+    days: string[],
+    options: Parameters<typeof november>[1] = {},
+  ) =>
+    november(days, {
+      more: { days_off_paid: true },
+      wage: 240_000,
+      own: 2,
+      ...options,
+    });
+
+  it("pays the days worked and the days off within the allowance", () => {
+    // Half a day and two days off: half a day more than there is.
+    const { row } = leave(["X/2", "OFF", "OFF"]);
+    expect(row).toMatchObject({
+      byDay: false,
+      allowance: 2,
+      off: 2.5,
+      paidOff: 2,
+      over: 0.5,
+      paidDays: 29.5,
+      saved: 0,
+    });
+    expect(row.pay?.total).toBe(29.5 * 240_000);
+  });
+
+  it("is the wage for every day of the month, however long the month is", () => {
+    const month = (month: string, days: number) =>
+      payrollOf(
+        sheetOf({
+          month,
+          today: "2028-01-01",
+          people: [employee(1, "Lan")],
+          days: {
+            [id(1)]: Object.fromEntries(
+              Array.from({ length: days }, (_, i) => [
+                i + 1,
+                day(i < 2 ? "OFF" : "X", 1),
+              ]),
+            ),
+          },
+          payroll: {
+            rules: { ...rules, days_off_paid: true },
+            pay: {
+              [id(1)]: {
+                salary: null,
+                daily_wage: 240_000,
+                days_off: 2,
+                from_month: "2026-11-01",
+              },
+            },
+          },
+        }),
+      ).sum.total;
+    expect(month("2026-12", 31)).toBe(31 * 240_000);
+    expect(month("2027-02", 28)).toBe(28 * 240_000);
+  });
+
+  it("saves the days off that were not taken, and pays leave and holidays", () => {
+    expect(leave([]).row).toMatchObject({ earned: 2, saved: 2, paidDays: 30 });
+    expect(leave(["P", "L"]).row).toMatchObject({ leave: 2, paidDays: 30 });
+    // Three days off with one saved before: still all paid.
+    expect(leave(["OFF", "OFF", "OFF"], { carried: 1 }).row).toMatchObject({
+      over: 0,
+      saved: 0,
+      paidDays: 30,
+    });
+  });
+
+  it("is counted apart from pay for the days worked only", () => {
+    expect(leave([]).payroll.sum).toMatchObject({
+      byDay: 0,
+      wageWithDaysOff: 1,
+      withoutSalary: 0,
+    });
+    expect(leave([], { own: null }).payroll.sum).toMatchObject({
+      byDay: 1,
+      wageWithDaysOff: 0,
+    });
+  });
+});
+
 describe("pay by the day (FR-H18)", () => {
   /** 240,000 a day, under rules that pay two days off a month. */
   const byDay = (
@@ -374,6 +458,11 @@ describe("forms", () => {
     const daily = { ...row, monthly_salary: null, daily_wage: 240_000 };
     expect(readSalaries([row])).toEqual([row]);
     expect(readSalaries([daily])).toEqual([daily]);
+    // With paid days off (FR-H20); none of them is written one way only.
+    expect(readSalaries([{ ...daily, days_off: 2 }])).toEqual([
+      { ...daily, days_off: 2 },
+    ]);
+    expect(readSalaries([{ ...daily, days_off: 0 }])).toEqual([daily]);
     const half = { ...row, half_day: true, days_off: 2 };
     expect(readSalaries([half])).toEqual([half]);
     for (const wrong of [
@@ -386,7 +475,8 @@ describe("forms", () => {
       [{ ...row, daily_wage: 1 }],
       [{ ...daily, daily_wage: 10_000_001 }],
       [{ ...daily, daily_wage: -1 }],
-      [{ ...daily, days_off: 1 }],
+      [{ ...daily, days_off: 32 }],
+      [{ ...daily, days_off: -1 }],
       [{ ...daily, half_day: true }],
       [{ ...row, half_day: "yes" }],
       [{ ...row, employee_id: "x" }],
@@ -449,6 +539,25 @@ it("writes a daily wage into the Excel file as one, and explains it", async () =
   expect(person.slice(3, 9)).toEqual([240_000, 14, 0, 0, 0, 14]);
   expect(person[14]).toBe(3_360_000);
   expect(data[2][0]).toMatch(/lương theo ngày = mức một ngày × ngày công/);
+  expect(data[2][0]).not.toMatch(/có phép/);
+});
+
+it("writes a daily wage with paid days off into the Excel file (FR-H20)", async () => {
+  const { payroll } = november(["OFF", "OFF", "OFF"], {
+    more: { days_off_paid: true },
+    wage: 240_000,
+    own: 2,
+  });
+  const file = await writeXlsxFile([payrollSheet(payroll)], {
+    features: [sheetXmlFeature],
+  }).toBuffer();
+  const [{ data }] = await readXlsxFile(Buffer.from(file));
+  const person = data.find((row) => row[2] === "Lan")!;
+  expect(person.slice(3, 9)).toEqual([240_000, 27, 2, 1, 0, 29]);
+  expect(person[14]).toBe(29 * 240_000);
+  expect(data[2][0]).toMatch(
+    /lương theo ngày có phép = mức một ngày × ngày tính lương/,
+  );
 });
 
 describe("the steps of a person's pay (FR-H16)", () => {

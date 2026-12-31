@@ -248,8 +248,8 @@ export function PayrollView({
           {
             key: "off",
             header: "Đã nghỉ",
-            cell: ({ off, allowance, carried, over, wage, share }) =>
-              wage !== null ? (
+            cell: ({ off, allowance, carried, over, byDay, share }) =>
+              byDay ? (
                 <span className="text-muted-foreground">Không tính</span>
               ) : (
                 <span className="inline-flex flex-wrap items-center gap-2 tabular-nums">

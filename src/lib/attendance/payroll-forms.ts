@@ -48,7 +48,7 @@ export type SalaryChange = {
   daily_wage: number | null;
   /** One session a day (FR-H19); only with a salary. */
   half_day: boolean;
-  /** Null: as many days off as the rules give, or none with a daily wage. */
+  /** Null: as many days off as the rules give; with a daily wage none is paid (FR-H20). */
   days_off: number | null;
 };
 export const MAX_SALARY = 1_000_000_000;
@@ -77,13 +77,14 @@ export function readSalaries(input: unknown): SalaryChange[] | null {
   for (const raw of input as Array<Partial<SalaryChange> | null>) {
     const monthly_salary = raw?.monthly_salary ?? null;
     const daily_wage = raw?.daily_wage ?? null;
-    const days_off = raw?.days_off ?? null;
+    // No paid days off beside a daily wage are the same as an empty field.
+    const noneBesideWage = daily_wage !== null && raw?.days_off === 0;
+    const days_off = noneBesideWage ? null : (raw?.days_off ?? null);
     const half_day = raw?.half_day ?? false;
     const amountIsRight =
       daily_wage === null
         ? isAmount(monthly_salary, MAX_SALARY)
         : monthly_salary === null &&
-          days_off === null &&
           half_day === false &&
           isAmount(daily_wage, MAX_DAILY_WAGE);
     if (

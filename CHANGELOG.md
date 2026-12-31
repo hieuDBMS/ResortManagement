@@ -9,6 +9,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A daily wage with paid days off (FR-H20): in "Mức lương", "Ngày" can have a number of days off that are paid. Such a
+  person gets the same amount for every day in a short and in a long month, and the days off within the number too.
 - "Nuôi cá" (FR-N01–N11): a crop of tilapia from the empty pond to the sale, made for acid soil. "Việc hôm nay" says
   what every pond needs, with the kilos of lime and feed for that pond; readings of the water are judged while they
   are typed in and come with what to do; a sample tells the size of the fish, the day they can be sold and the

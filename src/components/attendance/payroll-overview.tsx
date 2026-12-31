@@ -323,7 +323,7 @@ export function HowItAddsUp({
   row: PayRow;
   payroll: Payroll;
 }) {
-  const { salary, wage, share, leave, pay, totals, marks, person } = row;
+  const { salary, wage, byDay, share, leave, pay, totals, marks, person } = row;
   const { rules } = payroll.terms;
   const daily = wage ?? (salary === null ? null : salary / payroll.days);
   if (!rules || daily === null || !pay) {
@@ -335,14 +335,13 @@ export function HowItAddsUp({
       </p>
     );
   }
-  const byDay = wage !== null;
   const hourly = daily / rules.hours_per_day;
   const halves = row.off - totals.rest * share;
   const unit = turnName(share);
   /** Days off as this person counts them: "2 ngày", or "2 buổi". */
   const turns = (days: number) => `${inTurns(days, share)} ${unit}`;
   const paid = rules.days_off_paid === true && !byDay;
-  /** With a daily wage only the days worked count. */
+  /** Paid only for the days worked, nothing else counts. */
   const counts = (of: { work: number; paid: number; off: number }) =>
     countsFor(byDay ? { ...of, paid: of.work } : of, paid);
   /** What is paid, in days: "26 công", "2 ngày nghỉ có lương". */

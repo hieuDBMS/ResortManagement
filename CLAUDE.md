@@ -355,7 +355,8 @@ text label (`StatusBadge`), never colour alone.
   month have `days_off_paid` (from December 2026 on); more are taken off the pay by the half day. Those not taken
   are time off for later (FR-H17), never money: `days_off_carried()` and `payrollOf()` must make the same sums.
   A person has a monthly salary or a daily wage (FR-H18): the wage pays days worked only, no day off, leave or holiday,
-  and "Điền ô trống" writes a day off for them, never a full day (`isPaidByDay`).
+  and "Điền ô trống" writes a day off for them, never a full day (`isPaidByDay`). A wage with `days_off` (FR-H20) is not
+  that: it pays those days off and is counted like a salary, only the daily pay is fixed. Ask `row.byDay`, not `wage`.
   Who works one session a day (`half_day`, FR-H19) has half a day as a whole one (`shareOf`): sums stay in days, the screen
   says "buổi" (`inTurns`).
 - QR menu (FR-Q01–Q15, ADR 0021): an order records dishes for the kitchen only, never income, payment or

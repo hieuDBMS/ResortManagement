@@ -202,7 +202,7 @@ it("keeps a salary for the month or a wage for the day, never both or neither", 
     );
   await expect(pay("2025-08-01", 1, 1, null)).rejects.toThrow(/one_way/);
   await expect(pay("2025-08-01", null, null, null)).rejects.toThrow(/one_way/);
-  await expect(pay("2025-08-01", null, 1, 2)).rejects.toThrow(/no_days_off/);
+  await expect(pay("2025-08-01", null, 1, 0)).rejects.toThrow(/daily_days_off/);
   await expect(pay("2025-08-01", null, 10_000_001, null)).rejects.toThrow(
     /daily_wage/,
   );
@@ -226,6 +226,29 @@ it("saves no day off for somebody paid by the day, and leaves what was saved", a
   await markMonth("2025-08-01", []);
   expect(await daysOff("2025-09-01")).toBe(before);
   await markMonth("2025-08-01", Array(12).fill("OFF"));
+  expect(await daysOff("2025-09-01")).toBe(before);
+});
+
+/** A daily wage with paid days off (FR-H20). */
+it("saves the days off beside a daily wage as beside a salary", async () => {
+  const daysOffPaid = (days: number | null) =>
+    run(
+      `update public.employee_pay set days_off = $2
+        where employee_id = $1 and from_month = '2025-08-01'`,
+      [worker, days],
+    );
+  const before = await daysOff("2025-08-01");
+  await daysOffPaid(3);
+  expect((await terms("2025-08-01")).pay[worker]).toMatchObject({
+    daily_wage: 240_000,
+    days_off: 3,
+  });
+  // One of three taken, then four: one more than there are, from what was saved.
+  await markMonth("2025-08-01", ["OFF"]);
+  expect(await daysOff("2025-09-01")).toBe(before + 2);
+  await markMonth("2025-08-01", Array(4).fill("OFF"));
+  expect(await daysOff("2025-09-01")).toBe(Math.max(0, before - 1));
+  await daysOffPaid(null);
   expect(await daysOff("2025-09-01")).toBe(before);
 });
 

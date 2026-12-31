@@ -275,6 +275,16 @@ change no income or expense. Until the code is deployed, "Bán lúa" is missing 
 | 2 | **Thu chi ruộng** → **Chi** → **Tạo khoản chi** | The kinds of the rice fields, "Ruộng" as department, "Sếp trả cuối tháng" |
 | 3 | **Thu chi ruộng** → **Thu** → **Tạo khoản thu** | "Bán lúa" as source |
 
+### Daily wage with paid days off
+
+Apply `daily_wage_with_days_off` (`npm run db:push`) **before** deploying the code that needs it (FR-H20, ADR 0017).
+It loosens one check and replaces one function; no pay changes until a manager gives a daily wage days off.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Bảng lương**, this month and a closed or paid month | The same totals as before |
+| 2 | **Mức lương**: "Ngày", an amount and "2" days off for one person | The amount of a full month below the line; after saving, days worked and up to 2 days off are paid |
+
 ### Fish farming
 
 Apply the `fish_farming` migration (`npm run db:push`) **before** deploying the code that needs it (FR-N01–N11,

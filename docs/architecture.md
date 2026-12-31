@@ -310,7 +310,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `payroll.ts` works out the pay from them and the marked days, for the screen and the Excel
   file. Amounts are never stored. The days off saved in earlier months (FR-H17) come with the rules:
   `days_off_carried()` works them out month by month, back to the last closed month.
-  A person has a monthly salary or a daily wage (FR-H18); the wage pays only the days worked.
+  A person has a monthly salary or a daily wage (FR-H18); the wage pays only the days worked,
+  or also as many days off as `days_off` says beside it (FR-H20).
   `half_day` marks who works one session a day (FR-H19).
 - **Holiday themes** (FR-M07, ADR 0018): `src/festive`. A script in `<head>` sets
   `data-festive` on `<html>` before the first paint, from the date and the user's

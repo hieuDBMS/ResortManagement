@@ -3,6 +3,7 @@ import {
   codesById,
   formatDays,
   monthDays,
+  onlyDaysWorked,
   totalsOf,
   valuesOf,
   type CodesById,
@@ -33,6 +34,8 @@ import type {
  *
  * Somebody with a daily wage (FR-H18) gets it for every day worked, half of it for half a
  * day, and for nothing else: no day off, annual leave or holiday is paid or taken off.
+ * With days off of their own beside the wage (FR-H20) all of the above holds for them, and
+ * only the daily pay is the wage, however long the month is.
  *
  * Somebody who works one session a day (FR-H19) has half a day as a whole one: a session
  * is half a day's pay, no half of it is a day off, and two days off are two sessions.
@@ -41,9 +44,9 @@ import type {
 /** The resort's standard: everybody may take two days off a month (FR-H11). */
 export const DEFAULT_DAYS_OFF = 2;
 
-/** Paid for the days worked, not by the month (FR-H18). */
+/** Paid only for the days worked: no day off is allowed, counted or saved (FR-H18). */
 export const isPaidByDay = (terms: PayrollTerms, person: string) =>
-  (terms.pay[person]?.daily_wage ?? null) !== null;
+  onlyDaysWorked(terms.pay[person]);
 
 /** What a working day of a person is: 1, or half a day for one session (FR-H19). */
 export const shareOf = (terms: PayrollTerms, person: string) =>
@@ -163,6 +166,8 @@ export type PayRow = {
   /** For the month, or for a day of work; both null: not known yet. */
   salary: number | null;
   wage: number | null;
+  /** Paid only for the days worked (FR-H18): nothing is allowed, paid or over. */
+  byDay: boolean;
   /** 1, or 0.5 for one session a day; the days below are whole days all the same. */
   share: number;
   /** Annual leave and holidays that are paid. */
@@ -170,8 +175,7 @@ export type PayRow = {
   /** Days off of this month, and those saved in the months before. */
   allowance: number;
   carried: number;
-  /** Days off taken, those of them that are paid, and those over what the person has.
-   *  With a daily wage nothing is allowed, paid or over. */
+  /** Days off taken, those of them that are paid, and those over what the person has. */
   off: number;
   paidOff: number;
   over: number;
@@ -192,8 +196,10 @@ export type PaySum = PayAmounts & {
   marked: number;
   overtimeMinutes: number;
   over: number;
-  /** People paid by the day, and those who work one session a day. */
+  /** People paid only for the days worked, those with a daily wage and paid days off, and
+   *  those who work one session a day. */
   byDay: number;
+  wageWithDaysOff: number;
   halfDay: number;
   /** People without a salary or wage: the sum is without them. */
   withoutSalary: number;
@@ -249,12 +255,14 @@ function sumOf(rows: PayRow[]): PaySum {
     overtimeMinutes: 0,
     over: 0,
     byDay: 0,
+    wageWithDaysOff: 0,
     halfDay: 0,
     withoutSalary: 0,
   };
-  for (const { pay, totals, over, salary, wage, share } of rows) {
+  for (const { pay, totals, over, salary, wage, byDay, share } of rows) {
     if (share < 1) sum.halfDay += 1;
-    if (wage !== null) sum.byDay += 1;
+    if (byDay) sum.byDay += 1;
+    else if (wage !== null) sum.wageWithDaysOff += 1;
     else if (salary === null) sum.withoutSalary += 1;
     if (pay) {
       sum.days += pay.days;
@@ -281,8 +289,8 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
     const values = valuesOf(sheet, person.id);
     const totals = totalsOf(person, values, days, codes, sheet.today);
     const wage = salaries[person.id]?.daily_wage ?? null;
-    const byDay = wage !== null;
-    const salary = byDay ? null : (salaries[person.id]?.salary ?? null);
+    const byDay = isPaidByDay(sheet.payroll, person.id);
+    const salary = salaries[person.id]?.salary ?? null;
     const daily = wage ?? (salary === null ? null : salary / days.length);
     const paid = rules?.days_off_paid === true && !byDay;
     const allowance = byDay ? 0 : allowanceOf(sheet.payroll, person.id);
@@ -309,6 +317,7 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
       marks,
       salary,
       wage,
+      byDay,
       share,
       leave,
       allowance,
