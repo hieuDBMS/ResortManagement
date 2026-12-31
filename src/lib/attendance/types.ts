@@ -1,4 +1,5 @@
 import type { Labelled } from "@/lib/domain";
+import type { FinanceBook } from "@/lib/finance/books";
 
 /** Attendance (FR-H01 to FR-H10, ADR 0016). */
 
@@ -28,6 +29,8 @@ export type Employee = {
   full_name: string;
   department_id: string;
   department: string;
+  /** The area of the department (FR-F29). */
+  book: FinanceBook;
   job_title: string | null;
   phone: string | null;
   start_date: string;

@@ -8,7 +8,12 @@ import {
 } from "@/lib/finance/items";
 import type { FinanceBook } from "@/lib/finance/books";
 import { cleanName, sameName } from "@/lib/finance/sources";
-import type { AccountOption, ExpenseRow, Option } from "@/lib/finance/types";
+import type {
+  AccountOption,
+  Department,
+  ExpenseRow,
+  Option,
+} from "@/lib/finance/types";
 import { searchText } from "@/lib/search";
 
 /**
@@ -39,11 +44,10 @@ export const areaOf = (department: string): FinanceBook => {
   return AREA_WORDS.find(([, words]) => words.test(name))?.[0] ?? "resort";
 };
 
-type InBook = Option & { book: FinanceBook };
 /** What the parts of a file choose from: one file can hold the costs of several areas. */
 export type ImportPlaces = {
-  departments: InBook[];
-  categories: InBook[];
+  departments: Department[];
+  categories: Array<Option & { book: FinanceBook }>;
   /** The funds of the resort: no other area has any (FR-F30). */
   funds: AccountOption[];
   /** The fund that cash usually comes from. */

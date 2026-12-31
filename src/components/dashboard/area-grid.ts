@@ -1,5 +1,5 @@
 /**
- * The areas of the place on the overview (FR-D16). The restaurant is a wide one above the four of
+ * The areas of the place on the overview (FR-D16). The resort is a wide one above the four of
  * the farm until all five stand in one row.
  */
 export const AREA_GRID =

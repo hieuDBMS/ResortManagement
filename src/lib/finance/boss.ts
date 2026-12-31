@@ -1,10 +1,9 @@
 import { BOOK_ORDER, type FinanceBook } from "@/lib/finance/books";
-import { sameName } from "@/lib/finance/sources";
 import type { AccountOption } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
 /**
- * Only the restaurant has funds. What the garden, the ponds and the animals spend is written
+ * Only the resort has funds. What the garden, the ponds and the animals spend is written
  * down as it is spent, and the boss pays it back at the end of the month (FR-F30). Every paid
  * expense names where its money came from, so these two stand beside the funds under fixed
  * names: what the boss still owes, and what is settled. They hold no money and have no balance.
@@ -20,11 +19,6 @@ type Named = { name: string };
 export const isOwed = ({ name }: Named): boolean => name === OWED;
 export const isBoss = ({ name }: Named): boolean =>
   name === OWED || name === SETTLED;
-
-/** The departments that pay from the funds. */
-const WITH_FUNDS = ["Nhà hàng", "Quầy bar"];
-export const paysFromFunds = (department: string): boolean =>
-  WITH_FUNDS.some((name) => sameName(name, department));
 
 /** Where the money of several expenses can come from: the boss first, then the funds. */
 export const payerOptions = (accounts: AccountOption[]) => [
@@ -101,10 +95,14 @@ export const besideFunds = (
     ),
   );
 
+/** All of them together. */
+export const totalOf = (departments: DepartmentTotal[]): number =>
+  departments.reduce((sum, { total }) => sum + total, 0);
+
 /** Why the funds do not add up to all expenses; null when they do. */
 export function besideFundsNote(departments: DepartmentTotal[]): string | null {
   if (departments.length === 0) return null;
-  const total = departments.reduce((sum, { total }) => sum + total, 0);
+  const total = totalOf(departments);
   const parts = departments.map(
     ({ name, total }) => `${name} ${formatVND(total)}`,
   );

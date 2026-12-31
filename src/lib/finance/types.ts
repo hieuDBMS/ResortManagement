@@ -3,6 +3,7 @@ import type {
   MoneyAccountKind,
   PaymentMethodKind,
 } from "@/lib/domain";
+import type { FinanceBook } from "@/lib/finance/books";
 import type { LineItem } from "@/lib/finance/items";
 
 /**
@@ -12,6 +13,8 @@ import type { LineItem } from "@/lib/finance/items";
  */
 
 export type Option = { id: string; name: string };
+/** A department, with the area that it is a part of (FR-F29). */
+export type Department = Option & { book: FinanceBook };
 
 export type PaymentMethodOption = Option & {
   kind: PaymentMethodKind;

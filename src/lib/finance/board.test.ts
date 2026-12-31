@@ -47,7 +47,7 @@ describe("the periods to choose from (FR-D16)", () => {
       "21/12",
       "28/12",
     ]);
-    expect(weeks[5].name).toBe("Tuần 28/12 – 03/01");
+    expect(weeks[5].name).toBe("Tuần 28/12\u00a0–\u00a003/01");
     expect(weeks[5].range).toMatchObject({
       from: "2026-12-28",
       to: "2027-01-03",

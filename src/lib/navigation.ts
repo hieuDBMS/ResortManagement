@@ -9,10 +9,10 @@ import {
   FileText,
   Tags,
   Truck,
-  BarChart3,
   Coins,
   Egg,
   Fish,
+  Hotel,
   Scale,
   LayoutDashboard,
   QrCode,
@@ -32,22 +32,25 @@ import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 
 /** The picture of each area, the same in the menu and on the overview (FR-F29). */
 export const BOOK_ICONS: Record<FinanceBook, LucideIcon> = {
-  resort: UtensilsCrossed,
+  resort: Hotel,
   fish: Fish,
   garden: Sprout,
   field: Wheat,
   poultry: Egg,
 };
 
-/** The money of an area of the farm: incomes and expenses are tabs on its screen. */
+/** The money of an area. On the farm incomes and expenses are tabs on its screen. */
 const moneyOf = (book: FinanceBook): NavItem => ({
   title: BOOKS[book].report.title,
+  words: `Báo cáo ${BOOKS[book].area}`,
   href: BOOKS[book].report.href,
   icon: BOOK_ICONS[book],
 });
 
 export type NavItem = {
   title: string;
+  /** Other words that "Tìm nhanh" finds it by. */
+  words?: string;
   href: string;
   icon: LucideIcon;
   /** What to load ahead. Each one costs server time on every page load (ADR 0013). */
@@ -55,7 +58,10 @@ export type NavItem = {
 };
 export type NavGroup = { title: string; items: NavItem[] };
 
-/** Sidebar of the manager console. Every href must be covered by PROTECTED_PREFIXES. */
+/**
+ * Sidebar of the manager console: a section for each side of the business (FR-M12), the resort
+ * with its restaurant and rooms first. Every href must be covered by PROTECTED_PREFIXES.
+ */
 export const MANAGER_NAV: NavGroup[] = [
   {
     title: "Tổng quan",
@@ -69,14 +75,9 @@ export const MANAGER_NAV: NavGroup[] = [
     ],
   },
   {
-    title: "Thu chi nhà hàng",
+    title: "Resort",
     items: [
-      {
-        title: "Báo cáo thu chi",
-        href: "/finance/reports",
-        icon: BarChart3,
-        preload: "frame",
-      },
+      { ...moneyOf("resort"), preload: "frame" },
       {
         title: "Khoản thu",
         href: "/finance/incomes",
@@ -90,6 +91,24 @@ export const MANAGER_NAV: NavGroup[] = [
         preload: "data",
       },
       { title: "Tài khoản quỹ", href: "/finance/accounts", icon: Wallet },
+      {
+        title: "Đơn gọi món",
+        words: "Nhà hàng, bếp",
+        href: "/orders",
+        icon: ChefHat,
+      },
+      {
+        title: "Thực đơn",
+        words: "Nhà hàng",
+        href: "/menu",
+        icon: UtensilsCrossed,
+      },
+      {
+        title: "Bàn, phòng & mã QR",
+        words: "Nhà hàng, buồng phòng",
+        href: "/menu/places",
+        icon: QrCode,
+      },
       { title: "Đổi ngoại tệ", href: "/finance/exchange", icon: Coins },
     ],
   },
@@ -106,7 +125,7 @@ export const MANAGER_NAV: NavGroup[] = [
     ],
   },
   {
-    title: "Kho",
+    title: "Kho & mua hàng",
     items: [
       { title: "Tồn kho", href: "/inventory/stock", icon: Boxes },
       { title: "Phiếu kho", href: "/inventory/documents", icon: FileText },
@@ -117,19 +136,6 @@ export const MANAGER_NAV: NavGroup[] = [
       },
       { title: "Mặt hàng", href: "/inventory/items", icon: Tags },
       { title: "Nhà cung cấp", href: "/inventory/suppliers", icon: Truck },
-    ],
-  },
-  {
-    title: "Nhà hàng",
-    items: [
-      { title: "Đơn gọi món", href: "/orders", icon: ChefHat },
-      { title: "Thực đơn", href: "/menu", icon: UtensilsCrossed },
-      { title: "Bàn, phòng & mã QR", href: "/menu/places", icon: QrCode },
-    ],
-  },
-  {
-    title: "Mua hàng",
-    items: [
       { title: "Đề xuất mua hàng", href: "/purchasing", icon: ShoppingCart },
     ],
   },

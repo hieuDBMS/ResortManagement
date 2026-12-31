@@ -21,12 +21,17 @@ type BookInfo = {
   report: BookScreen;
   incomes: BookScreen;
   expenses: BookScreen;
-  /** Title of the report of a day or a week on paper: "Báo cáo nhà hàng ngày 23/12/2026" (FR-D12). */
+  /** Title of the report of a day or a week on paper: "Báo cáo resort ngày 23/12/2026" (FR-D12). */
   paper: string;
   /** Name of the Excel file, before its period. */
   file: string;
-  /** False where every expense is of the same department: nothing is compared between them. */
+  /** False where every expense is of the same department, so that nobody is asked for it. */
   departments: boolean;
+  /**
+   * What its figures are divided into (FR-D14). "departments": each with a profit or loss of its
+   * own. "items": one business with one result, by where its money came from and went to. Null: not at all.
+   */
+  divided: "departments" | "items" | null;
   /** Its people are on the timesheet, so their pay is one of its costs (FR-H11). */
   staff: boolean;
   /** Money lies in funds with a balance. Only the resort has some (FR-F30). */
@@ -56,28 +61,29 @@ const COUNTED = "Chỉ khoản “Đã chi” mới tính vào tổng chi.";
 
 export const BOOKS: Record<FinanceBook, BookInfo> = {
   resort: {
-    name: "Nhà hàng",
+    name: "Resort",
     area: "Nhà hàng, phòng nghỉ",
     report: {
       href: "/finance/reports",
-      title: "Thu chi nhà hàng",
-      description: `Nhà hàng, phòng nghỉ và chi chung của resort. ${APART}`,
+      title: "Thu chi resort",
+      description: `Nhà hàng, phòng nghỉ và mọi dịch vụ khác. ${APART}`,
     },
     incomes: {
       href: "/finance/incomes",
-      title: "Khoản thu nhà hàng",
+      title: "Khoản thu resort",
       description:
         "Tiền phòng, nhà hàng và các nguồn khác của resort. Khoản đã xóa không khôi phục được.",
     },
     expenses: {
       href: "/finance/expenses",
-      title: "Khoản chi nhà hàng",
+      title: "Khoản chi resort",
       description:
         "Chỉ khoản “Đã chi” mới trừ vào quỹ và tính vào tổng chi. Khoản đã xóa không khôi phục được.",
     },
-    paper: "Báo cáo nhà hàng",
-    file: "bao-cao-nha-hang",
+    paper: "Báo cáo resort",
+    file: "bao-cao-resort",
     departments: true,
+    divided: "items",
     staff: true,
     funds: true,
     stock: true,
@@ -112,6 +118,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
     paper: "Báo cáo tôm, cá",
     file: "bao-cao-tom-ca",
     departments: false,
+    divided: null,
     staff: true,
     examples: {
       sources: "Tiền bán tôm, cá của một đợt, hoặc bán lẻ.",
@@ -142,6 +149,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
     paper: "Báo cáo vườn",
     file: "bao-cao-vuon",
     departments: false,
+    divided: null,
     staff: true,
     examples: {
       sources: "Tiền bán rau, trái cây.",
@@ -172,6 +180,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
     paper: "Báo cáo ruộng",
     file: "bao-cao-ruong",
     departments: false,
+    divided: null,
     staff: false,
     examples: {
       sources: "Tiền bán lúa.",
@@ -202,6 +211,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
     paper: "Báo cáo gà vịt",
     file: "bao-cao-ga-vit",
     departments: true,
+    divided: "departments",
     staff: false,
     examples: {
       sources: "Tiền bán gà, vịt, trứng.",
@@ -221,6 +231,20 @@ export const BOOK_ORDER: FinanceBook[] = [
   "poultry",
 ];
 
+/** The departments to choose from, under the area that each is a part of (FR-M12). */
+export const departmentOptions = (
+  departments: Array<{ id: string; name: string; book: FinanceBook }>,
+) =>
+  BOOK_ORDER.flatMap((book) =>
+    departments
+      .filter((department) => department.book === book)
+      .map(({ id, name }) => ({
+        value: id,
+        label: name,
+        group: BOOKS[book].name,
+      })),
+  );
+
 /** One record for every book, such as the days of each on the overview. */
 export type ByBook<T> = Record<FinanceBook, T>;
 
@@ -228,17 +252,17 @@ export type ByBook<T> = Record<FinanceBook, T>;
 export const bookOf = (asked: unknown): FinanceBook =>
   BOOK_ORDER.find((book) => book === asked) ?? "resort";
 
-/** The expenses of a month, of one department where the book has several. */
+/** The expenses of a month, of one department where the book has several, or of one kind. */
 export const expensesPath = (
   book: FinanceBook,
   month: string,
-  department?: string,
+  { department, category }: { department?: string; category?: string } = {},
 ) =>
   `${BOOKS[book].expenses.href}?month=${month}${
     department && BOOKS[book].departments
       ? `&department=${encodeURIComponent(department)}`
       : ""
-  }`;
+  }${category ? `&category=${encodeURIComponent(category)}` : ""}`;
 
 /** The report of a day or a week on paper, and the Excel file, of a book. */
 export const paperPath = (book: FinanceBook) =>

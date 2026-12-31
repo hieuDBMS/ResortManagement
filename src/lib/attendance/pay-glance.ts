@@ -16,6 +16,7 @@ import {
 } from "@/lib/attendance/payroll";
 import type { AttendanceSheet } from "@/lib/attendance/types";
 import type { Labelled } from "@/lib/domain";
+import type { FinanceBook } from "@/lib/finance/books";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatVND } from "@/lib/format";
 
@@ -39,6 +40,8 @@ export type PayGlance = {
   departments: Array<{
     id: string;
     name: string;
+    /** The area whose cost it is. */
+    book: FinanceBook;
     total: number | null;
     /** Part of all pay, 0 to 1. */
     share: number;
@@ -107,6 +110,7 @@ export function payGlance(sheet: AttendanceSheet): PayGlance {
     departments: groups.map((group) => ({
       id: group.id,
       name: group.name,
+      book: group.book,
       total: known(group.sum) ? group.sum.total : null,
       share: sum.total > 0 ? group.sum.total / sum.total : 0,
       detail: [

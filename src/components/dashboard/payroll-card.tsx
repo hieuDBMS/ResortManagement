@@ -2,7 +2,12 @@ import { ChevronRight } from "lucide-react";
 import { prefetch } from "next/cache";
 
 import { CardLink } from "@/components/dashboard/card-link";
-import { Parts, ShareItem, ShareRow } from "@/components/dashboard/share-row";
+import {
+  Parts,
+  ShareItem,
+  ShareItems,
+  ShareRow,
+} from "@/components/dashboard/share-row";
 import { NavLink } from "@/components/manager/nav-link";
 import { RetryButton } from "@/components/manager/retry-button";
 import { StatusBadge } from "@/components/manager/status-badge";
@@ -169,11 +174,17 @@ function Departments({ pay }: { pay: PayGlance }) {
           share={share}
           detail={detail}
         >
-          {people.map((person) => (
-            <ShareItem key={person.id} title={person.name} amount={person.pay}>
-              <Parts of={person.detail} className="mt-0.5" />
-            </ShareItem>
-          ))}
+          <ShareItems>
+            {people.map((person) => (
+              <ShareItem
+                key={person.id}
+                title={person.name}
+                amount={person.pay}
+              >
+                <Parts of={person.detail} className="mt-0.5" />
+              </ShareItem>
+            ))}
+          </ShareItems>
         </ShareRow>
       ))}
     </ul>

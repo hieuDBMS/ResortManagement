@@ -98,7 +98,14 @@ export function ReportPeriod({
           </span>
           {/* A wide screen has it beside the parts of the report. */}
           <span className="max-w-full truncate text-[11px] text-muted-foreground sm:hidden">
-            {comparison ? `so với ${comparison.label}` : "không so sánh"}
+            {comparison ? (
+              <>
+                <span className="tiny:hidden">so với </span>
+                {comparison.label}
+              </>
+            ) : (
+              "không so sánh"
+            )}
           </span>
         </DialogTrigger>
         <DialogContent className="sm:max-w-md">

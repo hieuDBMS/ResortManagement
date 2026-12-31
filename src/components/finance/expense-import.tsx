@@ -360,7 +360,7 @@ export function ExpenseImport({
                 />
               </Field>
               {withFunds ? (
-                <Field id="import-account" label="Nhà hàng chi từ">
+                <Field id="import-account" label="Resort chi từ">
                   <NativeSelect
                     id="import-account"
                     placeholder="Chọn quỹ"

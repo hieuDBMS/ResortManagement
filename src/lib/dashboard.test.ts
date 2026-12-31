@@ -194,7 +194,7 @@ describe("unpaidAttention", () => {
     expect(said).toMatchObject({
       waits: true,
       title: "2 khoản chưa chi",
-      detail: "Nhà hàng · cũ nhất 28/11/2026",
+      detail: "Resort · cũ nhất 28/11/2026",
       value: "7,7 tr",
       href: "/finance/expenses?month=2026-11",
     });
@@ -209,7 +209,7 @@ describe("unpaidAttention", () => {
       bill("a", "2026-12-18", 5_000_000),
       bill("b", "2026-12-20", 1_000_000, "garden"),
     ]);
-    expect(said.detail).toBe("Nhà hàng; Vườn · cũ nhất 18/12/2026");
+    expect(said.detail).toBe("Resort; Vườn · cũ nhất 18/12/2026");
     expect(said.value).toBeUndefined();
     expect(said.items[1].href).toBe("/garden/expenses?month=2026-12");
   });

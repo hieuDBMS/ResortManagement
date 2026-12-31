@@ -35,7 +35,11 @@ const show = (more: Partial<AttendanceSheet> = {}, canEdit = true) =>
           month: "2026-11",
           people: [
             employee(1, "Lan"),
-            employee(2, "Minh", { department_id: id(51), department: "Vườn" }),
+            employee(2, "Minh", {
+              department_id: id(51),
+              department: "Vườn",
+              book: "garden",
+            }),
           ],
           days: {
             [id(1)]: Object.fromEntries(
@@ -300,10 +304,10 @@ it("does not send a day off without a salary", () => {
   expect(saveSalaries).not.toHaveBeenCalled();
 });
 
-it("filters by department and explains the pay of a person", () => {
+it("filters by group, the resort as one, and explains the pay of a person", () => {
   const pay = { salary: 9_000_000, days_off: null, from_month: "2026-11-01" };
   show({ payroll: { rules, pay: { [id(1)]: pay, [id(2)]: pay } } });
-  fireEvent.click(screen.getByRole("button", { name: /Buồng phòng/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Resort/ }));
   const table = within(screen.getByRole("table"));
   expect(table.queryByText("Minh")).not.toBeInTheDocument();
   fireEvent.click(

@@ -23,6 +23,9 @@ describe("manager navigation", () => {
       "/finance/incomes",
       "/finance/expenses",
       "/finance/accounts",
+      "/orders",
+      "/menu",
+      "/menu/places",
       "/finance/exchange",
       "/fish/ponds",
       "/fish",
@@ -35,14 +38,21 @@ describe("manager navigation", () => {
       "/inventory/report",
       "/inventory/items",
       "/inventory/suppliers",
-      "/orders",
-      "/menu",
-      "/menu/places",
       "/purchasing",
       "/attendance",
       "/attendance/payroll",
       "/attendance/employees",
       "/staff",
+    ]);
+  });
+
+  it("has a section for each side of the business, the resort as one (FR-M12)", () => {
+    expect(MANAGER_NAV.map(({ title }) => title)).toEqual([
+      "Tổng quan",
+      "Resort",
+      "Nông trại",
+      "Kho & mua hàng",
+      "Nhân viên",
     ]);
   });
 

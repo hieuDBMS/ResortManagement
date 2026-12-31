@@ -42,6 +42,8 @@ import { cn } from "@/lib/utils";
 
 export type Command = {
   title: string;
+  /** Other words that people look for it by. */
+  words?: string;
   /** Shown at the right, and searched too. */
   group: string;
   href: string;
@@ -54,9 +56,10 @@ const managers = (role: UserRole) => role === "manager";
 
 const SHORTCUTS: Command[] = [
   ...BOOK_ORDER.flatMap((book): Command[] => {
-    const { name, incomes, expenses } = BOOKS[book];
+    const { name, area, incomes, expenses } = BOOKS[book];
     return [
       {
+        words: area,
         title: `Ghi khoản thu ${name.toLowerCase()}`,
         group: "Thao tác",
         href: `${incomes.href}?new=1`,
@@ -64,6 +67,7 @@ const SHORTCUTS: Command[] = [
         allowed: managers,
       },
       {
+        words: area,
         title: `Ghi khoản chi ${name.toLowerCase()}`,
         group: "Thao tác",
         href: `${expenses.href}?new=1`,
@@ -129,8 +133,9 @@ const SHORTCUTS: Command[] = [
 ];
 
 const SCREENS: Command[] = MANAGER_NAV.flatMap((group) =>
-  group.items.map(({ title, href, icon }) => ({
+  group.items.map(({ title, words, href, icon }) => ({
     title,
+    words,
     href,
     icon,
     group: group.title,
@@ -140,8 +145,9 @@ const SCREENS: Command[] = MANAGER_NAV.flatMap((group) =>
 /** What matches, in a fixed order: things to do first, then the screens of the menu. */
 export function findCommands(query: string, role: UserRole): Command[] {
   return [...SHORTCUTS, ...SCREENS].filter(
-    ({ title, group, allowed }) =>
-      (allowed?.(role) ?? true) && matchesSearch(`${title} ${group}`, query),
+    ({ title, words = "", group, allowed }) =>
+      (allowed?.(role) ?? true) &&
+      matchesSearch(`${title} ${words} ${group}`, query),
   );
 }
 

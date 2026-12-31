@@ -23,14 +23,26 @@ describe("findCommands", () => {
 
   it("finds a screen without accents, also by its group", () => {
     expect(titles("ton kho", "manager")).toContain("Tồn kho");
-    expect(titles("nha hang", "manager")).toContain("Thực đơn");
+    expect(titles("mua hang", "manager")).toContain("Tồn kho");
+  });
+
+  it("still finds the resort by the names of its parts (FR-M12)", () => {
+    expect(titles("nha hang", "manager")).toEqual(
+      expect.arrayContaining([
+        "Ghi khoản thu resort",
+        "Thu chi resort",
+        "Đơn gọi món",
+        "Thực đơn",
+      ]),
+    );
+    expect(titles("bao cao", "manager")).toContain("Thu chi resort");
     expect(titles("không có gì", "manager")).toEqual([]);
   });
 
   it("offers only what the role may do", () => {
     expect(titles("khoan chi", "manager")).toEqual(
       expect.arrayContaining([
-        "Ghi khoản chi nhà hàng",
+        "Ghi khoản chi resort",
         "Ghi khoản chi tôm, cá",
         "Ghi khoản chi vườn",
         "Ghi khoản chi ruộng",

@@ -68,7 +68,7 @@ export function ReportBar({
         <nav
           ref={parts}
           aria-label="Các phần của báo cáo"
-          className="grid h-11 auto-cols-fr grid-flow-col rounded-full pane p-1 text-sm floating-switch max-sm:flex-1"
+          className="grid h-11 auto-cols-fr grid-flow-col rounded-full pane p-1 text-sm floating-switch max-sm:flex-1 pointer-coarse:h-12.5"
         >
           {REPORT_VIEWS.map(({ id }) => (
             <Link
@@ -120,7 +120,7 @@ export function ReportBar({
 export function ReportBarSkeleton() {
   return (
     <div className="-mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 sm:py-2.5">
-      <ControlSkeleton className="h-11 max-sm:flex-1 sm:w-110" />
+      <ControlSkeleton className="h-11 max-sm:flex-1 sm:w-110 pointer-coarse:h-12.5" />
       <ControlSkeleton className="ml-auto w-36 max-sm:hidden" />
     </div>
   );

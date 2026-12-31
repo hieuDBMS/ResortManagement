@@ -27,9 +27,9 @@ import type { createClient } from "@/lib/supabase/server";
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 const COLUMNS = `id, code, full_name, department_id, job_title, phone, start_date,
-  end_date, usual_day_off, departments (name)`;
-type RawEmployee = Omit<Employee, "department"> & {
-  departments: { name: string } | null;
+  end_date, usual_day_off, departments (name, book)`;
+type RawEmployee = Omit<Employee, "department" | "book"> & {
+  departments: Pick<Employee, "book"> & { name: string };
 };
 
 /** Everybody, also those who left, in the order of their code. */
@@ -47,7 +47,8 @@ export async function listEmployees(
   return {
     data: (data as RawEmployee[]).map(({ departments, ...person }) => ({
       ...person,
-      department: departments?.name ?? "—",
+      department: departments.name,
+      book: departments.book,
     })),
     error: null,
   };

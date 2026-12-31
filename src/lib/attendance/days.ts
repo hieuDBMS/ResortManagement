@@ -8,6 +8,7 @@ import type {
   OvertimeKind,
 } from "@/lib/attendance/types";
 import { weekdayOf } from "@/lib/calendar";
+import { BOOK_ORDER, BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { monthPeriod } from "@/lib/finance/period";
 
 /** Days of a month, the symbols written in them, and their totals. */
@@ -296,22 +297,41 @@ export const formatDays = (days: number) => number.format(days);
 /** Overtime in a month above which closing warns (40 hours). */
 export const OVERTIME_WARNING_MINUTES = 40 * 60;
 
-/** People by department, in the order of their code. */
-export function byDepartment(people: Employee[]) {
-  const groups = new Map<string, { name: string; people: Employee[] }>();
+export type PeopleGroup = {
+  id: string;
+  name: string;
+  /** Whose pay it is (FR-F29). */
+  book: FinanceBook;
+  people: Employee[];
+};
+
+/**
+ * Where somebody stands in the lists of attendance and pay (FR-H21): the restaurant and the
+ * rooms are one group, the resort; elsewhere everybody is under their department.
+ */
+export const groupOf = ({
+  book,
+  department_id,
+  department,
+}: Employee): Pick<PeopleGroup, "id" | "name"> =>
+  book === "resort"
+    ? { id: book, name: BOOKS.resort.name }
+    : { id: department_id, name: department };
+
+/** People by group, the resort first, in the order of their code. */
+export function byDepartment(people: Employee[]): PeopleGroup[] {
+  const groups = new Map<string, PeopleGroup>();
   for (const person of people) {
-    const group = groups.get(person.department_id);
+    const { id, name } = groupOf(person);
+    const group = groups.get(id);
     if (group) group.people.push(person);
-    else {
-      groups.set(person.department_id, {
-        name: person.department,
-        people: [person],
-      });
-    }
+    else groups.set(id, { id, name, book: person.book, people: [person] });
   }
-  return [...groups.entries()]
-    .map(([id, group]) => ({ id, ...group }))
-    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  return [...groups.values()].sort(
+    (a, b) =>
+      BOOK_ORDER.indexOf(a.book) - BOOK_ORDER.indexOf(b.book) ||
+      a.name.localeCompare(b.name, "vi"),
+  );
 }
 
 /** The days of a sheet without their versions, for totals and files. */

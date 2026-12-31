@@ -76,7 +76,7 @@ export function SettleButton({
           </DialogTitle>
           <DialogDescription>
             {count} khoản của {monthPeriod(month).label.toLowerCase()} sẽ được
-            ghi là đã trả. Quỹ nhà hàng và các khu khác không đổi.
+            ghi là đã trả. Quỹ resort và các khu khác không đổi.
             {running
               ? " Tháng này chưa hết: khoản ghi thêm sau vẫn nằm ở phần chờ trả."
               : null}{" "}

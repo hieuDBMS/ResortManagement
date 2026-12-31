@@ -4,14 +4,19 @@ import { Fragment, type ReactNode } from "react";
 import { formatPercent, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+/** The colours of money that comes in and goes out, the same everywhere. */
+export const TONES = { income: "bg-chart-1", expense: "bg-chart-2" };
+export type Tone = keyof typeof TONES;
+
 /**
  * A part of a total on the overview, with its share, that opens to what is behind it.
- * Opens without any script, as in "Cần xử lý". For spending: the bar has its colour.
+ * Opens without any script, as in "Cần xử lý".
  */
 export function ShareRow({
   name,
   amount,
   share,
+  tone = "expense",
   detail,
   children,
 }: {
@@ -20,7 +25,9 @@ export function ShareRow({
   amount: number | null;
   /** 0 to 1. */
   share: number;
-  detail: string[];
+  tone?: Tone;
+  /** What the amount is made of; left out where there are many rows. */
+  detail?: string[];
   children: ReactNode;
 }) {
   return (
@@ -28,7 +35,10 @@ export function ShareRow({
       summary={
         <>
           <span className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="truncate font-medium">{name}</span>
+            {/* Whole, in two lines on a small phone: half a name says nothing. */}
+            <span className="min-w-0 font-medium text-pretty wrap-break-word">
+              {name}
+            </span>
             <Amount value={amount} />
           </span>
           <span className="mt-1.5 flex items-center gap-3">
@@ -37,7 +47,7 @@ export function ShareRow({
               className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
             >
               <span
-                className="block h-full rounded-full bg-chart-2"
+                className={cn("block h-full rounded-full", TONES[tone])}
                 style={{ width: `${share * 100}%` }}
               />
             </span>
@@ -45,7 +55,7 @@ export function ShareRow({
               {formatPercent(share)}
             </span>
           </span>
-          <Parts of={detail} />
+          {detail ? <Parts of={detail} /> : null}
         </>
       }
     >
@@ -55,12 +65,11 @@ export function ShareRow({
 }
 
 /** A line that opens to what is behind it. */
-export function DetailsRow({
+function DetailsRow({
   summary,
   children,
 }: {
   summary: ReactNode;
-  /** List items. */
   children: ReactNode;
 }) {
   return (
@@ -73,15 +82,18 @@ export function DetailsRow({
             className="size-4 shrink-0 text-muted-foreground transition-transform group-open/line:rotate-180 motion-reduce:transition-none"
           />
         </summary>
-        <ul className="mx-2 mt-1 mb-2 grid grid-cols-1 gap-x-8 md:grid-cols-2">
-          {children}
-        </ul>
+        <div className="mx-2 mt-1 mb-2">{children}</div>
       </details>
     </li>
   );
 }
 
-/** One thing behind a part: who or when, what about it, and its amount. */
+/** The things behind a part, two beside each other where there is room. */
+export const ShareItems = ({ children }: { children: ReactNode }) => (
+  <ul className="grid grid-cols-1 gap-x-8 md:grid-cols-2">{children}</ul>
+);
+
+/** One of them: who or when, what about it, and its amount. */
 export function ShareItem({
   title,
   amount,

@@ -1,6 +1,6 @@
 import { prefetch } from "next/cache";
 
-import { BarList, type BarDatum } from "@/components/charts/bar-list";
+import { BarList } from "@/components/charts/bar-list";
 import { CardLink } from "@/components/dashboard/card-link";
 import { MonthTrend } from "@/components/dashboard/month-trend";
 import { getCurrentUser } from "@/lib/auth";
@@ -19,7 +19,7 @@ import { inRange, monthlySeries, sumBy } from "@/lib/finance/report";
 import { can } from "@/lib/permissions";
 
 /**
- * The parts of the overview that come from finance_entries, all of them of the restaurant:
+ * The parts of the overview that come from finance_entries, all of them of the resort:
  * the other areas have their own reports (FR-F29). Each loads by itself, but they share one
  * read with the board, so they show the same figures at the same moment.
  */
@@ -47,7 +47,7 @@ export async function TrendCard({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Nhà hàng: thu, chi 6 tháng</CardTitle>
+        <CardTitle>Resort: thu, chi 6 tháng</CardTitle>
         <CardDescription>Tháng này tính đến hôm nay.</CardDescription>
         <CardAction>
           <CardLink href={BOOKS.resort.report.href}>Báo cáo</CardLink>
@@ -71,7 +71,7 @@ export async function MethodsCard({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Nhà hàng: cách khách trả</CardTitle>
+        <CardTitle>Resort: cách khách trả</CardTitle>
         <CardDescription>{data.period.label}</CardDescription>
         <CardAction>
           <CardLink href="/finance/incomes">Khoản thu</CardLink>
@@ -86,47 +86,4 @@ export async function MethodsCard({ className }: { className?: string }) {
       </CardContent>
     </Card>
   );
-}
-
-/** Where this month's money went (FR-D11). */
-export async function SpendingCard({ className }: { className?: string }) {
-  await prefetch();
-  const data = await readOverview();
-  if (!data) return null;
-  return (
-    <Card className={className}>
-      <CardHeader>
-        <CardTitle>Nhà hàng: chi theo hạng mục</CardTitle>
-        <CardDescription>{data.period.label}</CardDescription>
-        <CardAction>
-          <CardLink href={`${BOOKS.resort.report.href}?view=phan-tich`}>
-            Phân tích
-          </CardLink>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
-        <BarList
-          title="Chi theo hạng mục"
-          color="var(--chart-2)"
-          data={largest(sumBy(data.month, "expense", (e) => e.category))}
-          empty="Tháng này chưa có khoản chi nào."
-        />
-      </CardContent>
-    </Card>
-  );
-}
-
-const SHOWN = 5;
-
-/** The largest ones, and the rest together, so that the shares are of everything. */
-function largest(rows: BarDatum[]): BarDatum[] {
-  if (rows.length <= SHOWN + 1) return rows;
-  const rest = rows.slice(SHOWN);
-  return [
-    ...rows.slice(0, SHOWN),
-    {
-      label: `${rest.length} hạng mục khác`,
-      value: rest.reduce((sum, row) => sum + row.value, 0),
-    },
-  ];
 }

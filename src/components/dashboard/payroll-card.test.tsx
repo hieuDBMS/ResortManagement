@@ -33,6 +33,7 @@ const PAY: PayGlance = {
     {
       id: "a",
       name: "Bếp",
+      book: "resort",
       total: 12_000_000,
       share: 1,
       detail: ["2 người", "40 công"],
@@ -44,6 +45,7 @@ const PAY: PayGlance = {
     {
       id: "b",
       name: "Vườn",
+      book: "garden",
       total: null,
       share: 0,
       detail: ["1 người", "0 công"],

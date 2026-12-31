@@ -47,7 +47,7 @@ const nameOf = ({ kind, from, to, label }: ReportRange, today: string) =>
   kind === "day"
     ? `${dayName(from, today)}, ${dayMonth(from)}`
     : kind === "week"
-      ? `Tuần ${dayMonth(from)} – ${dayMonth(to)}`
+      ? `Tuần ${dayMonth(from)}\u00a0–\u00a0${dayMonth(to)}`
       : label;
 
 const shortOf = ({ kind, from }: ReportRange, today: string) =>

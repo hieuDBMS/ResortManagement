@@ -363,6 +363,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The restaurant and the rooms are one item, "Resort" (FR-F29, FR-M12, FR-H21): one profit or loss, divided into
+  "Thu từ đâu" and "Chi vào việc gì", on the overview, in the report, on paper and in Excel. Attendance and payroll have
+  their people as one group. The menu has a section for each side of the business (Resort, Nông trại, Kho & mua hàng, Nhân
+  viên), and departments are chosen under their area. A new expense of any department of the resort starts with a fund;
+  those of the rooms started with "Sếp trả cuối tháng" (FR-F30). Nothing that was recorded has changed.
 - The overview starts with the four areas side by side (FR-D16, FR-D14, FR-F29), each with its profit or loss, income and
   expenses for the same day, week or month. A tap on one shows its result, its columns, its departments and its days
   below. There is no total of the areas any more. What the boss pays back is told, and marked as paid, for each area (FR-F30).
@@ -455,6 +460,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On a phone the overview shows the whole name of every item and of the week on screen, a day of the attendance all of what
+  it says about a person, and a line no longer breaks between a number and its unit. The parts of the report and the days of
+  a week's paper are easier to hit with a finger (NFR-11).
+- The Excel report of the poultry named "Trong đó sếp trả cuối tháng" once for each department without saying which; it is
+  one line with the sum now (FR-F30).
 - After "Bắt đầu cân" the form of the new lot stayed open out of sight (FR-W02): a keyboard typed nothing on the weighing
   screen, and the form was there again on the way back to the book. For the same reason "Tìm nhanh" could stay
   shut and old figures were not loaded again after a screen was left with a form open (FR-M09, NFR-08).

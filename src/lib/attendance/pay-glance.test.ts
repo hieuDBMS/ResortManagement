@@ -38,11 +38,16 @@ const glance = (more: Partial<AttendanceSheet>) => {
   };
 };
 
+const GARDEN = {
+  department_id: id(51),
+  department: "Vườn",
+  book: "garden",
+} as const;
 const PEOPLE = [
   employee(1, "Lan"),
   employee(2, "Minh"),
-  employee(3, "Hoa", { department_id: id(51), department: "Bếp" }),
-  employee(4, "Tư", { department_id: id(51), department: "Bếp" }),
+  employee(3, "Hoa", GARDEN),
+  employee(4, "Tư", GARDEN),
 ];
 /** Lan: 18 days and 3 off; Minh: everything; Hoa by the day; Tư in the evenings. */
 const DECEMBER: Partial<AttendanceSheet> = {
@@ -175,7 +180,7 @@ describe("payGlance", () => {
     expect(some.detail).toContain("Đã tính 1/4 người");
     expect(some.person("Minh")).toMatchObject({ pay: null });
     expect(some.person("Minh").detail).toContain("Chưa có mức lương");
-    expect(some.departments.find((d) => d.name === "Bếp")?.total).toBeNull();
+    expect(some.departments.find((d) => d.name === "Vườn")?.total).toBeNull();
 
     const none = glance({
       ...DECEMBER,

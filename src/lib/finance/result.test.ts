@@ -34,20 +34,10 @@ describe("profit or loss in words (FR-D15)", () => {
 
 describe("departmentOf", () => {
   it.each([
-    ["Tiền phòng", "Buồng phòng"],
-    ["nhà  hàng", "Nhà hàng"],
-    ["Quầy bar", "Quầy bar"],
-    ["Bán cá rô phi", "Ao tôm"],
-    ["Bán tôm", "Ao tôm"],
-    ["Bán lúa", "Ruộng"],
-    ["Bán rau", "Vườn"],
     ["Bán gà", "Nuôi gà"],
-    ["Bán trứng gà", "Nuôi gà"],
+    ["bán  trứng Gà", "Nuôi gà"],
     ["Bán trứng vịt", "Nuôi vịt"],
-    // Coffee is no fish, and a word inside another one says nothing.
-    ["Bán cà phê", "Khác"],
-    ["Bán cám", "Khác"],
-    ["Tour & hoạt động", "Khác"],
+    ["Bán phân", "Khác"],
     ["Gà nướng", "Khác"],
     ["Khác", "Khác"],
   ])("%s belongs to %s", (source, department) =>
@@ -57,27 +47,24 @@ describe("departmentOf", () => {
 
 describe("resultsByDepartment", () => {
   const entries = [
-    income("Nhà hàng", 900),
-    income("Tiền phòng", 500),
+    income("Bán vịt", 900),
+    income("Bán trứng gà", 500),
     income("Khác", 10),
-    expense("Nhà hàng", 700),
-    expense("Vườn", 300),
-    expense("Kỹ thuật", 40),
+    expense("Nuôi vịt", 300),
+    expense("Nuôi gà", 700),
     expense(null, 4),
   ];
-  const results = resultsByDepartment({ book: "resort", entries });
+  const results = resultsByDepartment({ book: "poultry", entries });
 
   it("goes from the largest profit to the largest loss", () => {
     expect(results.map(({ name, net }) => [name, net])).toEqual([
-      ["Buồng phòng", 500],
-      ["Nhà hàng", 200],
+      ["Nuôi vịt", 600],
       ["Khác", 6],
-      ["Kỹ thuật", -40],
-      ["Vườn", -300],
+      ["Nuôi gà", -200],
     ]);
   });
 
-  it("adds up to the result of the resort", () => {
+  it("adds up to the result of the area", () => {
     const total = entries.reduce(
       (sum, { kind, amount }) => sum + (kind === "income" ? amount : -amount),
       0,
@@ -85,16 +72,10 @@ describe("resultsByDepartment", () => {
     expect(results.reduce((sum, { net }) => sum + net, 0)).toBe(total);
   });
 
-  it("calls the costs of the whole resort no loss, unless they earn", () => {
-    const shared = (rows: FinanceEntry[]) =>
-      resultsByDepartment({ book: "resort", entries: rows })
-        .filter((row) => row.shared)
-        .map(({ name }) => name);
-    expect(shared(entries)).toEqual(["Kỹ thuật"]);
-    expect(resultsByDepartment({ book: "resort", entries: [] })).toEqual([]);
-  });
-
-  it("has nothing to compare in the book of the fish (FR-F29)", () => {
-    expect(resultsByDepartment({ book: "fish", entries })).toEqual([]);
+  it("compares nothing in an area that is one business: the resort, the ponds", () => {
+    expect(resultsByDepartment({ book: "poultry", entries: [] })).toEqual([]);
+    for (const book of ["resort", "fish"] as const) {
+      expect(resultsByDepartment({ book, entries })).toEqual([]);
+    }
   });
 });

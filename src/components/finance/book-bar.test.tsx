@@ -38,7 +38,7 @@ it("leads to the same screen of every area, in the same period", () => {
     "/poultry/expenses?month=2026-11",
   ]);
   expect(screen.getByRole("link", { current: "page" })).toHaveTextContent(
-    "Nhà hàng",
+    "Resort",
   );
   // The screens of the resort are in the menu already.
   expect(screen.getAllByRole("navigation")).toHaveLength(1);

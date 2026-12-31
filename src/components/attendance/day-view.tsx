@@ -185,8 +185,11 @@ const PersonRow = memo(function PersonRow({
     <li className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{person.full_name}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="text-sm font-medium wrap-break-word sm:truncate">
+            {person.full_name}
+          </p>
+          {/* A phone shows all of it, in two lines if it must. */}
+          <p className="text-xs text-pretty text-muted-foreground sm:truncate">
             {[person.code, daysOff, person.job_title, value?.note]
               .filter(Boolean)
               .join(" · ")}

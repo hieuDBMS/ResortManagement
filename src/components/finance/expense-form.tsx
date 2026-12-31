@@ -23,10 +23,9 @@ import {
   startAmount,
   type SentItem,
 } from "@/lib/finance/amount-draft";
-import { isOwed, payersFor, paysFromFunds } from "@/lib/finance/boss";
+import { isOwed, payersFor } from "@/lib/finance/boss";
 import { BOOKS } from "@/lib/finance/books";
 import {
-  cashDefaults,
   EDITABLE_EXPENSE_STATUSES,
   onlyOne,
   type EditableExpenseStatus,
@@ -85,21 +84,13 @@ export function ExpenseForm({
   /** Nothing to choose from: every expense of the fish is of the ponds (FR-F29). */
   const department = onlyOne(catalogs.departments);
   const owed = catalogs.accounts.find(isOwed)?.id;
-  /** The restaurant has funds; the boss pays back the other departments (FR-F30). */
-  const payerFor = (departmentId: string, current: string) => {
-    const name = catalogs.departments.find((d) => d.id === departmentId)?.name;
-    if (!owed || !name) return current;
-    if (!paysFromFunds(name)) return owed;
-    return current === owed
-      ? (cashDefaults(catalogs).account_id ?? "")
-      : current;
-  };
   const [accountId, setAccountId] = useState(() => {
     const given = defaults.account_id ?? "";
-    // A record, and what was left unsaved, keep what somebody chose.
-    return defaults.id || defaults.request_id
+    // A record, and what was left unsaved, keep what somebody chose. The resort has funds;
+    // the boss pays back what the other areas spend (FR-F30).
+    return defaults.id || defaults.request_id || funds
       ? given
-      : payerFor(department ?? defaults.department_id ?? "", given);
+      : (owed ?? given);
   });
   const paying = status === "paid";
   const fromCash =
@@ -174,9 +165,6 @@ export function ExpenseForm({
               id="department_id"
               name="department_id"
               defaultValue={defaults.department_id ?? ""}
-              onChange={(event) =>
-                setAccountId(payerFor(event.target.value, accountId))
-              }
               placeholder="Chọn bộ phận"
               options={catalogs.departments.map((d) => ({
                 value: d.id,

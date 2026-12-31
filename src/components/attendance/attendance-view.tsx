@@ -41,6 +41,7 @@ import { useGlide } from "@/components/manager/use-glide";
 import { Button } from "@/components/ui/button";
 import {
   byDepartment,
+  groupOf,
   dateOf,
   monthDays,
   usualValue,
@@ -105,7 +106,7 @@ export function AttendanceView({
     () =>
       sheet.people.filter(
         (person) =>
-          (!department || person.department_id === department) &&
+          (!department || groupOf(person).id === department) &&
           (!search ||
             matchesSearch(
               `${person.full_name} ${person.code} ${person.job_title ?? ""}`,

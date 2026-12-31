@@ -6,7 +6,6 @@ import {
   owedByMonth,
   payerOptions,
   payersFor,
-  paysFromFunds,
 } from "@/lib/finance/boss";
 import type { AccountOption } from "@/lib/finance/types";
 
@@ -23,13 +22,6 @@ const spent = (entry_date: string, department: string, amount: number) => ({
 });
 
 describe("what the boss pays back (FR-F30)", () => {
-  it("only the restaurant has funds", () => {
-    expect(paysFromFunds("Nhà hàng")).toBe(true);
-    for (const name of ["Vườn", "Ao tôm", "Nuôi gà", "Buồng phòng"]) {
-      expect(paysFromFunds(name)).toBe(false);
-    }
-  });
-
   it("is offered first, also before it is on the list", () => {
     expect(payerOptions(accounts)).toEqual([
       { value: "owed", label: "Sếp trả cuối tháng" },

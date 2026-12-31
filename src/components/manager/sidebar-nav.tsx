@@ -158,7 +158,7 @@ function NavList({ onNavigate, current }: LinksProps) {
           className="space-y-0.5 rail:not-first:border-t rail:not-first:pt-2"
         >
           {group.items.length > 1 ? (
-            <p className="px-2.5 pb-1 text-xs font-medium text-muted-foreground rail:sr-only">
+            <p className="px-3 pb-1 text-[0.8125rem] font-semibold rail:sr-only">
               {group.title}
             </p>
           ) : null}
@@ -178,24 +178,12 @@ function NavList({ onNavigate, current }: LinksProps) {
   );
 }
 
-/** Groups of one tile would each take a whole row: they join a neighbour. */
+/** The overview alone would take a whole row: it is the first tile of the resort. */
+const [OVERVIEW, RESORT, ...OTHERS] = MANAGER_NAV;
 const TILE_GROUPS: NavGroup[] = [
-  {
-    title: "Thu chi nhà hàng",
-    items: groupItems("Tổng quan", "Thu chi nhà hàng"),
-  },
-  { title: "Nông trại", items: groupItems("Nông trại") },
-  { title: "Kho & mua hàng", items: groupItems("Kho", "Mua hàng") },
-  ...MANAGER_NAV.filter((group) =>
-    ["Nhà hàng", "Nhân viên"].includes(group.title),
-  ),
+  { title: RESORT.title, items: [...OVERVIEW.items, ...RESORT.items] },
+  ...OTHERS,
 ];
-
-function groupItems(...titles: string[]) {
-  return MANAGER_NAV.filter((group) => titles.includes(group.title)).flatMap(
-    (group) => group.items,
-  );
-}
 
 function NavTiles({ onNavigate, current }: LinksProps) {
   const { chosen, choose } = useChosen(current);
@@ -203,9 +191,7 @@ function NavTiles({ onNavigate, current }: LinksProps) {
     <nav aria-label="Điều hướng quản lý" className="space-y-4">
       {TILE_GROUPS.map((group) => (
         <section key={group.title} className="space-y-2">
-          <h3 className="px-1 text-xs font-medium text-muted-foreground">
-            {group.title}
-          </h3>
+          <h3 className="px-1 text-sm font-semibold">{group.title}</h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {group.items.map((item) => (
               <TileLink

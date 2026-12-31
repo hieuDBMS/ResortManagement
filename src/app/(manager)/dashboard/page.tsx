@@ -5,7 +5,6 @@ import { AttentionCard } from "@/components/dashboard/attention-card";
 import { BalancesCard } from "@/components/dashboard/balances-card";
 import {
   MethodsCard,
-  SpendingCard,
   TrendCard,
 } from "@/components/dashboard/finance-overview";
 import { PayrollCard } from "@/components/dashboard/payroll-card";
@@ -55,16 +54,15 @@ export default function DashboardPage() {
           <BalancesCard />
         </Suspense>
         <Suspense
-          fallback={<CardSkeleton bodyClassName="h-64.5" description />}
-        >
-          <MethodsCard />
-        </Suspense>
-        <Suspense
           fallback={
-            <CardSkeleton className={LAST} bodyClassName="h-78" description />
+            <CardSkeleton
+              className="xl:col-span-2"
+              bodyClassName="h-64.5"
+              description
+            />
           }
         >
-          <SpendingCard className={LAST} />
+          <MethodsCard className="xl:col-span-2" />
         </Suspense>
         {/* The last one: it leaves no gap for who may not read pay (FR-D13). */}
         <Suspense

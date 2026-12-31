@@ -1,7 +1,7 @@
 import type { Cell, Row } from "write-excel-file/node";
 
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
-import type { DepartmentTotal } from "@/lib/finance/boss";
+import { totalOf, type DepartmentTotal } from "@/lib/finance/boss";
 import { BOOKS } from "@/lib/finance/books";
 import {
   dayTitle,
@@ -77,7 +77,7 @@ export const besideRows = (departments: DepartmentTotal[]): Row[] =>
 
 /**
  * What every department brought in and spent (FR-D15), in five columns. One department alone
- * would only repeat the totals of the resort.
+ * would only repeat the totals of its area.
  */
 export function resultRows(results: Result[]): Row[] {
   if (results.length < 2) return [];
@@ -85,13 +85,13 @@ export function resultRows(results: Result[]): Row[] {
     results.reduce((total, row) => total + of(row), 0);
   const line = (
     name: string,
-    row: Pick<Result, "income" | "expense" | "net" | "shared">,
+    row: Pick<Result, "income" | "expense" | "net">,
     style: Style,
   ): Row => [
     text(name, style),
     money(row.income, { ...style, textColor: INCOME }),
     money(row.expense, { ...style, textColor: EXPENSE }),
-    result(row.net, { ...style, fontWeight: "bold" }, row.shared),
+    result(row.net, { ...style, fontWeight: "bold" }),
     text("", style),
   ];
   return [
@@ -104,7 +104,6 @@ export function resultRows(results: Result[]): Row[] {
         income: sum(({ income }) => income),
         expense: sum(({ expense }) => expense),
         net: sum(({ net }) => net),
-        shared: false,
       },
       TOTAL,
     ),
@@ -139,14 +138,16 @@ function totalRows({ income, expense, beside }: PeriodSheet): Row[] {
       number(countOf(expense), "#,##0", LINE),
       LINE,
     ),
-    ...beside.map(({ total }) =>
-      line(
-        "Trong đó sếp trả cuối tháng",
-        money(total, LINE),
-        text("", LINE),
-        LINE,
-      ),
-    ),
+    ...(beside.length === 0
+      ? []
+      : [
+          line(
+            "Trong đó sếp trả cuối tháng",
+            money(totalOf(beside), LINE),
+            text("", LINE),
+            LINE,
+          ),
+        ]),
     line(
       `${RESULT} (thu − chi)`,
       result(income.total - expense.total, TOTAL),

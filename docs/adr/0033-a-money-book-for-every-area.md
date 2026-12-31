@@ -53,4 +53,10 @@ Rejected:
   and `field` the fields ("Ruộng"). Everything recorded stayed with the garden, because one day of its hand-kept book
   lists things for both and only people can tell them apart. "Bán lúa" had no income yet and moved. The overview has
   five tiles: on a phone the restaurant above the four of the farm. Where this record says four, it is five now.
+- Later that day the manager asked for the restaurant and the rooms as one item, "Resort". The book had both already, but
+  the overview, the paper and Excel gave each department of it a profit or loss. That was wrong in practice: nearly
+  every cost is written down for the restaurant, so the rooms looked like pure profit. The resort now has one result,
+  divided by source and kind of expense (`divided: "items"` in `books.ts`). Departments stay on every expense, stock
+  document and purchase request as a detail, and nothing in the database changed. Merging the rows of `departments` was
+  rejected: it could not be undone, and a goods issue or a request of the rooms still needs to say so.
 - Line 5 of ADR 0029 (one line for the fish on the overview) and its last three consequences no longer hold.

@@ -20,8 +20,9 @@ import { QuickFill } from "@/components/purchasing/quick-fill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { departmentOptions } from "@/lib/finance/books";
 import { MAX_ITEMS, parseQuantity } from "@/lib/finance/items";
-import type { Option } from "@/lib/finance/types";
+import type { Department } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 import {
   addBlank,
@@ -47,7 +48,7 @@ import {
   type PurchaseRequest,
 } from "@/lib/purchasing/types";
 
-export type RequestCatalogs = { departments: Option[] };
+export type RequestCatalogs = { departments: Department[] };
 export type RequestDefaults = {
   /** Without it, a new request is written. */
   request?: PurchaseRequest;
@@ -292,7 +293,7 @@ export function RequestEditor({
               value={draft.department_id}
               onChange={(event) => set({ department_id: event.target.value })}
               placeholder="Không chọn"
-              options={departments.map((d) => ({ value: d.id, label: d.name }))}
+              options={departmentOptions(departments)}
             />
           </Field>
           <Field id="needed_by" label="Cần trước ngày" error={errors.needed_by}>

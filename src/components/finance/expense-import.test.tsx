@@ -143,13 +143,13 @@ describe("ExpenseImport (FR-E08)", () => {
     });
   });
 
-  it("asks for a fund only when the restaurant spent something (FR-F30)", async () => {
+  it("asks for a fund only when the resort spent something (FR-F30)", async () => {
     await open();
-    expect(screen.queryByLabelText("Nhà hàng chi từ")).toBeNull();
+    expect(screen.queryByLabelText("Resort chi từ")).toBeNull();
     fireEvent.change(screen.getByLabelText("Bộ phận của phần gà"), {
       target: { value: "kitchen" },
     });
-    const payer = screen.getByLabelText("Nhà hàng chi từ");
+    const payer = screen.getByLabelText("Resort chi từ");
     expect(payer).toHaveDisplayValue("Quỹ tiền mặt");
     // What the manager chooses stays.
     fireEvent.change(payer, { target: { value: "boss" } });

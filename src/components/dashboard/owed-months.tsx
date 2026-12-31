@@ -50,7 +50,7 @@ export function OwedMonths({
               {parts.map(({ name, total }) => (
                 <li key={name}>
                   <NavLink
-                    href={expensesPath(book, month, name)}
+                    href={expensesPath(book, month, { department: name })}
                     className="-mx-1.5 flex min-h-8 items-center gap-1.5 rounded-lg px-1.5 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
                   >
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">

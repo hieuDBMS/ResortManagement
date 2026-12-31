@@ -200,6 +200,13 @@ export function ExpensesView({
     setQuery("");
     setFilter("all");
   });
+  // "?category=Thực phẩm" does the same with one kind of expense.
+  useOnceParam("category", (name) => {
+    setCategory(name);
+    setDepartment("");
+    setQuery("");
+    setFilter("all");
+  });
 
   function toggleItems(id: string) {
     setOpenIds((current) => {

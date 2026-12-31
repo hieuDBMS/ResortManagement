@@ -304,6 +304,24 @@ describe("a link from the overview (FR-D16)", () => {
     expect(screen.getByText("Chi 2")).toBeInTheDocument();
   });
 
+  it("shows one kind of expense, by its name", () => {
+    params = new URLSearchParams("category=Đồ uống");
+    render(
+      <ExpensesView
+        rows={[
+          { ...cost("1", "Nhà hàng"), category_id: "d", category: "Đồ uống" },
+          cost("2", "Nhà hàng"),
+        ]}
+        catalogs={catalogs}
+        canEdit={false}
+        defaultDate="2026-12-22"
+        today="2026-12-22"
+      />,
+    );
+    expect(screen.getByText("Chi 1")).toBeInTheDocument();
+    expect(screen.queryByText("Chi 2")).toBeNull();
+  });
+
   it("shows the incomes of one source, and all of them for an unknown one", () => {
     params = new URLSearchParams("source=Nhà hàng");
     const { unmount } = showIncomes();

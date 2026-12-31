@@ -33,15 +33,6 @@ vi.mock("@/lib/finance/data", () => ({
   getBalances: () => getBalances(),
   getBought: (...args: unknown[]) => getBought(...args),
   getOwed: () => getOwed(),
-  getDepartments: async () => ({
-    data: [
-      { id: "1", name: "Nhà hàng", book: "resort" },
-      { id: "2", name: "Ao tôm", book: "fish" },
-      { id: "3", name: "Vườn", book: "garden" },
-      { id: "4", name: "Nuôi gà", book: "poultry" },
-    ],
-    error: null,
-  }),
 }));
 
 const entry = (more: object) => ({
@@ -81,6 +72,7 @@ const DINNER = entry({
 const MARKET = entry({
   id: "market",
   entry_date: "2026-12-28",
+  category: "Thực phẩm",
   department: "Nhà hàng",
   description: "Đi chợ",
   amount: 1_000_000,
@@ -134,7 +126,7 @@ const list = () =>
 const names = () =>
   within(list())
     .getAllByRole("group")
-    .map((row) => row.querySelector("summary .truncate")!.textContent);
+    .map((row) => row.querySelector("summary .font-medium")!.textContent);
 const press = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
 
@@ -168,8 +160,8 @@ beforeEach(() => {
 describe("every area by itself (FR-D16, FR-F29)", () => {
   it("says income, expenses and profit or loss of each, and no sum of them", async () => {
     await show();
-    expect(said("Nhà hàng")).toBe(
-      "Nhà hàng: thu 5.000.000 ₫, chi 1.000.000 ₫, lãi 4.000.000 ₫",
+    expect(said("Resort")).toBe(
+      "Resort: thu 5.000.000 ₫, chi 1.000.000 ₫, lãi 4.000.000 ₫",
     );
     expect(said("Tôm, cá")).toBe("Tôm, cá: chưa ghi khoản nào");
     expect(said("Vườn")).toBe("Vườn: thu 0 ₫, chi 300.000 ₫, lỗ 300.000 ₫");
@@ -178,17 +170,71 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
     expect(text()).not.toMatch(/2\.100\.000|2\.900\.000/);
   });
 
-  it("opens with the restaurant this month, and what lies in its funds", async () => {
+  it("opens with the resort this month, and what lies in its funds", async () => {
     await show();
-    expect(tile("Nhà hàng")).toHaveAttribute("aria-pressed", "true");
-    const resort = card("Thu chi nhà hàng, Tháng 12/2026");
+    expect(tile("Resort")).toHaveAttribute("aria-pressed", "true");
+    const resort = card("Thu chi resort, Tháng 12/2026");
     expect(plain(resort)).toMatch(/Thu5\.000\.000 ₫.*Chi1\.000\.000 ₫/);
     expect(plain(resort)).toContain("Lãi4.000.000 ₫");
     expect(plain(resort)).toContain("Số dư các quỹ10.000 ₫");
     expect(
       within(resort).getByRole("link", { name: "Báo cáo" }),
     ).toHaveAttribute("href", "/finance/reports?month=2026-12");
-    expect(names()).toEqual(["Nhà hàng"]);
+  });
+
+  it("puts the restaurant and the rooms together: one result, by where money came from and went", async () => {
+    withEntries({
+      resort: [
+        DINNER,
+        entry({ ...DINNER, id: "room", category: "Tiền phòng", amount: 3e6 }),
+        MARKET,
+        entry({
+          ...MARKET,
+          id: "soap",
+          department: "Buồng phòng",
+          category: "Vật tư buồng phòng",
+          amount: 500_000,
+        }),
+      ],
+    });
+    await show();
+    expect(said("Resort")).toContain("lãi 6.500.000 ₫");
+    // No department of it has a profit or loss of its own.
+    expect(screen.queryByRole("list", { name: /từng bộ phận/ })).toBeNull();
+    const lines = (name: string) =>
+      within(card(name))
+        .getAllByRole("group")
+        .map((line) => plain(line.querySelector("summary")));
+    expect(plain(card("Thu từ đâu"))).toMatch(/^Thu từ đâu8\.000\.000 ₫/);
+    expect(lines("Thu từ đâu")).toEqual([
+      "Nhà hàng5.000.000 ₫62,5%",
+      "Tiền phòng3.000.000 ₫37,5%",
+    ]);
+    expect(lines("Chi vào việc gì")).toEqual([
+      "Thực phẩm1.000.000 ₫66,7%",
+      "Vật tư buồng phòng500.000 ₫33,3%",
+    ]);
+    const links = (name: string) =>
+      within(card(name))
+        .getAllByRole("link", { hidden: true })
+        .map((link) => decodeURIComponent(link.getAttribute("href")!));
+    expect(links("Thu từ đâu")).toContain(
+      "/finance/incomes?month=2026-12&source=Tiền phòng",
+    );
+    expect(links("Chi vào việc gì")).toEqual([
+      "/finance/expenses?month=2026-12&category=Thực phẩm",
+      "/finance/reports?month=2026-12&view=ngay&day=2026-12-28",
+      "/finance/expenses?month=2026-12&category=Vật tư buồng phòng",
+      "/finance/reports?month=2026-12&view=ngay&day=2026-12-28",
+    ]);
+  });
+
+  it("says which side is empty", async () => {
+    withEntries({ resort: [DINNER] });
+    await show();
+    expect(plain(card("Chi vào việc gì"))).toBe(
+      "Chi vào việc gì0 ₫Chưa có khoản chi nào.",
+    );
   });
 
   it("shows the area that is tapped: its figures, departments, records and debt", async () => {
@@ -235,7 +281,7 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
     expect(plain(card("Thu chi tôm, cá, Tháng 11/2026"))).toContain(
       "Lỗ2.000.000 ₫",
     );
-    expect(said("Nhà hàng")).toBe("Nhà hàng: chưa ghi khoản nào");
+    expect(said("Resort")).toBe("Resort: chưa ghi khoản nào");
 
     press("Tuần");
     expect(said("Tôm, cá")).toBe("Tôm, cá: chưa ghi khoản nào");
@@ -243,8 +289,8 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
 
     // Nobody has written anything down today: the day before.
     press("Ngày");
-    fireEvent.click(tile("Nhà hàng"));
-    const day = card("Thu chi nhà hàng, Hôm qua, 28/12");
+    fireEvent.click(tile("Resort"));
+    const day = card("Thu chi resort, Hôm qua, 28/12");
     expect(plain(day)).toContain("Thường ngày 166,7 k");
     expect(plain(day)).toContain("2 khoản thu, chi");
     press(/^Hôm nay, 29\/12/);
@@ -293,11 +339,12 @@ describe("the month after the pay (FR-D15)", () => {
       href: `/attendance/payroll?month=${month}`,
       departments: [
         {
-          name: "Nhà hàng",
+          name: "Resort",
+          book: "resort",
           total: total !== null && month === "2026-11" ? 1_000_000 : total,
         },
-        { name: "Ao tôm", total: ponds },
-        { name: "Nuôi gà", total: hens },
+        { name: "Ao tôm", book: "fish", total: ponds },
+        { name: "Nuôi gà", book: "poultry", total: hens },
       ],
       status: { label: month === "2026-12" ? "Tạm tính" : "Đã chốt" },
     }));

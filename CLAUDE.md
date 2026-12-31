@@ -98,7 +98,8 @@ src/
                        # useChosen (a tapped link is marked at once), useWhenIdle (what is not on screen yet, ADR 0032),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period and area for AreaTiles,
-                       # ResultCard and DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
+                       # ResultCard and DepartmentsCard, FR-D16; MoneyLists is the resort's), "Cần xử lý"
+                       # (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
@@ -135,7 +136,7 @@ src/
     search.ts          # matching text without accents, and amounts, for every search box
     appearance.ts      # light or dark and the folded menu, set before the first paint (ADR 0023)
     dashboard.ts       # greeting, shortcuts per role, the lines of "Cần xử lý"
-    navigation.ts      # sidebar items (keep in sync with PROTECTED_PREFIXES)
+    navigation.ts      # sidebar sections (FR-M12) and items (keep in sync with PROTECTED_PREFIXES)
     finance/           # cached reads for screens (data), queries, form checks, report math, error messages,
                        # receipt scanning (scan.ts checks, scan-upright.ts turns photos,
                        # scan-reader.ts reads, gemini.ts calls the API,
@@ -314,7 +315,7 @@ text label (`StatusBadge`), never colour alone.
 - An edit of an income sends the `updated_at` that was on screen and saves only over that
   version (FR-F06, `updateIncome`); expenses do not check this yet.
 - Expenses need no approval (FR-E04 removed): write only `draft` ("Chưa chi") or `paid`.
-- Only the restaurant has funds (FR-F30): what other departments spend is paid back by the boss at the end of the month.
+- Only the resort has funds (FR-F30): what the other areas spend is paid back by the boss at the end of the month.
   Its account is "Sếp trả cuối tháng", then "Sếp đã trả" (fixed names, `src/lib/finance/boss.ts`): spending in every
   total, never a fund or a balance (`loadFundBook` leaves both out). Never set it for an income.
 - No fund is below zero (FR-F31, ADR 0030): an expense that the cash cannot pay whole counts at the bank account.
@@ -322,8 +323,8 @@ text label (`StatusBadge`), never colour alone.
   `getEntries`, `getExpenses` and `getBalances`, and name a fund with `fundOf()`.
 - Profit or loss (FR-D15) is incomes less all expenses, said as "Lãi" or "Lỗ" with `result.ts`, never as a minus or
   "Chênh lệch". Pay is not in it unless it was written down: say so, and show its amount only to `readPeople`.
-- The top of the overview has one period for all areas and their departments (FR-D16), added up in the browser from
-  `departmentDays()`: a figure there follows that choice, or says which period it is of.
+- The top of the overview has one period for all areas and what they are divided into (FR-D16), added up in the browser
+  from `departmentDays()`: a figure there follows that choice, or says which period it is of.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
   the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.
@@ -355,7 +356,7 @@ text label (`StatusBadge`), never colour alone.
 - Attendance (FR-H01–H10, ADR 0016): managers write, directors read. An employee is not an account. No row = "Chưa chấm",
   never absent. Days change only through `save_attendance()`, with the `version` on screen, never in a
   closed month. A symbol's values are fixed once used. A write calls `updateTag(ATTENDANCE_TAG)`.
-- Payroll (FR-H11–H20, ADR 0017): amounts are computed by `payrollOf()`, never stored. Rules and salaries
+- Payroll (FR-H11–H20, ADR 0017): amounts are computed by `payrollOf()`, never stored. Groups of people come from `byDepartment()` (FR-H21). Rules and salaries
   hold from a month on; a closed month uses its own copy (`payroll_month()`). A missing salary or rule
   is "Chưa tính", never 0. Payroll writes no expense: say so where the overview shows it (FR-D13).
   Days off: 2 a month unless rules or the person say otherwise (`allowanceOf`). They are paid if the rules of the
@@ -395,7 +396,8 @@ text label (`StatusBadge`), never colour alone.
   through `src/lib/finance/report.ts` (ADR 0003). A day is worked out, never stored (ADR 0023).
 - Staff without `readFinance` get no rows, not an error: leave finance parts out for them, never show zero;
   a whole screen shows `FinanceReadersOnly`.
-- Five money books (FR-F29, ADR 0029, 0033): `resort` (restaurant and rooms), `fish` (ponds: shrimp and fish),
+- Five money books (FR-F29, ADR 0029, 0033): `resort` ("Resort": restaurant and rooms, one business with one result,
+  never a profit or loss for each; `divided` in `books.ts`), `fish` (ponds: shrimp and fish),
   `garden`, `field` (rice), `poultry`. A record is of the book of its source or kind, and its account and
   department must be too (triggers). Every read of `data.ts` takes the book first; never add up two books, on no
   screen and in no text.

@@ -51,13 +51,16 @@ export function AreaTiles({
       aria-label={`Thu chi từng khu vực, ${name}`}
       className={cn("min-w-0 space-y-2.5 sm:space-y-3", className)}
     >
-      <div className="flex items-center justify-between gap-3 tiny:flex-col tiny:items-stretch tiny:gap-2">
-        <h2 className="truncate pl-1 font-semibold sm:text-lg">{name}</h2>
+      <div className="flex items-center justify-between gap-2 sm:gap-3 tiny:flex-col tiny:items-stretch">
+        {/* Two lines are no higher than the choice beside it: nothing moves with a longer name. */}
+        <h2 className="line-clamp-2 min-w-0 pl-1 leading-5 font-semibold text-balance sm:text-lg sm:leading-6">
+          {name}
+        </h2>
         <div
           ref={kinds}
           role="group"
           aria-label="Xem theo"
-          className="grid w-50 shrink-0 grid-cols-3 switch-box tiny:w-full"
+          className="grid w-46 shrink-0 grid-cols-3 switch-box sm:w-50 tiny:w-full"
         >
           {BOARD_KINDS.map((option) => (
             <button

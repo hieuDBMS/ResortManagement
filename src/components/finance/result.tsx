@@ -6,12 +6,9 @@ import { cn } from "@/lib/utils";
 /** "Lãi 1.250.000 ₫" with its dot (FR-D15): never the colour alone, and no minus sign. */
 export function ResultText({
   net,
-  shared = false,
   className,
 }: {
   net: number;
-  /** Spent for the whole resort: no loss of this department. */
-  shared?: boolean;
   className?: string;
 }) {
   return (
@@ -26,13 +23,13 @@ export function ResultText({
           aria-hidden
           className={cn(
             "size-2 shrink-0 self-center rounded-full",
-            toneDotClass(shared ? "neutral" : net > 0 ? "good" : "critical"),
+            toneDotClass(net > 0 ? "good" : "critical"),
           )}
         />
       ) : null}
       {net !== 0 ? (
         <span className="font-normal text-muted-foreground">
-          {shared ? "Chi chung" : resultName(net)}
+          {resultName(net)}
         </span>
       ) : null}
       <span className="font-semibold">{formatVND(Math.abs(net))}</span>
@@ -91,7 +88,7 @@ export function ResultList({ results }: { results: Result[] }) {
         <li key={row.name} className="min-w-0 break-inside-avoid text-sm">
           <span className="flex items-baseline justify-between gap-3">
             <span className="truncate font-medium">{row.name}</span>
-            <ResultText net={row.net} shared={row.shared} />
+            <ResultText net={row.net} />
           </span>
           <ResultBars row={row} largest={largest} />
         </li>

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { moveExpenses, type FormState } from "@/app/(manager)/finance/actions";
+import { useBook } from "@/components/finance/book";
 import {
   Field,
   FormMessage,
@@ -18,7 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { payerOptions, paysFromFunds } from "@/lib/finance/boss";
+import { BOOKS } from "@/lib/finance/books";
+import { payerOptions } from "@/lib/finance/boss";
 import type { ExpenseRow, FinanceCatalogs } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
@@ -41,9 +43,8 @@ export function MoveFundDialog({
   onDone: (state: FormState) => void;
 }) {
   const payers = payerOptions(catalogs.accounts);
-  const [payer, setPayer] = useState(
-    rows.some((row) => paysFromFunds(row.department)) ? "" : payers[0].value,
-  );
+  const { funds } = BOOKS[useBook()];
+  const [payer, setPayer] = useState(funds ? "" : payers[0].value);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 

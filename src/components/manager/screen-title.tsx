@@ -8,7 +8,7 @@ import { BOOK_ORDER, BOOKS } from "@/lib/finance/books";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
 
 const SCREENS = [
-  // Every book under its own name (FR-F29): "Khoản chi nhà hàng", not only "Khoản chi".
+  // Every book under its own name (FR-F29): "Khoản chi resort", not only "Khoản chi".
   ...BOOK_ORDER.flatMap((book) => {
     const { report, incomes, expenses } = BOOKS[book];
     return [report, incomes, expenses];

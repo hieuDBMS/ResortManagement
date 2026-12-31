@@ -10,7 +10,7 @@ import {
   withPrices,
 } from "@/lib/finance/analysis";
 import { BOOKS } from "@/lib/finance/books";
-import { besideFunds } from "@/lib/finance/boss";
+import { besideFunds, totalOf } from "@/lib/finance/boss";
 import { fundOf, insteadNote, shortText } from "@/lib/finance/cash-first";
 import { weekdayIncome } from "@/lib/finance/day-book";
 import { goodsOf, itemAmount, type LineItem } from "@/lib/finance/items";
@@ -266,6 +266,7 @@ function overviewSheet({
     income > 0 ? net / income : null;
   const open = balances.filter((a) => a.is_active || a.balance !== 0);
 
+  const owed = totalOf(besideFunds(r.entries));
   const data: Row[] = [
     ...heading(
       `${BOOKS[r.book].report.title} ${range.label}`,
@@ -281,11 +282,9 @@ function overviewSheet({
     ]),
     figure("Tổng thu", "income"),
     figure("Tổng chi", "expense"),
-    ...(BOOKS[r.book].funds
+    ...(BOOKS[r.book].funds || owed === 0
       ? []
-      : besideFunds(r.entries).map(({ total }) =>
-          only("Trong đó sếp trả cuối tháng", money(total, LINE)),
-        )),
+      : [only("Trong đó sếp trả cuối tháng", money(owed, LINE))]),
     figure(`${RESULT} (thu − chi)`, "net", TOTAL, result),
     [
       text("Tỷ lệ lãi / tổng thu", LINE),
@@ -373,10 +372,7 @@ function overviewSheet({
         TOTAL,
       ),
       money(current.income, TOTAL),
-      money(
-        beside.reduce((sum, { total }) => sum - total, current.expense),
-        TOTAL,
-      ),
+      money(current.expense - totalOf(beside), TOTAL),
       text("", TOTAL),
     ]);
     for (const { name, short } of open) {

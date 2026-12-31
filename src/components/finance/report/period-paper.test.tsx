@@ -126,12 +126,26 @@ describe("PeriodPaper (FR-D12)", () => {
       screen
         .getAllByRole("heading", { level: 3 })
         .map(({ textContent }) => textContent);
+    // The resort is one business: its only result is the one at the top (FR-D14).
     paper({ date: "2026-12-23" });
     expect(titles()).toEqual([
       "1. Báo cáo quỹ",
-      "2. Lãi lỗ",
-      "3. Chi tiết thu tiền",
-      "4. Chi tiết chi tiền",
+      "2. Chi tiết thu tiền",
+      "3. Chi tiết chi tiền",
+    ]);
+    cleanup();
+    paper(
+      { date: "2026-12-23" },
+      [
+        { ...ENTRIES[0], category: "Bán vịt" },
+        { ...ENTRIES[1], department: "Nuôi gà" },
+      ],
+      { book: "poultry" },
+    );
+    expect(titles()).toEqual([
+      "1. Lãi lỗ",
+      "2. Chi tiết thu tiền",
+      "3. Chi tiết chi tiền",
     ]);
     cleanup();
     paper({ date: "2026-12-23" }, [ENTRIES[0]]);
@@ -206,8 +220,8 @@ describe("PeriodPaper (FR-D12)", () => {
 
   it("says what the boss pays back, beside the funds (FR-F30)", () => {
     const owed = {
-      ...entry("3", "expense", 900_000, "Phân bón"),
-      department: "Vườn",
+      ...entry("3", "expense", 900_000, "Khăn tắm"),
+      department: "Buồng phòng",
       account_id: "owed",
       account: "Sếp trả cuối tháng",
     };
@@ -217,9 +231,8 @@ describe("PeriodPaper (FR-D12)", () => {
     expect(text).toContain("Không tính vào quỹ: 900.000 ₫");
     // The profit counts it, the funds do not (FR-D15).
     expect(text).toContain("Chi1.600.000Lãi trong ngày400.000");
-    expect(text).toContain("Vườn–900.000−900.000Lỗ 900.000");
     expect(text).toContain("6.300.000");
-    expect(within(page).getByText("Phân bón")).toBeInTheDocument();
+    expect(within(page).getByText("Khăn tắm")).toBeInTheDocument();
     expect(
       within(page).getByRole("columnheader", { name: "Sếp trả" }),
     ).toBeInTheDocument();

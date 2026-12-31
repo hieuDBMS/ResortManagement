@@ -296,7 +296,7 @@ describe("the file of one day", () => {
     const [resort, title, note] = rows("Báo cáo quỹ");
     expect([resort[0], title[0]]).toEqual([
       "Retreat Tây Ninh",
-      "Báo cáo nhà hàng ngày 23/12/2026",
+      "Báo cáo resort ngày 23/12/2026",
     ]);
     expect(note[0]).toContain("Thứ Tư. Xuất ngày 24/12/2026");
     expect(row("Báo cáo quỹ", "Quỹ")).toEqual([
@@ -495,16 +495,55 @@ describe("what the boss pays back (FR-F30)", () => {
     const text = rowsOf(funds).flat().join("|").replace(/\s/g, " ");
     expect(text).toContain("Không tính vào quỹ");
     expect(text).toContain("|Vườn|||900000|");
-    // Every department, and the days with everything that was spent (FR-D15).
-    expect(text).toContain("|Lãi lỗ theo bộ phận|Thu|Chi|Lãi / lỗ||");
-    expect(text).toContain("|Vườn|0|900000|-900000||");
-    expect(text).toContain("|Cộng tất cả|8300000|1600000|6700000||");
+    // One result for all of the resort, and the days with everything that was spent (FR-D15).
+    expect(text).not.toContain("Lãi lỗ theo bộ phận");
     expect(text).toContain("|Cả tuần|8300000|1600000|6700000|18600000|");
     const heads = rowsOf(expenses).find((row) => row[0] === "STT")!;
     expect(heads.slice(4, 7)).toEqual(["Quỹ tiền mặt", "Sếp trả", "Tổng cộng"]);
     const total = rowsOf(expenses).findLast((row) => row.includes(1_600_000))!;
     expect(total).toEqual(expect.arrayContaining([700_000, 900_000]));
   });
+});
+
+it("compares the chickens and the ducks, which have a result each (FR-D15)", async () => {
+  const birds = (kind: FinanceEntry["kind"], amount: number, what: string) => ({
+    ...entry(String(amount), kind, "2026-12-23", amount),
+    category: kind === "income" ? what : "Con giống",
+    department: kind === "income" ? null : what,
+  });
+  const { sheets } = await fileOf(
+    { date: "2026-12-23" },
+    NO_STOCK,
+    [
+      birds("income", 500_000, "Bán trứng vịt"),
+      birds("expense", 200_000, "Nuôi vịt"),
+      birds("expense", 900_000, "Nuôi gà"),
+    ],
+    "poultry",
+  );
+  const text = rowsOf(sheets[0]).flat().join("|").replace(/\s/g, " ");
+  expect(text).toContain(
+    "|Lãi lỗ theo bộ phận|Thu|Chi|Lãi / lỗ||Nuôi vịt|500000|200000|300000||Nuôi gà|0|900000|-900000||Cộng tất cả|500000|1100000|-600000|",
+  );
+});
+
+it("adds up what the boss pays back for two departments in one line (FR-F30)", async () => {
+  const owed = (amount: number, department: string) => ({
+    ...entry(String(amount), "expense", "2026-12-23", amount),
+    department,
+    account: "Sếp trả cuối tháng",
+  });
+  const { sheets } = await fileOf(
+    { date: "2026-12-23" },
+    NO_STOCK,
+    [owed(200_000, "Nuôi vịt"), owed(900_000, "Nuôi gà")],
+    "poultry",
+  );
+  const lines = rowsOf(sheets[0]).filter((row) =>
+    row.includes("Trong đó sếp trả cuối tháng"),
+  );
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain(1_100_000);
 });
 
 describe("the file of the fish, which have no funds (FR-F29)", () => {

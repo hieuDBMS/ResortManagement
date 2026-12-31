@@ -19,13 +19,7 @@ import {
   type ByBook,
   type FinanceBook,
 } from "@/lib/finance/books";
-import {
-  getBalances,
-  getBought,
-  getDepartments,
-  getOwed,
-  getToday,
-} from "@/lib/finance/data";
+import { getBalances, getBought, getOwed, getToday } from "@/lib/finance/data";
 import { bookFacts, dayTotals } from "@/lib/finance/day-book";
 import { departmentDays } from "@/lib/finance/department-book";
 import { loadFinanceOverview } from "@/lib/finance/overview";
@@ -132,19 +126,14 @@ export async function ResultBoard() {
 }
 
 /**
- * The pay of these months in every area, by the department that people work in; without
+ * The pay of these months in every area, by where people work; without
  * the months of which no day is marked and the areas whose pay is not known.
  */
 async function readPay(
   months: string[],
   today: string,
 ): Promise<Array<{ book: FinanceBook; month: string; pay: Pay }>> {
-  const [departments, ...sheets] = await Promise.all([
-    getDepartments(),
-    ...months.map((key) => getSheet(key, today)),
-  ]);
-  if (departments.error !== null) return [];
-  const books = new Map(departments.data.map(({ name, book }) => [name, book]));
+  const sheets = await Promise.all(months.map((key) => getSheet(key, today)));
   return sheets.flatMap(({ data }) => {
     const marked = data && monthsToShow(data, null);
     if (!marked) return [];
@@ -155,8 +144,8 @@ async function readPay(
       departments: groups,
     } = payGlance(marked.shown);
     return BOOK_ORDER.flatMap((book) => {
-      const known = groups.flatMap(({ name, total }) =>
-        total !== null && (books.get(name) ?? "resort") === book ? total : [],
+      const known = groups.flatMap((group) =>
+        group.total !== null && group.book === book ? group.total : [],
       );
       if (known.length === 0) return [];
       const amount = known.reduce((sum, total) => sum + total, 0);
@@ -170,9 +159,9 @@ export function ResultBoardSkeleton() {
   return (
     <Loading className={GRID}>
       <div className="space-y-2.5 sm:space-y-3 xl:col-span-3">
-        <div className="flex items-center justify-between gap-3 tiny:flex-col tiny:items-stretch tiny:gap-2">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 tiny:flex-col tiny:items-stretch">
           <Skeleton className="ml-1 h-5 w-32" />
-          <Skeleton className="h-10 w-50 rounded-full pointer-coarse:h-12 tiny:w-full" />
+          <Skeleton className="h-10 w-46 rounded-full sm:w-50 pointer-coarse:h-12 tiny:w-full" />
         </div>
         <div className={AREA_GRID}>
           {BOOK_ORDER.map((book) => (
@@ -183,10 +172,10 @@ export function ResultBoardSkeleton() {
           ))}
         </div>
       </div>
-      <PanelSkeleton feature className="h-104 sm:h-92 md:h-89 xl:h-178" />
+      <PanelSkeleton feature className="h-103 sm:h-92 md:h-89 xl:h-125" />
       <PanelSkeleton
         lines={12}
-        className="h-197 sm:h-186 xl:col-span-2 xl:h-178"
+        className="h-185 md:h-125 xl:col-span-2 tiny:h-195"
       />
     </Loading>
   );

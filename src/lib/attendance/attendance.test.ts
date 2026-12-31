@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  byDepartment,
   cellText,
   codesById,
   monthDays,
@@ -31,6 +32,7 @@ import {
   parseNewCode,
   readChanges,
 } from "@/lib/attendance/forms";
+import type { Employee } from "@/lib/attendance/types";
 import { attendanceSheets } from "@/lib/attendance/workbook";
 import {
   codeId,
@@ -309,4 +311,26 @@ it("puts the month, its totals and its notes in the Excel file", () => {
   }
   expect(values(summary.data)[2]).toContain("KP: Vắng không phép");
   expect(values(details.data).slice(1)).toHaveLength(2);
+});
+
+it("puts the restaurant and the rooms in one group, the resort, first (FR-H21)", () => {
+  const farm = (n: number, department: string, book: Employee["book"]) =>
+    employee(n, department, { department_id: id(n), department, book });
+  const groups = byDepartment([
+    farm(60, "Vườn", "garden"),
+    farm(61, "Ao tôm", "fish"),
+    employee(1, "Lan"),
+    employee(2, "Phúc", { department_id: id(51), department: "Nhà hàng" }),
+  ]);
+  expect(
+    groups.map(({ name, book, people }) => [
+      name,
+      book,
+      people.map((person) => person.full_name),
+    ]),
+  ).toEqual([
+    ["Resort", "resort", ["Lan", "Phúc"]],
+    ["Ao tôm", "fish", ["Ao tôm"]],
+    ["Vườn", "garden", ["Vườn"]],
+  ]);
 });

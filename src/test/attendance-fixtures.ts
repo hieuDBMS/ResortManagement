@@ -45,6 +45,7 @@ export const employee = (
   full_name,
   department_id: id(50),
   department: "Buồng phòng",
+  book: "resort",
   job_title: null,
   phone: null,
   start_date: "2026-01-01",

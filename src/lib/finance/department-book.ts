@@ -10,15 +10,20 @@ import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
 /**
- * What every department of an area brought in and spent, day by day (FR-D14, FR-D15). The
+ * What every part of an area brought in and spent, day by day (FR-D14, FR-D15): a department, or
+ * in the resort a source of income or a kind of expense. The
  * amounts come from the same entries as the report; the lists of expenses only say what was
  * bought. A day is the smallest part: any period is some of these days added up, in the
  * browser and without asking the server again.
  */
 
+type Kind = FinanceEntry["kind"];
+
 export type DepartmentDay = {
-  /** Of the department. */
+  /** Of the department, the source or the kind of expense. */
   name: string;
+  /** Null for a department, which can have both. "Khác" is a source and a kind of expense. */
+  side: Kind | null;
   date: string;
   income: number;
   expense: number;
@@ -39,7 +44,7 @@ const LARGEST = 6;
 
 type Bought = { words: string; amount: number };
 
-/** "Phân bò, 3 bao: 600.000 ₫" */
+/** "Phân bò, 3 bao: 600.000 ₫". A line never breaks between a number and its unit. */
 const boughtWith = ({
   items,
   description,
@@ -50,7 +55,9 @@ const boughtWith = ({
     : items.map((item) => ({
         words: [
           item.name,
-          item.quantity === 1 && !item.unit ? "" : `, ${formatQuantity(item)}`,
+          item.quantity === 1 && !item.unit
+            ? ""
+            : `, ${formatQuantity(item).replaceAll(" ", "\u00a0")}`,
           `: ${formatVND(itemAmount(item))}`,
         ].join(""),
         amount: itemAmount(item),
@@ -68,9 +75,25 @@ function named(bought: Bought[]) {
   };
 }
 
+/** The part of its area that an entry belongs to; all of an area that is not divided. */
+function partOf(
+  book: FinanceBook,
+  entry: FinanceEntry,
+): Pick<DepartmentDay, "name" | "side"> {
+  const { divided, area } = BOOKS[book];
+  if (divided === "items") return { name: entry.category, side: entry.kind };
+  return {
+    name: divided === "departments" ? departmentOfEntry(entry) : area,
+    side: null,
+  };
+}
+
+const keyOf = ({ name, side }: Pick<DepartmentDay, "name" | "side">) =>
+  `${side ?? ""} ${name}`;
+
 /**
- * Every day on which a department brought in or spent something, the latest first. An area
- * that is not divided has one department, called as itself.
+ * Every day on which a part of the area brought in or spent something, the latest first. An
+ * area that is not divided has one part, called as itself.
  */
 export function departmentDays(
   book: FinanceBook,
@@ -80,14 +103,13 @@ export function departmentDays(
   /** Days before this one have their amounts only. */
   namedFrom: string,
 ): DepartmentDay[] {
-  const { departments, area } = BOOKS[book];
   const days = new Map<string, { day: DepartmentDay; bought: Bought[] }>();
   for (const entry of entries) {
-    const name = departments ? departmentOfEntry(entry) : area;
-    const key = `${entry.entry_date} ${name}`;
+    const part = partOf(book, entry);
+    const key = `${entry.entry_date} ${keyOf(part)}`;
     const found = days.get(key) ?? {
       day: {
-        name,
+        ...part,
         date: entry.entry_date,
         income: 0,
         expense: 0,
@@ -115,6 +137,7 @@ export function departmentDays(
 }
 
 export type DepartmentResult = Result & {
+  side: Kind | null;
   sources: string[];
   /** The latest first. */
   days: DepartmentDay[];
@@ -138,31 +161,45 @@ export const sumOfDays = (days: Amounts[]) =>
     { income: 0, expense: 0, count: 0 },
   );
 
-/** Every department that has something in the period, the best first. */
+/**
+ * Every part that has something in the period: departments from the largest profit to the
+ * largest loss, sources and kinds of expenses with the largest first.
+ */
 export function departmentsIn(
   days: DepartmentDay[],
   period: Dates,
 ): DepartmentResult[] {
   const departments = new Map<string, DepartmentDay[]>();
   for (const day of daysIn(days, period)) {
-    departments.set(day.name, [...(departments.get(day.name) ?? []), day]);
+    const key = keyOf(day);
+    departments.set(key, [...(departments.get(key) ?? []), day]);
   }
-  return [...departments]
-    .map(([name, own]) => ({
-      ...resultOf(name, sumOfDays(own)),
-      sources: [...new Set(own.flatMap(({ sources }) => sources))],
-      days: own,
-    }))
-    .sort(bestFirst);
+  return [...departments.values()]
+    .map((own) => {
+      const [{ name, side }] = own;
+      return {
+        ...resultOf(name, sumOfDays(own)),
+        side,
+        sources: [...new Set(own.flatMap(({ sources }) => sources))],
+        days: own,
+      };
+    })
+    .sort((a, b) =>
+      // An expense has only a loss: the largest one stands first among them.
+      a.side === "expense" && b.side === "expense"
+        ? bestFirst(b, a)
+        : bestFirst(a, b),
+    );
 }
 
-/** Departments that have something on other days but nothing in the period. */
+/** Departments that have something on other days but nothing in the period; no kinds of expenses. */
 export const quietDepartments = (
   days: DepartmentDay[],
   period: Dates,
 ): string[] => {
   const busy = new Set(daysIn(days, period).map(({ name }) => name));
-  return [...new Set(days.map(({ name }) => name))]
+  const departments = days.filter(({ side }) => side === null);
+  return [...new Set(departments.map(({ name }) => name))]
     .filter((name) => !busy.has(name))
     .sort((a, b) => a.localeCompare(b, "vi"));
 };

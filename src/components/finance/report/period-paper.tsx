@@ -313,15 +313,13 @@ function Results({ results }: Pick<PeriodSheet, "results">) {
         </tr>
       </thead>
       <tbody>
-        {results.map(({ name, income, expense, net, shared }) => (
+        {results.map(({ name, income, expense, net }) => (
           <tr key={name} className="break-inside-avoid">
             <td className={CELL}>{name}</td>
             <td className={cn(CELL, NUM, WIDE)}>{plain(income)}</td>
             <td className={cn(CELL, NUM, WIDE)}>{plain(expense)}</td>
             <BothCell income={income} expense={expense} className={CELL} />
-            <td className={cn(CELL, NUM, "font-medium")}>
-              {shared ? `Chi chung ${plain(expense)}` : resultCell(net)}
-            </td>
+            <td className={cn(CELL, NUM, "font-medium")}>{resultCell(net)}</td>
           </tr>
         ))}
       </tbody>
@@ -521,7 +519,7 @@ function Lines({
               >
                 <NavLink
                   href={`${paperPath(book)}?date=${day.date}`}
-                  className="underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground print:no-underline"
+                  className="inline-block underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground print:no-underline pointer-coarse:-my-2 pointer-coarse:py-2.5"
                 >
                   {dayTitle(day.date)}
                 </NavLink>

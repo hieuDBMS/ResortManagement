@@ -8,6 +8,7 @@ import {
   valuesOf,
   type CodesById,
   type DayValues,
+  type PeopleGroup,
   type Totals,
 } from "@/lib/attendance/days";
 import type {
@@ -209,9 +210,7 @@ export type PaySum = PayAmounts & {
   withoutSalary: number;
 };
 
-export type PayGroup = {
-  id: string;
-  name: string;
+export type PayGroup = Omit<PeopleGroup, "people"> & {
   rows: PayRow[];
   sum: PaySum;
 };
@@ -347,9 +346,9 @@ export function payrollOf(sheet: AttendanceSheet): Payroll {
     };
   };
 
-  const groups = byDepartment(sheet.people).map(({ id, name, people }) => {
+  const groups = byDepartment(sheet.people).map(({ people, ...group }) => {
     const rows = people.map(rowOf);
-    return { id, name, rows, sum: sumOf(rows) };
+    return { ...group, rows, sum: sumOf(rows) };
   });
   return {
     month: sheet.month,

@@ -12,23 +12,38 @@ import { cn } from "@/lib/utils";
 export { errorProps, Field } from "@/components/staff-fields";
 
 /** A native drop-down styled like the other inputs (works without JavaScript). */
+type SelectOption = { value: string; label: string; group?: string };
+
 export function NativeSelect({
   options,
   placeholder,
   className,
   ...props
 }: Omit<ComponentProps<"select">, "children"> & {
-  options: Array<{ value: string; label: string }>;
+  /** Those of one `group` stand under its name; they follow one another. */
+  options: SelectOption[];
   placeholder?: string;
 }) {
+  const groups = [...new Set(options.map(({ group }) => group))];
   return (
     <select className={cn(SELECT_CLASS, className)} {...props}>
       {placeholder ? <option value="">{placeholder}</option> : null}
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
+      {groups.map((group) => {
+        const own = options
+          .filter((option) => option.group === group)
+          .map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ));
+        return group ? (
+          <optgroup key={group} label={group}>
+            {own}
+          </optgroup>
+        ) : (
+          own
+        );
+      })}
     </select>
   );
 }

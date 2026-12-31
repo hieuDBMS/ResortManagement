@@ -22,6 +22,8 @@ import {
   RowActions,
 } from "@/components/finance/record-sheet";
 import { useSubmit } from "@/components/finance/use-submit";
+import { departmentOptions } from "@/lib/finance/books";
+import type { Department } from "@/lib/finance/types";
 import { FLOATING_BUTTON } from "@/components/inventory/parts";
 import { DataTable } from "@/components/manager/data-table";
 import { SearchInput } from "@/components/manager/search-input";
@@ -48,8 +50,6 @@ import { newRequestId } from "@/lib/request-id";
 import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
-type Option = { id: string; name: string };
-
 /** Employee records (FR-H01). They have nothing to do with accounts. */
 export function EmployeesView({
   rows,
@@ -58,7 +58,7 @@ export function EmployeesView({
   canEdit,
 }: {
   rows: Employee[];
-  departments: Option[];
+  departments: Department[];
   today: string;
   canEdit: boolean;
 }) {
@@ -248,7 +248,7 @@ function EmployeeEditor({
   onDone,
 }: {
   defaults: Partial<Employee>;
-  departments: Option[];
+  departments: Department[];
   today: string;
   onClose: () => void;
   onDone: (message?: string) => void;
@@ -305,10 +305,7 @@ function EmployeeEditor({
               name="department_id"
               defaultValue={defaults.department_id ?? ""}
               placeholder="Chọn bộ phận"
-              options={departments.map(({ id, name }) => ({
-                value: id,
-                label: name,
-              }))}
+              options={departmentOptions(departments)}
               {...errorProps("department_id", errors.department_id)}
             />
           </Field>

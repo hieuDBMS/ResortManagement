@@ -55,9 +55,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - A lot of fish is not an income: its money counts once a manager records it as one.
 - A pond has one crop at a time. A crop has a log of events; fish alive, size, feed, cost and reminders are worked
   out from it and never stored, and it writes no income or expense (FR-N01–N11, ADR 0034).
-- Every area has a money book (FR-F29, ADR 0033): the restaurant with the rooms, the ponds, the garden,
+- Every area has a money book (FR-F29, ADR 0033): the resort (restaurant and rooms, one business), the ponds, the garden,
   the rice fields, the poultry. A record belongs to the book of its source or kind, its fund and department must be
-  of the same one, and no figure adds up two of them. Only the restaurant has funds.
+  of the same one, and no figure adds up two of them. Only the resort has funds.
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -270,13 +270,14 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - **Cash first, then the bank** (FR-F31, ADR 0030): `cash-first.ts` goes through the cash entries since the books began
   and gives the expenses that the bank paid because the cash was short. `getEntries`, `getExpenses` and
   `getBalances` apply it, and screens read only through them. Nothing of it is stored.
-- **Profit or loss** (FR-D15): `result.ts` has the words, the department that an income belongs to by the name of its
-  source, and `resultsByDepartment()` for the overview, the report, the paper and Excel. It counts every
-  expense, also what the boss pays back. Pay is in it only when somebody wrote it down as "Lương & bảo hiểm".
-- **Paid back by the boss** (FR-F30): only the restaurant has funds. A paid expense must name an account, so two rows of
+- **Profit or loss** (FR-D15): `result.ts` has the words. `BOOKS[book].divided` says what an area is divided into:
+  `"items"` is one business with one result, shown by source and kind of expense (the resort); `"departments"` gives each
+  a result of its own (chickens and ducks), with `resultsByDepartment()` for the overview, the report, the paper and
+  Excel; `null` is not divided. A result counts every expense, also what the boss pays back. Pay is in it only when somebody wrote it down as "Lương & bảo hiểm".
+- **Paid back by the boss** (FR-F30): only the resort has funds. A paid expense must name an account, so two rows of
   `money_accounts` (kind `clearing`) stand for what is no fund: "Sếp trả cuối tháng" and "Sếp đã trả". The server
-  adds them when they are first needed; `boss.ts` knows them by name, and `paysFromFunds()` says which departments
-  use the funds. `loadFundBook()` leaves them out, so no balance, tile or total of the funds contains them, while
+  adds them when they are first needed; `boss.ts` knows them by name, and `BOOKS[book].funds` says which area
+  uses the funds. `loadFundBook()` leaves them out, so no balance, tile or total of the funds contains them, while
   `finance_entries` has the expenses like all others. `settleMonth()` moves a month from the first to the second in one
   statement, if its total is the one on screen. In the report of a day or a week, the days and balances are those of
   the funds; `besideFunds()` is the rest, by department.

@@ -234,6 +234,23 @@ describe("reportSheets", () => {
     expect(december.slice(4, 7)).toEqual([3_000_000, 1_250_000, 1_750_000]);
   });
 
+  it("has one line for what the boss pays back to all departments of an area (FR-F30)", async () => {
+    const spent = ALL.filter((e) => e.kind === "expense");
+    const owed = ["Nuôi gà", "Nuôi vịt"].flatMap((department) =>
+      spent.map((e) => ({
+        ...e,
+        id: `${e.id} ${department}`,
+        department,
+        account: "Sếp trả cuối tháng",
+      })),
+    );
+    const [overview] = await sheetsOf({ quarter: "2026-Q4" }, owed, "poultry");
+    const lines = values(overview).filter(
+      ([name]) => name === "Trong đó sếp trả cuối tháng",
+    );
+    expect(lines.map((row) => row[1])).toEqual([2_500_000]);
+  });
+
   it("keeps what the boss pays back out of the total of the funds (FR-F30)", async () => {
     const owed = ALL.map((e) =>
       e.kind === "expense" ? { ...e, account: "Sếp trả cuối tháng" } : e,
@@ -246,8 +263,8 @@ describe("reportSheets", () => {
     expect(text(overview)).toContain("các bộ phận đã chi, sếp trả cuối tháng");
     const department = owed.find((e) => e.kind === "expense")!.department!;
     const rows = values(overview).filter((row) => row[0] === department);
-    // Its loss (FR-D15), then what no fund paid.
-    expect(rows.map((row) => row[3])).toEqual([-1_250_000, 1_250_000]);
+    // The resort has one result (FR-D15): this is only what no fund paid.
+    expect(rows.map((row) => row[3])).toEqual([1_250_000]);
     // It is an expense all the same.
     expect(rowOf(overview, "Tổng chi")?.[1]).toBe(1_250_000);
   });
