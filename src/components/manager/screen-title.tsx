@@ -44,7 +44,7 @@ function Title() {
   return (
     <span
       aria-hidden
-      className="min-w-0 truncate font-display text-base font-semibold tracking-tight sm:hidden"
+      className="min-w-0 truncate font-display text-base font-semibold tracking-tight sm:hidden tiny:text-[0.9375rem]"
     >
       {title}
     </span>

@@ -25,8 +25,14 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Guests pinch to look at a picture closer. */
-export const viewport: Viewport = { maximumScale: 5 };
+/**
+ * Guests pinch to look at a picture closer. The keyboard makes the page lower instead of
+ * lying over it, so the button of a sheet stays in sight while a guest types.
+ */
+export const viewport: Viewport = {
+  maximumScale: 5,
+  interactiveWidget: "resizes-content",
+};
 
 /**
  * The menu a guest opens with the QR code of a table or room (FR-Q01). Not behind
@@ -117,14 +123,14 @@ function GuestMessage({
 }
 
 /**
- * The size of the header (its `min-h-62` / `sm:min-h-85` in guest-header.tsx), the
+ * The size of the header (its `min-h-…` in guest-header.tsx), the
  * sheet that rises over it, the search field, the category row and the first dish
  * rows, so nothing moves when they come (NFR-13).
  */
 function GuestMenuSkeleton() {
   return (
     <div aria-busy className="flex flex-1 flex-col">
-      <div className="min-h-62 bg-secondary/40 sm:min-h-85" />
+      <div className="min-h-65 bg-secondary/40 sm:min-h-89 short:min-h-58" />
       <div className="relative -mt-6 flex-1 rounded-t-[1.75rem] bg-background">
         <div className="mx-auto w-full max-w-5xl px-4 pt-5">
           <Skeleton className="h-12 w-full rounded-full" />

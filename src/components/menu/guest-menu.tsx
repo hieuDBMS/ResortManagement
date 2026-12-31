@@ -13,10 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { RESORT_NAME } from "@/components/manager/brand";
-import { CartSheet } from "@/components/menu/cart-sheet";
+import { CartSheet, type Said } from "@/components/menu/cart-sheet";
 import { DishSheet } from "@/components/menu/dish-sheet";
 import {
   DishImage,
@@ -80,13 +80,16 @@ import {
 import type {
   GuestPlace,
   MenuItem,
+  MenuText,
   OrderLine,
+  OrderStatus,
   PublicMenu,
 } from "@/lib/menu/types";
 import { matches, searchText, searchWords } from "@/lib/menu/search";
 import { newRequestId } from "@/lib/request-id";
 import { createClient } from "@/lib/supabase/client";
 import { isUnanswered } from "@/lib/supabase/unanswered";
+import { useBackLayers } from "@/lib/back";
 import { useStoredText } from "@/lib/stored";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +101,8 @@ const LANGUAGE_KEY = "menu-language";
 function rememberChoice(name: string, value: string) {
   document.cookie = `${name}=${encodeURIComponent(value)}; Path=/m; Max-Age=31536000; SameSite=Lax`;
 }
+/** An order without an answer for so long may be sent again; it is never recorded twice. */
+const ANSWER_WITHIN_MS = 20_000;
 const CURRENCY_KEY = "menu-currency";
 /** The guest's name, kept for their next order. */
 const NAME_KEY = "menu-name";
@@ -161,8 +166,12 @@ export function GuestMenu({
   const [shownOrder, setShownOrder] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  /** A short word at the foot: the order was sent, dishes were added again. */
-  const [notice, setNotice] = useState<string | null>(null);
+  /** The dishes of an order that was refused because one had sold out, by their names then. */
+  const [refused, setRefused] = useState<[id: string, name: string][]>([]);
+  /** A short word at the foot: the order was sent. A tap opens that order. */
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** The same in the open cart, which lies over the foot of the page. */
+  const [cartNote, setCartNote] = useState<Said | null>(null);
   /** What the guest is looking for; null when not searching. */
   const [query, setQuery] = useState<string | null>(null);
   const { orders, add: addOrder } = useGuestOrders(token);
@@ -196,6 +205,31 @@ export function GuestMenu({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  function closeDish() {
+    setDish(null);
+    // A line changed from the cart: back to the cart.
+    if (dish?.line) setCartOpen(true);
+  }
+
+  function closeCart() {
+    setCartOpen(false);
+    setCartNote(null);
+  }
+
+  useBackLayers(
+    (query === null ? 0 : 1) +
+      (dish || cartOpen || shownOrder ? 1 : 0) +
+      // The cart waits under a line that is being changed.
+      (dish?.line ? 1 : 0),
+    () => {
+      if (dish) closeDish();
+      else if (cartOpen) {
+        if (!sending) closeCart();
+      } else if (shownOrder) setShownOrder(null);
+      else setQuery(null);
+    },
+  );
+
   function chooseLanguage(code: LanguageCode) {
     setStoredLanguage(code);
     rememberChoice(LANGUAGE_COOKIE, code);
@@ -204,6 +238,7 @@ export function GuestMenu({
   function setCart(next: Cart) {
     setStoredCart(serializeCart(next));
     setMessage(null);
+    setCartNote(null);
   }
 
   function add(line: CartLine) {
@@ -217,7 +252,7 @@ export function GuestMenu({
    */
   function orderAgain(lines: OrderLine[]) {
     let next = cart;
-    let skipped = false;
+    const skipped: string[] = [];
     for (const line of lines) {
       const item = items.get(line.item_id);
       const asked = (line.choices ?? []).map((choice) => choice.key);
@@ -227,7 +262,7 @@ export function GuestMenu({
         choices.length !== asked.length ||
         unmetGroups(item.options, choices).length > 0
       ) {
-        skipped = true;
+        skipped.push(item ? textIn(item.name, language) : line.name);
         continue;
       }
       next = addLine(next, {
@@ -241,8 +276,15 @@ export function GuestMenu({
     tap();
     setCart(next);
     setShownOrder(null);
-    setNotice(skipped ? strings.someUnavailable : strings.addedAgain);
-    if (next.lines.length > 0) setCartOpen(true);
+    const text =
+      skipped.length > 0 ? strings.someUnavailable : strings.addedAgain;
+    if (next.lines.length > 0) {
+      setNotice(null);
+      setCartNote({ text, dishes: skipped });
+      setCartOpen(true);
+    } else {
+      setNotice({ text });
+    }
   }
 
   async function send() {
@@ -256,24 +298,39 @@ export function GuestMenu({
     setStoredCart(serializeCart(pinned));
     setSending(true);
     setMessage(null);
+    setRefused([]);
+    setCartNote(null);
+    // A phone between two networks may wait for minutes: the guest is told and can go on.
+    const waiting = new AbortController();
+    const limit = setTimeout(() => waiting.abort(), ANSWER_WITHIN_MS);
     try {
-      const { data, error } = await createClient().rpc("place_menu_order", {
-        p_token: token,
-        p_request_id: requestId,
-        p_lines: orderLines(pinned),
-        p_note: pinned.note.trim() || undefined,
-        p_language: language,
-        p_currency: currency ?? undefined,
-        p_guest_name: guestName.trim() || undefined,
-      });
+      const { data, error } = await createClient()
+        .rpc("place_menu_order", {
+          p_token: token,
+          p_request_id: requestId,
+          p_lines: orderLines(pinned),
+          p_note: pinned.note.trim() || undefined,
+          p_language: language,
+          p_currency: currency ?? undefined,
+          p_guest_name: guestName.trim() || undefined,
+        })
+        .abortSignal(waiting.signal);
       const placed = data?.[0];
       if (error || !placed) {
-        if (isUnanswered(error)) {
+        if (waiting.signal.aborted || isUnanswered(error)) {
           setMessage(strings.noAnswer);
           return;
         }
         const hint = ERROR_HINTS.find((h) => h === error?.hint);
         setMessage(hint ? strings[`error_${hint}`] : strings.error_other);
+        setRefused(
+          hint === "item_unavailable"
+            ? pinned.lines.map(({ itemId }) => [
+                itemId,
+                textIn(items.get(itemId)?.name ?? {}, language),
+              ])
+            : [],
+        );
         // The menu has changed: show it as it is now.
         if (
           hint === "item_unavailable" ||
@@ -299,10 +356,14 @@ export function GuestMenu({
       });
       setCart(EMPTY_CART);
       setCartOpen(false);
-      setNotice(fill(strings.sent, { n: placed.number }));
+      setNotice({
+        text: fill(strings.sent, { n: placed.number }),
+        order: placed.id,
+      });
     } catch {
       setMessage(strings.noAnswer);
     } finally {
+      clearTimeout(limit);
       setSending(false);
     }
   }
@@ -354,25 +415,31 @@ export function GuestMenu({
       }))
       .filter((section) => section.items.length > 0);
   }, [menu]);
-  // Each dish's words, once per language, not on every key the guest types.
-  const index = useMemo(
-    () =>
-      new Map(
-        menu.items.map((item) => [
-          item.id,
-          searchText(
-            [
-              textIn(item.name, language),
-              item.name.vi,
-              // English helps a tourist; a Vietnamese reader would only get noise ("ga" → garlic).
-              language === "vi" ? "" : item.name.en,
-              textIn(item.description, language),
-            ].join(" "),
-          ),
-        ]),
-      ),
-    [menu.items, language],
-  );
+  // Each dish's words, once per language, not on every key the guest types. With those of its
+  // category: "beer" finds "Tiger (can)".
+  const index = useMemo(() => {
+    // English helps a tourist; a Vietnamese reader would only get noise ("ga" → garlic).
+    const said = (text: MenuText) => [
+      textIn(text, language),
+      text.vi,
+      language === "vi" ? "" : text.en,
+    ];
+    const categories = new Map(
+      menu.categories.map(({ id, name }) => [id, said(name)]),
+    );
+    return new Map(
+      menu.items.map((item) => [
+        item.id,
+        searchText(
+          [
+            ...said(item.name),
+            textIn(item.description, language),
+            ...(categories.get(item.category_id) ?? []),
+          ].join(" "),
+        ),
+      ]),
+    );
+  }, [menu, language]);
   const shown = useMemo(() => {
     const words = searchWords(query ?? "");
     if (words.length === 0) return sections;
@@ -444,81 +511,84 @@ export function GuestMenu({
               />
             )}
 
-            {query?.trim() && shown.length === 0 ? (
-              <div
-                role="status"
-                className="mt-12 flex flex-col items-center gap-3 text-center text-muted-foreground"
-              >
-                <span className="flex size-14 items-center justify-center rounded-full bg-muted">
-                  <SearchX aria-hidden className="size-6" />
-                </span>
-                <p className="max-w-xs text-balance">
-                  {fill(strings.noResults, { q: query.trim() })}
-                </p>
-              </div>
-            ) : null}
-
-            {shown.map(({ category, items: dishes }, index) => (
-              <section
-                key={category.id}
-                id={`c-${category.id}`}
-                aria-labelledby={`h-${category.id}`}
-                className="scroll-mt-16 pt-8"
-              >
-                <h2
-                  id={`h-${category.id}`}
-                  className="mb-3 flex items-center gap-2 px-1 font-display text-[1.375rem] leading-tight font-semibold"
+            {/* Few results must not pull the page down again, away from the search box. */}
+            <div className={cn(query !== null && "min-h-svh")}>
+              {query?.trim() && shown.length === 0 ? (
+                <div
+                  role="status"
+                  className="mt-12 flex flex-col items-center gap-3 text-center text-muted-foreground"
                 >
-                  {textIn(category.name, language)}
-                  <span className="rounded-full bg-muted px-2 py-0.5 font-sans text-xs font-medium text-muted-foreground tabular-nums">
-                    {dishes.length}
+                  <span className="flex size-14 items-center justify-center rounded-full bg-muted">
+                    <SearchX aria-hidden className="size-6" />
                   </span>
-                </h2>
-                <ul className="overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-border/70 md:grid md:grid-cols-2">
-                  {dishes.map((item, i) => {
-                    const count = countOf(cart, item.id);
-                    return (
-                      <li
-                        key={item.id}
-                        className={cn(
-                          "relative border-t border-border/70 px-4 first:border-t-0 md:odd:border-r md:[&:nth-child(2)]:border-t-0",
-                          // A dish in the order: a bar at its edge and a tint, with − n + saying how many.
-                          count > 0 &&
-                            "bg-primary/[0.045] before:absolute before:inset-y-4 before:left-0 before:w-1 before:rounded-r-full before:bg-primary",
-                        )}
-                      >
-                        <DishRow
-                          item={item}
-                          count={count}
-                          canOrder={canOrder}
-                          priority={index === 0 && i < 4}
-                          onOpen={() => setDish({ item })}
-                          onAdd={() => {
-                            // A choice to make first: the dish opens to ask it.
-                            if (needsChoice(item.options)) {
-                              setDish({ item });
-                              return;
-                            }
-                            tap();
-                            add({
-                              itemId: item.id,
-                              quantity: 1,
-                              choices: [],
-                              options: [],
-                              note: "",
-                            });
-                          }}
-                          onRemove={() => {
-                            tap();
-                            setCart(removeOne(cart, item.id));
-                          }}
-                        />
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+                  <p className="max-w-xs text-balance">
+                    {fill(strings.noResults, { q: query.trim() })}
+                  </p>
+                </div>
+              ) : null}
+
+              {shown.map(({ category, items: dishes }, index) => (
+                <section
+                  key={category.id}
+                  id={`c-${category.id}`}
+                  aria-labelledby={`h-${category.id}`}
+                  className="scroll-mt-16 pt-8"
+                >
+                  <h2
+                    id={`h-${category.id}`}
+                    className="mb-3 flex items-center gap-2 px-1 font-display text-[1.375rem] leading-tight font-semibold"
+                  >
+                    {textIn(category.name, language)}
+                    <span className="rounded-full bg-muted px-2 py-0.5 font-sans text-xs font-medium text-muted-foreground tabular-nums">
+                      {dishes.length}
+                    </span>
+                  </h2>
+                  <ul className="overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-border/70 md:grid md:grid-cols-2">
+                    {dishes.map((item, i) => {
+                      const count = countOf(cart, item.id);
+                      return (
+                        <li
+                          key={item.id}
+                          className={cn(
+                            "relative border-t border-border/70 px-4 first:border-t-0 md:odd:border-r md:[&:nth-child(2)]:border-t-0",
+                            // A dish in the order: a bar at its edge and a tint, with − n + saying how many.
+                            count > 0 &&
+                              "bg-primary/[0.045] before:absolute before:inset-y-4 before:left-0 before:w-1 before:rounded-r-full before:bg-primary",
+                          )}
+                        >
+                          <DishRow
+                            item={item}
+                            count={count}
+                            canOrder={canOrder}
+                            priority={index === 0 && i < 4}
+                            onOpen={() => setDish({ item })}
+                            onAdd={() => {
+                              // A choice to make first: the dish opens to ask it.
+                              if (needsChoice(item.options)) {
+                                setDish({ item });
+                                return;
+                              }
+                              tap();
+                              add({
+                                itemId: item.id,
+                                quantity: 1,
+                                choices: [],
+                                options: [],
+                                note: "",
+                              });
+                            }}
+                            onRemove={() => {
+                              tap();
+                              setCart(removeOne(cart, item.id));
+                            }}
+                          />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
 
             <footer className="mt-12 space-y-2 px-1 text-center text-xs text-pretty text-muted-foreground">
               <p>{strings.pricesNote}</p>
@@ -548,7 +618,15 @@ export function GuestMenu({
           count={count}
           total={total}
           notice={notice}
-          onOpen={() => setCartOpen(true)}
+          order={orders.find(({ status }) => isUnderWay(status)) ?? null}
+          onOpen={() => {
+            setNotice(null);
+            setCartOpen(true);
+          }}
+          onOrder={(id) => {
+            setNotice(null);
+            setShownOrder(id);
+          }}
         />
       </div>
 
@@ -566,11 +644,7 @@ export function GuestMenu({
               add(line);
             }
           }}
-          onClose={() => {
-            setDish(null);
-            // A line changed from the cart: back to the cart.
-            if (dish.line) setCartOpen(true);
-          }}
+          onClose={closeDish}
         />
       ) : null}
       {shownOrder ? (
@@ -590,7 +664,18 @@ export function GuestMenu({
           onCartChange={setCart}
           onSend={send}
           sending={sending}
-          message={message}
+          message={
+            message === null
+              ? null
+              : {
+                  text: message,
+                  // Known once the menu has come again, as it is now.
+                  dishes: refused
+                    .filter(([id]) => !items.get(id)?.is_available)
+                    .map(([, name]) => name),
+                }
+          }
+          note={cartNote}
           canOrder={canOrder}
           guestName={guestName}
           onGuestName={(name) => setStoredName(name.slice(0, 40))}
@@ -601,12 +686,22 @@ export function GuestMenu({
             setCartOpen(false);
             setDish({ item, line });
           }}
-          onClose={() => setCartOpen(false)}
+          onClose={closeCart}
         />
       ) : null}
     </GuestContext.Provider>
   );
 }
+
+/** A word at the foot of the page; with `order`, a tap opens that order. */
+type Notice = { text: string; order?: string };
+
+const isUnderWay = (status: OrderStatus) =>
+  status === "new" || status === "printed";
+
+/** `autoFocus` scrolls the page to where a sticky row would lie: away from the top. */
+const focusInPlace = (input: HTMLInputElement | null) =>
+  input?.focus({ preventScroll: true });
 
 /** A short buzz under the finger on phones that have one (not iPhones). */
 function tap() {
@@ -659,6 +754,7 @@ function GuestOrders({
   const sum = kept.reduce((total, order) => total + (order.total ?? 0), 0);
   return (
     <section
+      id={ORDERS_ID}
       aria-labelledby="guest-orders"
       className="mb-5 overflow-hidden rounded-3xl bg-card shadow-xs ring-1 ring-border/70"
     >
@@ -734,6 +830,7 @@ function GuestOrders({
  * One dish as a row of the list: its whole name (a "regular" and a "large" differ only
  * at the end), a line of what it is, the price, and its picture when it has one. The
  * row opens the dish; + adds one plate, and once there is one it becomes − n + (FR-Q03).
+ * Its place is kept free from the start, so no name wraps and no row grows under the finger.
  */
 function DishRow({
   item,
@@ -758,7 +855,7 @@ function DishRow({
   const orderable = canOrder && item.is_available;
   const photo = Boolean(item.image_path);
   return (
-    <article data-dish={item.id} className="flex gap-3 py-4">
+    <article data-dish={item.id} className="flex gap-3 py-4 md:h-full">
       <button
         type="button"
         onClick={onOpen}
@@ -787,7 +884,15 @@ function DishRow({
             {strings.customizable}
           </span>
         ) : null}
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1.5">
+        <span
+          className={cn(
+            "mt-auto flex flex-wrap content-end items-baseline gap-x-2 pt-1.5",
+            // Without a photo − n + lies over the end of this line, and above it where
+            // nothing short stands between the price and the name.
+            orderable && !photo && "pr-14",
+            orderable && !photo && item.options.length === 0 && "min-h-10",
+          )}
+        >
           <Price vnd={item.price} inline />
           {!item.is_available ? (
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
@@ -797,12 +902,7 @@ function DishRow({
         </span>
       </button>
 
-      <div
-        className={cn(
-          "flex shrink-0 flex-col items-end",
-          !photo && "justify-end",
-        )}
-      >
+      <div className={cn("relative shrink-0", photo ? "pb-2" : "w-11")}>
         {photo ? (
           // The picture opens the dish too; the row's button already says so.
           <button
@@ -810,7 +910,7 @@ function DishRow({
             tabIndex={-1}
             aria-hidden
             onClick={onOpen}
-            className="overflow-hidden rounded-2xl ring-1 ring-black/5 [-webkit-tap-highlight-color:transparent]"
+            className="block overflow-hidden rounded-2xl ring-1 ring-black/5 [-webkit-tap-highlight-color:transparent]"
           >
             <DishImage
               item={item}
@@ -821,103 +921,145 @@ function DishRow({
           </button>
         ) : null}
         {orderable ? (
-          count > 0 ? (
-            <span
-              role="group"
-              aria-label={`${strings.quantity}: ${name}`}
-              className={cn(
-                "mt-auto inline-flex items-center rounded-full bg-primary text-primary-foreground shadow-md",
-                photo && OVER_PHOTO,
-              )}
-            >
-              <button
-                type="button"
-                onClick={onRemove}
-                aria-label={`${strings.less}: ${name}`}
-                className={cn(STEP, "rounded-l-full")}
-              >
-                <Minus className="size-4" strokeWidth={2.5} aria-hidden />
-              </button>
-              <span
-                key={count}
-                aria-live="polite"
-                className="min-w-6 animate-pop text-center text-sm font-semibold tabular-nums motion-reduce:animate-none"
-              >
-                {count}
-              </span>
-              <button
-                type="button"
-                onClick={onAdd}
-                aria-label={`${strings.add}: ${name}`}
-                className={cn(STEP, "rounded-r-full")}
-              >
-                <Plus className="size-4" strokeWidth={2.5} aria-hidden />
-              </button>
-            </span>
-          ) : (
-            // 44 px to touch, a 36 px circle to see.
+          // Over the photo's lower edge, as delivery apps do. The + stays the same button
+          // when − n joins it: the finger, the keyboard and a screen reader keep it.
+          <span
+            role={count > 0 ? "group" : undefined}
+            aria-label={count > 0 ? `${strings.quantity}: ${name}` : undefined}
+            className={cn(
+              "absolute -bottom-1 inline-flex items-center rounded-full",
+              photo ? "right-0" : "-right-1",
+              count > 0 && "bg-primary text-primary-foreground shadow-md",
+            )}
+          >
+            {count > 0 ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  aria-label={`${strings.less}: ${name}`}
+                  className={STEP}
+                >
+                  <Minus className="size-4" strokeWidth={2.5} aria-hidden />
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-5 text-center text-sm font-semibold tabular-nums"
+                >
+                  <span
+                    key={count}
+                    className="block animate-pop motion-reduce:animate-none"
+                  >
+                    {count}
+                  </span>
+                </span>
+              </>
+            ) : null}
             <button
               type="button"
               onClick={onAdd}
               aria-label={`${strings.add}: ${name}`}
-              className={cn(
-                "group mt-auto -mr-1 -mb-1 flex size-11 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring",
-                photo && OVER_PHOTO,
-              )}
+              className={cn(STEP, "group size-11")}
             >
               <span
                 className={cn(
                   "flex size-9 items-center justify-center rounded-full transition-transform group-active:scale-90",
-                  photo
-                    ? "bg-card text-primary shadow-md ring-1 ring-border"
-                    : "bg-primary text-primary-foreground shadow-sm pointer-fine:group-hover:bg-primary/90",
+                  count > 0
+                    ? ""
+                    : photo
+                      ? "bg-card text-primary shadow-md ring-1 ring-border"
+                      : "bg-primary text-primary-foreground shadow-sm pointer-fine:group-hover:bg-primary/90",
                 )}
               >
                 <Plus className="size-5" strokeWidth={2.5} aria-hidden />
               </span>
             </button>
-          )
+          </span>
         ) : null}
       </div>
     </article>
   );
 }
 
-/** A control on a dish's photo sits over its lower edge, as delivery apps do. */
-const OVER_PHOTO = "relative -mt-8 mr-1";
-
 /** A button of the − n + in a row: 44 px under a finger. */
 const STEP =
-  "flex size-10 items-center justify-center outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-black/15 pointer-coarse:size-11";
+  "flex size-11 shrink-0 items-center justify-center rounded-full outline-none [-webkit-tap-highlight-color:transparent] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-black/15";
 
-/** The bar at the foot: how many dishes and the total, opens the order. */
+/** The guest's orders on the page, near the top. */
+const ORDERS_ID = "guest-orders-card";
+
+/** Whether an element of the page is on the screen; true until that is known. */
+function useInSight(id: string, exists: boolean) {
+  const [inSight, setInSight] = useState(true);
+  useEffect(() => {
+    const element = document.getElementById(id);
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setInSight(entry.isIntersecting),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, exists]);
+  return inSight;
+}
+
+/**
+ * The foot of the page: how many dishes and the total, which opens the cart. With an empty
+ * cart it is the order under way: a guest sees where it is from anywhere in the menu,
+ * without going back to the top (FR-Q05). A word about what just happened lies over it.
+ */
 function CartBar({
   count,
   total,
   notice,
+  order,
   onOpen,
+  onOrder,
 }: {
   count: number;
   total: number;
-  notice: string | null;
+  notice: Notice | null;
+  /** The newest order that is not served yet. */
+  order: GuestOrder | null;
   onOpen: () => void;
+  onOrder: (id: string) => void;
 }) {
   const { strings, language } = useGuest();
+  const ordersInSight = useInSight(ORDERS_ID, order !== null);
+  const face = (
+    <>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-good text-white">
+        <Check className="size-4" strokeWidth={3} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">{notice?.text}</span>
+    </>
+  );
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="mx-auto max-w-lg space-y-2">
-        <p
+      <div className="relative mx-auto flex max-w-lg flex-col items-center">
+        <div
           role="status"
           className={cn(
-            "flex items-center gap-3 rounded-2xl bg-foreground py-2.5 pr-4 pl-2.5 text-sm font-medium text-background shadow-xl transition-[opacity,transform] duration-300",
+            "absolute inset-x-0 bottom-0 z-10 overflow-hidden rounded-2xl bg-foreground text-sm font-medium text-background shadow-xl transition-[opacity,transform] duration-300",
             notice === null ? "translate-y-2 opacity-0" : "pointer-events-auto",
+            count > 0 && notice !== null && "-translate-y-16",
           )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-good text-white">
-            <Check className="size-4" strokeWidth={3} aria-hidden />
-          </span>
-          {notice}
-        </p>
+          {notice?.order ? (
+            <button
+              type="button"
+              onClick={() => onOrder(notice.order!)}
+              className="flex min-h-13 w-full items-center gap-3 py-2.5 pr-3 pl-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              {face}
+              <ChevronRight aria-hidden className="size-5 opacity-80" />
+            </button>
+          ) : (
+            <p className="flex min-h-13 items-center gap-3 py-2.5 pr-4 pl-2.5">
+              {face}
+            </p>
+          )}
+        </div>
         {count > 0 ? (
           <button
             type="button"
@@ -930,13 +1072,27 @@ function CartBar({
             >
               {count}
             </span>
-            <span className="min-w-0 flex-1 truncate text-left font-semibold">
+            <span className="line-clamp-2 min-w-0 flex-1 text-left leading-tight font-semibold tiny:text-sm">
               {strings.viewOrder}
             </span>
-            <span className="font-semibold tabular-nums">
+            <span className="shrink-0 font-semibold tabular-nums">
               {formatDong(total, language)}
             </span>
             <ChevronRight aria-hidden className="-ml-1 size-5 opacity-80" />
+          </button>
+        ) : order && !ordersInSight ? (
+          <button
+            type="button"
+            onClick={() => onOrder(order.id)}
+            aria-label={`${fill(strings.orderTitle, { n: order.number })}: ${strings[`status_${order.status}`]}`}
+            className="pointer-events-auto flex min-h-12 max-w-full animate-rise items-center gap-3 rounded-full bg-card py-2 pr-3 pl-5 shadow-[0_12px_32px_-12px_rgb(0_0_0/0.45)] ring-1 ring-border transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] motion-reduce:animate-none"
+          >
+            <span className="font-semibold tabular-nums">#{order.number}</span>
+            <OrderStatusBadge status={order.status} />
+            <ChevronRight
+              aria-hidden
+              className="size-5 shrink-0 text-muted-foreground"
+            />
           </button>
         ) : null}
       </div>
@@ -945,9 +1101,10 @@ function CartBar({
 }
 
 /**
- * A search field that is always in sight, then the row that sticks under the top
- * while scrolling: a search button and the category names. Searching, the row is a
- * search box (81 dishes is a long list).
+ * A search field, then the row of category names that sticks under the top while
+ * scrolling. Once the field has scrolled away, the row ends in a search button, so the
+ * search is always in sight and never there twice. Searching, the row is a search box (81
+ * dishes is a long list).
  */
 function CategoryNav({
   sections,
@@ -966,6 +1123,8 @@ function CategoryNav({
   const list = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const chosenUntil = useRef(0);
+  /** Where the guest was reading when the search began: closed, it goes back there. */
+  const readingAt = useRef<number | null>(null);
   const ids = sections.map((s) => s.id).join(",");
   const searching = query !== null;
 
@@ -1019,11 +1178,21 @@ function CategoryNav({
     });
   }, [active]);
 
+  // After the row has changed: before, the browser held on to a dish that then moved.
+  useLayoutEffect(() => {
+    if (searching) {
+      // The results start under the row: bring the row to the top of the screen.
+      const y = top.current?.getBoundingClientRect().top ?? 0;
+      window.scrollTo({ top: y + window.scrollY });
+    } else if (readingAt.current !== null) {
+      window.scrollTo({ top: readingAt.current });
+      readingAt.current = null;
+    }
+  }, [searching]);
+
   function startSearch() {
+    readingAt.current = window.scrollY;
     onQuery("");
-    // The results start under the row: bring the row to the top of the screen.
-    const y = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
-    window.scrollTo({ top: y });
   }
 
   return (
@@ -1054,7 +1223,7 @@ function CategoryNav({
               />
               <input
                 type="search"
-                autoFocus
+                ref={focusInPlace}
                 enterKeyHint="search"
                 aria-label={strings.search}
                 placeholder={strings.search}
@@ -1078,19 +1247,11 @@ function CategoryNav({
             </button>
           </div>
         ) : (
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={startSearch}
-              aria-label={strings.search}
-              className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent pointer-coarse:size-11"
-            >
-              <Search className="size-5" aria-hidden />
-            </button>
+          <div className="relative">
             {/* The edges fade, so a guest sees there are more categories to swipe to. */}
             <div
               ref={list}
-              className="flex min-w-0 flex-1 scroll-px-3 [scrollbar-width:none] gap-1.5 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_0.5rem,#000_calc(100%-2rem),transparent)] px-2 py-2"
+              className="flex scroll-pr-16 scroll-pl-4 [scrollbar-width:none] gap-1.5 overflow-x-auto overscroll-x-contain [mask-image:linear-gradient(to_right,transparent,#000_1rem,#000_calc(100%-2rem),transparent)] px-4 py-2"
             >
               {sections.map(({ id, name }) => (
                 <a
@@ -1098,9 +1259,12 @@ function CategoryNav({
                   data-id={id}
                   href={`#c-${id}`}
                   aria-current={active === id ? "true" : undefined}
-                  onClick={() => {
+                  onClick={(event) => {
+                    // Not as a link: every category would be one more press of "back".
+                    event.preventDefault();
                     setActive(id);
                     chosenUntil.current = Date.now() + 1000;
+                    document.getElementById(`c-${id}`)?.scrollIntoView();
                   }}
                   className={cn(
                     "flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11",
@@ -1112,7 +1276,24 @@ function CategoryNav({
                   {name}
                 </a>
               ))}
-              <span aria-hidden className="w-4 shrink-0" />
+              {/* Room for the search button behind the last name. */}
+              <span aria-hidden className="w-10 shrink-0" />
+            </div>
+            <div
+              className={cn(
+                "absolute inset-y-0 right-0 flex items-center bg-[linear-gradient(to_right,transparent,var(--background)_40%)] pr-2 pl-8 transition-opacity duration-200",
+                stuck ? "opacity-100" : "pointer-events-none opacity-0",
+              )}
+            >
+              <button
+                type="button"
+                onClick={startSearch}
+                aria-label={strings.search}
+                inert={!stuck}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+              >
+                <Search className="size-5" aria-hidden />
+              </button>
             </div>
           </div>
         )}

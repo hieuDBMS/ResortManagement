@@ -11,6 +11,7 @@ import {
   NativeSelect,
   SlowNote,
 } from "@/components/finance/fields";
+import { askToLeave } from "@/components/manager/ask";
 import type { EditorProps } from "@/components/finance/record-editor";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
@@ -340,13 +341,11 @@ export function DocumentEditor({
   return (
     <RecordSheet
       open
-      onOpenChange={(open) => {
+      onOpenChange={async (open) => {
         if (open || pending) return;
         if (
           queue.left > 0 &&
-          !window.confirm(
-            `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
-          )
+          !(await askToLeave(`Còn ${queue.left} hóa đơn chưa lưu.`))
         ) {
           return;
         }

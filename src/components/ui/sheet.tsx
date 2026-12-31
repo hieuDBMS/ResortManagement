@@ -49,12 +49,15 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  closeLabel = "Đóng",
   still = false,
   onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
+  /** What a screen reader says for the cross: the guest's menu has other languages. */
+  closeLabel?: string;
   /** Appear without moving: it replaces a sheet that is already open. */
   still?: boolean;
 }) {
@@ -102,7 +105,7 @@ function SheetContent({
             className="absolute top-2 right-2 z-20 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none"
           >
             <XIcon className="size-5" />
-            <span className="sr-only">Đóng</span>
+            <span className="sr-only">{closeLabel}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>

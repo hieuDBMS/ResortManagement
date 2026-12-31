@@ -309,8 +309,17 @@ describe("a second look (FR-W05, FR-W08)", () => {
     expect(oddWeight(150, steady, now + 20_000)).toMatch(/nặng hơn hẳn/);
     expect(oddWeight(1.5, steady, now + 20_000)).toMatch(/nhẹ hơn hẳn/);
     expect(oddWeight(30, steady, now + 20_000)).toBeNull();
-    // Nothing to go by yet.
-    expect(oddWeight(150, steady.slice(0, 3), now + 90_000)).toBeNull();
+  });
+
+  it("asks about a forgotten comma from the first basket on", () => {
+    expect(oddWeight(400, [], now)).toMatch(/thiếu dấu phẩy/);
+    expect(oddWeight(45, [], now)).toBeNull();
+    const few = steady.slice(0, 3);
+    expect(oddWeight(150, few, now + 90_000)).toMatch(/nặng hơn hẳn/);
+    expect(oddWeight(1.5, few, now + 90_000)).toMatch(/nhẹ hơn hẳn/);
+    // The first baskets may differ a lot: half full, or another size of fish.
+    expect(oddWeight(45, few, now + 90_000)).toBeNull();
+    expect(oddWeight(4, few, now + 90_000)).toBeNull();
   });
 
   it("works out the empty basket, and notices lighter ones", () => {

@@ -11,6 +11,7 @@ import {
   NativeSelect,
   SaveButton,
 } from "@/components/finance/fields";
+import { askToLeave } from "@/components/manager/ask";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import {
   distinctLines,
@@ -101,11 +102,11 @@ export function SaleItemsSheet({
   return (
     <RecordSheet
       open
-      onOpenChange={(open) => {
+      onOpenChange={async (open) => {
         if (open) return;
         if (
           choices.length > 0 &&
-          !window.confirm("Lựa chọn chưa được lưu. Đóng và bỏ các lựa chọn?")
+          !(await askToLeave("Các lựa chọn chưa được lưu."))
         ) {
           return;
         }

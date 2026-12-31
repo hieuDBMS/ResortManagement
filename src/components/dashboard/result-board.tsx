@@ -178,7 +178,7 @@ export function ResultBoardSkeleton() {
           {BOOK_ORDER.map((book) => (
             <PanelSkeleton
               key={book}
-              className="h-26.5 first:h-19.5 sm:h-27.5 sm:first:h-20.5 xl:first:h-27.5 tiny:not-first:h-30.5"
+              className="h-26.5 first:h-19.5 sm:h-27.5 sm:first:h-20.5 xl:first:h-27.5 tiny:not-first:h-30.5 tiny:first:h-26.5"
             />
           ))}
         </div>

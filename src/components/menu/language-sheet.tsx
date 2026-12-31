@@ -34,6 +34,7 @@ export function LanguageSheet({
       <SheetContent
         side="bottom"
         data-testid="language-sheet"
+        closeLabel={strings.close}
         className="mx-auto max-h-[88dvh] gap-0 overflow-hidden rounded-t-2xl sm:max-w-lg"
       >
         <div className="space-y-1 border-b p-4 pr-12">

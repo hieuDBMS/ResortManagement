@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
  * The resort's landscape: núi Bà Đen in the morning sun, fields and a row of
  * sugar palms (thốt nốt). Tây Ninh is inland: no sea (see CLAUDE.md). Only
  * theme colours, so it follows light and dark. Decoration only: hidden from
- * screen readers and on paper.
+ * screen readers and on paper. The land goes on past both edges of the picture, for a
+ * place that is wider than the picture is drawn (`overflow-visible`).
  */
 export function BrandScene({ className }: { className?: string }) {
   return (
@@ -21,25 +22,29 @@ export function BrandScene({ className }: { className?: string }) {
       <path
         className="fill-brand-mist"
         transform="translate(-110 0)"
-        d="M0 318C170 312 360 300 520 286 600 279 660 270 712 256 748 246 770 236 800 224 850 196 890 160 934 136 962 120 992 117 1022 130 1070 152 1108 190 1150 220 1176 238 1204 246 1240 252 1310 266 1380 278 1550 290V400H0Z"
+        d="M-2600 336L0 318C170 312 360 300 520 286 600 279 660 270 712 256 748 246 770 236 800 224 850 196 890 160 934 136 962 120 992 117 1022 130 1070 152 1108 190 1150 220 1176 238 1204 246 1240 252 1310 266 1380 278 1550 290L3200 330V400H-2600Z"
       />
       <path
         className="fill-brand-hill/60"
-        d="M0 348C210 322 380 330 590 324 790 318 980 338 1190 330 1300 326 1390 320 1440 322V400H0Z"
+        d="M-2600 348H0C210 322 380 330 590 324 790 318 980 338 1190 330 1300 326 1390 320 1440 322L3200 340V400H-2600Z"
       />
       {PALMS.map((palm) => (
         <Palm key={palm.x} {...palm} />
       ))}
       <path
         className="fill-brand-deep"
-        d="M0 376C260 364 560 370 860 366 1100 362 1290 370 1440 364V400H0Z"
+        d="M-2600 376H0C260 364 560 370 860 366 1100 362 1290 370 1440 364L3200 372V400H-2600Z"
       />
     </svg>
   );
 }
 
-/** Behind a whole page (sign-in, home): sky, sun and the landscape at the foot. */
-export function BrandBackdrop() {
+/**
+ * Behind a whole page (sign-in, home) or a header: sky, sun and the landscape at the foot.
+ * On a wide screen the picture keeps its size in the middle (`sceneClassName`) and only the
+ * land goes on; drawn as wide as the screen, the mountain and the palms lost their tops.
+ */
+export function BrandBackdrop({ sceneClassName }: { sceneClassName?: string }) {
   return (
     <div
       aria-hidden
@@ -47,7 +52,12 @@ export function BrandBackdrop() {
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden print:hidden"
     >
       <div className="absolute inset-0 bg-[radial-gradient(60rem_30rem_at_80%_-10%,color-mix(in_oklch,var(--brand-sun)_22%,transparent),transparent_70%),radial-gradient(50rem_30rem_at_0%_110%,color-mix(in_oklch,var(--brand-hill)_25%,transparent),transparent_70%)]" />
-      <BrandScene className="absolute inset-x-0 bottom-0 h-[min(38%,18rem)] w-full" />
+      <BrandScene
+        className={cn(
+          "absolute inset-x-0 bottom-0 mx-auto h-[min(38%,18rem)] w-full max-w-[90rem] overflow-visible",
+          sceneClassName,
+        )}
+      />
     </div>
   );
 }

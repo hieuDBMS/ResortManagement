@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   ChevronRight,
+  Info,
   Loader2,
   Send,
   ShoppingBag,
@@ -10,6 +11,10 @@ import {
 
 import {
   DishImage,
+  GUEST_SHEET,
+  GUEST_SHEET_ACTION,
+  GUEST_SHEET_BODY,
+  GUEST_SHEET_FOOT,
   LineDetails,
   PlaceChip,
   Price,
@@ -40,6 +45,21 @@ import { textIn } from "@/lib/menu/languages";
 import { formatDong } from "@/lib/menu/money";
 import { chosenLabels, unitPrice, unmetGroups } from "@/lib/menu/options";
 import type { GuestPlace, MenuItem } from "@/lib/menu/types";
+import { cn } from "@/lib/utils";
+
+/** A word to the guest, and the dishes it is about (FR-Q11). */
+export type Said = { text: string; dishes: string[] };
+
+function SaidText({ text, dishes }: Said) {
+  return (
+    <span className="min-w-0">
+      {text}
+      {dishes.length > 0 ? (
+        <span className="mt-0.5 block font-semibold">{dishes.join(" · ")}</span>
+      ) : null}
+    </span>
+  );
+}
 
 /** The guest's order before it goes to the kitchen (FR-Q03). */
 export function CartSheet({
@@ -50,6 +70,7 @@ export function CartSheet({
   onSend,
   sending,
   message,
+  note,
   canOrder,
   guestName,
   onGuestName,
@@ -64,7 +85,9 @@ export function CartSheet({
   onSend: () => void;
   sending: boolean;
   /** Why it was not sent, in the guest's language. */
-  message: string | null;
+  message: Said | null;
+  /** A word about what is in it: dishes of an earlier order that can no longer be had. */
+  note: Said | null;
   canOrder: boolean;
   /** Many people may order from one table or room: the kitchen sees who (FR-Q13). */
   guestName: string;
@@ -91,7 +114,8 @@ export function CartSheet({
     <Sheet open onOpenChange={(open) => !open && !sending && onClose()}>
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[92dvh] gap-0 rounded-t-[1.75rem] sm:max-w-lg"
+        closeLabel={strings.close}
+        className={GUEST_SHEET}
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <SheetHeader className="gap-2 pt-5">
@@ -108,7 +132,19 @@ export function CartSheet({
             {strings.allergy}
           </SheetDescription>
         </SheetHeader>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-4">
+        <div className={cn(GUEST_SHEET_BODY, "space-y-5")}>
+          {note ? (
+            <p
+              role="status"
+              className="flex items-start gap-2.5 rounded-2xl bg-muted px-3.5 py-3 text-sm text-pretty"
+            >
+              <Info
+                aria-hidden
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+              />
+              <SaidText {...note} />
+            </p>
+          ) : null}
           {empty ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
               <span className="flex size-14 items-center justify-center rounded-full bg-muted">
@@ -242,46 +278,48 @@ export function CartSheet({
             </div>
           ) : null}
         </div>
-        <div className="space-y-3 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className={GUEST_SHEET_FOOT}>
           {message ? (
             <p
               role="alert"
               className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
             >
-              {message}
+              <SaidText {...message} />
             </p>
           ) : null}
-          {!canOrder ? (
+          {!canOrder && !message ? (
             <p role="status" className="text-sm text-muted-foreground">
               {strings.closed}
             </p>
           ) : null}
-          <div className="flex items-start justify-between gap-3">
-            <span className="pt-0.5 text-muted-foreground">
-              {strings.total}
-            </span>
-            <Price vnd={total} className="items-end text-xl" />
-          </div>
-          <Button
-            size="lg"
-            className="h-14 w-full rounded-full text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)]"
-            disabled={empty || sending || !canOrder || incomplete}
-            onClick={onSend}
-          >
-            {sending ? (
-              <Loader2 className="size-5 animate-spin" aria-hidden />
-            ) : (
-              <Send className="size-5" aria-hidden />
-            )}
-            <span className="truncate">
-              {sending ? strings.sending : strings.send}
-            </span>
-            {!sending && !empty ? (
-              <span className="tabular-nums opacity-80 max-[359px]:hidden">
-                · {formatDong(total, language)}
+          <div className={GUEST_SHEET_ACTION}>
+            <div className="flex items-start justify-between gap-3">
+              <span className="pt-0.5 text-muted-foreground">
+                {strings.total}
               </span>
-            ) : null}
-          </Button>
+              <Price vnd={total} className="items-end text-xl" />
+            </div>
+            <Button
+              size="lg"
+              className="h-14 w-full rounded-full text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)] short:h-12"
+              disabled={empty || sending || !canOrder || incomplete}
+              onClick={onSend}
+            >
+              {sending ? (
+                <Loader2 className="size-5 animate-spin" aria-hidden />
+              ) : (
+                <Send className="size-5" aria-hidden />
+              )}
+              <span className="line-clamp-2 min-w-0 leading-tight whitespace-normal">
+                {sending ? strings.sending : strings.send}
+              </span>
+              {!sending && !empty ? (
+                <span className="tabular-nums opacity-80 max-[359px]:hidden short:hidden">
+                  · {formatDong(total, language)}
+                </span>
+              ) : null}
+            </Button>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

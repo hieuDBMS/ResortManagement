@@ -3,6 +3,10 @@
 import { Clock, RotateCcw, UserRound } from "lucide-react";
 
 import {
+  GUEST_SHEET,
+  GUEST_SHEET_ACTION,
+  GUEST_SHEET_BODY,
+  GUEST_SHEET_FOOT,
   LineDetails,
   OrderProgress,
   OrderStatusBadge,
@@ -53,7 +57,8 @@ export function OrderSheet({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
         side="bottom"
-        className="mx-auto max-h-[92dvh] gap-0 rounded-t-[1.75rem] sm:max-w-lg"
+        closeLabel={strings.close}
+        className={GUEST_SHEET}
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <SheetHeader className="gap-2.5 pt-5">
@@ -77,7 +82,7 @@ export function OrderSheet({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4">
+        <div className={cn(GUEST_SHEET_BODY, "space-y-4")}>
           <div
             className={cn(
               "space-y-3 rounded-3xl p-4 ring-1",
@@ -143,7 +148,7 @@ export function OrderSheet({
           ) : null}
         </div>
 
-        <div className="space-y-3 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className={cn(GUEST_SHEET_FOOT, GUEST_SHEET_ACTION)}>
           {order.total !== undefined ? (
             <div className="flex items-start justify-between gap-3">
               <span className="pt-0.5 text-muted-foreground">

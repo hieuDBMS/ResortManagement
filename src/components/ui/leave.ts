@@ -1,5 +1,7 @@
 "use client";
 
+import { dialogOpen } from "@/lib/open-dialog";
+
 const CONTENT = '[data-slot="sheet-content"],[data-slot="dialog-content"]';
 
 /** A copy that only is looked at, for the moment in which it leaves. */
@@ -41,7 +43,7 @@ function leave(node: HTMLElement) {
   const remove = () => picture.remove();
   // Before anything is drawn: another sheet has taken its place, which appears without moving.
   queueMicrotask(() => {
-    if (document.querySelector(`:is(${CONTENT})[data-state="open"]`) !== null) {
+    if (dialogOpen(`:is(${CONTENT})[data-state="open"]`)) {
       remove();
     }
   });

@@ -4,6 +4,7 @@ import { FileText, ImageOff, Loader2, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { removePicture } from "@/app/(manager)/finance/receipts/actions";
+import { ask } from "@/components/manager/ask";
 import { Button } from "@/components/ui/button";
 import {
   dropPicture,
@@ -33,8 +34,13 @@ export function PictureGrid({
   const [error, setError] = useState<string>();
   const [removing, startRemoving] = useTransition();
 
-  function remove(picture: ShownPicture) {
-    if (!window.confirm("Bỏ ảnh này khỏi chứng từ?")) return;
+  async function remove(picture: ShownPicture) {
+    const sure = await ask({
+      title: "Bỏ ảnh này khỏi chứng từ?",
+      yes: "Bỏ ảnh",
+      destructive: true,
+    });
+    if (!sure) return;
     setError(undefined);
     startRemoving(async () => {
       if (picture.waiting) return dropPicture(picture.waiting);

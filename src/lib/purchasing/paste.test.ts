@@ -20,6 +20,11 @@ describe("a list as written in a message", () => {
     ["Ly thủy tinh 10 x 25.000 = 250.000", "Ly thủy tinh", 10, "", 25_000],
     ["Giấy in A4 5 ram, giá: 78k", "Giấy in A4", 5, "ram", 78_000],
     ["Gạo 1,5 kg", "Gạo", 1.5, "kg", null],
+    ["Nồi cơm điện 2 cái 850000", "Nồi cơm điện", 2, "cái", 850_000],
+    ["Chảo 3 cái 120000/cái", "Chảo", 3, "cái", 120_000],
+    // A model or a power, not a price.
+    ["Máy bơm 2000", "Máy bơm 2000", 1, "", null],
+    ["Tôn 10000 cái", "Tôn", 10_000, "cái", null],
     ["Đinh vít 1.000 cái", "Đinh vít", 1000, "cái", null],
     ["Khăn mặt", "Khăn mặt", 1, "", null],
   ])("%s", (text, name, quantity, unit, unit_price) => {

@@ -16,7 +16,10 @@ vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/finance/actions", () => ({ saveExpense: vi.fn() }));
 vi.mock("@/lib/finance/scan-client", () => ({}));
 let params = new URLSearchParams();
-vi.mock("next/navigation", () => ({ useSearchParams: () => params }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/finance/income",
+  useSearchParams: () => params,
+}));
 afterEach(() => {
   params = new URLSearchParams();
 });

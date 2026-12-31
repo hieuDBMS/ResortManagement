@@ -55,6 +55,7 @@ import { changed, mergeBoxes } from "@/lib/fish/rearrange";
 import { useLot, type LotState, type LotStore } from "@/lib/fish/store";
 import type { Basket, Changes } from "@/lib/fish/types";
 import { formatDate } from "@/lib/format";
+import { dialogOpen } from "@/lib/open-dialog";
 import { newRequestId } from "@/lib/request-id";
 import { useStoredText } from "@/lib/stored";
 import { cn } from "@/lib/utils";
@@ -639,7 +640,7 @@ function useKeys(on: {
   undo: () => void;
 }) {
   const handle = useEffectEvent((event: KeyboardEvent) => {
-    if (document.querySelector('[role="dialog"]') || event.altKey) return;
+    if (dialogOpen() || event.altKey) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "z") on.undo();
     else if (event.ctrlKey || event.metaKey) return;
     else if (/^\d$/.test(event.key)) on.press(event.key as KeypadKey);

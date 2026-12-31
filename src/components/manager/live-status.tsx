@@ -8,9 +8,10 @@ import { StatusBadge } from "@/components/manager/status-badge";
 import { FRESH_SECONDS } from "@/lib/cache";
 import { serverReachable, useOnline } from "@/lib/connection";
 import { isOld, noteLoading, noteRefreshed } from "@/lib/freshness";
+import { dialogOpen } from "@/lib/open-dialog";
 
 /** An open form or dialog: the figures behind it can wait. */
-const isBusy = () => document.querySelector('[role="dialog"]') !== null;
+const isBusy = () => dialogOpen();
 
 /** Waits between checks while the server does not answer; doubles each time. */
 const CHECK_AGAIN_MS = 5000;

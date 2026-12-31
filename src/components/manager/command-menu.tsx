@@ -35,6 +35,7 @@ import {
 import type { UserRole } from "@/lib/domain";
 import { BOOK_ORDER, BOOKS } from "@/lib/finance/books";
 import { MANAGER_NAV } from "@/lib/navigation";
+import { dialogOpen } from "@/lib/open-dialog";
 import { can } from "@/lib/permissions";
 import { matchesSearch } from "@/lib/search";
 import { cn } from "@/lib/utils";
@@ -158,7 +159,7 @@ export function CommandMenu({ role }: { role: UserRole }) {
       if (event.altKey || event.shiftKey) return;
       event.preventDefault();
       // Not over a form that is being filled in.
-      if (document.querySelector('[role="dialog"]:not([data-command-menu])')) {
+      if (dialogOpen('[role="dialog"]:not([data-command-menu])')) {
         return;
       }
       setOpen((shown) => !shown);

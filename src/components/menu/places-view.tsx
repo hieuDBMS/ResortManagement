@@ -15,6 +15,7 @@ import {
   renewPlaceCode,
   setPlaceActive,
 } from "@/app/(manager)/menu/actions";
+import { ask } from "@/components/manager/ask";
 import { LIST_ABOVE_BUTTON } from "@/components/finance/delete-records";
 import {
   errorProps,
@@ -205,27 +206,27 @@ export function PlacesView({
                           },
                           {
                             label: "Đổi mã mới",
-                            onSelect: () => {
-                              if (
-                                confirm(
-                                  `Đổi mã của ${placeName(place.kind, place.label)}? Mã đã in sẽ không dùng được nữa.`,
-                                )
-                              ) {
-                                run(() => renewPlaceCode(place.id));
-                              }
+                            onSelect: async () => {
+                              const sure = await ask({
+                                title: `Đổi mã của ${placeName(place.kind, place.label)}?`,
+                                text: "Mã đã in sẽ không dùng được nữa, phải in và dán mã mới.",
+                                yes: "Đổi mã mới",
+                                destructive: true,
+                              });
+                              if (sure) run(() => renewPlaceCode(place.id));
                             },
                           },
                           {
                             label: "Xóa",
                             destructive: true,
-                            onSelect: () => {
-                              if (
-                                confirm(
-                                  `Xóa ${placeName(place.kind, place.label)}?`,
-                                )
-                              ) {
-                                run(() => deletePlace(place.id));
-                              }
+                            onSelect: async () => {
+                              const sure = await ask({
+                                title: `Xóa ${placeName(place.kind, place.label)}?`,
+                                text: "Mã đã in của chỗ này sẽ không mở được thực đơn nữa.",
+                                yes: "Xóa",
+                                destructive: true,
+                              });
+                              if (sure) run(() => deletePlace(place.id));
                             },
                           },
                         ]}

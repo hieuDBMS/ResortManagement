@@ -25,6 +25,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { pullDown } from "@/components/ui/swipe";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_QUANTITY, type CartLine } from "@/lib/menu/cart";
 import { fill } from "@/lib/menu/i18n";
@@ -149,7 +150,17 @@ export function DishSheet({
             {name}
           </span>
         </div>
+        <div
+          aria-hidden
+          onPointerDown={pullDown}
+          className={cn(
+            "sheet-grip",
+            // Light on a photo, as the cross is.
+            photo && !titleGone && "after:bg-white/90 after:shadow-sm",
+          )}
+        />
         <SheetClose
+          data-sheet-close
           aria-label={strings.close}
           className={cn(
             "absolute top-2.5 right-3 z-20 flex size-10 items-center justify-center rounded-full transition-transform outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 pointer-coarse:size-11",
@@ -324,10 +335,11 @@ export function DishSheet({
                 />
                 <Button
                   size="lg"
-                  className="h-12 min-w-0 flex-1 justify-between gap-2 rounded-full px-5 text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)]"
+                  className="h-12 min-w-0 flex-1 justify-between gap-2 rounded-full px-5 text-base shadow-[0_10px_24px_-10px_color-mix(in_oklch,var(--primary)_70%,transparent)] tiny:px-3 tiny:text-sm"
                   onClick={submit}
                 >
-                  <span className="truncate">
+                  {/* Two lines where a language needs them: half a word is no button. */}
+                  <span className="line-clamp-2 min-w-0 text-left leading-tight whitespace-normal max-[359px]:w-full max-[359px]:text-center">
                     {line ? strings.update : strings.addToOrder}
                   </span>
                   <span

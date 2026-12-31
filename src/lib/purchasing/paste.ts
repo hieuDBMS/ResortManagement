@@ -53,6 +53,11 @@ const BARE_PRICE = new RegExp(
   `${START}(\\d{1,3}(?:[.,]\\d{3})+)(?!\\s*(?:${UNITS})${END})${END}(?:\\s*/\\s*(${UNITS})${END})?`,
   "iu",
 );
+/** "Nồi cơm 2 cái 850000": five digits or more at the end of a line, in whole hundreds. */
+const PLAIN_PRICE = new RegExp(
+  `${START}(\\d{3,7}00)(?:\\s*/\\s*(${UNITS}))?\\s*$`,
+  "iu",
+);
 
 const asPrice = (value: number | null) => {
   if (value === null) return null;
@@ -128,7 +133,7 @@ function readText(line: string): Omit<PastedLine, "url" | "note"> {
   let unit = "";
   let unit_price: number | null = null;
   const priced = rest.match(PRICE);
-  const found = priced ?? rest.match(BARE_PRICE);
+  const found = priced ?? rest.match(BARE_PRICE) ?? rest.match(PLAIN_PRICE);
   if (found) {
     unit_price = readMoney(priced ? `${priced[1]}${priced[2]}` : found[1]);
     unit = (priced ? priced[3] : found[2])?.toLowerCase() ?? "";

@@ -47,7 +47,7 @@ export function MenuOptionsEditor({
 
   return (
     <fieldset
-      className="space-y-3"
+      className="min-w-0 space-y-3"
       aria-describedby={error ? "options-error" : undefined}
     >
       <legend className="text-sm font-medium">Tùy chọn cho khách</legend>
@@ -97,7 +97,7 @@ export function MenuOptionsEditor({
           Thêm nhóm tùy chọn
         </Button>
         {sources.length > 0 ? (
-          <label className="relative inline-flex">
+          <label className="relative inline-flex max-w-full min-w-0">
             <span className="sr-only">Chép tùy chọn từ món khác</span>
             <Copy
               aria-hidden
@@ -111,7 +111,7 @@ export function MenuOptionsEditor({
                 );
                 if (source) setGroups(structuredClone(source.options));
               }}
-              className="h-9 max-w-full select-arrow rounded-md border border-input bg-card pl-9 text-sm shadow-xs dark:bg-input/30 pointer-coarse:h-11"
+              className="h-9 w-full min-w-0 select-arrow rounded-md border border-input bg-card pl-9 text-base shadow-xs dark:bg-input/30 pointer-coarse:h-11 pointer-fine:text-sm"
             >
               <option value="">Chép từ món khác…</option>
               {sources.map((item) => (

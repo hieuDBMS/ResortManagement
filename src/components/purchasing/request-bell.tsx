@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { formatDate, formatDateTime, formatVND } from "@/lib/format";
+import { dialogOpen } from "@/lib/open-dialog";
 import { markSeen, useSeen } from "@/lib/purchasing/seen";
 import {
   alertKey,
@@ -76,7 +77,7 @@ export function RequestBell({
   const rows = useRequestAlerts(initial, () => {
     if (!SHOWS_LIST.includes(pathname)) return;
     // Not behind an open form or dialog.
-    if (document.querySelector('[role="dialog"]')) return;
+    if (dialogOpen()) return;
     router.refresh();
   });
   const seen = useSeen(userId);

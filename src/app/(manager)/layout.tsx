@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 
+import { AskHost } from "@/components/manager/ask";
 import { FishOutbox } from "@/components/fish/fish-outbox";
 import { AppearanceSync, SidebarToggle } from "@/components/manager/appearance";
 import { Brand, BrandMark } from "@/components/manager/brand";
@@ -29,6 +30,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
       <AppearanceSync />
       <div aria-hidden className="ground" />
       <FishOutbox />
+      <AskHost />
       {/* From edge to edge: its head and the bar beside it are one band of one height, which
           shows as soon as a holiday gives them a colour. */}
       <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 flex-col lg:flex print:hidden">

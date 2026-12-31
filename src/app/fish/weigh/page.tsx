@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 
+import { AskHost } from "@/components/manager/ask";
 import { WeighScreen, WeighSkeleton } from "@/components/fish/weigh-screen";
 
 export const metadata: Metadata = { title: "Đang cân cá · Retreat Tây Ninh" };
@@ -18,8 +19,11 @@ export const viewport: Viewport = {
  */
 export default function WeighPage() {
   return (
-    <Suspense fallback={<WeighSkeleton />}>
-      <WeighScreen />
-    </Suspense>
+    <>
+      <Suspense fallback={<WeighSkeleton />}>
+        <WeighScreen />
+      </Suspense>
+      <AskHost />
+    </>
   );
 }

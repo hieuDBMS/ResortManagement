@@ -29,9 +29,16 @@ export function greetingAt(hour: number): string {
   return "Chào buổi tối";
 }
 
-/** "Nguyễn Minh Hiếu" → "Hiếu": people are called by their given name, the last word. */
-export const givenName = (name: string): string =>
-  name.trim().split(/\s+/).at(-1) ?? "";
+/**
+ * "Nguyễn Minh Hiếu" → "Hiếu": people are called by their given name, the last word. An
+ * account named after a job ("Quản lý", "Lễ tân") is called by all of it: names are written
+ * with capitals throughout, words are not.
+ */
+export const givenName = (name: string): string => {
+  const words = name.trim().split(/\s+/);
+  const last = words.at(-1) ?? "";
+  return /^\p{Lu}/u.test(last) ? last : words.join(" ");
+};
 
 export type ShortcutId =
   | "income"

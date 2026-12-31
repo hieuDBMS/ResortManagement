@@ -3,6 +3,7 @@
 import { Merge, Plus, Trash2 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
 
+import { Checked } from "@/components/checked";
 import { AmountFields } from "@/components/finance/items-editor";
 import { SourceSelect } from "@/components/finance/source-select";
 import { Button } from "@/components/ui/button";
@@ -169,7 +170,7 @@ export function IncomeParts({
         return (
           <div key={part.key} className="space-y-3 rounded-xl border p-3">
             <div className="flex gap-2">
-              <div className="min-w-0 flex-1">
+              <Checked label="Nguồn thu" className="min-w-0 flex-1 space-y-2">
                 <SourceSelect
                   aria-label={`Nguồn thu khoản ${n}`}
                   value={part.category_id}
@@ -183,7 +184,7 @@ export function IncomeParts({
                   }))}
                   required
                 />
-              </div>
+              </Checked>
               <Button
                 type="button"
                 variant="ghost"
@@ -213,18 +214,20 @@ export function IncomeParts({
               example={saleExample(nameOf(part.category_id))}
               known={known}
             />
-            <Input
-              aria-label={`Diễn giải khoản ${n}`}
-              placeholder={fallback || "Diễn giải"}
-              value={part.description}
-              onChange={(event) =>
-                update(part.key, (now) => ({
-                  ...now,
-                  description: event.target.value,
-                }))
-              }
-              required={!fallback}
-            />
+            <Checked label="Diễn giải" className="space-y-2">
+              <Input
+                aria-label={`Diễn giải khoản ${n}`}
+                placeholder={fallback || "Diễn giải"}
+                value={part.description}
+                onChange={(event) =>
+                  update(part.key, (now) => ({
+                    ...now,
+                    description: event.target.value,
+                  }))
+                }
+                required={!fallback}
+              />
+            </Checked>
           </div>
         );
       })}

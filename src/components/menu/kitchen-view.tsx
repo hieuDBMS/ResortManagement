@@ -23,6 +23,7 @@ import {
 } from "react";
 
 import { setOrderingOpen, translateNotes } from "@/app/(manager)/menu/actions";
+import { askReason } from "@/components/manager/ask";
 import { NativeSelect } from "@/components/finance/fields";
 import { RESORT_NAME } from "@/components/manager/brand";
 import { PanelSkeleton } from "@/components/manager/skeletons";
@@ -137,6 +138,8 @@ export function KitchenView({
   const bluetooth = useBluetooth();
   const audio = useRef<AudioContext | null>(null);
   const startSound = useCallback(() => {
+    // A browser without sound still shows the orders.
+    if (typeof AudioContext === "undefined") return;
     audio.current ??= new AudioContext();
     void audio.current.resume();
   }, []);
@@ -656,9 +659,27 @@ function OrderCard({
                   size="icon"
                   aria-label={`Hủy đơn #${order.number}`}
                   disabled={busy}
-                  onClick={() => {
-                    const reason = prompt(`Lý do hủy đơn #${order.number}?`);
-                    if (reason?.trim()) onStatus("cancelled", reason.trim());
+                  onClick={async () => {
+                    const reason = await askReason(
+                      {
+                        title: `Hủy đơn #${order.number}, ${placeName(order.place_kind, order.place_label)}?`,
+                        text: "Khách thấy đơn đã hủy. Có thể khôi phục ở mục Đã hủy.",
+                        yes: "Hủy đơn",
+                        destructive: true,
+                      },
+                      {
+                        label: "Lý do",
+                        placeholder: "Chọn ở trên hoặc ghi lý do khác",
+                        maxLength: 200,
+                        usual: [
+                          "Khách đổi ý",
+                          "Hết món",
+                          "Gọi nhầm",
+                          "Đơn trùng",
+                        ],
+                      },
+                    );
+                    if (reason) onStatus("cancelled", reason);
                   }}
                 >
                   <X aria-hidden />

@@ -29,6 +29,7 @@ vi.mock("@/lib/purchasing/link-client", () => ({
 }));
 const address = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/purchasing",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => address.params,
 }));

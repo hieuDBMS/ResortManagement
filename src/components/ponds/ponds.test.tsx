@@ -27,6 +27,7 @@ vi.mock("@/app/(manager)/fish/ponds/actions", () => ({
   reusePond: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/fish/ponds",
   useRouter: () => ({ push }),
   useSearchParams: () => new URLSearchParams(search.value),
 }));

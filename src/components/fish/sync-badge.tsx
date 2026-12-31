@@ -2,6 +2,7 @@
 
 import { RotateCw } from "lucide-react";
 
+import { ask } from "@/components/manager/ask";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { Button } from "@/components/ui/button";
 import type { LotState, LotStore, SyncStatus } from "@/lib/fish/store";
@@ -88,14 +89,14 @@ export function SyncProblem({
         <Button
           size="sm"
           variant="outline"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Bỏ ${state.unsent} thay đổi chưa gửi trong máy này? Không lấy lại được.`,
-              )
-            ) {
-              store?.discard();
-            }
+          onClick={async () => {
+            const sure = await ask({
+              title: `Bỏ ${state.unsent} thay đổi chưa gửi?`,
+              text: "Chỉ còn trong máy này, bỏ rồi không lấy lại được.",
+              yes: "Bỏ phần chưa gửi",
+              destructive: true,
+            });
+            if (sure) store?.discard();
           }}
         >
           Bỏ phần chưa gửi

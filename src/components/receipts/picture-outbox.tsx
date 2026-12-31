@@ -3,6 +3,7 @@
 import { ImageUp, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ask } from "@/components/manager/ask";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -111,10 +112,14 @@ export function PictureOutbox() {
                   variant="ghost"
                   size="sm"
                   aria-label={`Bỏ ảnh ${picture.name}`}
-                  onClick={() => {
-                    if (window.confirm("Bỏ ảnh này? Ảnh sẽ không được lưu.")) {
-                      void dropPicture(picture);
-                    }
+                  onClick={async () => {
+                    const sure = await ask({
+                      title: "Bỏ ảnh này?",
+                      text: "Ảnh sẽ không được lưu.",
+                      yes: "Bỏ ảnh",
+                      destructive: true,
+                    });
+                    if (sure) void dropPicture(picture);
                   }}
                 >
                   Bỏ

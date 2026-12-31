@@ -5,6 +5,8 @@ import type { Basket, ScaleCheck, TareSample } from "@/lib/fish/types";
 
 const RECENT = 20;
 const SAME_WITHIN_MS = 2500;
+/** Two people do not lift this much in one basket: the comma was forgotten. */
+const TOO_HEAVY = 100;
 
 /** Why one more tap is asked for before a weight is kept; null for an ordinary one. */
 export function oddWeight(
@@ -21,12 +23,18 @@ export function oddWeight(
     .slice(-RECENT)
     .map((basket) => basket.kg)
     .sort((a, b) => a - b);
-  if (recent.length < 5) return null;
+  if (recent.length === 0) {
+    return kg > TOO_HEAVY
+      ? `${formatKg(kg)} kg là rất nặng cho một rổ. Có thiếu dấu phẩy không?`
+      : null;
+  }
   const usual = recent[Math.floor(recent.length / 2)];
-  if (kg > usual * 2.5) {
+  // After a few baskets only a forgotten or extra comma is told apart from a real difference.
+  const few = recent.length < 5;
+  if (kg > usual * (few ? 5 : 2.5)) {
     return `${formatKg(kg)} kg nặng hơn hẳn các rổ trước (khoảng ${formatKg(usual)} kg).`;
   }
-  if (kg < usual / 4) {
+  if (kg < usual / (few ? 8 : 4)) {
     return `${formatKg(kg)} kg nhẹ hơn hẳn các rổ trước (khoảng ${formatKg(usual)} kg).`;
   }
   return null;

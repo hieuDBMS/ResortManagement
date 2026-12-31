@@ -1,12 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 
 import {
   approveSignUp,
   rejectSignUp,
   type ReviewState,
 } from "@/app/(manager)/staff/actions";
+import { ask } from "@/components/manager/ask";
 import { useOfflineGuard } from "@/components/offline-guard";
 import { Button } from "@/components/ui/button";
 
@@ -44,15 +45,17 @@ export function ReviewButtons({ id, email }: { id: string; email: string }) {
         </form>
         <form
           action={reject}
-          onSubmit={(event) => {
-            if (
-              guard(event) &&
-              !window.confirm(
-                `Từ chối và xóa tài khoản ${email}? Không thể hoàn tác.`,
-              )
-            ) {
-              event.preventDefault();
-            }
+          onSubmit={async (event) => {
+            const form = new FormData(event.currentTarget);
+            if (!guard(event)) return;
+            event.preventDefault();
+            const sure = await ask({
+              title: "Từ chối và xóa tài khoản này?",
+              text: `${email}. Không thể hoàn tác.`,
+              yes: "Từ chối và xóa",
+              destructive: true,
+            });
+            if (sure) startTransition(() => reject(form));
           }}
         >
           <input type="hidden" name="id" value={id} />

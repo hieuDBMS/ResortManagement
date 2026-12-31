@@ -43,6 +43,9 @@ describe("greeting", () => {
     expect(givenName("Nguyễn Minh Hiếu")).toBe("Hiếu");
     expect(givenName("  dunghoa ")).toBe("dunghoa");
     expect(givenName("")).toBe("");
+    // An account named after a job, not after a person.
+    expect(givenName("Quản lý")).toBe("Quản lý");
+    expect(givenName("Lễ tân")).toBe("Lễ tân");
   });
 });
 

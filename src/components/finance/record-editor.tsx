@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
+import { askToLeave } from "@/components/manager/ask";
 import { useBook } from "@/components/finance/book";
 import { RecordSheet } from "@/components/finance/record-sheet";
 import { ScanReceipt } from "@/components/finance/scan-receipt";
@@ -103,20 +104,18 @@ export function RecordEditor<Defaults extends { id?: string }>({
     <RecordSheet
       {...sheet}
       open
-      onOpenChange={(open) => {
+      onOpenChange={async (open) => {
         if (open) return;
         if (
           queue.left > 0 &&
-          !window.confirm(
-            `Còn ${queue.left} hóa đơn chưa lưu. Đóng và bỏ các hóa đơn này?`,
-          )
+          !(await askToLeave(`Còn ${queue.left} hóa đơn chưa lưu.`))
         ) {
           return;
         }
         // An edit is not kept as a draft, so closing would lose it (FR-F06).
         if (
           formRef.current?.querySelector("form")?.dataset.changed &&
-          !window.confirm("Thay đổi chưa được lưu. Đóng và bỏ các thay đổi?")
+          !(await askToLeave())
         ) {
           return;
         }

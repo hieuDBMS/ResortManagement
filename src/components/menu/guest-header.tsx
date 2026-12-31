@@ -44,11 +44,13 @@ export function GuestHeader({
 
   return (
     <header className="relative isolate overflow-hidden">
-      <BrandBackdrop />
+      {/* Beside the name on a phone on its side, where there is no room under it. */}
+      <BrandBackdrop sceneClassName="max-w-4xl short:mr-4 short:max-w-104" />
       <FestiveBackdrop />
       <div
         data-festive-surface="scene"
-        className="mx-auto flex min-h-62 w-full max-w-5xl flex-col gap-5 px-4 pt-4 pb-20 sm:min-h-85 sm:gap-6 sm:pb-40"
+        // A phone on its side is as wide as a tablet and low: the dishes matter more there.
+        className="mx-auto flex min-h-65 w-full max-w-5xl flex-col gap-5 px-4 pt-4 pb-20 sm:min-h-89 sm:gap-6 sm:pb-40 short:min-h-58 short:gap-3 short:pb-14"
       >
         {/* One row even at 320 px: a phone shows the language's code, a wider screen its name. */}
         <div className="flex items-center justify-between gap-2">
@@ -91,16 +93,16 @@ export function GuestHeader({
         </div>
         <div className="animate-rise space-y-2 motion-reduce:animate-none">
           {greeting ? (
-            <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <p className="flex h-5 items-center gap-1.5 text-sm font-semibold text-foreground">
               <Sparkles className="size-4" aria-hidden />
               {greeting}
             </p>
           ) : (
-            <p className="text-xs font-semibold tracking-[0.2em] text-brand-clay uppercase">
+            <p className="h-5 text-xs leading-5 font-semibold tracking-[0.2em] text-brand-clay uppercase">
               {strings.welcome}
             </p>
           )}
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-5xl short:text-4xl">
             {RESORT_NAME.replace(/ (?=\S+$)/, "\u00a0")}
           </h1>
           <PlaceChip place={place} className="shadow-sm" />

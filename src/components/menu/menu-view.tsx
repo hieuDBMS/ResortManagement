@@ -8,6 +8,7 @@ import {
   deleteMenuItem,
   setDishAvailable,
 } from "@/app/(manager)/menu/actions";
+import { ask } from "@/components/manager/ask";
 import { LIST_ABOVE_BUTTON } from "@/components/finance/delete-records";
 import { Notice, RowActions } from "@/components/finance/record-sheet";
 import { FLOATING_BUTTON } from "@/components/inventory/parts";
@@ -113,6 +114,10 @@ export function MenuView({
             ? "Chưa có nhóm món. Bấm “Thêm nhóm” (ví dụ Món chính, Đồ uống), rồi thêm món vào nhóm."
             : "Chưa có món nào trên thực đơn."}
         </p>
+      ) : matching.length === 0 && search ? (
+        <p className="panel p-6 text-sm text-muted-foreground">
+          Không tìm thấy món nào có tên “{query.trim()}”.
+        </p>
       ) : null}
 
       {sections.map(({ category: c, items }) =>
@@ -147,10 +152,14 @@ export function MenuView({
                     {
                       label: "Xóa nhóm",
                       destructive: true,
-                      onSelect: () => {
-                        if (confirm(`Xóa nhóm "${c.name.vi}"?`)) {
-                          run(() => deleteMenuCategory(c.id));
-                        }
+                      onSelect: async () => {
+                        const sure = await ask({
+                          title: `Xóa nhóm "${c.name.vi}"?`,
+                          text: "Chỉ xóa được nhóm không còn món nào.",
+                          yes: "Xóa nhóm",
+                          destructive: true,
+                        });
+                        if (sure) run(() => deleteMenuCategory(c.id));
                       },
                     },
                   ]}
@@ -255,10 +264,14 @@ export function MenuView({
                               {
                                 label: "Xóa",
                                 destructive: true,
-                                onSelect: () => {
-                                  if (!confirm(`Xóa món "${item.name.vi}"?`)) {
-                                    return;
-                                  }
+                                onSelect: async () => {
+                                  const sure = await ask({
+                                    title: `Xóa món "${item.name.vi}"?`,
+                                    text: "Khách không thấy món này nữa. Hết tạm thời thì bấm “Báo hết món”.",
+                                    yes: "Xóa món",
+                                    destructive: true,
+                                  });
+                                  if (!sure) return;
                                   run(async () => {
                                     const result = await deleteMenuItem(
                                       item.id,

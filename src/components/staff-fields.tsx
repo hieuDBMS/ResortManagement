@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { Checked } from "@/components/checked";
 import { Label } from "@/components/ui/label";
 import { ROLE_LABELS } from "@/lib/domain";
 import { STAFF_ROLES, type StaffRole } from "@/lib/staff";
@@ -21,7 +22,12 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-2">
+    <Checked
+      label={label}
+      error={error}
+      errorId={`${id}-error`}
+      className="space-y-2"
+    >
       {was === undefined ? (
         <Label htmlFor={id}>{label}</Label>
       ) : (
@@ -39,12 +45,7 @@ export function Field({
         </div>
       )}
       {children}
-      {error ? (
-        <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    </Checked>
   );
 }
 
@@ -58,7 +59,7 @@ export function errorProps(id: string, error?: string) {
 
 /** A native drop-down that looks like the other fields. */
 export const SELECT_CLASS =
-  "select-arrow h-9 w-full truncate rounded-md border border-input bg-card pl-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm dark:bg-input/30 pointer-coarse:h-11";
+  "select-arrow h-9 w-full truncate rounded-md border border-input bg-card pl-3 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive pointer-fine:md:text-sm dark:bg-input/30 pointer-coarse:h-11";
 
 /** Drop-down of the fixed staff roles. */
 export function RoleSelect({

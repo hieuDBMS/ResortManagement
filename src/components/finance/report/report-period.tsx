@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
+import { Checked } from "@/components/checked";
 import {
   CURRENT_PERIOD,
   KindTabs,
@@ -202,16 +203,21 @@ function PeriodForm({
           <form onSubmit={submitDates} className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               {(["from", "to"] as const).map((name) => (
-                <label key={name} className="space-y-1.5 text-sm font-medium">
-                  {name === "from" ? "Từ ngày" : "Đến ngày"}
-                  <Input
-                    type="date"
-                    name={name}
-                    defaultValue={shown[name]}
-                    required
-                    className="px-2 font-normal"
-                  />
-                </label>
+                <Checked
+                  key={name}
+                  label={name === "from" ? "Từ ngày" : "Đến ngày"}
+                >
+                  <label className="space-y-1.5 text-sm font-medium">
+                    {name === "from" ? "Từ ngày" : "Đến ngày"}
+                    <Input
+                      type="date"
+                      name={name}
+                      defaultValue={shown[name]}
+                      required
+                      className="px-2 font-normal"
+                    />
+                  </label>
+                </Checked>
               ))}
             </div>
             <Button type="submit" className="w-full">

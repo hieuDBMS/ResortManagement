@@ -125,6 +125,8 @@ export function LotsView({
       },
     });
     writeStored(LAST_LOT_KEY, lot.id);
+    // Or it would be open again on the way back to the book.
+    setCreating(null);
     router.push(`/fish/weigh?lot=${lot.id}`);
   }
 

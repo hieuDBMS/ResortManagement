@@ -121,7 +121,7 @@ function Tile({
     >
       {/* A wide one has its result beside the name. */}
       <span className="@container/tile block">
-        <span className="grid items-center gap-x-2 @min-[16rem]/tile:grid-cols-[minmax(0,1fr)_auto]">
+        <span className="grid items-center gap-x-2 @min-[18rem]/tile:grid-cols-[minmax(0,1fr)_auto]">
           <span className="flex min-w-0 items-center gap-2">
             <span
               aria-hidden
@@ -133,7 +133,7 @@ function Tile({
           </span>
           {/* As large as its place allows: a billion fits half a phone. A wide tile has it beside the name. */}
           <span
-            className="mt-2 block h-6 leading-6 @min-[16rem]/tile:mt-0"
+            className="mt-2 block h-6 leading-6 @min-[18rem]/tile:mt-0"
             style={
               {
                 fontSize: `clamp(0.6875rem, ${(160 / (words.length + 2)).toFixed(1)}cqw, 1.0625rem)`,
@@ -148,7 +148,7 @@ function Tile({
               <ResultText net={net} />
             )}
           </span>
-          <span className="mt-1 flex justify-between gap-x-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[16rem]/tile:col-span-2 @min-[16rem]/tile:mt-2 tiny:@max-[16rem]/tile:flex-col">
+          <span className="mt-1 flex justify-between gap-x-2 text-xs whitespace-nowrap text-muted-foreground tabular-nums @min-[18rem]/tile:col-span-2 @min-[18rem]/tile:mt-2 tiny:@max-[16rem]/tile:flex-col">
             <Side name="Thu" amount={income} />
             <Side name="Chi" amount={expense} />
           </span>

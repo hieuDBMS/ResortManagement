@@ -50,6 +50,23 @@ export function useGuest(): GuestContextValue {
   return value;
 }
 
+/**
+ * The guest's own sheets (the cart, a sent order): the menu's ivory, on which the white cards
+ * show, a part that scrolls, and the total with the button at the foot. On a phone on its
+ * side, or with the keyboard open there, the whole sheet scrolls and only the foot stays:
+ * between a head and a foot that both stay, a slit would be left.
+ */
+export const GUEST_SHEET =
+  "mx-auto max-h-[92dvh] gap-0 rounded-t-[1.75rem] bg-background sm:max-w-lg short:scroll-pb-20 short:overflow-y-auto short:overscroll-contain";
+export const GUEST_SHEET_BODY =
+  // A hair of room at the top: a card's edge lies outside it and was cut off.
+  "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-4 short:flex-none short:overflow-visible";
+export const GUEST_SHEET_FOOT =
+  "space-y-3 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] short:sticky short:bottom-0 short:z-10 short:py-2";
+/** The total over the button, or beside it where the screen is low. */
+export const GUEST_SHEET_ACTION =
+  "space-y-3 short:flex short:items-center short:gap-4 short:space-y-0 short:*:min-w-0 short:*:flex-1";
+
 /** "65.000 ₫" and under it "≈ US$2.52" in the guest's money. */
 export function Price({
   vnd,

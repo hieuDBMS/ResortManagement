@@ -4,9 +4,9 @@ import { useActionState, useEffect } from "react";
 
 import { signIn, type SignInState } from "@/app/login/actions";
 import { useOfflineGuard } from "@/components/offline-guard";
+import { Field } from "@/components/staff-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { clearAttendanceDrafts } from "@/lib/attendance/draft";
 import { clearAllDrafts } from "@/lib/finance/drafts";
 import { forgetCopies } from "@/lib/fish/keep";
@@ -41,8 +41,7 @@ export function LoginForm() {
       onSubmit={guard}
       className="space-y-4"
     >
-      <div className="space-y-2">
-        <Label htmlFor="email">Email hoặc tên đăng nhập</Label>
+      <Field id="email" label="Email hoặc tên đăng nhập">
         <Input
           id="email"
           name="email"
@@ -55,9 +54,8 @@ export function LoginForm() {
           defaultValue={state.email}
           required
         />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="password">Mật khẩu</Label>
+      </Field>
+      <Field id="password" label="Mật khẩu">
         <Input
           id="password"
           name="password"
@@ -65,7 +63,7 @@ export function LoginForm() {
           autoComplete="current-password"
           required
         />
-      </div>
+      </Field>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
