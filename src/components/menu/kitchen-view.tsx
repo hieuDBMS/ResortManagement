@@ -29,6 +29,7 @@ import { PanelSkeleton } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useWakeLock } from "@/components/manager/use-wake-lock";
 import { TicketPaper } from "@/components/menu/ticket-paper";
+import { useLiveOrders } from "@/components/menu/use-live-orders";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatVND } from "@/lib/format";
@@ -56,10 +57,9 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 /**
- * The kitchen's screen (FR-Q08, FR-Q09): new orders arrive at once through Supabase
- * Realtime, straight from the database, so a busy evening costs the app's server
- * nothing (NFR-12). One device with a Bluetooth printer prints them by itself; more
- * devices may print too, each order once (claim_menu_order).
+ * The kitchen's screen (FR-Q08, FR-Q09): new orders arrive at once (`useLiveOrders`). One
+ * device with a Bluetooth printer prints them by itself; more devices may print too, each
+ * order once (claim_menu_order).
  */
 
 type Settings = {
@@ -77,8 +77,6 @@ const DEFAULTS: Settings = {
   mode: "image",
   sound: true,
 };
-const DAY_MS = 24 * 60 * 60 * 1000;
-const POLL_MS = 30_000;
 
 type View = "waiting" | "done" | "cancelled";
 const VIEWS: { id: View; label: string; statuses: OrderStatus[] }[] = [
@@ -122,10 +120,7 @@ export function KitchenView({
   canHandle: boolean;
   orderingOpen: boolean;
 }) {
-  const [orders, setOrders] = useState<MenuOrder[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** Null until the first answer: connecting is not yet a fault. */
-  const [live, setLive] = useState<boolean | null>(null);
+  const { orders, error, live, merge } = useLiveOrders();
   const [view, setView] = useState<View>("waiting");
   const [storedSettings, setStoredSettings] = useStoredText(SETTINGS_KEY);
   const settings = useMemo(
@@ -141,6 +136,10 @@ export function KitchenView({
   const printer = usePrinter();
   const bluetooth = useBluetooth();
   const audio = useRef<AudioContext | null>(null);
+  const startSound = useCallback(() => {
+    audio.current ??= new AudioContext();
+    void audio.current.resume();
+  }, []);
   const seen = useRef<Set<string> | null>(null);
   /** Orders on their way to the printer now. */
   const printing = useRef(new Set<string>());
@@ -149,111 +148,15 @@ export function KitchenView({
   const change = (next: Partial<Settings>) =>
     setStoredSettings(JSON.stringify({ ...settings, ...next }));
 
-  const merge = useCallback((rows: MenuOrder[]) => {
-    setOrders((current) => {
-      const byId = new Map((current ?? []).map((order) => [order.id, order]));
-      for (const row of rows) {
-        const old = byId.get(row.id);
-        if (!old || old.updated_at <= row.updated_at) byId.set(row.id, row);
-      }
-      return [...byId.values()]
-        .filter((order) => Date.now() - Date.parse(order.created_at) < DAY_MS)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
-    });
-  }, []);
-
-  // ------------------------------------------------------------ Reading, live
   useEffect(() => {
-    const supabase = createClient();
-    let stopped = false;
-    let subscribed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function load() {
-      const { data, error: failed } = await supabase
-        .from("menu_orders")
-        .select("*")
-        .gte("created_at", new Date(Date.now() - DAY_MS).toISOString())
-        .order("created_at", { ascending: false })
-        .limit(500);
-      if (stopped) return;
-      if (failed) {
-        setError(`Chưa đọc được đơn: ${failed.message}`);
-        return;
-      }
-      setError(null);
-      merge(data as unknown as MenuOrder[]);
-    }
-    // Without the live channel, ask every 30 seconds; with it, every 2 minutes all
-    // the same, since a channel can go quiet without saying so.
-    let ticks = 0;
-    function plan() {
-      clearTimeout(timer);
-      timer = setTimeout(async () => {
-        ticks += 1;
-        if (!document.hidden && (!subscribed || ticks % 4 === 0)) await load();
-        plan();
-      }, POLL_MS);
-    }
-    // Realtime checks the reader's rights with the token it was given when the channel
-    // joined. Joined before the session is read, it reads as a stranger: every order
-    // then comes as "401 Unauthorized" and the screen hears nothing. So the token
-    // first, and again whenever it is renewed.
-    const { data: auth } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (session) void supabase.realtime.setAuth(session.access_token);
-      },
-    );
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    async function listen() {
-      const { data } = await supabase.auth.getSession();
-      if (stopped) return;
-      if (data.session) {
-        await supabase.realtime.setAuth(data.session.access_token);
-      }
-      if (stopped) return;
-      channel = supabase
-        .channel("kitchen-orders")
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "menu_orders" },
-          (payload) => {
-            // Refused by Realtime: fall back to asking every 30 seconds.
-            if (payload.errors?.length) {
-              subscribed = false;
-              setLive(false);
-              void load();
-              return;
-            }
-            if (payload.new && "id" in payload.new) {
-              merge([payload.new as unknown as MenuOrder]);
-            }
-          },
-        )
-        .subscribe((status) => {
-          subscribed = status === "SUBSCRIBED";
-          setLive(subscribed);
-          // Anything that came while the channel was down.
-          if (subscribed) void load();
-        });
-    }
-    const onVisible = () => {
-      if (!document.hidden) void load();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    void load();
-    void listen();
-    plan();
     const clock = setInterval(() => setNow(Date.now()), 30_000);
+    // Browsers allow sound only after a tap: the first one anywhere will do.
+    document.addEventListener("pointerdown", startSound);
     return () => {
-      stopped = true;
-      clearTimeout(timer);
       clearInterval(clock);
-      document.removeEventListener("visibilitychange", onVisible);
-      auth.subscription.unsubscribe();
-      if (channel) void supabase.removeChannel(channel);
+      document.removeEventListener("pointerdown", startSound);
     };
-  }, [merge]);
+  }, [startSound]);
 
   // The screen stays on while the kitchen works.
   useWakeLock();
@@ -356,12 +259,6 @@ export function KitchenView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders, settings.autoPrint, settings.sound, printer.status, canHandle]);
 
-  function startSound() {
-    // Browsers allow sound only after a tap.
-    audio.current ??= new AudioContext();
-    void audio.current.resume();
-  }
-
   // ------------------------------------------------------------ Screen
   const counts = Object.fromEntries(
     VIEWS.map((v) => [
@@ -402,7 +299,7 @@ export function KitchenView({
                 ? "Đang kết nối để nhận đơn..."
                 : live
                   ? "Đang nhận đơn trực tiếp"
-                  : "Đang kết nối lại (30 giây hỏi một lần)"}
+                  : "Đang nối lại, vài giây xem đơn mới một lần"}
             </span>
             {canHandle ? (
               <Button

@@ -36,13 +36,17 @@ Supabase (NFR-12). FR-M04 keeps guests, services and invoices out of the console
   restaurant's first menu was translated once and loaded by a migration (FR-Q14).
 - **Translations by Gemini on saving**, not on reading: one call per dish edit, and the manager
   can correct them. A guest note is translated when the kitchen opens it.
-- **The kitchen follows Realtime** on `menu_orders` (30 s poll as a fallback), and prints from the
+- **The kitchen follows Realtime** on `menu_orders` (a poll as a fallback), and prints from the
   browser with Web Bluetooth and ESC/POS. `claim_menu_order()` lets only one device print an order.
   A picture of the ticket prints every alphabet; a text mode is faster but without Vietnamese marks.
 - **The kitchen hands Realtime its token before it joins**, and again when it is renewed: a
   channel joined before the session is read counts as a stranger, and Realtime then sends
-  every order as "401 Unauthorized". It also asks for the orders every 2 minutes, every
-  30 seconds while the channel is down.
+  every order as "401 Unauthorized". It also asks for the orders every 20 seconds, every
+  4 seconds while the channel is down.
+- **"Subscribed" is not live yet.** Realtime answers a join up to some seconds before it follows the table, above
+  all after nobody was connected for ten minutes, and never sends what came in between: an order sent
+  three seconds after the screen was opened stayed away for two minutes. The screen waits for the message
+  "Subscribed to PostgreSQL" (`system`), reads the orders again then, and opens a new channel when one is lost.
 - **The guest's language and money are kept in a cookie** as well as on the phone, so that
   the page comes from the server already in them.
 - **No kitchen role.** A kitchen device signs in as a receptionist or a manager

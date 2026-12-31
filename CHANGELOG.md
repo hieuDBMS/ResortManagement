@@ -447,6 +447,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - On a computer the head of the side menu stood lower than the bar beside it, and scroll bars pushed parts aside
+- The kitchen screen missed an order that a guest sent in the first seconds after it was opened, and showed it up to two
+  minutes later (FR-Q09). It is there at once now, or within a few seconds while the connection is being made.
+  The sound for a new order works after the first tap anywhere on the screen.
   (NFR-11). The menu, the bar and the content stand on one line now.
 - After a new version of the app, the weighing page that a phone keeps for the pond opened with a weak
   signal but answered no key: its files are taken from the phone first now (FR-W02).

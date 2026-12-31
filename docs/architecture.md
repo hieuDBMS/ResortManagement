@@ -323,8 +323,10 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   the publishable key; the phone sends its order straight to `place_menu_order()`, which checks
   the code, prices and limits. The guest's list (`guest-menu.tsx`) groups and searches dishes in
   the browser (`search.ts`); prices are written by `money.ts` with fixed rules, so the server and
-  every phone render the same text and React never redraws the page. The kitchen screen (`/orders`) follows `menu_orders` through
-  Supabase Realtime, with a poll every 30 s as a fallback, and prints on a Bluetooth printer from
+  every phone render the same text and React never redraws the page. The kitchen screen
+  (`/orders`) follows `menu_orders` through Supabase Realtime (`use-live-orders.ts`): it counts as live only once
+  Realtime confirms that it follows the table, asks every 4 s until then and every 20 s after. It prints on a
+  Bluetooth printer from
   the browser (Web Bluetooth, ESC/POS, `src/lib/menu/printer.ts`). Dish photos are in the
   public Storage bucket `menu-images` in three sizes. Each dish carries its own options as
   JSON (`menu_items.options`, `src/lib/menu/options.ts`); the cart keeps the ids of the choices
