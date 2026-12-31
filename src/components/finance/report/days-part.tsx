@@ -3,7 +3,7 @@ import { DayFacts } from "@/components/finance/report/day-facts";
 import { DayLedger } from "@/components/finance/report/day-ledger";
 import {
   CardSkeleton,
-  Skeleton,
+  PanelSkeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { monthsOf, opensDays, type ReportRange } from "@/lib/finance/range";
@@ -53,8 +53,8 @@ export function DaysPart({
 /** A report of one day: what came in beside what went out. */
 export const OneDaySkeleton = () => (
   <div className="grid items-start gap-3 sm:gap-4 lg:grid-cols-2">
-    <Skeleton className="h-104 rounded-2xl" />
-    <Skeleton className="h-60 rounded-2xl" />
+    <PanelSkeleton lines={6} className="h-104" />
+    <PanelSkeleton lines={2} className="h-60" />
   </div>
 );
 
@@ -62,10 +62,10 @@ export function DaysSkeleton() {
   return (
     <>
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
-        <CardSkeleton className="xl:col-span-2" bodyClassName="h-92 sm:h-104" />
+        <CardSkeleton className="xl:col-span-2" bodyClassName="h-101 sm:h-97" />
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-1">
           {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-28 rounded-2xl xl:h-full" />
+            <PanelSkeleton key={i} className="h-28 xl:h-full" />
           ))}
         </div>
       </div>

@@ -9,8 +9,8 @@ import { NoAccess } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   CardSkeleton,
+  ControlSkeleton,
   Loading,
-  Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
@@ -55,9 +55,7 @@ export default function StaffPage() {
         title="Tài khoản"
         description="Tài khoản đăng nhập do quản lý tạo, hoặc nhân viên tự đăng ký rồi chờ quản lý duyệt. Mỗi người có đúng một vai trò; vai trò quyết định dữ liệu được xem và sửa."
       >
-        <Suspense
-          fallback={<Skeleton className="h-9 w-40 pointer-coarse:h-11" />}
-        >
+        <Suspense fallback={<ControlSkeleton className="w-40" />}>
           <AddStaffButton />
         </Suspense>
       </PageHeader>

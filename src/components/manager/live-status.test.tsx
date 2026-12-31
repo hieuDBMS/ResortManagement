@@ -1,11 +1,17 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LiveStatus } from "@/components/manager/live-status";
+import { Arrivals, LiveStatus } from "@/components/manager/live-status";
+import { forgetLoaded } from "@/lib/freshness";
 
 const refresh = vi.fn();
 const router = { refresh };
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+let pathname = "/dashboard";
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => pathname,
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const MINUTE = 60_000;
 let hidden = false;
@@ -99,5 +105,63 @@ describe("LiveStatus (NFR-09)", () => {
     rerender(<LiveStatus />);
     await leaveFor(1000);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a screen kept by the browser (NFR-08)", () => {
+  const screens = () => (
+    <>
+      <Arrivals />
+      <LiveStatus />
+    </>
+  );
+  let rerender: ReturnType<typeof render>["rerender"];
+  async function goTo(path: string) {
+    pathname = path;
+    // As the router leaves it: LiveStatus reads the address from the browser.
+    window.history.replaceState(null, "", path);
+    await act(async () => rerender(screens()));
+  }
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.useFakeTimers();
+    forgetLoaded();
+    pathname = "/dashboard";
+    window.history.replaceState(null, "", pathname);
+    ({ rerender } = render(screens()));
+  });
+
+  it("is loaded again behind the figures once it is older than a minute", async () => {
+    await goTo("/finance/incomes");
+    await wait(MINUTE);
+    await goTo("/dashboard");
+    expect(refresh).not.toHaveBeenCalled();
+    await wait(2000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // Now it is new again.
+    await goTo("/finance/incomes");
+    await goTo("/dashboard");
+    await wait(5000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("is left alone when somebody only passes through", async () => {
+    await goTo("/finance/incomes");
+    await wait(MINUTE);
+    await goTo("/dashboard");
+    await wait(500);
+    await goTo("/inventory/stock");
+    await wait(5000);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("is left alone while it is new", async () => {
+    await goTo("/finance/incomes");
+    await wait(MINUTE / 2);
+    await goTo("/dashboard");
+    await wait(5000);
+    expect(refresh).not.toHaveBeenCalled();
   });
 });

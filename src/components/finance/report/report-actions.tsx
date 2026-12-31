@@ -27,7 +27,7 @@ export function ReportActions() {
   const shown = parseRange(params, today);
   const compare = parseCompare(params);
   return (
-    <div className="flex shrink-0 gap-2 group-has-data-no-access/report:hidden print:hidden">
+    <div className="flex shrink-0 gap-2 print:hidden no-access:hidden">
       <ExportDialog shown={shown} compare={compare} today={today} />
       {isSheetPeriod(shown) ? (
         <Button asChild variant="outline" className="max-sm:hidden">

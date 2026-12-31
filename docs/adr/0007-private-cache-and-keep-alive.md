@@ -1,6 +1,6 @@
 # 0007. Cache screens per user and keep Supabase connections open
 
-- Status: accepted
+- Status: accepted; the browser keeps a screen for five minutes since [ADR 0032](0032-kept-screens-open-at-once.md)
 - Date: 2026-12-18
 
 ## Context

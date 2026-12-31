@@ -163,7 +163,7 @@ export function AnalysisSkeleton() {
   return (
     <>
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
-        <CardSkeleton className="xl:col-span-2" bodyClassName="h-110" />
+        <CardSkeleton className="xl:col-span-2" bodyClassName="h-120" />
         <CardSkeleton bodyClassName="h-80" />
       </div>
       <div className={ITEMS_GRID}>

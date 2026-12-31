@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { memo, Suspense, useEffect, useRef } from "react";
 
 import { NavIcon, NavLink, NavPending } from "@/components/manager/nav-link";
+import { useChosen } from "@/components/manager/use-chosen";
 import { useGlide } from "@/components/manager/use-glide";
 import { MANAGER_NAV, activeHref, type NavGroup } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -56,9 +57,95 @@ function NavLinks({
 
 type LinksProps = { onNavigate?: () => void; current?: string };
 
+type LinkProps = {
+  item: NavGroup["items"][number];
+  /** Marked: the screen that is open, or the one that was just tapped. */
+  isActive: boolean;
+  /** Its screen is open. */
+  isHere: boolean;
+  choose: (href: string) => void;
+  onNavigate?: () => void;
+};
+
+/**
+ * One link of the list. Kept as it is (`memo`) while others change: a change of screen
+ * draws two of these again and not all of them, twice.
+ */
+const ListLink = memo(function ListLink({
+  item: { title, href, icon: Icon, preload },
+  isActive,
+  isHere,
+  choose,
+  onNavigate,
+}: LinkProps) {
+  return (
+    <NavLink
+      href={href}
+      preload={isHere ? undefined : preload}
+      onClick={isHere ? onNavigate : undefined}
+      onNavigate={() => choose(href)}
+      aria-current={isActive ? "page" : undefined}
+      title={title}
+      className={cn(
+        "group glide flex h-9 items-center gap-2.5 rounded-full px-3 text-sm outline-none [--glide-shadow:var(--elevation-mark)] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 rail:justify-center rail:px-0",
+        isActive
+          ? "font-medium text-foreground"
+          : "text-foreground/75 hover:bg-accent hover:text-accent-foreground",
+      )}
+    >
+      <Icon
+        className={cn(
+          "size-4.5 shrink-0",
+          isActive
+            ? "text-primary"
+            : "text-muted-foreground group-hover:text-accent-foreground",
+        )}
+        aria-hidden
+      />
+      <span className="flex-1 truncate rail:sr-only">{title}</span>
+      <NavPending className="rail:absolute rail:right-1 rail:bottom-1" />
+    </NavLink>
+  );
+});
+
+/** One tile of the phone's menu, kept the same way. */
+const TileLink = memo(function TileLink({
+  item: { title, href, icon },
+  isActive,
+  isHere,
+  choose,
+  onNavigate,
+}: LinkProps) {
+  return (
+    <NavLink
+      href={href}
+      onClick={isHere ? onNavigate : undefined}
+      onNavigate={() => choose(href)}
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        "flex min-h-19 pressable flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center text-xs leading-tight font-medium text-balance outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isActive
+          ? "border-primary/40 bg-accent text-accent-foreground"
+          : "bg-card hover:bg-accent/60",
+      )}
+    >
+      <span
+        className={cn(
+          "[&_svg]:size-5",
+          isActive ? "text-primary" : "text-primary/80",
+        )}
+      >
+        <NavIcon icon={icon} />
+      </span>
+      {title}
+    </NavLink>
+  );
+});
+
 function NavList({ onNavigate, current }: LinksProps) {
   const list = useRef<HTMLElement>(null);
   useGlide(list);
+  const { chosen, choose } = useChosen(current);
   return (
     <nav
       ref={list}
@@ -75,37 +162,16 @@ function NavList({ onNavigate, current }: LinksProps) {
               {group.title}
             </p>
           ) : null}
-          {group.items.map(({ title, href, icon: Icon, preload }) => {
-            const isActive = href === current;
-            return (
-              <NavLink
-                key={href}
-                href={href}
-                preload={isActive ? undefined : preload}
-                onClick={isActive ? onNavigate : undefined}
-                aria-current={isActive ? "page" : undefined}
-                title={title}
-                className={cn(
-                  "group glide flex h-9 items-center gap-2.5 rounded-full px-3 text-sm transition-colors duration-200 outline-none [--glide-shadow:var(--elevation-mark)] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 rail:justify-center rail:px-0",
-                  isActive
-                    ? "font-medium text-foreground"
-                    : "text-foreground/75 hover:bg-accent hover:text-accent-foreground",
-                )}
-              >
-                <Icon
-                  className={cn(
-                    "size-4.5 shrink-0 transition-colors",
-                    isActive
-                      ? "text-primary"
-                      : "text-muted-foreground group-hover:text-accent-foreground",
-                  )}
-                  aria-hidden
-                />
-                <span className="flex-1 truncate rail:sr-only">{title}</span>
-                <NavPending className="rail:absolute rail:right-1 rail:bottom-1" />
-              </NavLink>
-            );
-          })}
+          {group.items.map((item) => (
+            <ListLink
+              key={item.href}
+              item={item}
+              isActive={item.href === chosen}
+              isHere={item.href === current}
+              choose={choose}
+              onNavigate={onNavigate}
+            />
+          ))}
         </div>
       ))}
     </nav>
@@ -131,6 +197,7 @@ function groupItems(...titles: string[]) {
 }
 
 function NavTiles({ onNavigate, current }: LinksProps) {
+  const { chosen, choose } = useChosen(current);
   return (
     <nav aria-label="Điều hướng quản lý" className="space-y-4">
       {TILE_GROUPS.map((group) => (
@@ -139,33 +206,16 @@ function NavTiles({ onNavigate, current }: LinksProps) {
             {group.title}
           </h3>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {group.items.map(({ title, href, icon }) => {
-              const isActive = href === current;
-              return (
-                <NavLink
-                  key={href}
-                  href={href}
-                  onClick={isActive ? onNavigate : undefined}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-19 pressable flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2.5 text-center text-xs leading-tight font-medium text-balance outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    isActive
-                      ? "border-primary/40 bg-accent text-accent-foreground"
-                      : "bg-card hover:bg-accent/60",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "[&_svg]:size-5",
-                      isActive ? "text-primary" : "text-primary/80",
-                    )}
-                  >
-                    <NavIcon icon={icon} />
-                  </span>
-                  {title}
-                </NavLink>
-              );
-            })}
+            {group.items.map((item) => (
+              <TileLink
+                key={item.href}
+                item={item}
+                isActive={item.href === chosen}
+                isHere={item.href === current}
+                choose={choose}
+                onNavigate={onNavigate}
+              />
+            ))}
           </div>
         </section>
       ))}

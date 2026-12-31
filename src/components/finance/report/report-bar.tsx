@@ -6,8 +6,13 @@ import { useSearchParams } from "next/navigation";
 import { useRef, type ReactNode } from "react";
 
 import { compareModes } from "@/components/finance/report/report-period";
+import {
+  useChoosePart,
+  useOnPage,
+  useShownPart,
+} from "@/components/finance/report/shown-part";
 import { useReportAddress } from "@/components/finance/report/use-report-address";
-import { Skeleton } from "@/components/manager/skeletons";
+import { ControlSkeleton } from "@/components/manager/skeletons";
 import { useGlide } from "@/components/manager/use-glide";
 import {
   Select,
@@ -29,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The parts of the report (FR-D09), and on a wide screen what it is compared with.
- * All parts are on the page already: changing between them asks the server for
+ * The browser has all parts already: changing between them asks the server for
  * nothing. The bar stays at the top of the screen while a part scrolls.
  */
 export function ReportBar({
@@ -38,7 +43,8 @@ export function ReportBar({
   /** For tests. */
   today?: string;
 }) {
-  const { range, compare, view, href, go, pending } = useReportAddress(today);
+  const { range, compare, href, go, pending } = useReportAddress(today);
+  const { marked, choose } = useChoosePart();
   const start = useRef<HTMLDivElement>(null);
   const parts = useRef<HTMLElement>(null);
   useGlide(parts);
@@ -47,25 +53,22 @@ export function ReportBar({
   const picked = modes.find(({ mode }) => mode === compare) ?? modes[0];
 
   function show(part: ReportViewId) {
-    const url = new URL(
-      href(range.query, compare, part),
-      window.location.origin,
-    );
-    window.history.replaceState(null, "", url);
     // A part starts at its top, not where the last one was left.
-    const top = start.current?.getBoundingClientRect().top ?? 0;
-    if (top < 0) start.current?.scrollIntoView();
+    choose(part, href(range.query, compare, part), () => {
+      const top = start.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0) start.current?.scrollIntoView();
+    });
   }
 
   return (
     <>
       <div ref={start} aria-hidden className="scroll-mt-14" />
       {/* A phone on its side has no height to spare for a bar that stays. */}
-      <div className="sticky top-14 z-20 -mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 group-has-data-no-access/report:hidden sm:py-2.5 print:hidden short:static">
+      <div className="sticky top-14 z-20 -mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 sm:py-2.5 print:hidden short:static no-access:hidden">
         <nav
           ref={parts}
           aria-label="Các phần của báo cáo"
-          className="grid h-11 auto-cols-fr grid-flow-col rounded-full glass-switch p-1 text-sm max-sm:flex-1"
+          className="grid h-11 auto-cols-fr grid-flow-col rounded-full pane p-1 text-sm floating-switch max-sm:flex-1"
         >
           {REPORT_VIEWS.map(({ id }) => (
             <Link
@@ -77,7 +80,7 @@ export function ReportBar({
                 event.preventDefault();
                 show(id);
               }}
-              aria-current={view === id ? "page" : undefined}
+              aria-current={marked === id ? "page" : undefined}
               className="switch-option grid place-items-center px-1 sm:px-4 tiny:text-xs"
             >
               {viewName(id, range.kind)}
@@ -117,8 +120,8 @@ export function ReportBar({
 export function ReportBarSkeleton() {
   return (
     <div className="-mx-(--gutter) flex items-center gap-3 px-(--gutter) py-2 sm:py-2.5">
-      <Skeleton className="h-11 rounded-full max-sm:flex-1 sm:w-110" />
-      <Skeleton className="ml-auto h-9 w-36 max-sm:hidden pointer-coarse:h-11" />
+      <ControlSkeleton className="h-11 max-sm:flex-1 sm:w-110" />
+      <ControlSkeleton className="ml-auto w-36 max-sm:hidden" />
     </div>
   );
 }
@@ -143,7 +146,7 @@ export function PartSkeleton({
   return view === "ngay" && params.has("date") ? oneDay : parts[view];
 }
 
-/** One part of the report. The others stay on the page, hidden: paper shows them all. */
+/** One part of the report. The others follow it, hidden (useOnPage): paper shows them all. */
 export function ReportSection({
   part,
   kind,
@@ -154,15 +157,14 @@ export function ReportSection({
   kind?: ReportRange["kind"];
   children: ReactNode;
 }) {
-  const shown = parseView(useSearchParams().get("view")) === part;
+  const shown = useShownPart() === part;
+  const onPage = useOnPage(shown);
   const name = viewName(part, kind);
+  if (!onPage) return null;
   return (
     <section
       aria-label={name}
-      className={cn(
-        "arrive space-y-3 sm:space-y-4",
-        !shown && "hidden print:block",
-      )}
+      className={cn("space-y-3 sm:space-y-4", !shown && "hidden print:block")}
     >
       <h2 className="hidden font-display text-xl font-semibold print:block">
         {name}

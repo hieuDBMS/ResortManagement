@@ -5,8 +5,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Placeholders shaped like the content they stand for, so that a screen does
- * not jump when its data arrives. The grey blocks wait a moment before they
- * appear, so a fast screen does not flash. Use them as <Suspense> fallbacks.
+ * not jump when its data arrives. They are in the first picture, and a card is drawn as the
+ * card that it will be: only what is written on it is missing. Use them as <Suspense> fallbacks.
  */
 
 export function Skeleton({ className }: { className?: string }) {
@@ -14,10 +14,25 @@ export function Skeleton({ className }: { className?: string }) {
     <div
       aria-hidden
       className={cn(
-        "animate-skeleton rounded-md bg-muted motion-reduce:animate-none",
+        "animate-skeleton rounded-md bg-current/7 motion-reduce:animate-none",
         className,
       )}
     />
+  );
+}
+
+/** A search box, a filter or a button that stands on the page itself, not on a card. */
+export function ControlSkeleton({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "flex h-9 items-center rounded-full border border-input/80 bg-card/70 px-4 pointer-coarse:h-11",
+        className,
+      )}
+    >
+      <Skeleton className="h-3 w-24 max-w-full" />
+    </div>
   );
 }
 
@@ -38,7 +53,7 @@ export function Loading({
       <span className="sr-only">Đang tải dữ liệu...</span>
       {children}
       {/* Fixed, so nothing moves; notes of several groups cover each other. */}
-      <div className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+1rem)] z-30 mx-auto flex w-fit animate-slow-note items-center gap-3 rounded-full glass-thick px-4 py-2 text-sm text-popover-foreground print:hidden">
+      <div className="fixed inset-x-4 bottom-[calc(var(--tab-bar)+1rem)] z-30 mx-auto flex w-fit animate-slow-note items-center gap-3 rounded-full pane px-4 py-2 text-sm text-popover-foreground print:hidden">
         <span>Mạng chậm, vẫn đang tải...</span>
         <a href="" className="py-1 font-medium underline underline-offset-4">
           Tải lại
@@ -63,7 +78,7 @@ export function StatTilesSkeleton({
   hint?: string | null;
 }) {
   return (
-    <div className={cn("grid gap-3 sm:gap-4", className)}>
+    <div className={cn("grid min-w-0 grid-cols-1 gap-3 sm:gap-4", className)}>
       {times(count).map((i) => (
         <div key={i} className="panel p-4">
           <Skeleton className="h-5 w-28 max-w-full" />
@@ -72,6 +87,41 @@ export function StatTilesSkeleton({
             <Skeleton className={cn("mt-1 w-24 max-w-full", hint)} />
           ) : null}
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** A panel of which only the lines are on their way; the leading card of a screen is dark. */
+export function PanelSkeleton({
+  className,
+  feature = false,
+  small = false,
+  lines = 0,
+}: {
+  /** With the height of the real one. */
+  className?: string;
+  feature?: boolean;
+  /** One line of text, no figure. */
+  small?: boolean;
+  /** Rows under the heading, for a list. */
+  lines?: number;
+}) {
+  return (
+    <div
+      aria-hidden
+      data-surface={feature ? "feature" : undefined}
+      className={cn("flex flex-col gap-2 overflow-hidden panel p-4", className)}
+    >
+      <Skeleton className="h-4 w-24 max-w-full shrink-0" />
+      {small ? null : (
+        <>
+          <Skeleton className="h-8 w-44 max-w-full shrink-0" />
+          <Skeleton className="h-4 w-32 max-w-full shrink-0" />
+        </>
+      )}
+      {times(lines).map((i) => (
+        <Skeleton key={i} className="h-8 shrink-0" />
       ))}
     </div>
   );
@@ -101,12 +151,23 @@ export function CardSkeleton({
   );
 }
 
-/** Search box, filter and line for messages above a list of records. */
-export function ListToolsSkeleton({ className }: { className?: string }) {
+/** Same box as TabsList. */
+export function TabsSkeleton({ className }: { className?: string }) {
+  return <ControlSkeleton className={cn("h-10 w-80 max-w-full", className)} />;
+}
+
+/** Search box and filter above a list of records. */
+export function ListToolsSkeleton({
+  className,
+  filter = true,
+}: {
+  className?: string;
+  filter?: boolean;
+}) {
   return (
     <div className={cn("flex gap-2", className)}>
-      <Skeleton className="h-9 sm:flex-1 pointer-coarse:h-11" />
-      <Skeleton className="h-9 sm:w-48 pointer-coarse:h-11" />
+      <ControlSkeleton className="sm:flex-1" />
+      {filter ? <ControlSkeleton className="sm:w-48" /> : null}
     </div>
   );
 }

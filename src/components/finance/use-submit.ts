@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 
 import type { FormState } from "@/app/(manager)/finance/actions";
+import { forgetLoaded } from "@/lib/freshness";
 
 const OFFLINE =
   "Đang mất mạng nên chưa lưu. Nội dung vẫn còn đây, hãy lưu lại khi có mạng.";
@@ -47,7 +48,10 @@ export function useSubmit(
         return;
       }
       setState(result);
-      if (result.ok) onSuccess?.(result);
+      if (result.ok) {
+        forgetLoaded();
+        onSuccess?.(result);
+      }
     });
   }
 

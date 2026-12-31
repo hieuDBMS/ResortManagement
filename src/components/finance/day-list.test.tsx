@@ -10,6 +10,7 @@ import type {
   FinanceCatalogs,
   IncomeRow,
 } from "@/lib/finance/types";
+import { idleAtOnce } from "@/test/idle";
 
 vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
 vi.mock("@/app/(manager)/finance/actions", () => ({ saveExpense: vi.fn() }));
@@ -120,6 +121,7 @@ describe("a list with one heading per day (FR-F23)", () => {
   });
 
   it("opens a day in full, however many rows are drawn already (NFR-08)", () => {
+    idleAtOnce();
     showIncomes([
       ...Array.from({ length: 48 }, (_, i) =>
         income(`a${i}`, "2026-12-22", 1000),

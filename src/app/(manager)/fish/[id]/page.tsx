@@ -5,7 +5,11 @@ import { Suspense } from "react";
 import { LotView, MissingLot } from "@/components/fish/lot-view";
 import { LoadError } from "@/components/finance/load-error";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
-import { Loading, Skeleton } from "@/components/manager/skeletons";
+import {
+  Loading,
+  PanelSkeleton,
+  Skeleton,
+} from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
 import { getCatalogs } from "@/lib/finance/data";
 import { parseIds } from "@/lib/finance/forms";
@@ -24,10 +28,10 @@ export default function LotPage({ params }: Props) {
         <Loading className="space-y-4">
           <Skeleton className="h-5 w-24 pointer-coarse:h-11" />
           <Skeleton className="h-24 w-full max-w-md max-sm:h-52" />
-          <Skeleton className="h-19 rounded-2xl" />
+          <PanelSkeleton small className="h-19" />
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <Skeleton className="h-60 rounded-2xl lg:order-last" />
-            <Skeleton className="h-96 rounded-2xl" />
+            <PanelSkeleton lines={2} className="h-60 lg:order-last" />
+            <PanelSkeleton lines={5} className="h-96" />
           </div>
         </Loading>
       }

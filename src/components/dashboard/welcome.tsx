@@ -110,10 +110,13 @@ export function WelcomeSkeleton() {
       </div>
       <div className={SHORTCUT_ROW}>
         {[1, 2, 3, 4].map((i) => (
-          <Skeleton
+          <div
             key={i}
-            className="h-19.5 rounded-2xl sm:h-10 sm:w-28 sm:rounded-full pointer-coarse:sm:h-11"
-          />
+            className="flex h-19.5 flex-col items-center gap-2.5 panel pt-2.5 sm:h-10 sm:w-28 sm:flex-row sm:gap-2 sm:rounded-full sm:pt-0 sm:pl-1.5 pointer-coarse:sm:h-11"
+          >
+            <Skeleton className="size-9 rounded-full sm:size-7" />
+            <Skeleton className="h-3 w-10" />
+          </div>
         ))}
       </div>
     </Loading>

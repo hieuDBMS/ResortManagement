@@ -5,7 +5,7 @@ import { AppearanceSync, SidebarToggle } from "@/components/manager/appearance";
 import { Brand, BrandMark } from "@/components/manager/brand";
 import { BrandScene } from "@/components/manager/brand-scene";
 import { CommandButton, CommandMenu } from "@/components/manager/command-menu";
-import { LiveStatus } from "@/components/manager/live-status";
+import { Arrivals, LiveStatus } from "@/components/manager/live-status";
 import { MobileTabBar, MobileTabs } from "@/components/manager/mobile-nav";
 import { ScreenTitle } from "@/components/manager/screen-title";
 import { SidebarNav } from "@/components/manager/sidebar-nav";
@@ -17,9 +17,15 @@ import { FestiveTrim } from "@/festive/components/festive-parts";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 
+/** The end of the frame: header, menu and the placeholders of the screen are above it. */
+const FRAME_END = "frame-end";
+
 export default function ManagerLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-1">
+      {/* A reload keeps the old picture until the whole frame can take its place (FR-M10):
+          drawn as it arrives, an empty page showed for a moment. */}
+      <link rel="expect" href={`#${FRAME_END}`} blocking="render" />
       <AppearanceSync />
       <div aria-hidden className="ground" />
       <FishOutbox />
@@ -46,7 +52,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div aria-hidden className="glass-top print:hidden" />
+        <div aria-hidden className="header-veil print:hidden" />
         <header
           data-festive-surface="header"
           className="sticky top-0 z-20 flex h-14 items-center gap-2 px-(--gutter) print:hidden"
@@ -61,6 +67,9 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           </Suspense>
           <div className="flex-1" />
           <LiveStatus />
+          <Suspense fallback={null}>
+            <Arrivals />
+          </Suspense>
           <PictureOutbox />
           <div className="max-sm:hidden">
             <FestiveMenu />
@@ -80,6 +89,7 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
           </Suspense>
         </MobileTabBar>
       </div>
+      <template id={FRAME_END} />
     </div>
   );
 }

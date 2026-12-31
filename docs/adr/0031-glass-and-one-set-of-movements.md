@@ -1,6 +1,6 @@
 # 0031. Glass for what floats, and one set of movements
 
-- Status: accepted
+- Status: accepted, changed on 2026-12-31 (at the end) and by [ADR 0032](0032-kept-screens-open-at-once.md)
 - Date: 2026-12-30
 
 ## Context
@@ -52,3 +52,17 @@ Rejected:
 - The blur is written out in `behind-glass`, with the prefixed name too, because not every older iPhone reads a variable
   there. Playwright's WebKit for Windows draws no blur at all; the glass can only be judged on Chrome or an iPhone.
 - After a change to a tint or a ground colour, contrast has to be checked again in light and dark.
+
+## Changed on 2026-12-31
+
+The blur and the movements made screens stutter; the figures are in ADR 0032. Since then:
+
+- **One glass**: `glass` is only the bar at the bottom of a phone. Everything else that floats is a solid `pane` with
+  the same rim (before `glass-thick`): blurred, the menu cost the graphics chip three times as much while it slid in. The
+  bar with the report's parts is a pane too: the blur that came with it held the first picture for an eighth of a
+  second. The header has a gradient and no blur (`header-veil`).
+- **No movement on arrival**: `arrive`, `PeriodMove`, `grow-up` and `settle` are gone. `useSettle` moves the block of
+  figures that somebody has just changed, once. The mark of a choice still glides, sheets and dialogs still open
+  and close with a movement, and what is pressed gives way.
+- What falls on a holiday falls once and comes to rest, and what twinkles stops. Before, the graphics chip was
+  busy for as long as the app was open.

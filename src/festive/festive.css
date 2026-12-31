@@ -14,6 +14,9 @@ html:not([data-festive]) [data-festive-part] {
 html[data-festive] [data-festive-surface] {
   --card: var(--background);
   --card-foreground: var(--foreground);
+  /* The same for what is clear on other days, such as the search box in the header. */
+  --panel-tint: var(--background);
+  --panel-line: var(--border);
 }
 
 [data-festive-part="page"] {
@@ -85,12 +88,13 @@ html[data-festive] [data-festive-surface] {
   }
 
   .festive-falling {
-    animation: festive-falling var(--seconds) linear infinite;
+    animation: festive-falling calc(var(--seconds) * 0.6)
+      cubic-bezier(0.2, 0.3, 0.5, 1);
   }
 
   /* Lights: put half of them in one element and half in the other. */
   .festive-twinkle {
-    animation: festive-twinkle 2.4s ease-in-out infinite alternate;
+    animation: festive-twinkle 2.4s ease-in-out 10 alternate;
   }
 
   .festive-twinkle-late {

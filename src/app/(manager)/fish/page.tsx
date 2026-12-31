@@ -8,7 +8,7 @@ import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
 import {
   Loading,
-  Skeleton,
+  ControlSkeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,7 +28,7 @@ export default function FishPage() {
       <Suspense
         fallback={
           <Loading className="space-y-4">
-            <Skeleton className="h-40 rounded-2xl max-sm:h-52" />
+            <ControlSkeleton className="ml-auto w-36 max-md:hidden" />
             <TableSkeleton rows={4} />
           </Loading>
         }

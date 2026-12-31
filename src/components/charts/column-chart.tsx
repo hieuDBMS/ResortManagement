@@ -150,7 +150,7 @@ export function ColumnChart({
               style={{ bottom: pct(tick) }}
             />
           ))}
-          <div className="absolute inset-0 flex grow-up items-end">
+          <div className="absolute inset-0 flex items-end">
             {data.map((datum, index) => (
               <div
                 key={datum.label}
@@ -252,7 +252,7 @@ function Tooltip({
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-xl glass-thick p-2.5 text-xs text-popover-foreground sm:block",
+        "pointer-events-none absolute top-0 z-10 hidden min-w-44 rounded-xl pane p-2.5 text-xs text-popover-foreground sm:block",
         alignRight ? "right-0" : "left-0",
       )}
     >

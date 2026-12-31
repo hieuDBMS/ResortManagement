@@ -68,7 +68,7 @@ function SheetContent({
         className={cn(
           "fixed z-50 flex flex-col gap-4 outline-none",
           // Glass where it only covers a part; a form that fills the screen is solid.
-          side === "bottom" ? "glass-thick" : "bg-background shadow-float",
+          side === "bottom" ? "pane" : "bg-background shadow-float",
           // The whole screen of a phone; a panel with a rim of page around it elsewhere.
           side === "right" &&
             "inset-y-0 right-0 h-dvh w-full overflow-hidden sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-3/4 sm:max-w-sm sm:rounded-3xl sm:border",

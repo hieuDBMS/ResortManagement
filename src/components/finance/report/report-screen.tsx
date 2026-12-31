@@ -14,7 +14,7 @@ import {
   ReportView,
 } from "@/components/finance/report/report-view";
 import { PageHeader } from "@/components/manager/page-header";
-import { Skeleton } from "@/components/manager/skeletons";
+import { ControlSkeleton } from "@/components/manager/skeletons";
 import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import type { MonthSearchParams } from "@/lib/finance/read-period";
 
@@ -28,13 +28,13 @@ export function ReportScreen({
 }) {
   const { title, description } = BOOKS[book].report;
   return (
-    <div className="group/report">
+    <div className="report">
       <PageHeader title={title} description={description}>
         <Suspense
           fallback={
             <>
               <ReportPeriodSkeleton />
-              <Skeleton className="h-9 w-22 sm:w-54 pointer-coarse:h-11" />
+              <ControlSkeleton className="w-22 sm:w-59" />
             </>
           }
         >

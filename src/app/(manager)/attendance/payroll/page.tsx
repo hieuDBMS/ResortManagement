@@ -7,8 +7,9 @@ import { PayrollView } from "@/components/attendance/payroll-view";
 import { LoadError } from "@/components/finance/load-error";
 import { PageHeader } from "@/components/manager/page-header";
 import {
+  ControlSkeleton,
   Loading,
-  Skeleton,
+  PanelSkeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { getSheet } from "@/lib/attendance/data";
@@ -34,19 +35,19 @@ export default function PayrollPage({ searchParams }: Props) {
         fallback={
           <Loading className="space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row">
-              <Skeleton className="h-9 lg:w-56 pointer-coarse:h-11" />
-              <Skeleton className="h-9 lg:ml-auto lg:w-96 pointer-coarse:h-11" />
+              <ControlSkeleton className="lg:w-56" />
+              <ControlSkeleton className="lg:ml-auto lg:w-96" />
             </div>
             <div className="grid gap-3 sm:gap-4 lg:grid-cols-3">
-              <Skeleton className="h-52 rounded-2xl lg:col-span-2" />
-              <Skeleton className="h-41 rounded-2xl lg:h-52" />
+              <PanelSkeleton className="h-52 lg:col-span-2" />
+              <PanelSkeleton className="h-41 lg:h-52" />
             </div>
             <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <Skeleton className="h-34.25 rounded-2xl" />
-              <Skeleton className="h-34.25 rounded-2xl" />
-              <Skeleton className="h-34.25 rounded-2xl" />
+              <PanelSkeleton className="h-34.25" />
+              <PanelSkeleton className="h-34.25" />
+              <PanelSkeleton className="h-34.25" />
             </div>
-            <Skeleton className="h-9 pointer-coarse:h-11" />
+            <ControlSkeleton />
             <TableSkeleton />
           </Loading>
         }

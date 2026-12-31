@@ -94,11 +94,11 @@ export async function UnpaidTile({
 export function FundTilesSkeleton() {
   return (
     <>
-      <StatTilesSkeleton count={1} hint="h-8" />
+      <StatTilesSkeleton count={1} hint="h-8 xl:h-4" />
       <StatTilesSkeleton
         count={1}
         className={LAST_ON_A_PHONE}
-        hint="h-4 sm:h-8"
+        hint="h-4 sm:h-8 xl:h-4"
       />
     </>
   );

@@ -12,11 +12,10 @@ import {
 } from "@/components/inventory/report-tools";
 import { CardStrip } from "@/components/manager/card-strip";
 import { PageHeader } from "@/components/manager/page-header";
-import { PeriodMove } from "@/components/manager/period-move";
 import {
   CardSkeleton,
+  ControlSkeleton,
   Loading,
-  Skeleton,
   StatTilesSkeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
@@ -59,7 +58,7 @@ export default function StockReportPage({ searchParams }: Props) {
 function ReportSkeleton() {
   return (
     <Loading className="space-y-4">
-      <Skeleton className="h-9 sm:w-80 pointer-coarse:h-11" />
+      <ControlSkeleton className="sm:w-80" />
       <StatTilesSkeleton
         count={4}
         className="grid-cols-2 xl:grid-cols-4"
@@ -82,11 +81,11 @@ async function ReportContent({ searchParams }: Props) {
       <LoadError title="Chưa đọc được dữ liệu kho" message={report.error} />
     );
   }
-  const { period, lines, usage, warehouses, warehouse } = report;
+  const { lines, usage, warehouses, warehouse } = report;
   const totals = reportTotals(lines);
 
   return (
-    <PeriodMove at={period.key} className="space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 max-sm:*:flex-1 print:hidden">
         <WarehouseSelect warehouses={warehouses} value={warehouse?.id ?? ""} />
         <ReportExport />
@@ -125,6 +124,6 @@ async function ReportContent({ searchParams }: Props) {
         </Card>
       </CardStrip>
       <ReportTable lines={lines} />
-    </PeriodMove>
+    </div>
   );
 }

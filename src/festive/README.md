@@ -45,7 +45,8 @@ to `TET_DAYS` in `themes/tet/index.ts`, which counts the days in the greeting. T
 5. Run `npx vitest run src/festive`: it checks every theme and its music files.
 
 Animate only `transform` and `opacity`, and only inside
-`prefers-reduced-motion: no-preference`. `Falling` and `festive-twinkle` do both.
+`prefers-reduced-motion: no-preference`. `Falling` and `festive-twinkle` do both, and both come to rest: a
+movement without an end keeps the graphics chip busy on every screen (ADR 0032).
 
 ## Add music
 

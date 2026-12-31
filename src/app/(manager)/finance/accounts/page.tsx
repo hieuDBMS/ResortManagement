@@ -61,9 +61,9 @@ function AccountsSkeleton() {
         hint={null}
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <CardSkeleton bodyClassName="h-28" />
-        <CardSkeleton bodyClassName="h-28" />
-        <CardSkeleton bodyClassName="h-28" />
+        <CardSkeleton bodyClassName="h-26" />
+        <CardSkeleton bodyClassName="h-26" />
+        <CardSkeleton bodyClassName="h-26" />
       </div>
     </Loading>
   );

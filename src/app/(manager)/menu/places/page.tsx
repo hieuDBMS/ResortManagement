@@ -6,6 +6,7 @@ import { LoadError } from "@/components/finance/load-error";
 import { PlacesView } from "@/components/menu/places-view";
 import { PageHeader } from "@/components/manager/page-header";
 import {
+  ControlSkeleton,
   Loading,
   Skeleton,
   TableSkeleton,
@@ -31,7 +32,7 @@ export default function PlacesPage() {
           <Loading className="space-y-4">
             <div className="flex items-center justify-between">
               <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-9 w-40 sm:w-80 pointer-coarse:h-11" />
+              <ControlSkeleton className="w-40 sm:w-80" />
             </div>
             <TableSkeleton />
           </Loading>

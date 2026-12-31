@@ -83,7 +83,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   finds screens and actions in the browser, `?new=1` in an address opens the form of a new
   record (`useNewParam`), and `appearance.ts` sets the light or dark appearance and the folded
   menu on `<html>` before the first paint, from `localStorage`. The look of glass is in `src/app/glass.css`
-  and all movements are in `src/app/motion.css` (FR-M10, ADR 0031).
+  and all movements are in `src/app/motion.css` (FR-M10, ADR 0031). A tapped link is marked before its screen comes
+  (`useChosen`), the phone's menu is ready before it is opened (`ReadySheet`), and what is not on screen follows
+  when the device is idle (`useWhenIdle`, ADR 0032).
 - **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
   reads the `finance_entries` of the last six months once, for all cards. `ResultBoard` turns them into one row per
   department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
@@ -180,7 +182,9 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (`src/lib/auth.ts`) and `src/lib/finance/data.ts`, which wrap the queries in
   `"use cache: private"`. Writes refresh them with `updateTag(FINANCE_TAG)`.
   Each part of a screen has its own `<Suspense>` with a skeleton, and starts its
-  reads together. Server-side clients share open connections (`supabase/fetch.ts`).
+  reads together. The browser keeps a screen for five minutes (`SCREEN_LIFE`); one older than a
+  minute opens at once and is loaded again behind its figures (`freshness.ts`, `Arrivals`, ADR 0032).
+  Server-side clients share open connections (`supabase/fetch.ts`).
   The finance catalogues are one server copy for all staff, stalled reads are
   sent twice (ADR 0008). To stay within the free plans only incomes and expenses
   load ahead; other links load when pointed at (NFR-12, ADR 0013).
@@ -190,7 +194,7 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   converts. An open screen reads that copy every two minutes from the public,
   CDN-cached `/api/exchange-rates`. Rates are never stored; money records stay in VND.
 - **Open screens** (NFR-09, ADR 0009): `LiveStatus` in the console header refreshes
-  the screen when the user or the network comes back, and shows a lost network.
+  the screen when the user or the network comes back or a kept screen is old, and shows a lost network.
   Saves are never sent again automatically, as that could record money twice.
 - **Slow networks** (NFR-10, ADR 0010): reads give up after 10 s (`supabase/hedge.ts`),
   `Loading` explains a long wait, `useDraft` keeps a new record until it is

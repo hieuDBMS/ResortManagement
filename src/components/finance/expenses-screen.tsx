@@ -8,8 +8,6 @@ import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
 import { PageHeader } from "@/components/manager/page-header";
-import { PeriodMove } from "@/components/manager/period-move";
-import { Skeleton } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { getCurrentUser } from "@/lib/auth";
 import { EXPENSE_STATUS } from "@/lib/domain";
@@ -34,13 +32,7 @@ export function ExpensesScreen({ book, searchParams }: Props) {
         <Suspense fallback={<PeriodNavSkeleton />}>
           <PeriodNav basePath={href} />
         </Suspense>
-        <Suspense
-          fallback={
-            <ListSkeleton chipRows={2}>
-              <Skeleton className="h-10 sm:hidden pointer-coarse:h-12" />
-            </ListSkeleton>
-          }
-        >
+        <Suspense fallback={<ListSkeleton tabs />}>
           <ExpensesContent book={book} searchParams={searchParams} />
         </Suspense>
       </div>
@@ -68,7 +60,7 @@ async function ExpensesContent({ book, searchParams }: Props) {
   const unpaid = expenses.data.filter((row) => row.status === "draft");
 
   return (
-    <PeriodMove at={period.key} className="space-y-4">
+    <div className="space-y-4">
       <ListSummary
         label={`Đã chi ${period.label.toLowerCase()}`}
         total={sum(paid)}
@@ -100,6 +92,6 @@ async function ExpensesContent({ book, searchParams }: Props) {
         defaultDate={defaultDateFor(period, today)}
         today={today}
       />
-    </PeriodMove>
+    </div>
   );
 }

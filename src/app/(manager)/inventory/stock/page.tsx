@@ -8,9 +8,10 @@ import { PageHeader } from "@/components/manager/page-header";
 import {
   ListToolsSkeleton,
   Loading,
-  Skeleton,
+  PanelSkeleton,
   StatTilesSkeleton,
   TableSkeleton,
+  TabsSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
 import { getDocumentCatalogs } from "@/lib/inventory/screen";
@@ -36,7 +37,7 @@ function StockSkeleton() {
     <Loading className="space-y-4">
       <div className="grid grid-cols-2 gap-3 max-md:hidden lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-15.5 rounded-xl sm:h-18.5" />
+          <PanelSkeleton key={i} small className="h-15.5 sm:h-18.5" />
         ))}
       </div>
       <StatTilesSkeleton
@@ -44,8 +45,11 @@ function StockSkeleton() {
         className="grid-cols-2 xl:grid-cols-4"
         hint="h-4"
       />
-      <ListToolsSkeleton className="flex-col sm:flex-row" />
-      <TableSkeleton />
+      <div className="space-y-3">
+        <ListToolsSkeleton className="flex-col sm:flex-row" />
+        <TabsSkeleton />
+        <TableSkeleton />
+      </div>
     </Loading>
   );
 }

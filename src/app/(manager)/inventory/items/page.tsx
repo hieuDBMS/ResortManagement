@@ -6,10 +6,11 @@ import { LoadError } from "@/components/finance/load-error";
 import { ItemsView } from "@/components/inventory/items-view";
 import { PageHeader } from "@/components/manager/page-header";
 import {
+  ControlSkeleton,
   ListToolsSkeleton,
   Loading,
-  Skeleton,
   TableSkeleton,
+  TabsSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
 import { getDocumentCatalogs } from "@/lib/inventory/screen";
@@ -25,12 +26,13 @@ export default function ItemsPage() {
       />
       <Suspense
         fallback={
-          <Loading className="space-y-4">
+          <Loading className="space-y-3">
             <div className="space-y-2">
               <ListToolsSkeleton className="flex-col sm:flex-row" />
               {/* The two buttons below the filter on a phone. */}
-              <Skeleton className="h-9 sm:hidden pointer-coarse:h-11" />
+              <ControlSkeleton className="sm:hidden" />
             </div>
+            <TabsSkeleton />
             <TableSkeleton />
           </Loading>
         }

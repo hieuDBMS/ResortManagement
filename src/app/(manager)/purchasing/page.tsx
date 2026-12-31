@@ -5,9 +5,10 @@ import { Suspense } from "react";
 import { LoadError } from "@/components/finance/load-error";
 import { PageHeader } from "@/components/manager/page-header";
 import {
+  ControlSkeleton,
   Loading,
-  Skeleton,
   TableSkeleton,
+  TabsSkeleton,
 } from "@/components/manager/skeletons";
 import { RequestsView } from "@/components/purchasing/requests-view";
 import { getCurrentUser } from "@/lib/auth";
@@ -29,8 +30,8 @@ export default function PurchasingPage() {
       <Suspense
         fallback={
           <Loading className="space-y-3">
-            <Skeleton className="h-9 pointer-coarse:h-11" />
-            <Skeleton className="h-9 w-full max-w-md pointer-coarse:h-11" />
+            <ControlSkeleton />
+            <TabsSkeleton className="w-full max-w-md" />
             <TableSkeleton />
           </Loading>
         }

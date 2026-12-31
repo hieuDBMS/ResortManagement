@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/manager/page-header";
 import {
   ListToolsSkeleton,
   Loading,
+  Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,10 @@ export default function MenuPage() {
         fallback={
           <Loading className="space-y-4">
             <ListToolsSkeleton className="flex-col sm:flex-row" />
-            <TableSkeleton />
+            <div className="space-y-2">
+              <Skeleton className="h-9 w-40 pointer-coarse:h-11" />
+              <TableSkeleton />
+            </div>
           </Loading>
         }
       >

@@ -4,6 +4,7 @@ import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Delta } from "@/components/finance/report/delta";
 import { NavLink } from "@/components/manager/nav-link";
 import { useGlide } from "@/components/manager/use-glide";
+import { useSettle } from "@/components/manager/use-settle";
 import {
   BOARD_KINDS,
   type BoardComparison,
@@ -43,6 +44,8 @@ export function ResultCard({
 }) {
   const kinds = useRef<HTMLDivElement>(null);
   useGlide(kinds);
+  const figures = useRef<HTMLDivElement>(null);
+  useSettle(figures, shown.range.query);
   const { income, expense, count, range } = shown;
   const net = income - expense;
   const change = (side: "income" | "expense" | "net") => {
@@ -94,11 +97,9 @@ export function ResultCard({
         ))}
       </div>
 
-      <div>
+      <div ref={figures}>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 key={shown.name} className="settle font-semibold">
-            {shown.name}
-          </h2>
+          <h2 className="font-semibold">{shown.name}</h2>
           <NavLink
             href={`${BOOKS.resort.report.href}?${range.query}`}
             className="-my-2 -mr-2 flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:py-3"
@@ -129,7 +130,7 @@ export function ResultCard({
         </dl>
       </div>
 
-      <Columns periods={periods} shown={shown} onPick={onPick} />
+      <Columns kind={kind} periods={periods} shown={shown} onPick={onPick} />
 
       {funds !== null ? (
         <NavLink
@@ -192,9 +193,8 @@ function Amount({
         }
       >
         <span
-          key={text}
           className={cn(
-            "block settle text-[clamp(0.875rem,var(--fit),1.75rem)] leading-9 whitespace-nowrap tabular-nums",
+            "block text-[clamp(0.875rem,var(--fit),1.75rem)] leading-9 whitespace-nowrap tabular-nums",
             last && "@max-lg/result:text-right",
           )}
         >
@@ -225,10 +225,12 @@ const shortResult = (net: number) =>
 
 /** Income and expenses of each period side by side; a tap shows that one. */
 function Columns({
+  kind,
   periods,
   shown,
   onPick,
 }: {
+  kind: BoardKind;
   periods: BoardPeriod[];
   shown: BoardPeriod;
   onPick: (period: BoardPeriod) => void;
@@ -237,13 +239,16 @@ function Columns({
     1,
     ...periods.flatMap(({ income, expense }) => [income, expense]),
   );
+  const box = useRef<HTMLDivElement>(null);
+  useSettle(box, kind);
   return (
     <div
+      ref={box}
       role="group"
       aria-label="Chọn kỳ khác"
       className="-mx-1.5 grid max-h-80 flex-1 auto-cols-fr grid-flow-col"
     >
-      {periods.map((period, index) => {
+      {periods.map((period) => {
         const { range, name, short, income, expense } = period;
         const net = income - expense;
         const chosen = range.query === shown.range.query;
@@ -261,10 +266,7 @@ function Columns({
               aria-hidden
               className="relative min-h-14 w-full flex-1 md:min-h-16 short:min-h-10"
             >
-              <span
-                className="absolute inset-0 flex grow-up items-end justify-center gap-0.5"
-                style={{ "--at": index } as CSSProperties}
-              >
+              <span className="absolute inset-0 flex items-end justify-center gap-0.5">
                 <Column part={income / largest} color="var(--chart-1)" />
                 <Column part={expense / largest} color="var(--chart-2)" />
               </span>

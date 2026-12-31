@@ -36,8 +36,7 @@ export function StatTile({
       {/* As large as its tile allows, so billions fit half a phone. */}
       <p className="@container mt-1 font-semibold tracking-tight">
         <span
-          key={value}
-          className="block settle leading-8 whitespace-nowrap"
+          className="block leading-8 whitespace-nowrap"
           style={{
             fontSize: `clamp(0.75rem, ${(165 / value.length).toFixed(1)}cqw, 1.5rem)`,
           }}

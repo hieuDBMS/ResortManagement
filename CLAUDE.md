@@ -84,14 +84,15 @@ src/
     (manager)/fish/money/  # money book of the fish (FR-F29): the finance screens with book="fish"
     fish/weigh/        # weighing fish (FR-W02): outside the console's layout, opens without a network
   components/
-    ui/                # shadcn/ui components (owned code, edit freely)
+    ui/                # shadcn/ui components (owned code, edit freely); ReadySheet is built before it is opened
     manager/           # console building blocks: sidebar, NavLink, PageHeader, DataTable (rows or day groups),
                        # useRowLimit, SearchInput, StatTile, StatusBadge, skeletons, ErrorPanel,
                        # LiveStatus (refresh on return, offline), RetryButton, usePart,
                        # MobileTabBar, CardStrip (cards swiped sideways on a phone), CommandMenu ("Tìm nhanh"),
                        # NoAccess / FinanceReadersOnly (a screen that a role may not read),
                        # useNewParam ("?new=" opens a form), useOnceParam (any other), AppearancePicker (light, dark, device),
-                       # useWakeLock (a screen that stays lit), useGlide and PeriodMove (movements, FR-M10),
+                       # useWakeLock (a screen that stays lit), useGlide and useSettle (movements, FR-M10),
+                       # useChosen (a tapped link is marked at once), useWhenIdle (what is not on screen yet, ADR 0032),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period for ResultCard and
                        # DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
@@ -116,6 +117,7 @@ src/
   lib/
     auth.ts            # getCurrentUser() for screens, managerClient() for Server Actions
     cache.ts           # cache tags and lifetimes (ADR 0007, 0008)
+    freshness.ts       # how old a kept screen is; Arrivals has it loaded again behind its figures (ADR 0032)
     exchange/          # exchange rates: sources and shared copy (data), parsing and converting (rates)
     connection.ts      # useOnline, serverReachable, savesData (ADR 0009)
     permissions.ts     # what a role may do besides the manager's writes
@@ -258,14 +260,15 @@ text label (`StatusBadge`), never colour alone.
   form in `FormFooter`, and keep fixed elements above `--tab-bar`. A table becomes blocks by its own width:
   style that with `stacked:` / `unstacked:`, not `md:`. One that scrolls sideways shows whole columns
   only (`MonthTable`): half a number reads as another one. `tiny:` is a 320 px phone, `short:` one on its side.
-- Glass (FR-M10, ADR 0031, `src/app/glass.css`): only what floats blurs what is behind it, with `glass`,
-  `glass-switch` or `glass-thick`. A `panel` is clear without a blur: give it no `bg-card` of its own. Text on
-  glass needs 4.5:1 with the darkest card behind it. Weak phones (`data-solid`) and holiday themes get solid ones.
-- Movements come from `src/app/motion.css` (`glide` with `useGlide`, `pressable`, `settle`, `arrive`, `grow-up`) and
-  `PeriodMove`. One for a group, never one for each element, and no view transitions: a slow phone cannot keep
-  up. Never count a figure up. A choice of a few is `switch-box` with `switch-option`.
-- Nothing may jump on a phone (NFR-13): a skeleton has the size of what replaces it
-  (change both together), and animate only `transform` and `opacity`.
+- Glass (FR-M10, ADR 0031, `src/app/glass.css`): only the bar at the bottom of a phone blurs (`glass`). Whatever else
+  floats is a solid `pane`: a second blur stutters. A `panel` is clear without a blur: give it no `bg-card` of its own.
+  Text on glass needs 4.5:1 with the darkest card behind it. Weak phones (`data-solid`) get a solid bar.
+- Movements come from `src/app/motion.css` (`glide` with `useGlide`, `pressable`) and `useSettle` (figures that somebody
+  changed). A screen, a part or a period is simply there: no fade on arrival, no transition of colours on navigation, no
+  view transitions, and no `group-has-*` on something big (use `loading:` / `no-access:`). ADR 0032 says how to
+  measure. Never count a figure up. A choice of a few is `switch-box` with `switch-option`.
+- Nothing may jump on a phone (NFR-13): a skeleton has the shape and place of what replaces it
+  (`PanelSkeleton`, `ControlSkeleton`, `TabsSkeleton`; change both together), and animate only `transform` and `opacity`.
 - No sample data or screens without tables (FR-M06).
 - Holiday decoration stays in `src/festive`; a theme is one folder and one entry in `registry.ts`.
   It never touches status or chart colours, covers figures, or shows on paper. The resort is in

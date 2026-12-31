@@ -8,7 +8,11 @@ import { PrintButton } from "@/components/attendance/print-button";
 import { PrintSheet } from "@/components/attendance/print-sheet";
 import { LoadError } from "@/components/finance/load-error";
 import { NavLink } from "@/components/manager/nav-link";
-import { Loading, Skeleton } from "@/components/manager/skeletons";
+import {
+  ControlSkeleton,
+  Loading,
+  Skeleton,
+} from "@/components/manager/skeletons";
 import { getSheet } from "@/lib/attendance/data";
 import { getCurrentUser } from "@/lib/auth";
 import { getToday } from "@/lib/finance/data";
@@ -25,7 +29,7 @@ export default function PrintPage({ searchParams }: Props) {
     <Suspense
       fallback={
         <Loading className="space-y-4">
-          <Skeleton className="h-9 pointer-coarse:h-11" />
+          <ControlSkeleton />
           <Skeleton className="h-[60vh]" />
         </Loading>
       }

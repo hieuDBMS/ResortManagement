@@ -10,7 +10,7 @@ import {
 import { PeriodGrid } from "@/components/finance/report/period-grid";
 import { useReportAddress } from "@/components/finance/report/use-report-address";
 import { NavIcon, NavLink } from "@/components/manager/nav-link";
-import { Skeleton } from "@/components/manager/skeletons";
+import { ControlSkeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -74,15 +74,13 @@ export function ReportPeriod({
   };
 
   return (
-    <div className="flex min-w-0 rounded-full border border-input bg-card shadow-xs group-has-data-no-access/report:hidden max-sm:flex-1 sm:h-9 print:hidden pointer-coarse:h-11">
+    <div className="flex min-w-0 rounded-full border border-input bg-card shadow-xs max-sm:flex-1 sm:h-9 print:hidden pointer-coarse:h-11 no-access:hidden">
       <Arrow href={href(range.prev)} label="Kỳ trước" icon={ChevronLeft} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className="flex min-w-0 flex-1 flex-col items-center justify-center border-x border-input px-2 text-sm leading-tight outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:min-w-40 sm:px-3">
           <span className="flex max-w-full items-center gap-1 font-medium">
             <span aria-live="polite" className="truncate">
-              <span key={range.query} className="settle max-sm:inline-block">
-                {shortLabel(range, today)}
-              </span>
+              {shortLabel(range, today)}
             </span>
             {pending ? (
               <Loader2
@@ -275,6 +273,6 @@ function PeriodForm({
 
 export function ReportPeriodSkeleton() {
   return (
-    <Skeleton className="h-11 rounded-xl max-sm:flex-1 sm:h-9 sm:w-60 sm:pointer-coarse:h-11" />
+    <ControlSkeleton className="h-11 max-sm:flex-1 sm:h-9 sm:w-60.5 sm:pointer-coarse:h-11 sm:pointer-coarse:w-62.5" />
   );
 }

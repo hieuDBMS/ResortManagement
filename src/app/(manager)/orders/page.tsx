@@ -7,7 +7,11 @@ import { LoadError } from "@/components/finance/load-error";
 import { KitchenView } from "@/components/menu/kitchen-view";
 import { NavLink } from "@/components/manager/nav-link";
 import { PageHeader } from "@/components/manager/page-header";
-import { Loading, Skeleton } from "@/components/manager/skeletons";
+import {
+  ControlSkeleton,
+  Loading,
+  PanelSkeleton,
+} from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
 import { getOrderingOpen } from "@/lib/menu/data";
@@ -43,8 +47,8 @@ export default function OrdersPage() {
         fallback={
           <Loading>
             {/* The connection and the printer, then the line for messages. */}
-            <Skeleton className="h-60 rounded-2xl sm:h-31 pointer-coarse:sm:h-35" />
-            <Skeleton className="mt-9 h-10 w-80 max-w-full rounded-xl pointer-coarse:h-11" />
+            <PanelSkeleton className="h-60 sm:h-31 pointer-coarse:sm:h-35" />
+            <ControlSkeleton className="mt-9 h-10 w-80 max-w-full" />
           </Loading>
         }
       >

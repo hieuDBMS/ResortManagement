@@ -9,10 +9,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- A clear and smooth look (FR-M10): a softly lit ground, cards that let it through, and glass for the bars at the top
-  and bottom, menus and dialogs. The mark of a choice glides to the new one, another month comes from its side, forms
-  open and close with a short movement, and a sheet at the bottom of a phone can be pulled down with a finger. Weak
-  phones and devices set to less transparency or motion get a solid, still version.
+- A clear and smooth look (FR-M10): a softly lit ground, cards that let it through, and a bar of glass at the bottom
+  of a phone. The mark of a choice glides to the new one, forms open and close with a short movement, and a sheet at
+  the bottom of a phone can be pulled down with a finger. Weak phones and devices set to less transparency or motion
+  get a solid, still version.
 - One switch for the whole overview (FR-D16): "Ngày", "Tuần" or "Tháng", and a tap on a column for one of the days,
   weeks or months before. Income, expenses and profit or loss of the resort and of every department follow at once.
   A department opens to its days and leads to its own incomes and expenses in the lists.
@@ -345,6 +345,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Screens no longer stutter (FR-M10, NFR-08, NFR-13): a tap marks its tab at once, the menu of a phone opens about six
+  times as fast, a screen seen in the last five minutes opens without waiting and is loaded again behind its figures,
+  and a screen that is new shows its cards in their places first, then fills them in. A reload keeps the old picture until
+  the new one is ready. Whole screens, periods and columns no longer fade or slide in.
+- Confetti, snow and flowers of a holiday theme fall once and then rest, instead of keeping the device busy (FR-M07).
 - The overview starts with the result and the departments (FR-D11, FR-D14). Each department has its income, expenses and
   profit or loss in one line; before, they stood near the end of the page, for this month only. What the boss has to pay
   back is a line of "Cần xử lý" that opens to the departments.

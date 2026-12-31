@@ -5,7 +5,11 @@ import { LoadError } from "@/components/finance/load-error";
 import { PaperActions } from "@/components/finance/report/paper-actions";
 import { PeriodPaper } from "@/components/finance/report/period-paper";
 import { FinanceReadersOnly } from "@/components/manager/no-access";
-import { Loading, Skeleton } from "@/components/manager/skeletons";
+import {
+  ControlSkeleton,
+  Loading,
+  Skeleton,
+} from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
 import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { loadReportParts } from "@/lib/finance/period-sheet-data";
@@ -56,8 +60,8 @@ function PaperSkeleton() {
   return (
     <Loading>
       <div className="mb-4 flex justify-end gap-2">
-        <Skeleton className="h-9 w-24 pointer-coarse:h-11" />
-        <Skeleton className="h-9 w-34 pointer-coarse:h-11" />
+        <ControlSkeleton className="w-24" />
+        <ControlSkeleton className="w-34" />
       </div>
       <Skeleton className="h-[80svh]" />
     </Loading>

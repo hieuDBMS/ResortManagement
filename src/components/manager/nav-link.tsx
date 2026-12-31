@@ -5,6 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { useEffect, useState, type ComponentProps } from "react";
 
 import { savesData } from "@/lib/connection";
+import { noteLoading } from "@/lib/freshness";
 import { cn } from "@/lib/utils";
 
 const DATA_DELAY_MS = 800;
@@ -40,6 +41,10 @@ export function NavLink({
     return () => clearTimeout(timer);
   }, [preload]);
   const withData = likely || (preload === "data" && settled);
+  const { href } = rest;
+  useEffect(() => {
+    if (withData && typeof href === "string") noteLoading(href);
+  }, [withData, href]);
   return (
     <Link
       {...rest}

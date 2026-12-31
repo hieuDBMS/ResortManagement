@@ -34,8 +34,10 @@ export default function SuppliersPage() {
               className="grid-cols-2"
               hint="h-8 sm:h-4"
             />
-            <ListToolsSkeleton className="flex-col sm:flex-row" />
-            <TableSkeleton />
+            <div className="space-y-3">
+              <ListToolsSkeleton filter={false} />
+              <TableSkeleton />
+            </div>
           </Loading>
         }
       >

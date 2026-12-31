@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IncomesView } from "@/components/finance/incomes-view";
 import type { FinanceCatalogs, IncomeRow } from "@/lib/finance/types";
+import { idleAtOnce } from "@/test/idle";
 
 const deleteIncomes = vi.fn();
 vi.mock("@/app/(manager)/finance/receipts/actions", () => ({}));
@@ -93,6 +94,7 @@ describe("deleting several records (FR-F12)", () => {
   });
 
   it("ticks only the rows that are drawn in a long list (NFR-08)", () => {
+    idleAtOnce();
     render(
       <IncomesView
         rows={Array.from({ length: 120 }, (_, i) => row(String(i), "Lẩu"))}

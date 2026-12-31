@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 
 import { NavIcon, NavLink, NavPending } from "@/components/manager/nav-link";
-import { Skeleton } from "@/components/manager/skeletons";
+import { ControlSkeleton } from "@/components/manager/skeletons";
 import { Button } from "@/components/ui/button";
 import { parsePeriod, todayInResort } from "@/lib/finance/period";
 
@@ -42,9 +42,7 @@ export function PeriodNav({
         className="min-w-32 text-center text-sm font-medium max-sm:min-w-0 max-sm:flex-1"
         aria-live="polite"
       >
-        <span key={period.key} className="inline-block settle">
-          {period.label}
-        </span>
+        {period.label}
       </span>
       <Button asChild variant="outline" size="icon">
         <NavLink href={href(period.next)} aria-label="Tháng sau">
@@ -66,5 +64,5 @@ export function PeriodNav({
 }
 
 export function PeriodNavSkeleton() {
-  return <Skeleton className="h-9 w-full sm:w-52 pointer-coarse:h-11" />;
+  return <ControlSkeleton className="w-full sm:w-52" />;
 }

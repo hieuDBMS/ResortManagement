@@ -14,7 +14,7 @@ import { ResultList } from "@/components/finance/result";
 import { HeroCard, KpiCard } from "@/components/finance/report/kpi-card";
 import {
   CardSkeleton,
-  Skeleton,
+  PanelSkeleton,
   StatTilesSkeleton,
 } from "@/components/manager/skeletons";
 import { StatTile } from "@/components/manager/stat-tile";
@@ -229,12 +229,12 @@ export function OverviewSkeleton() {
   return (
     <>
       <div className={KPI_GRID}>
-        <Skeleton className="col-span-2 h-52 rounded-2xl sm:h-55" />
-        <Skeleton className="h-43.5 rounded-2xl sm:h-37.5 xl:h-full" />
-        <Skeleton className="h-43.5 rounded-2xl sm:h-37.5 xl:h-full" />
+        <PanelSkeleton feature className="col-span-2 h-52 sm:h-55" />
+        <PanelSkeleton className="h-43.5 sm:h-37.5 xl:h-full" />
+        <PanelSkeleton className="h-43.5 sm:h-37.5 xl:h-full" />
       </div>
       <div className={TILE_GRID}>
-        <StatTilesSkeleton count={1} hint="h-8" />
+        <StatTilesSkeleton count={1} hint="h-8 xl:h-4" />
         <FundTilesSkeleton />
       </div>
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">

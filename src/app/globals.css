@@ -23,6 +23,11 @@
 @custom-variant tiny (@media (width <= 22.5rem));
 @custom-variant low (@media (width < 64rem) and (height < 47rem));
 @custom-variant short (@media (height < 30rem));
+/* Inside the report: its data is on the way, or may not be read by this user. The marked
+ * element itself is what the rule names. "group-has-*" names everything below the group, so
+ * the device worked out the look of the whole report again with every link that loads. */
+@custom-variant loading (.report:has([data-pending]) &);
+@custom-variant no-access (.report:has([data-no-access]) &);
 
 @theme inline {
   --color-background: var(--background);
@@ -74,10 +79,8 @@
   /* Two heights above the page: a card lies on it, a menu or the dock floats. */
   --shadow-card: var(--elevation-card);
   --shadow-float: var(--elevation-float);
-  /* Placeholders: hidden for the first moment, then fade in and pulse. */
-  --animate-skeleton:
-    skeleton-in 200ms ease-out 120ms backwards,
-    pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 320ms infinite;
+  /* Placeholders: there from the first picture on, and only a longer wait makes them pulse. */
+  --animate-skeleton: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 600ms infinite;
 
   /* "Mạng chậm": only after the placeholders have been there for a while. */
   --animate-slow-note: slow-note-in 200ms ease-out 5s backwards;
@@ -115,12 +118,6 @@
     from {
       opacity: 0;
       visibility: hidden;
-    }
-  }
-
-  @keyframes skeleton-in {
-    from {
-      opacity: 0;
     }
   }
 
@@ -348,7 +345,7 @@
 
   color: var(--option-foreground, var(--muted-foreground));
 
-  @apply glide rounded-full font-medium whitespace-nowrap transition-colors duration-200 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
+  @apply glide rounded-full font-medium whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring;
 
   &:is(
     [data-state="active"],
@@ -372,14 +369,13 @@
 /* A bar over the content, such as the save button of a table: a floating card above
  * the phone's dock, in the middle of the content beside the menu of a wide screen. */
 @utility floating-bar {
-  @apply fixed right-3 bottom-[calc(var(--tab-bar)+0.75rem)] left-[calc(var(--sidebar)+0.75rem)] z-30 mx-auto max-w-3xl rounded-3xl glass-thick p-3 text-popover-foreground;
+  @apply fixed right-3 bottom-[calc(var(--tab-bar)+0.75rem)] left-[calc(var(--sidebar)+0.75rem)] z-30 mx-auto max-w-3xl rounded-3xl pane p-3 text-popover-foreground;
 }
 
 /* The round button that adds a record, under the thumb. */
 @utility floating-button {
-  @apply fixed right-4 bottom-[calc(var(--tab-bar)+0.75rem)] z-20 h-13 rounded-full px-5 text-base behind-glass;
+  @apply fixed right-4 bottom-[calc(var(--tab-bar)+0.75rem)] z-20 h-13 rounded-full px-5 text-base;
 
-  background-color: color-mix(in oklch, var(--primary) 90%, transparent);
   box-shadow:
     inset 0 1px 0 oklch(1 0 0 / 30%),
     inset 0 -1px 0 oklch(1 0 0 / 8%),
@@ -429,6 +425,24 @@
 
   body {
     @apply bg-background text-foreground;
+
+    /* An open sheet or menu (Radix) sets both of these on the page while it is open. They are
+     * handed down to everything on it, so the device worked out the look of thousands of elements
+     * again, twice, in the frame in which the sheet should start to move. The layer below
+     * catches what is tapped beside a menu instead. */
+    pointer-events: auto !important;
+    --removed-body-scroll-bar-size: 0px !important;
+
+    &[data-scroll-locked]::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+
+      /* An iPhone tells of a tap only where one means something. */
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
   }
 
   ::selection {

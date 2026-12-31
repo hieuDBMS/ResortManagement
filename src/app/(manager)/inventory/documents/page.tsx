@@ -6,11 +6,11 @@ import { LoadError } from "@/components/finance/load-error";
 import { PeriodNav, PeriodNavSkeleton } from "@/components/finance/period-nav";
 import { DocumentsView } from "@/components/inventory/documents-view";
 import { PageHeader } from "@/components/manager/page-header";
-import { PeriodMove } from "@/components/manager/period-move";
 import {
   ListToolsSkeleton,
   Loading,
   TableSkeleton,
+  TabsSkeleton,
 } from "@/components/manager/skeletons";
 import { getCurrentUser } from "@/lib/auth";
 import { readPeriod, type MonthSearchParams } from "@/lib/finance/read-period";
@@ -35,8 +35,9 @@ export default function DocumentsPage({ searchParams }: Props) {
         </Suspense>
         <Suspense
           fallback={
-            <Loading className="space-y-4">
-              <ListToolsSkeleton className="flex-col sm:flex-row" />
+            <Loading className="space-y-3">
+              <ListToolsSkeleton filter={false} />
+              <TabsSkeleton />
               <TableSkeleton />
             </Loading>
           }
@@ -66,13 +67,11 @@ async function DocumentsContent({ searchParams }: Props) {
     );
   }
   return (
-    <PeriodMove at={period.key}>
-      <DocumentsView
-        rows={documents.data}
-        catalogs={catalogs.data}
-        pictures={pictures}
-        canEdit={user.isManager}
-      />
-    </PeriodMove>
+    <DocumentsView
+      rows={documents.data}
+      catalogs={catalogs.data}
+      pictures={pictures}
+      canEdit={user.isManager}
+    />
   );
 }

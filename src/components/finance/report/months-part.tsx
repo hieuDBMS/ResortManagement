@@ -65,7 +65,7 @@ export function MonthsPart({
 export function MonthsSkeleton() {
   return (
     <>
-      <CardSkeleton bodyClassName="h-80" />
+      <CardSkeleton bodyClassName="h-97 sm:h-81" />
       <CardSkeleton bodyClassName="h-96 md:h-68" />
       <CardSkeleton bodyClassName="h-120" />
     </>

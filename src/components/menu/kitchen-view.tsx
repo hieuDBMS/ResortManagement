@@ -25,6 +25,7 @@ import {
 import { setOrderingOpen, translateNotes } from "@/app/(manager)/menu/actions";
 import { NativeSelect } from "@/components/finance/fields";
 import { RESORT_NAME } from "@/components/manager/brand";
+import { PanelSkeleton } from "@/components/manager/skeletons";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { useWakeLock } from "@/components/manager/use-wake-lock";
 import { TicketPaper } from "@/components/menu/ticket-paper";
@@ -556,10 +557,7 @@ export function KitchenView({
         {orders === null && !error ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="h-56 animate-skeleton rounded-2xl bg-muted"
-              />
+              <PanelSkeleton key={i} lines={2} className="h-56" />
             ))}
           </div>
         ) : null}

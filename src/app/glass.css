@@ -1,14 +1,16 @@
 /* Clear and light (FR-M10, ADR 0031): a softly lit ground, cards that let it through, and
- * glass for what floats over the content.
+ * glass for the one bar that floats over the content all the time.
  *
- * Only what floats blurs what is behind it ("glass"): the bars at the top and the bottom,
- * buttons over a list, menus and dialogs. They are few and small, because a phone draws the
- * blur again for every line that scrolls past. A card ("panel") lies on the still ground, so it
- * is clear without any blur and costs nothing. Text never stands on less than this much tint. */
+ * Only the bar at the bottom of a phone blurs what is behind it ("glass"). The graphics chip draws
+ * a blur again for every frame in which anything moves behind it, and has to prepare for the
+ * first one: a second glass that came with a screen held the picture for an eighth of a second.
+ * So there is one, it is small, and it is there from the first picture on. Everything else that
+ * floats (sheets, dialogs, menus, bars) is a solid "pane": blurred, a phone worked three times as
+ * much for the menu to slide in. A card ("panel") lies on the still ground: clear without any
+ * blur, it costs nothing. */
 
 :root {
   --glass-tint: oklch(1 0 0 / 76%);
-  --glass-thick: oklch(0.995 0.003 95 / 90%);
   --glass-line: oklch(0.3 0.03 160 / 9%);
   /* Light on the rim, from above. */
   --glass-rim:
@@ -25,7 +27,6 @@
 @media screen {
   .dark {
     --glass-tint: oklch(0.29 0.022 168 / 74%);
-    --glass-thick: oklch(0.25 0.02 168 / 91%);
     --glass-line: oklch(1 0 0 / 12%);
     --glass-rim:
       inset 0 1px 0 oklch(1 0 0 / 22%), inset 1px 0 0 oklch(1 0 0 / 6%),
@@ -48,14 +49,12 @@ html[data-festive] {
 html[data-solid],
 html[data-solid].dark {
   --glass-tint: var(--popover);
-  --glass-thick: var(--popover);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   :root,
   .dark {
     --glass-tint: var(--popover);
-    --glass-thick: var(--popover);
     --panel-tint: var(--card);
   }
 }
@@ -66,7 +65,6 @@ html[data-solid].dark {
   :root,
   .dark {
     --glass-tint: var(--popover);
-    --glass-thick: var(--popover);
   }
 }
 
@@ -98,9 +96,12 @@ html[data-solid].dark {
   }
 }
 
-/* What is behind glass is blurred. Written out and not kept in a variable: older iPhones know
- * only the name with the prefix, and not every one of them reads a variable there. */
-@utility behind-glass {
+/* A small bar over the content. The blur is written out and not kept in a variable: older
+ * iPhones know only the name with the prefix, and not every one of them reads a variable there. */
+@utility glass {
+  border: 1px solid var(--glass-line);
+  background-color: var(--glass-tint);
+  box-shadow: var(--glass-rim), var(--elevation-float);
   -webkit-backdrop-filter: blur(14px) saturate(1.8);
   backdrop-filter: blur(14px) saturate(1.8);
 
@@ -115,46 +116,36 @@ html[data-solid].dark {
   }
 }
 
-/* What floats over the content. */
-@utility glass {
-  border: 1px solid var(--glass-line);
-  background-color: var(--glass-tint);
-  @apply behind-glass;
-  box-shadow: var(--glass-rim), var(--elevation-float);
-}
-
-/* A row of choices that floats: its mark is a tint and its text is darker than on a card,
- * because anything may pass behind it. */
-@utility glass-switch {
-  @apply glass;
-
+/* A row of choices on glass or on a pane: its mark is a tint and its text is darker than on a
+ * card, because anything may pass behind it. */
+@utility floating-switch {
   --elevation-mark: none;
   --mark: color-mix(in oklch, var(--primary) 14%, transparent);
   --mark-foreground: var(--primary);
   --option-foreground: color-mix(in oklch, var(--foreground) 82%, transparent);
 }
 
-/* The same with more body, for what is read or filled in: menus, dialogs, notes. */
-@utility glass-thick {
+/* What is read or filled in over the content: menus, sheets, dialogs, notes. It has the rim of
+ * glass and nothing to look through. */
+@utility pane {
   border: 1px solid var(--glass-line);
-  background-color: var(--glass-thick);
-  @apply behind-glass;
+  background-color: var(--popover);
   box-shadow: var(--glass-rim), var(--elevation-float);
 }
 
-/* Behind the bar at the top, which has no edge: the content dissolves under it. */
-@utility glass-top {
+/* Behind the bar at the top, which has no edge: the content dissolves under it. A picture of a
+ * gradient and no blur: this one is as wide as the screen. */
+@utility header-veil {
   position: sticky;
   top: 0;
   z-index: 10;
   height: 3.5rem;
   margin-bottom: -3.5rem;
   background: linear-gradient(
-    color-mix(in oklch, var(--background) 92%, transparent) 25%,
-    color-mix(in oklch, var(--background) 66%, transparent)
+    var(--background) 55%,
+    color-mix(in oklch, var(--background) 82%, transparent) 78%,
+    transparent
   );
-  @apply behind-glass;
-  mask-image: linear-gradient(#000 78%, transparent);
   pointer-events: none;
 
   /* Clear like the page until something lies under it, where the browser can tell. */

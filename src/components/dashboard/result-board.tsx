@@ -3,7 +3,7 @@ import { prefetch } from "next/cache";
 import { Board } from "@/components/dashboard/board";
 import type { Pay } from "@/components/dashboard/month-result";
 import { LoadError } from "@/components/finance/load-error";
-import { Loading, Skeleton } from "@/components/manager/skeletons";
+import { Loading, PanelSkeleton } from "@/components/manager/skeletons";
 import { getSheet } from "@/lib/attendance/data";
 import { monthsToShow, payGlance } from "@/lib/attendance/pay-glance";
 import { getCurrentUser } from "@/lib/auth";
@@ -99,8 +99,11 @@ async function readPay(
 export function ResultBoardSkeleton() {
   return (
     <Loading className={GRID}>
-      <Skeleton className="h-118 rounded-2xl sm:h-105 xl:h-178" />
-      <Skeleton className="h-197 rounded-2xl sm:h-186 xl:col-span-2 xl:h-178" />
+      <PanelSkeleton feature className="h-118 sm:h-105 xl:h-178" />
+      <PanelSkeleton
+        lines={12}
+        className="h-197 sm:h-186 xl:col-span-2 xl:h-178"
+      />
     </Loading>
   );
 }

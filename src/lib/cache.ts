@@ -24,10 +24,12 @@ export const PURCHASING_TAG = "purchasing";
 export const ATTENDANCE_TAG = "attendance";
 
 /**
- * Data a screen shows. Going back to a screen within a minute is instant;
- * changes made by other people appear after a minute at the latest.
+ * Data a screen shows. Going back to a screen within five minutes is instant. Changes made by
+ * other people still appear after a minute: a kept screen that is older than FRESH_SECONDS is
+ * loaded again behind its figures, as soon as somebody stays on it (LiveStatus, ADR 0032).
  */
-export const SCREEN_LIFE = { stale: 60, revalidate: 60, expire: 600 };
+export const SCREEN_LIFE = { stale: 300, revalidate: 60, expire: 600 };
+export const FRESH_SECONDS = 60;
 
 /** The guests' menu, tables and rooms (FR-Q01). Orders are read live, not cached. */
 export const MENU_TAG = "menu";

@@ -147,7 +147,13 @@ export function LotsView({
   return (
     <div className={cn("space-y-4", canWrite && LIST_ABOVE_BUTTON)}>
       {current ? <Current lot={current} canWrite={canWrite} /> : null}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-end gap-2",
+          // Only the round button is in it, and that one floats.
+          deleted.length === 0 && "max-md:contents",
+        )}
+      >
         {deleted.length > 0 ? (
           <Button
             variant="outline"

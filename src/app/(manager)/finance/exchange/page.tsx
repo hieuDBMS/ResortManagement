@@ -33,8 +33,8 @@ export default function ExchangePage() {
 function ExchangeSkeleton() {
   return (
     <Loading className="space-y-4">
-      <Skeleton className="h-11.5 w-56 sm:h-5.5" />
-      <CardSkeleton bodyClassName="h-87 md:h-46" />
+      <Skeleton className="h-5.5 w-56" />
+      <CardSkeleton bodyClassName="h-87 md:h-42" />
       <TableSkeleton />
     </Loading>
   );

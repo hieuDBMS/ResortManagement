@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 
+import { useWhenIdle } from "@/components/manager/use-when-idle";
 import { Button } from "@/components/ui/button";
 
 /** Rows drawn at first, and added by each "Hiện thêm". */
 export const ROWS_STEP = 50;
+
+/** Fills any screen. The other rows are below it and follow when the device is idle. */
+const FIRST_PICTURE = 20;
 
 /**
  * Draws a long list in steps: hundreds of rows with menus and tick boxes make
@@ -14,13 +18,15 @@ export const ROWS_STEP = 50;
  */
 export function useRowLimit<T>(rows: T[]) {
   const [limit, setLimit] = useState(ROWS_STEP);
+  const [calm] = useWhenIdle(false);
+  const drawn = calm ? limit : FIRST_PICTURE;
   const hidden = Math.max(0, rows.length - limit);
 
   return {
-    limit,
+    limit: drawn,
     /** Makes room for rows that the user has just asked for. */
     grow: (count: number) => setLimit(limit + count),
-    visible: hidden > 0 ? rows.slice(0, limit) : rows,
+    visible: rows.length > drawn ? rows.slice(0, drawn) : rows,
     more:
       hidden > 0 ? (
         <div className="flex flex-wrap items-center justify-center gap-2">

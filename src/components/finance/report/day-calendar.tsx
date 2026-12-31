@@ -216,7 +216,7 @@ function Tip({ day, className }: { day: DayTotal; className: string }) {
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute bottom-[calc(100%+6px)] z-10 hidden w-52 rounded-xl glass-thick p-2.5 text-xs text-popover-foreground sm:block pointer-coarse:hidden",
+        "pointer-events-none absolute bottom-[calc(100%+6px)] z-10 hidden w-52 rounded-xl pane p-2.5 text-xs text-popover-foreground sm:block pointer-coarse:hidden",
         className || "left-1/2 -translate-x-1/2",
       )}
     >

@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { LoadError } from "@/components/finance/load-error";
 import { NavLink } from "@/components/manager/nav-link";
 import {
+  ControlSkeleton,
   Loading,
+  PanelSkeleton,
   Skeleton,
   TableSkeleton,
 } from "@/components/manager/skeletons";
@@ -31,10 +33,10 @@ export default function RequestPage({ params }: Props) {
           <Skeleton className="h-5 w-32 pointer-coarse:h-11" />
           <div className="space-y-3">
             <Skeleton className="h-14 w-full max-w-md" />
-            <Skeleton className="h-9 w-full max-w-lg pointer-coarse:h-11 pointer-coarse:max-sm:h-24" />
+            <ControlSkeleton className="w-full max-w-lg pointer-coarse:max-sm:mb-13" />
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-[1fr_20rem]">
-            <Skeleton className="h-68 rounded-xl lg:order-last lg:h-104" />
+            <PanelSkeleton lines={2} className="h-68 lg:order-last lg:h-104" />
             <TableSkeleton rows={4} />
           </div>
         </Loading>
