@@ -14,11 +14,14 @@ import { byPayer, withPayer } from "@/lib/finance/cash-first";
 import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { hourInResort, monthPeriod, todayInResort } from "@/lib/finance/period";
 import {
+  listBought,
   listExpenses,
   listIncomes,
   listOwed,
   listSoldItems,
+  listUnpaid,
   loadCatalogs,
+  loadDepartments,
   loadEntries,
   loadFundBook,
   loadSoldTotals,
@@ -36,7 +39,7 @@ import { createClient } from "@/lib/supabase/server";
  * To add a read: write the query in `queries.ts`, then wrap it here with the
  * same lines. FINANCE_TAG makes it refresh after every save and delete.
  *
- * `book` says whose money it is, the resort's or that of the fish (FR-F29).
+ * `book` says whose money it is: every area has its own (FR-F29).
  */
 
 const lifeOf = (result: Loaded<unknown>) =>
@@ -83,6 +86,34 @@ async function readOwnCatalogs(book: FinanceBook) {
   "use cache: private";
   cacheTag(FINANCE_TAG);
   const result = await loadCatalogs(await createClient(), book);
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/**
+ * The departments of every area, each with its book: for people, requests and goods, which
+ * have nothing to do with whose money it is.
+ */
+export async function getDepartments() {
+  await getCurrentUser(); // As for `getCatalogs`.
+  return process.env.SUPABASE_SECRET_KEY
+    ? readSharedDepartments()
+    : readOwnDepartments();
+}
+
+/** Never call this without checking the caller: it bypasses RLS. */
+async function readSharedDepartments() {
+  "use cache: remote";
+  cacheTag(CATALOG_TAG);
+  const result = await loadDepartments(createAdminClient()!);
+  cacheLife(result.error === null ? CATALOG_LIFE : NOT_KEPT);
+  return result;
+}
+
+async function readOwnDepartments() {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await loadDepartments(await createClient());
   cacheLife(lifeOf(result));
   return result;
 }
@@ -173,7 +204,25 @@ export async function getUnpaidExpenses(book: FinanceBook) {
   return result;
 }
 
-/** What the boss has to pay back, of every month and both books (FR-F30). */
+/** The same of every area at once, for the overview. */
+export async function getUnpaid() {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await listUnpaid(await createClient());
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** The items of the paid expenses from `from` to `to`, of every area, by their ids. */
+export async function getBought(from: string, to: string) {
+  "use cache: private";
+  cacheTag(FINANCE_TAG);
+  const result = await listBought(await createClient(), from, to);
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** What the boss has to pay back, of every month and area (FR-F30). */
 export async function getOwed() {
   "use cache: private";
   cacheTag(FINANCE_TAG);

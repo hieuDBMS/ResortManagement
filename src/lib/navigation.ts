@@ -11,19 +11,38 @@ import {
   Truck,
   BarChart3,
   Coins,
+  Egg,
   Fish,
-  HandCoins,
+  Scale,
   LayoutDashboard,
   QrCode,
   ShoppingCart,
+  Sprout,
   UserCog,
   UtensilsCrossed,
   Users,
   Wallet,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
 
 import type { Preload } from "@/components/manager/nav-link";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
+
+/** The picture of each area, the same in the menu and on the overview (FR-F29). */
+export const BOOK_ICONS: Record<FinanceBook, LucideIcon> = {
+  resort: UtensilsCrossed,
+  fish: Fish,
+  garden: Sprout,
+  poultry: Egg,
+};
+
+/** The money of an area of the farm: incomes and expenses are tabs on its screen. */
+const moneyOf = (book: FinanceBook): NavItem => ({
+  title: BOOKS[book].report.title,
+  href: BOOKS[book].report.href,
+  icon: BOOK_ICONS[book],
+});
 
 export type NavItem = {
   title: string;
@@ -48,7 +67,7 @@ export const MANAGER_NAV: NavGroup[] = [
     ],
   },
   {
-    title: "Thu chi & quỹ",
+    title: "Thu chi nhà hàng",
     items: [
       {
         title: "Báo cáo thu chi",
@@ -75,9 +94,12 @@ export const MANAGER_NAV: NavGroup[] = [
   {
     title: "Nông trại",
     items: [
-      { title: "Sổ cân cá", href: "/fish", icon: Fish },
-      // Its incomes and expenses are tabs on the screen (FR-F29).
-      { title: "Thu chi cá", href: "/fish/money", icon: HandCoins },
+      { title: "Nuôi cá", href: "/fish/ponds", icon: Waves },
+      { title: "Sổ cân cá", href: "/fish", icon: Scale },
+      // Each a money book of its own (FR-F29).
+      moneyOf("fish"),
+      moneyOf("garden"),
+      moneyOf("poultry"),
     ],
   },
   {

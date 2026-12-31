@@ -4,8 +4,8 @@ import { ChevronDown, FileSpreadsheet, Loader2 } from "lucide-react";
 import { useMemo, useRef, useState, useTransition } from "react";
 
 import {
+  importContext,
   importExpenses,
-  recordedExpenses,
   type Named,
 } from "@/app/(manager)/finance/actions";
 import {
@@ -19,16 +19,18 @@ import { RecordSheet } from "@/components/finance/record-sheet";
 import { StatusBadge } from "@/components/manager/status-badge";
 import { Button } from "@/components/ui/button";
 import { dayMonth, dayName } from "@/lib/calendar";
-import { payerOptions, paysFromFunds } from "@/lib/finance/boss";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
+import { BOSS, OWED, payerOptions } from "@/lib/finance/boss";
 import {
+  areaOf,
+  DAILY_CATEGORY,
   departmentName,
   describeExpense,
-  FARM_CATEGORY,
   findByName,
-  isFarm,
   planExpenses,
   readExpenseBook,
   type ExpenseBook,
+  type ImportPlaces,
   type PlannedExpense,
   type RecordedExpense,
 } from "@/lib/finance/expense-import";
@@ -61,17 +63,48 @@ const optionsWith = (options: Option[], name: string) => [
 const chosenFor = (options: Option[], name: string) =>
   name ? (findByName(options, name)?.id ?? NEW + name) : "";
 
+/**
+ * The department a sheet is of: the one with its name, or the only one of its area, so that
+ * "Ruộng" adds no second department to an area that is not divided.
+ */
+function departmentFor({ departments }: ImportPlaces, name: string): string {
+  const area = areaOf(name);
+  const only =
+    name && !findByName(departments, name) && !BOOKS[area].departments
+      ? departments.find(({ book }) => book === area)
+      : undefined;
+  return only?.id ?? chosenFor(departments, name);
+}
+
+/** The area of a department, also of one that the save will add. */
+const bookOfDepartment = (places: ImportPlaces, chosen: string): FinanceBook =>
+  chosen.startsWith(NEW)
+    ? areaOf(chosen.slice(NEW.length))
+    : (places.departments.find(({ id }) => id === chosen)?.book ?? "resort");
+
+/** The kind that a sheet starts with: a farm's day lists a bit of everything. */
+const kindFor = (places: ImportPlaces, book: FinanceBook) =>
+  book === "resort"
+    ? ""
+    : chosenFor(
+        places.categories.filter((kind) => kind.book === book),
+        DAILY_CATEGORY,
+      );
+
 type Read = {
   file: string;
   book: ExpenseBook;
+  /** What the parts of the file choose from: departments and kinds of every area. */
+  places: ImportPlaces;
   recorded: RecordedExpense[];
   requestId: string;
 };
 
 /**
  * Expenses from an Excel file that is kept by hand (FR-E08): a sheet per department, a
- * row per purchase. Shows every day with its lines before anything is saved, and leaves
- * out what is in the books already. Mount it to open it.
+ * row per purchase. Each sheet goes into the money book of its area (FR-F29). Shows every day
+ * with its lines before anything is saved, and leaves out what is in the books already.
+ * Mount it to open it.
  */
 export function ExpenseImport({
   catalogs,
@@ -92,12 +125,12 @@ export function ExpenseImport({
 
   const cash = cashDefaults(catalogs);
   const [thousands, setThousands] = useState(true);
-  const [category, setCategory] = useState("");
   const [method, setMethod] = useState(cash.payment_method_id ?? "");
-  /** Until the manager chooses: the boss pays, or the cash fund for the restaurant. */
+  /** What paid for the resort: its cash fund until the manager chooses. */
   const [payer, setPayer] = useState("");
-  /** The department of each sheet, by the name of the sheet. */
+  /** The department of each sheet, by the name of the sheet, and the kind if it was chosen. */
   const [departments, setDepartments] = useState<Record<string, string>>({});
+  const [kinds, setKinds] = useState<Record<string, string>>({});
   /** Days ("Vườn|2026-12-02|0") and lines ("...|0#3") that the manager took out. */
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
 
@@ -107,13 +140,16 @@ export function ExpenseImport({
         const department = departments[sheet.sheet] ?? "";
         const name = department.startsWith(NEW)
           ? department.slice(NEW.length)
-          : (catalogs.departments.find(({ id }) => id === department)?.name ??
-            "");
+          : (read!.places.departments.find(({ id }) => id === department)
+              ?.name ?? "");
+        const book = bookOfDepartment(read!.places, department);
         const factor = thousands ? 1000 : 1;
         return {
           ...sheet,
           department,
           name,
+          book,
+          category: kinds[sheet.sheet] ?? kindFor(read!.places, book),
           written: sheet.written === null ? null : sheet.written * factor,
           total: sheet.lines.reduce(
             (sum, line) => sum + Math.round(line.amount * factor),
@@ -126,21 +162,20 @@ export function ExpenseImport({
           }),
         };
       }),
-    [read, departments, thousands, catalogs.departments],
+    [read, departments, kinds, thousands],
   );
-  const payers = payerOptions(catalogs.accounts);
-  const account =
-    payer ||
-    (sheets.some(({ name }) => name && paysFromFunds(name))
-      ? (cash.account_id ?? "")
-      : payers[0].value);
-  const chosen = sheets.flatMap(({ days, department, name }) =>
+  const withFunds = sheets.some(
+    ({ department, book }) => department && BOOKS[book].funds,
+  );
+  const account = withFunds ? payer || (read?.places.cash ?? "") : BOSS;
+  const chosen = sheets.flatMap(({ days, department, category, name }) =>
     days
       .filter(({ key }) => !left.has(key))
       .map((day) => ({
         ...day,
         items: day.items.filter((_, i) => !left.has(lineKey(day, i))),
         department,
+        category,
         name,
       }))
       .filter(({ items }) => items.length > 0),
@@ -193,34 +228,30 @@ export function ExpenseImport({
     const dates = book.sheets
       .flatMap(({ lines }) => lines.map(({ date }) => date))
       .sort();
-    const recorded = await recordedExpenses(
+    const context = await importContext(
       dates[0] ?? today,
       dates.at(-1) ?? today,
     ).catch(() => null);
-    if (!recorded || recorded.error !== null) {
+    if (!context || context.error !== null) {
       setError(
-        recorded?.error ??
+        context?.error ??
           "Chưa so được với sổ nên chưa hiện nội dung file. Hãy chọn lại file khi có mạng.",
       );
       return;
     }
-    const names = book.sheets.map(({ sheet }) => departmentName(sheet));
+    const { places, recorded } = context.data;
     setThousands(book.thousands);
     setDepartments(
       Object.fromEntries(
-        book.sheets.map(({ sheet }, i) => [
+        book.sheets.map(({ sheet }) => [
           sheet,
-          chosenFor(catalogs.departments, names[i]),
+          departmentFor(places, departmentName(sheet)),
         ]),
       ),
     );
-    setCategory(
-      names.some(isFarm)
-        ? chosenFor(catalogs.expenseCategories, FARM_CATEGORY)
-        : "",
-    );
+    setKinds({});
     setLeft(new Set());
-    setRead({ file, book, recorded: recorded.data, requestId: newRequestId() });
+    setRead({ file, book, places, recorded, requestId: newRequestId() });
   }
 
   function save() {
@@ -229,12 +260,14 @@ export function ExpenseImport({
       setError("Chọn bộ phận cho từng phần của file.");
       return;
     }
-    if (!category) {
-      setError("Chọn hạng mục chi.");
+    if (chosen.some(({ category }) => !category)) {
+      setError("Chọn hạng mục cho từng phần của file.");
       return;
     }
     if (!account || !method) {
-      setError("Chọn quỹ chi tiền và phương thức.");
+      setError(
+        withFunds ? "Chọn quỹ chi tiền và phương thức." : "Chọn phương thức.",
+      );
       return;
     }
     if (!navigator.onLine) {
@@ -246,12 +279,12 @@ export function ExpenseImport({
       try {
         const state = await importExpenses({
           request_id: read.requestId,
-          category: namedOf(category),
           account_id: account,
           payment_method_id: method,
           expenses: chosen.map((day) => ({
             expense_date: day.date,
             department: namedOf(day.department),
+            category: namedOf(day.category),
             description: describeExpense(day.name, day.unsure),
             items: day.items,
           })),
@@ -272,7 +305,7 @@ export function ExpenseImport({
       open
       onOpenChange={(open) => !open && !pending && onClose()}
       title="Nhập khoản chi từ Excel"
-      description="Mỗi sheet là một bộ phận, mỗi ngày thành một khoản chi, ghi rõ từng mục."
+      description="Mỗi sheet là một bộ phận, tự vào sổ của khu đó. Mỗi ngày thành một khoản chi, ghi rõ từng mục."
       wide
     >
       <div className="flex flex-1 flex-col gap-4 px-4">
@@ -326,27 +359,17 @@ export function ExpenseImport({
                   ]}
                 />
               </Field>
-              <Field id="import-category" label="Hạng mục">
-                <NativeSelect
-                  id="import-category"
-                  placeholder="Chọn hạng mục"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  options={optionsWith(
-                    catalogs.expenseCategories,
-                    FARM_CATEGORY,
-                  )}
-                />
-              </Field>
-              <Field id="import-account" label="Chi từ quỹ">
-                <NativeSelect
-                  id="import-account"
-                  placeholder="Chọn quỹ"
-                  value={account}
-                  onChange={(event) => setPayer(event.target.value)}
-                  options={payers}
-                />
-              </Field>
+              {withFunds ? (
+                <Field id="import-account" label="Nhà hàng chi từ">
+                  <NativeSelect
+                    id="import-account"
+                    placeholder="Chọn quỹ"
+                    value={account}
+                    onChange={(event) => setPayer(event.target.value)}
+                    options={payerOptions(read.places.funds)}
+                  />
+                </Field>
+              ) : null}
               <Field id="import-method" label="Phương thức">
                 <NativeSelect
                   id="import-method"
@@ -367,24 +390,19 @@ export function ExpenseImport({
                 className="overflow-hidden rounded-xl border"
               >
                 <div className="space-y-2 border-b bg-muted/40 p-3">
-                  <div className="flex items-center gap-3">
-                    <NativeSelect
-                      aria-label={`Bộ phận của phần ${sheet.sheet}`}
-                      placeholder="Chọn bộ phận"
-                      className="min-w-0 flex-1 bg-background sm:max-w-64"
-                      value={sheet.department}
-                      onChange={(event) =>
-                        setDepartments({
-                          ...departments,
-                          [sheet.sheet]: event.target.value,
-                        })
-                      }
-                      options={optionsWith(
-                        catalogs.departments,
-                        departmentName(sheet.sheet),
-                      )}
-                    />
-                    <span className="ml-auto text-right">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="min-w-0 font-medium break-words">
+                      {sheet.sheet}
+                      {sheet.department ? (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          Vào sổ {BOOKS[sheet.book].name}
+                          {BOOKS[sheet.book].funds
+                            ? ""
+                            : `, ${OWED.charAt(0).toLowerCase()}${OWED.slice(1)}`}
+                        </span>
+                      ) : null}
+                    </h3>
+                    <span className="shrink-0 text-right">
                       <span className="block font-semibold tabular-nums">
                         {formatVND(sheet.total)}
                       </span>
@@ -392,6 +410,52 @@ export function ExpenseImport({
                         {sheet.lines.length} dòng
                       </span>
                     </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <NativeSelect
+                      aria-label={`Bộ phận của phần ${sheet.sheet}`}
+                      placeholder="Chọn bộ phận"
+                      className="min-w-0 bg-background"
+                      value={sheet.department}
+                      onChange={(event) => {
+                        setDepartments({
+                          ...departments,
+                          [sheet.sheet]: event.target.value,
+                        });
+                        // Another area has other kinds.
+                        const { [sheet.sheet]: _kind, ...others } = kinds;
+                        void _kind;
+                        setKinds(others);
+                      }}
+                      options={optionsWith(
+                        read.places.departments,
+                        // One that may be added: see `departmentFor`.
+                        departmentFor(
+                          read.places,
+                          departmentName(sheet.sheet),
+                        ).startsWith(NEW)
+                          ? departmentName(sheet.sheet)
+                          : "",
+                      )}
+                    />
+                    <NativeSelect
+                      aria-label={`Hạng mục của phần ${sheet.sheet}`}
+                      placeholder="Chọn hạng mục"
+                      className="min-w-0 bg-background"
+                      value={sheet.category}
+                      onChange={(event) =>
+                        setKinds({
+                          ...kinds,
+                          [sheet.sheet]: event.target.value,
+                        })
+                      }
+                      options={optionsWith(
+                        read.places.categories.filter(
+                          ({ book }) => book === sheet.book,
+                        ),
+                        sheet.book === "resort" ? "" : DAILY_CATEGORY,
+                      )}
+                    />
                   </div>
                   {sheet.written === null ? null : sheet.written ===
                     sheet.total ? (
@@ -441,7 +505,10 @@ export function ExpenseImport({
               File cần có ba cột: Ngày, Nội dung, Số tiền
             </p>
             <ul className="mt-2 list-disc space-y-1 pl-5">
-              <li>Tên sheet là tên bộ phận: Vườn, Ao tôm. Gà là Nuôi gà.</li>
+              <li>
+                Tên sheet là tên bộ phận: Vườn, Ao tôm, Gà, Vịt. Mỗi sheet tự
+                vào sổ của khu đó.
+              </li>
               <li>
                 Ngày ghi 02/12 hoặc 02/12/2026. Để trống là cùng ngày trên.
               </li>

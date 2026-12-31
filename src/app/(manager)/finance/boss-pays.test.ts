@@ -104,27 +104,37 @@ describe("settleMonth", () => {
   const waiting = () =>
     fakeQuery({
       data: [
-        { entry_date: "2026-11-30", department: "Vườn", amount: "5000" },
-        { entry_date: "2026-12-01", department: "Vườn", amount: "60000" },
-        { entry_date: "2026-12-31", department: "Ao tôm", amount: "30000" },
-      ],
-      count: 3,
+        ["2026-11-30", "Vườn", "5000", "garden"],
+        ["2026-12-01", "Vườn", "60000", "garden"],
+        ["2026-12-31", "Vườn", "30000", "garden"],
+        ["2026-12-31", "Ao tôm", "700000", "fish"],
+      ].map(([entry_date, department, amount, book]) => ({
+        entry_date,
+        department,
+        amount,
+        book,
+      })),
+      count: 4,
     });
+  const kinds = () => fakeQuery({ data: [{ id: id(1) }, { id: id(2) }] });
 
-  it("marks the month that is on screen, and no other", async () => {
+  it("marks the area and month that are on screen, and no other", async () => {
     const update = fakeQuery({
       data: [{ amount: 60_000 }, { amount: 30_000 }],
     });
-    use(waiting(), there(OWED), there(SETTLED), update);
-    const state = await settleMonth("2026-12", 90_000);
+    const own = kinds();
+    use(waiting(), own, there(OWED), there(SETTLED), update);
+    const state = await settleMonth("garden", "2026-12", 90_000);
     expect(state.ok).toBe(true);
     expect(plain(state.message)).toBe(
-      "Đã ghi sếp trả 90.000 ₫ của tháng 12/2026.",
+      "Đã ghi sếp trả 90.000 ₫: Trồng trọt, tháng 12/2026.",
     );
+    expect(own.calls).toContainEqual(["eq", "book", "garden"]);
     expect(update.calls).toEqual([
       ["update", { account_id: SETTLED }],
       ["eq", "account_id", OWED],
       ["eq", "status", "paid"],
+      ["in", "category_id", [id(1), id(2)]],
       ["gte", "expense_date", "2026-12-01"],
       ["lte", "expense_date", "2026-12-31"],
       ["select", "amount"],
@@ -133,21 +143,21 @@ describe("settleMonth", () => {
   });
 
   it("marks nothing when the total is another one by now", async () => {
-    use(waiting());
-    const state = await settleMonth("2026-12", 60_000);
+    use(waiting(), kinds());
+    const state = await settleMonth("garden", "2026-12", 60_000);
     expect(state.ok).toBeUndefined();
     expect(plain(state.message)).toContain("vừa đổi thành 90.000 ₫");
-    expect(server.from).toHaveBeenCalledTimes(1);
+    expect(server.from).not.toHaveBeenCalledWith("expenses");
     expect(updateTag).toHaveBeenCalledWith(FINANCE_TAG);
   });
 
   it("says when somebody marked it already, or the month is no month", async () => {
-    use(waiting());
-    expect((await settleMonth("2026-10", 1)).message).toContain(
-      "không còn khoản nào",
+    use(waiting(), kinds());
+    expect((await settleMonth("poultry", "2026-12", 1)).message).toContain(
+      "Gà vịt tháng 12/2026 không còn khoản nào",
     );
     use();
-    expect((await settleMonth("2026-13", 1)).message).toBe(
+    expect((await settleMonth("garden", "2026-13", 1)).message).toBe(
       "Tháng không hợp lệ.",
     );
     expect(server.from).not.toHaveBeenCalled();
@@ -156,11 +166,12 @@ describe("settleMonth", () => {
   it("shows what went wrong when the database refuses", async () => {
     use(
       waiting(),
+      kinds(),
       there(OWED),
       there(SETTLED),
       fakeQuery({ data: null, error: { message: "đứt" } }),
     );
-    const state = await settleMonth("2026-12", 90_000);
+    const state = await settleMonth("garden", "2026-12", 90_000);
     expect(state.ok).toBeUndefined();
     expect(state.message).toBeTruthy();
     expect(updateTag).not.toHaveBeenCalled();

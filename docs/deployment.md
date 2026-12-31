@@ -248,6 +248,36 @@ too; the database refuses to mix the books.
 | 5 | **Tổng quan** | "Thu chi cá" is a line under the departments and in none of the figures above it |
 | 6 | **Báo cáo thu chi**, **Khoản thu**, **Tài khoản quỹ** | Nothing of the fish |
 
+### Money books of the areas
+
+Apply `area_book_names` and `area_books` (`npm run db:push`, both at once) **before** deploying the code that needs
+them (FR-F29, ADR 0033). They move the expenses of the garden, the ponds and the poultry from the resort's book to
+their own and change no day, amount or payer; if one of them was paid from a fund of the resort, nothing
+is moved and the message says so. Note the totals of the month for every department before, and compare after.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Tổng quan** | Four areas side by side; the spending of the farm is the total noted before, that of the restaurant is lower by it |
+| 2 | Tap an area, then **Tuần** and a column | Its result, departments and days follow; the funds stand under the restaurant only |
+| 3 | **Thu chi trồng trọt** → **Chi** | The expenses of the garden with their days and items; the switch above leads to the same month of another area |
+| 4 | **Tài khoản quỹ** | The same balances as before |
+| 5 | **Chi** of any area → **Nhập từ Excel** with a file entered before | Every sheet names its area, and nothing is new |
+
+### Fish farming
+
+Apply the `fish_farming` migration (`npm run db:push`) **before** deploying the code that needs it (FR-N01–N11,
+ADR 0034). It adds three tables and a function and changes no record that is already there.
+
+| # | Do | Expect |
+|---|----|--------|
+| 1 | **Nuôi cá** → **Thêm ao đầu tiên**, with its area and depth | The pond, empty, with "Bắt đầu vụ mới" |
+| 2 | **Bắt đầu vụ mới** | The steps of the preparation with the kilos of lime for this pond |
+| 3 | **Đo nước** → pH 6 | "Quá thấp" beside it at once; after saving, "Cần làm ngay" with the lime for this pond |
+| 4 | **Xử lý nước** → lime | The job is gone; the next day it asks for a new reading |
+| 5 | **Tổng quan** → **Cần xử lý** | One line with the jobs of all ponds |
+| 6 | **Sổ nhật ký** → **In hoặc lưu PDF** | The form "Nhật ký nuôi" on A4 |
+| 7 | As the director | Everything can be read, there is no button to write |
+
 ### Report by day and appearance
 
 Needs no migration: the days are worked out from the incomes and expenses (ADR 0023), and income

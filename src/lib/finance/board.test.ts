@@ -77,17 +77,21 @@ describe("the periods to choose from (FR-D16)", () => {
 describe("what is shown first", () => {
   it("is yesterday until something is written down today", () => {
     const yesterday = day("2026-12-29", 5);
-    expect(firstShown(periods("day", [yesterday])).name).toBe("Hôm qua, 29/12");
-    expect(firstShown(periods("day", [yesterday, day(TODAY, 1)])).name).toBe(
-      "Hôm nay, 30/12",
-    );
-    expect(firstShown(periods("day", [])).name).toBe("Hôm nay, 30/12");
+    const shown = (...areas: ReturnType<typeof day>[][]) => {
+      const lists = areas.map((days) => periods("day", days));
+      return lists[0][firstShown(lists)].name;
+    };
+    expect(shown([yesterday])).toBe("Hôm qua, 29/12");
+    expect(shown([yesterday, day(TODAY, 1)])).toBe("Hôm nay, 30/12");
+    expect(shown([])).toBe("Hôm nay, 30/12");
+    // One day for all areas: today, once one of them wrote something down.
+    expect(shown([yesterday], [day(TODAY, 0, 9)])).toBe("Hôm nay, 30/12");
+    expect(shown([], [yesterday])).toBe("Hôm qua, 29/12");
   });
 
   it("is this month, even when it has nothing yet", () => {
-    expect(
-      firstShown(periods("month", [day("2026-12-31", 5)], "2027-01-01")).name,
-    ).toBe("Tháng 1/2027");
+    const months = periods("month", [day("2026-12-31", 5)], "2027-01-01");
+    expect(months[firstShown([months])].name).toBe("Tháng 1/2027");
   });
 });
 

@@ -16,10 +16,12 @@ const FIXED_NAMES = [ROOM_SOURCE, RESTAURANT_SOURCE, BAR_SOURCE];
 /** True for a source whose name must stay. It can still be taken out of use. */
 export const hasFixedName = (name: string) => FIXED_NAMES.includes(name);
 
-/** What the farm brings in, offered until it is on the list. Fish has its own book (FR-F29). */
+/** What each area of the farm sells, offered until it is on its list (FR-F29). */
 const FARM_SOURCES: Record<FinanceBook, string[]> = {
-  resort: ["Bán lúa", "Bán tôm"],
-  fish: [],
+  resort: [],
+  fish: ["Bán cá", "Bán tôm"],
+  garden: ["Bán lúa", "Bán rau, trái cây"],
+  poultry: ["Bán gà", "Bán vịt", "Bán trứng gà", "Bán trứng vịt"],
 };
 
 export const SOURCE_NAME_LENGTH = 60;
@@ -37,7 +39,7 @@ export const sameName = (a: string, b: string): boolean =>
   cleanName(a).toLocaleLowerCase("vi") === cleanName(b).toLocaleLowerCase("vi");
 
 /**
- * The source that the money of a lot goes to, of those in the book of the fish: the only one,
+ * The source that the money of a lot goes to, of those in the book of the ponds: the only one,
  * else "Bán cá", or the only one named after a kind of fish ("Bán cá tra"). Bran ("Bán cám")
  * is none.
  */

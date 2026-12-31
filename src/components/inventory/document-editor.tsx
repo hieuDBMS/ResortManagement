@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { payersFor } from "@/lib/finance/boss";
 import { cashDefaults } from "@/lib/finance/forms";
 import { monthPeriod } from "@/lib/finance/period";
-import type { FinanceCatalogs } from "@/lib/finance/types";
+import type { FinanceCatalogs, Option } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 import {
   baseQuantity,
@@ -78,6 +78,8 @@ export type DocumentCatalogs = InventoryCatalogs & {
   stock: StockData;
   suppliers: Supplier[];
   finance: FinanceCatalogs;
+  /** Of every area: goods may go to the garden or the ponds, too. */
+  departments: Option[];
   today: string;
   /** Google Drive is connected: photos of a receipt are kept (FR-F26). */
   keepsPictures?: boolean;
@@ -510,7 +512,7 @@ export function DocumentEditor({
                 value={draft.department_id}
                 onChange={(event) => set({ department_id: event.target.value })}
                 placeholder="Chọn bộ phận"
-                options={options(finance.departments)}
+                options={options(catalogs.departments)}
                 {...errorProps("department_id", errors.department_id)}
               />
             </Field>

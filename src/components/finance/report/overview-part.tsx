@@ -80,8 +80,8 @@ export function OverviewPart({
     r.capital > 0
       ? `Trước đầu tư tài sản: ${resultText(current.net + r.capital).toLowerCase()}.`
       : null,
-    // Of a day or a week nobody expects the pay, and the ponds have no staff of their own.
-    BOOKS[r.book].departments &&
+    // Of a day or a week nobody expects the pay.
+    BOOKS[r.book].staff &&
     current.expense > 0 &&
     !["day", "week"].includes(range.kind) &&
     !hasWages(r.entries)

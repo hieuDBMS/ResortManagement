@@ -12,7 +12,7 @@ import {
 } from "@/components/manager/skeletons";
 import { RequestsView } from "@/components/purchasing/requests-view";
 import { getCurrentUser } from "@/lib/auth";
-import { getCatalogs } from "@/lib/finance/data";
+import { getDepartments } from "@/lib/finance/data";
 import { can } from "@/lib/permissions";
 import { getRequests } from "@/lib/purchasing/data";
 
@@ -44,23 +44,23 @@ export default function PurchasingPage() {
 
 async function PurchasingContent() {
   await prefetch();
-  const [requests, catalogs, user] = await Promise.all([
+  const [requests, departments, user] = await Promise.all([
     getRequests(),
-    getCatalogs("resort"),
+    getDepartments(),
     getCurrentUser(),
   ]);
-  if (requests.error !== null || catalogs.error !== null) {
+  if (requests.error !== null || departments.error !== null) {
     return (
       <LoadError
         title="Chưa đọc được đề xuất mua hàng"
-        message={(requests.error ?? catalogs.error)!}
+        message={(requests.error ?? departments.error)!}
       />
     );
   }
   return (
     <RequestsView
       rows={requests.data}
-      catalogs={{ departments: catalogs.data.departments }}
+      catalogs={{ departments: departments.data }}
       canRequest={can(user.role, "requestPurchases")}
     />
   );

@@ -9,6 +9,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- "Nuôi cá" (FR-N01–N11): a crop of tilapia from the empty pond to the sale, made for acid soil. "Việc hôm nay" says
+  what every pond needs, with the kilos of lime and feed for that pond; readings of the water are judged while they
+  are typed in and come with what to do; a sample tells the size of the fish, the day they can be sold and the
+  profit to expect. Costs, the cost of a kilo and the lessons of every crop stay, and the log prints as the
+  resort's own form "Nhật ký nuôi". The overview says what waits at the ponds.
+- A money book for every area (FR-F29): the restaurant with the rooms, the ponds (shrimp and fish), the crops, and the
+  chickens and ducks each have their own report, incomes, expenses and profit or loss, and nothing adds them up any
+  more. "Thu chi trồng trọt" and "Thu chi gà vịt" are new in the menu, "Thu chi cá" is "Thu chi tôm, cá" now, and a
+  switch leads from one book to the same screen of another. What the farm had spent so far moved there.
 - A clear and smooth look (FR-M10): a softly lit ground, cards that let it through, and a bar of glass at the bottom
   of a phone. The mark of a choice glides to the new one, forms open and close with a short movement, and a sheet at
   the bottom of a phone can be pulled down with a finger. Weak phones and devices set to less transparency or motion
@@ -345,6 +354,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The overview starts with the four areas side by side (FR-D16, FR-D14, FR-F29), each with its profit or loss, income and
+  expenses for the same day, week or month. A tap on one shows its result, its columns, its departments and its days
+  below. There is no total of the areas any more. What the boss pays back is told, and marked as paid, for each area (FR-F30).
+- An Excel file of costs (FR-E08) goes into the book of each sheet's area, from whichever list of expenses it is opened.
 - Screens no longer stutter (FR-M10, NFR-08, NFR-13): a tap marks its tab at once, the menu of a phone opens about six
   times as fast, a screen seen in the last five minutes opens without waiting and is loaded again behind its figures,
   and a screen that is new shows its cards in their places first, then fills them in. A reload keeps the old picture until
@@ -433,6 +446,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On a computer the head of the side menu stood lower than the bar beside it, and scroll bars pushed parts aside
+  (NFR-11). The menu, the bar and the content stand on one line now.
 - After a new version of the app, the weighing page that a phone keeps for the pond opened with a weak
   signal but answered no key: its files are taken from the phone first now (FR-W02).
 - The table of months in the report shows whole columns only and moves from month to month (FR-D05,

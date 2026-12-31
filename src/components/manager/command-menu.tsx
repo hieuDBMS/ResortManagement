@@ -13,6 +13,7 @@ import {
   Search,
   ShoppingCart,
   Sprout,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -32,6 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { UserRole } from "@/lib/domain";
+import { BOOK_ORDER, BOOKS } from "@/lib/finance/books";
 import { MANAGER_NAV } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
 import { matchesSearch } from "@/lib/search";
@@ -50,25 +52,30 @@ export type Command = {
 const managers = (role: UserRole) => role === "manager";
 
 const SHORTCUTS: Command[] = [
-  {
-    title: "Ghi khoản thu mới",
-    group: "Thao tác",
-    href: "/finance/incomes?new=1",
-    icon: ArrowDownLeft,
-    allowed: managers,
-  },
+  ...BOOK_ORDER.flatMap((book): Command[] => {
+    const { name, incomes, expenses } = BOOKS[book];
+    return [
+      {
+        title: `Ghi khoản thu ${name.toLowerCase()}`,
+        group: "Thao tác",
+        href: `${incomes.href}?new=1`,
+        icon: ArrowDownLeft,
+        allowed: managers,
+      },
+      {
+        title: `Ghi khoản chi ${name.toLowerCase()}`,
+        group: "Thao tác",
+        href: `${expenses.href}?new=1`,
+        icon: ArrowUpRight,
+        allowed: managers,
+      },
+    ];
+  }),
   {
     title: "Thêm, sửa nguồn thu",
     group: "Thao tác",
     href: "/finance/incomes?new=source",
     icon: Sprout,
-    allowed: managers,
-  },
-  {
-    title: "Tạo khoản chi mới",
-    group: "Thao tác",
-    href: "/finance/expenses?new=1",
-    icon: ArrowUpRight,
     allowed: managers,
   },
   {
@@ -86,17 +93,10 @@ const SHORTCUTS: Command[] = [
     allowed: managers,
   },
   {
-    title: "Ghi khoản thu cá",
+    title: "Nuôi cá: thêm ao",
     group: "Thao tác",
-    href: "/fish/money/incomes?new=1",
-    icon: ArrowDownLeft,
-    allowed: managers,
-  },
-  {
-    title: "Tạo khoản chi cá",
-    group: "Thao tác",
-    href: "/fish/money/expenses?new=1",
-    icon: ArrowUpRight,
+    href: "/fish/ponds?new=1",
+    icon: Waves,
     allowed: managers,
   },
   {

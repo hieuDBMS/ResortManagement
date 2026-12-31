@@ -14,16 +14,19 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatVND } from "@/lib/format";
 
-/** Marks what the departments spent in a month as paid back by the boss (FR-F30). */
+/** Marks what an area spent in a month as paid back by the boss (FR-F30). */
 export function SettleButton({
+  book,
   month,
   total,
   count,
   running,
 }: {
+  book: FinanceBook;
   /** "2026-12" */
   month: string;
   total: number;
@@ -43,7 +46,7 @@ export function SettleButton({
     setError(undefined);
     startTransition(async () => {
       try {
-        const state = await settleMonth(month, total);
+        const state = await settleMonth(book, month, total);
         if (state.ok) setOpen(false);
         else setError(state.message);
       } catch {
@@ -69,15 +72,16 @@ export function SettleButton({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Sếp đã trả {formatVND(total)} của{" "}
-            {monthPeriod(month).label.toLowerCase()}?
+            Sếp đã trả {formatVND(total)} cho {BOOKS[book].name.toLowerCase()}?
           </DialogTitle>
           <DialogDescription>
-            {count} khoản sẽ được ghi là đã trả. Quỹ của nhà hàng không đổi.
+            {count} khoản của {monthPeriod(month).label.toLowerCase()} sẽ được
+            ghi là đã trả. Quỹ nhà hàng và các khu khác không đổi.
             {running
               ? " Tháng này chưa hết: khoản ghi thêm sau vẫn nằm ở phần chờ trả."
               : null}{" "}
-            Bấm nhầm thì vào Khoản chi, chọn các khoản đó rồi bấm Đổi quỹ.
+            Bấm nhầm thì vào {BOOKS[book].expenses.title}, chọn các khoản đó rồi
+            bấm {BOOKS[book].payer.change}.
           </DialogDescription>
         </DialogHeader>
         <FormMessage message={error} />

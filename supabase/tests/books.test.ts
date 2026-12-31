@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createDatabase } from "./database";
 
-/** The books of the resort and of the fish ponds never mix (FR-F29, ADR 0029). */
+/** Every area has a money book of its own, and they never mix (FR-F29, ADR 0029, 0033). */
 
 let database: Awaited<ReturnType<typeof createDatabase>>;
 let manager: string;
@@ -17,7 +17,7 @@ beforeAll(async () => {
 afterAll(() => database.db.close());
 
 const CASH = "Quỹ tiền mặt lễ tân";
-const SOLD = "Tiền bán cá";
+const SOLD = "Tiền bán tôm, cá";
 const OWED = "Sếp trả cuối tháng";
 
 type Saved = { id: string; number: string };
@@ -41,7 +41,7 @@ const addIncome = async (
   )[0];
 
 const addExpense = async (
-  [category, book]: [string, "resort" | "fish"],
+  [category, book]: [string, "resort" | "fish" | "garden" | "poultry"],
   department: string,
   fund: string | null,
   amount = 200_000,
@@ -79,13 +79,13 @@ const bookOf = async (id: string) =>
     )
   )[0]?.book;
 
-describe("the two books", () => {
+describe("the books", () => {
   it("keep the money of the fish out of every fund of the resort", async () => {
     const before = await balances();
     const sold = await addIncome("Bán cá", SOLD, { amount: 5_000_000 });
     const feed = await addExpense(
-      ["Thức ăn cá", "fish"],
-      "Ao cá",
+      ["Thức ăn tôm, cá", "fish"],
+      "Ao tôm",
       SOLD,
       1_200_000,
     );
@@ -110,22 +110,50 @@ describe("the two books", () => {
       /chọn nơi tiền vào, ra của cùng sổ/,
     );
     await expect(
-      addExpense(["Cá giống", "fish"], "Ao cá", CASH),
+      addExpense(["Tôm, cá giống", "fish"], "Ao tôm", CASH),
     ).rejects.toThrow(/chọn nơi tiền vào, ra của cùng sổ/);
     await expect(
-      addExpense(["Thực phẩm", "resort"], "Ao cá", CASH),
+      addExpense(["Thực phẩm", "resort"], "Ao tôm", CASH),
     ).rejects.toThrow(/chọn bộ phận cùng sổ/);
     // Not paid yet: no fund, but the department is asked for all the same.
     await expect(
-      addExpense(["Cá giống", "fish"], "Nhà hàng", null),
+      addExpense(["Tôm, cá giống", "fish"], "Nhà hàng", null),
     ).rejects.toThrow(/chọn bộ phận cùng sổ/);
-    expect(await addExpense(["Khác", "fish"], "Ao cá", null)).toBeDefined();
+    expect(await addExpense(["Khác", "fish"], "Ao tôm", null)).toBeDefined();
     expect(await addExpense(["Khác", "resort"], "Spa", CASH)).toBeDefined();
+  });
+
+  it("keep the garden and the animals apart as well", async () => {
+    const before = await balances();
+    const rice = await addIncome("Bán lúa", "Tiền bán nông sản");
+    const eggs = await addIncome("Bán trứng vịt", "Tiền bán gà, vịt");
+    const seeds = await addExpense(["Phân bón", "garden"], "Vườn", OWED);
+    const chicks = await addExpense(["Con giống", "poultry"], "Nuôi gà", OWED);
+    expect(
+      await Promise.all(
+        [rice, eggs, seeds, chicks].map(({ id }) => bookOf(id)),
+      ),
+    ).toEqual(["garden", "poultry", "garden", "poultry"]);
+    expect(await balances()).toMatchObject({
+      [CASH]: before[CASH],
+      [SOLD]: before[SOLD],
+    });
+    await expect(addIncome("Bán lúa", SOLD)).rejects.toThrow(/cùng sổ/);
+    await expect(
+      addExpense(["Con giống", "poultry"], "Vườn", OWED),
+    ).rejects.toThrow(/chọn bộ phận cùng sổ/);
+    await expect(
+      addExpense(["Phân bón", "garden"], "Vườn", CASH),
+    ).rejects.toThrow(/chọn nơi tiền vào, ra của cùng sổ/);
+    // Settled together below.
+    await database.db.exec(
+      `delete from public.expenses where id in ('${seeds.id}', '${chicks.id}')`,
+    );
   });
 
   it("both write down what the boss pays back: it is one debt", async () => {
     const books = await Promise.all([
-      addExpense(["Thức ăn cá", "fish"], "Ao cá", OWED),
+      addExpense(["Thức ăn tôm, cá", "fish"], "Ao tôm", OWED),
       addExpense(["Khác", "resort"], "Nhà hàng", OWED),
     ]);
     expect(await Promise.all(books.map(({ id }) => bookOf(id)))).toEqual([
@@ -181,15 +209,15 @@ describe("the two books", () => {
   it("never let a source, a kind, a fund or a department change sides", async () => {
     for (const [table, name] of [
       ["income_categories", "Spa"],
-      ["expense_categories", "Cá giống"],
+      ["expense_categories", "Tôm, cá giống"],
       ["money_accounts", SOLD],
-      ["departments", "Ao cá"],
+      ["departments", "Ao tôm"],
     ]) {
       await expect(
         database.as(
           manager,
           `update public.${table}
-              set book = (case when book = 'fish' then 'resort' else 'fish' end)::public.finance_book
+              set book = (case when book = 'fish' then 'garden' else 'fish' end)::public.finance_book
             where name = $1`,
           [name],
         ),
@@ -263,6 +291,8 @@ describe("the books that are there already", () => {
     expect(await balances(old, user)).toEqual({
       ...funds,
       [SOLD]: 0,
+      "Tiền bán nông sản": 0,
+      "Tiền bán gà, vịt": 0,
       [OWED]: 0,
       "Sếp đã trả": 0,
     });
@@ -277,6 +307,91 @@ describe("the books that are there already", () => {
       "Bán cá tra": "resort",
       "Bán cám": "resort",
     });
+    await old.db.close();
+  }, 60_000);
+
+  it("give every area what it spent until now, and change nothing else", async () => {
+    const old = await createDatabase({ before: "20261231000000" });
+    const user = await old.createUser("quan-ly", "manager");
+    await old.db.exec(`
+      insert into public.expense_categories (name) values ('Trồng trọt & chăn nuôi');
+      insert into public.departments (code, name) values ('NG', 'Nuôi gà'), ('NV', 'Nuôi vịt');`);
+    const spend = (
+      department: string,
+      amount: number,
+      { kind = "Trồng trọt & chăn nuôi", account = OWED } = {},
+    ) =>
+      old.as(
+        user,
+        `insert into public.expenses
+          (expense_date, category_id, department_id, account_id, status, amount, description, items)
+        select '2026-12-08', c.id, d.id, a.id, 'paid', $2, 'Mua đồ ngày 08/12',
+          jsonb_build_array(jsonb_build_object('name', 'Phân bò', 'unit', '', 'quantity', 1, 'unit_price', $2::bigint))
+          from public.expense_categories c, public.departments d, public.money_accounts a
+          where c.name = $3 and c.book = 'resort' and d.name = $1 and a.name = $4`,
+        [department, amount, kind, account],
+      );
+    await spend("Vườn", 700_000);
+    await spend("Vườn", 5_000_000, { kind: "Lương & bảo hiểm" });
+    await spend("Ao tôm", 300_000, { account: "Sếp đã trả" });
+    await spend("Nuôi gà", 200_000);
+    await spend("Nuôi vịt", 100_000);
+    await spend("Nhà hàng", 900_000, { kind: "Thực phẩm", account: CASH });
+    const snapshot = async () =>
+      (
+        await old.db.query(
+          "select to_jsonb(e) - 'category_id' as row from public.expenses e order by number",
+        )
+      ).rows;
+    const [records, funds] = [await snapshot(), await balances(old, user)];
+
+    await old.migrate();
+
+    expect(await snapshot()).toEqual(records);
+    expect(await balances(old, user)).toMatchObject({
+      [CASH]: funds[CASH],
+      [OWED]: funds[OWED],
+      "Sếp đã trả": funds["Sếp đã trả"],
+    });
+    const { rows } = await old.db.query(
+      `select book, department, category, amount::int from public.finance_entries
+        order by book, department, amount`,
+    );
+    expect(rows.map((row) => Object.values(row as object).join(" · "))).toEqual(
+      [
+        "resort · Nhà hàng · Thực phẩm · 900000",
+        "fish · Ao tôm · Chi hằng ngày · 300000",
+        "garden · Vườn · Chi hằng ngày · 700000",
+        "garden · Vườn · Lương & bảo hiểm · 5000000",
+        "poultry · Nuôi gà · Chi hằng ngày · 200000",
+        "poultry · Nuôi vịt · Chi hằng ngày · 100000",
+      ],
+    );
+    const { rows: names } = await old.db.query<{ name: string }>(
+      "select name from public.departments where book <> 'resort' order by name",
+    );
+    expect(names.map(({ name }) => name)).toEqual([
+      "Ao tôm",
+      "Nuôi gà",
+      "Nuôi vịt",
+      "Vườn",
+    ]);
+    await old.db.close();
+  }, 60_000);
+
+  it("stay as they are when a fund of the resort paid for the garden", async () => {
+    const old = await createDatabase({ before: "20261231000000" });
+    const user = await old.createUser("quan-ly", "manager");
+    await old.as(
+      user,
+      `insert into public.expenses
+        (expense_date, category_id, department_id, account_id, status, amount, description)
+      select '2026-12-08', c.id, d.id, a.id, 'paid', 5000, 'Phân bò'
+        from public.expense_categories c, public.departments d, public.money_accounts a
+        where c.name = 'Khác' and c.book = 'resort' and d.name = 'Vườn' and a.name = $1`,
+      [CASH],
+    );
+    await expect(old.migrate()).rejects.toThrow(/đổi quỹ các khoản đó trước/);
     await old.db.close();
   }, 60_000);
 });

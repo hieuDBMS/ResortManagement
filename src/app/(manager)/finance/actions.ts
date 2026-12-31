@@ -5,11 +5,18 @@ import { updateTag } from "next/cache";
 import { managerClient } from "@/lib/auth";
 import { CATALOG_TAG, FINANCE_TAG, INVENTORY_TAG } from "@/lib/cache";
 import { BOSS, OWED, owedByMonth, SETTLED } from "@/lib/finance/boss";
-import { BOOKS, type FinanceBook } from "@/lib/finance/books";
+import {
+  BOOK_ORDER,
+  bookOf,
+  BOOKS,
+  type FinanceBook,
+} from "@/lib/finance/books";
 import { financeErrorMessage, NO_PERMISSION } from "@/lib/finance/errors";
 import {
+  areaOf,
   departmentCode,
   MAX_IMPORT_EXPENSES,
+  type ImportPlaces,
   type RecordedExpense,
 } from "@/lib/finance/expense-import";
 import {
@@ -35,7 +42,12 @@ import {
   monthPeriod,
   todayInResort,
 } from "@/lib/finance/period";
-import { listExpenses, listOwed, type Loaded } from "@/lib/finance/queries";
+import {
+  listExpenses,
+  listOwed,
+  loadImportPlaces,
+  type Loaded,
+} from "@/lib/finance/queries";
 import { formatVND } from "@/lib/format";
 import { takeSoldGoods, type SoldIncome } from "@/lib/inventory/sale-sync";
 import { parseSaleLinks } from "@/lib/inventory/sales";
@@ -264,8 +276,8 @@ async function withStock(
 ): Promise<FormState> {
   const ids = state.ids ?? (state.id ? [state.id] : []);
   if (!state.ok || ids.length !== rows.length) return state;
-  // The stock is the resort's: fish from the ponds never came out of it (FR-F29).
-  if (formData.get("book") === "fish") return state;
+  // The stock is the resort's: what the farm sells never came out of it (FR-F29).
+  if (!BOOKS[bookOf(formData.get("book"))].stock) return state;
   const incomes = rows
     .map((row, i): SoldIncome => ({
       id: ids[i],
@@ -577,24 +589,33 @@ export async function moveExpenses(
 }
 
 /**
- * The boss paid back what was spent in a month (FR-F30). `total` is the amount that was on
- * screen: when it is another one by now, nothing is marked and the manager looks again.
+ * The boss paid back what one area spent in a month (FR-F30, FR-F29). `total` is the amount that
+ * was on screen: when it is another one by now, nothing is marked and the manager looks again.
  */
 export async function settleMonth(
+  asked: FinanceBook,
   month: string,
   total: number,
 ): Promise<FormState> {
   const supabase = await managerClient();
   if (!supabase) return { message: NO_PERMISSION };
   if (!isIsoDate(`${month}-01`)) return { message: "Tháng không hợp lệ." };
+  const book = bookOf(asked);
+  const area = BOOKS[book].name;
   const { from, to, label } = monthPeriod(month);
-  const { data: waiting, error } = await listOwed(supabase);
+  const [{ data: waiting, error }, kinds] = await Promise.all([
+    listOwed(supabase),
+    supabase.from("expense_categories").select("id").eq("book", book),
+  ]);
   if (error !== null) return { message: error };
-  const now = owedByMonth(waiting).find((owes) => owes.month === month);
+  if (kinds.error) return { message: financeErrorMessage(kinds.error) };
+  const now = owedByMonth(waiting).find(
+    (owes) => owes.month === month && owes.book === book,
+  );
   if (!now) {
     refreshFinanceScreens();
     return {
-      message: `${label} không còn khoản nào chờ sếp trả. Hãy tải lại trang.`,
+      message: `${area} ${label.toLowerCase()} không còn khoản nào chờ sếp trả. Hãy tải lại trang.`,
     };
   }
   if (now.total !== total) {
@@ -615,6 +636,10 @@ export async function settleMonth(
     .update({ account_id: settled.id! })
     .eq("account_id", owed.id!)
     .eq("status", "paid")
+    .in(
+      "category_id",
+      (kinds.data ?? []).map(({ id }) => id),
+    )
     .gte("expense_date", from)
     .lte("expense_date", to)
     .select("amount");
@@ -623,7 +648,7 @@ export async function settleMonth(
   refreshFinanceScreens();
   return {
     ok: true,
-    message: `Đã ghi sếp trả ${formatVND(paid)} của ${label.toLowerCase()}.`,
+    message: `Đã ghi sếp trả ${formatVND(paid)}: ${area}, ${label.toLowerCase()}.`,
   };
 }
 
@@ -651,7 +676,13 @@ async function accountCalled(
   if (there.data) return { id: there.data.id };
   const added = await supabase
     .from("money_accounts")
-    .insert({ name, kind: "clearing", sort_order: name === OWED ? 90 : 91 })
+    // Of no book: every area may name it.
+    .insert({
+      name,
+      kind: "clearing",
+      book: null,
+      sort_order: name === OWED ? 90 : 91,
+    })
     .select("id");
   if (added.error) return { error: financeErrorMessage(added.error) };
   if (added.data.length !== 1) return { error: NO_PERMISSION };
@@ -661,29 +692,43 @@ async function accountCalled(
 
 // ---------------------------------------------------------------- Expenses from Excel
 
-/** What is in the books on the days of a file, to leave it out of an import (FR-E08). */
-export async function recordedExpenses(
+/**
+ * What a file is laid beside before anything is saved (FR-E08): what every area has written
+ * down on its days, to leave that out, and the departments and kinds of all of them.
+ */
+export async function importContext(
   from: string,
   to: string,
-): Promise<Loaded<RecordedExpense[]>> {
+): Promise<Loaded<{ recorded: RecordedExpense[]; places: ImportPlaces }>> {
   const supabase = await managerClient();
   if (!supabase) return { data: null, error: NO_PERMISSION };
-  if (!isIsoDate(from) || !isIsoDate(to)) return { data: [], error: null };
-  const { data, error } = await listExpenses(supabase, "resort", {
-    period: { from, to },
-  });
-  if (error !== null) return { data: null, error };
+  if (!isIsoDate(from) || !isIsoDate(to)) {
+    return { data: null, error: "Ngày trong file không hợp lệ." };
+  }
+  const [places, ...books] = await Promise.all([
+    loadImportPlaces(supabase),
+    ...BOOK_ORDER.map((book) =>
+      listExpenses(supabase, book, { period: { from, to } }),
+    ),
+  ]);
+  if (places.error !== null) return places;
+  const unread = books.find(({ error }) => error !== null);
+  if (unread) return { data: null, error: unread.error! };
   return {
-    data: data
-      .filter(({ status }) => status !== "void")
-      .map((row) => ({
-        expense_date: row.expense_date,
-        department_id: row.department_id,
-        department: row.department,
-        description: row.description,
-        amount: row.amount,
-        items: row.items,
-      })),
+    data: {
+      places: places.data,
+      recorded: books
+        .flatMap(({ data }) => data ?? [])
+        .filter(({ status }) => status !== "void")
+        .map((row) => ({
+          expense_date: row.expense_date,
+          department_id: row.department_id,
+          department: row.department,
+          description: row.description,
+          amount: row.amount,
+          items: row.items,
+        })),
+    },
     error: null,
   };
 }
@@ -694,13 +739,17 @@ export type Named = { id: string } | { name: string };
 export type ExpenseImport = {
   /** Chosen once for a file, so that saving twice records nothing twice (ADR 0010). */
   request_id: string;
-  category: Named;
-  /** A fund, or BOSS for what the boss pays back (FR-F30). */
+  /**
+   * What paid the expenses of the resort: a fund, or BOSS for what the boss pays back. The
+   * other areas have no fund: there it is always the boss (FR-F30).
+   */
   account_id: string;
   payment_method_id: string;
   expenses: Array<{
     expense_date: string;
     department: Named;
+    /** Of the same area as the department. */
+    category: Named;
     description: string;
     items: LineItem[];
   }>;
@@ -708,8 +757,8 @@ export type ExpenseImport = {
 
 /**
  * Records the expenses of an Excel file (FR-E08) that the manager has looked through: all
- * in one statement, already paid. Departments and a category that are not on the list yet
- * are added first.
+ * in one statement, already paid, each in the book of its area (FR-F29). Departments and
+ * kinds that are not on the list yet are added first.
  */
 export async function importExpenses(input: ExpenseImport): Promise<FormState> {
   const supabase = await managerClient();
@@ -722,31 +771,27 @@ export async function importExpenses(input: ExpenseImport): Promise<FormState> {
     };
   }
 
-  const category = await idsOf(supabase, "expense_categories", [
-    input.category,
-  ]);
-  if (category.error !== undefined) return { message: category.error };
-  const departments = await idsOf(
-    supabase,
-    "departments",
-    input.expenses.map(({ department }) => department),
-  );
-  if (departments.error !== undefined) return { message: departments.error };
-  const account =
-    input.account_id === BOSS ? await payerId(supabase, BOSS) : null;
-  if (account?.error !== undefined) return { message: account.error };
+  const placed = await placesOf(supabase, input.expenses);
+  if (placed.error !== undefined) return { message: placed.error };
+  const byBoss =
+    input.account_id === BOSS ||
+    placed.places.some(({ book }) => !BOOKS[book].funds);
+  const boss = byBoss ? await payerId(supabase, BOSS) : null;
+  if (boss?.error !== undefined) return { message: boss.error };
 
   const rows = [];
-  let total = 0;
+  const totals = new Map<FinanceBook, number>();
   for (const [i, expense] of input.expenses.entries()) {
+    const { book, department_id, category_id } = placed.places[i];
+    const paidByBoss = !BOOKS[book].funds || input.account_id === BOSS;
     const form = new FormData();
     form.set("expense_date", String(expense.expense_date));
-    form.set("category_id", category.ids[0]);
-    form.set("department_id", departments.ids[i]);
+    form.set("category_id", category_id);
+    form.set("department_id", department_id);
     form.set("description", String(expense.description ?? ""));
     form.set("items", JSON.stringify(expense.items ?? []));
     form.set("status", "paid");
-    form.set("account_id", account?.id ?? String(input.account_id));
+    form.set("account_id", paidByBoss ? boss!.id! : String(input.account_id));
     form.set("payment_method_id", String(input.payment_method_id));
     const { data, errors } = parseExpense(form);
     if (errors) {
@@ -757,99 +802,147 @@ export async function importExpenses(input: ExpenseImport): Promise<FormState> {
     void _id;
     void _supplier;
     rows.push({ ...values, supplier_name: null });
-    total += values.amount;
+    totals.set(book, (totals.get(book) ?? 0) + values.amount);
   }
+  const amounts = BOOK_ORDER.filter((book) => totals.has(book)).map(
+    (book) => `${BOOKS[book].name} ${formatVND(totals.get(book)!)}`,
+  );
   return insertOnce(
     supabase,
     "expenses",
     rows,
     parseIds([input.request_id])?.[0] ?? null,
-    `Đã ghi ${rows.length} khoản chi từ file Excel, tổng ${formatVND(total)}.`,
+    `Đã ghi ${rows.length} khoản chi từ file Excel: ${amounts.join("; ")}.`,
   );
 }
 
+type Place = { book: FinanceBook; department_id: string; category_id: string };
+type Entry = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  book: FinanceBook;
+  code?: string;
+  sort_order?: number;
+};
+
 /**
- * The ids of catalogue entries, adding those that only have a name. A name that is on the
- * list already gives that one, brought back if it was hidden, as in `saveIncomeSource`.
+ * Where each expense of a file goes: its department says the area, and its kind is one of that
+ * area. What only has a name is added; a name that is on the list already gives that one,
+ * brought back if it was hidden, as in `saveIncomeSource`.
  */
-async function idsOf(
+async function placesOf(
   supabase: Client,
-  table: "expense_categories" | "departments",
-  wanted: Named[],
-): Promise<{ ids: string[]; error?: undefined } | { error: string }> {
-  const names = wanted.flatMap((one) => ("name" in one ? one.name : []));
-  if (names.length === 0) {
-    return { ids: wanted.map((one) => ("id" in one ? one.id : "")) };
-  }
-  // Only the columns that both tables have, and what a new entry needs from the others.
-  const { data, error } = await (table === "departments"
-    ? supabase.from("departments").select("id, name, is_active, book, code")
-    : supabase
-        .from("expense_categories")
-        .select("id, name, is_active, book, sort_order"));
+  expenses: ExpenseImport["expenses"],
+): Promise<{ places: Place[]; error?: undefined } | { error: string }> {
+  const [departments, categories] = await Promise.all([
+    supabase.from("departments").select("id, name, is_active, book, code"),
+    supabase
+      .from("expense_categories")
+      .select("id, name, is_active, book, sort_order"),
+  ]);
+  const error = departments.error ?? categories.error;
   if (error) return { error: financeErrorMessage(error) };
-  type Entry = {
-    id: string;
-    name: string;
-    is_active: boolean;
-    code?: string;
-    sort_order?: number;
-  };
-  const known: Entry[] = data.filter(({ book }) => book === "resort");
-  // What the ponds spend is written in their own book (FR-F29).
-  const elsewhere = data.filter(({ book }) => book !== "resort");
-  const isElsewhere = (name: string) =>
-    table === "departments" &&
-    elsewhere.some((entry) => sameName(entry.name, name));
+  const allDepartments: Entry[] = departments.data ?? [];
+  const allKinds: Entry[] = categories.data ?? [];
+
   let changed = false;
-  for (const typed of names) {
-    const name = cleanName(String(typed ?? ""));
-    if (!name) return { error: "Nhập tên bộ phận và hạng mục." };
-    const there = known.find((entry) => sameName(entry.name, name));
-    if (there?.is_active) continue;
-    if (!there && isElsewhere(name)) {
+  async function entryOf(
+    wanted: Named,
+    /** Those it may be: an entry that is added goes on the list of all, too. */
+    known: Entry[],
+    all: Entry[],
+    table: "departments" | "expense_categories",
+    add: (name: string) => PromiseLike<{
+      data: Array<{ id: string }> | null;
+      error: Parameters<typeof financeErrorMessage>[0] | null;
+    }>,
+    book: FinanceBook,
+  ): Promise<{ entry: Entry; error?: undefined } | { error: string }> {
+    const name = "name" in wanted ? cleanName(String(wanted.name ?? "")) : "";
+    const there = known.find((entry) =>
+      "id" in wanted ? entry.id === wanted.id : sameName(entry.name, name),
+    );
+    if (there?.is_active) return { entry: there };
+    if ("id" in wanted) {
       return {
-        error: `"${name}" có sổ riêng. Hãy ghi ở "${BOOKS.fish.report.title}", hoặc chọn bộ phận khác.`,
+        error:
+          "Bộ phận hoặc hạng mục vừa được đổi. Hãy chọn lại file rồi thử lại.",
       };
     }
+    if (!name) return { error: "Nhập tên bộ phận và hạng mục." };
     const saved = await (there
       ? supabase
           .from(table)
           .update({ is_active: true })
           .eq("id", there.id)
           .select("id")
-      : table === "departments"
-        ? supabase
-            .from("departments")
-            .insert({
-              name,
-              code: departmentCode(
-                name,
-                data.map((entry) => ("code" in entry ? entry.code : "")),
-              ),
-            })
-            .select("id")
-        : supabase
-            .from("expense_categories")
-            .insert({
-              name,
-              sort_order: orderOfNew(
-                known.map(({ name, sort_order = 0 }) => ({ name, sort_order })),
-              ),
-            })
-            .select("id"));
+      : add(name));
     if (saved.error) return { error: financeErrorMessage(saved.error) };
-    if (saved.data.length !== 1) return { error: NO_PERMISSION };
-    if (there) there.is_active = true;
-    else known.push({ id: saved.data[0].id, name, is_active: true });
+    if (saved.data?.length !== 1) return { error: NO_PERMISSION };
     changed = true;
+    if (there) there.is_active = true;
+    const entry = there ?? {
+      id: saved.data[0].id,
+      name,
+      is_active: true,
+      book,
+    };
+    if (!there) all.push(entry);
+    return { entry };
+  }
+
+  const places: Place[] = [];
+  for (const expense of expenses) {
+    const area =
+      "name" in expense.department ? areaOf(expense.department.name) : "resort";
+    const department = await entryOf(
+      expense.department,
+      allDepartments,
+      allDepartments,
+      "departments",
+      (name) =>
+        supabase
+          .from("departments")
+          .insert({
+            name,
+            book: area,
+            code: departmentCode(
+              name,
+              allDepartments.map(({ code }) => code ?? ""),
+            ),
+          })
+          .select("id"),
+      area,
+    );
+    if (department.error !== undefined) return department;
+    const { book } = department.entry;
+    const own = allKinds.filter((kind) => kind.book === book);
+    const category = await entryOf(
+      expense.category,
+      own,
+      allKinds,
+      "expense_categories",
+      (name) =>
+        supabase
+          .from("expense_categories")
+          .insert({
+            name,
+            book,
+            sort_order: orderOfNew(
+              own.map(({ name, sort_order = 0 }) => ({ name, sort_order })),
+            ),
+          })
+          .select("id"),
+      book,
+    );
+    if (category.error !== undefined) return category;
+    places.push({
+      book,
+      department_id: department.entry.id,
+      category_id: category.entry.id,
+    });
   }
   if (changed) updateTag(CATALOG_TAG);
-  return {
-    ids: wanted.map((one) =>
-      "id" in one
-        ? one.id
-        : (known.find((entry) => sameName(entry.name, one.name))?.id ?? ""),
-    ),
-  };
+  return { places };
 }

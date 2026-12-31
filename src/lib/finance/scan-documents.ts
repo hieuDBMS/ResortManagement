@@ -2,7 +2,7 @@ import "server-only";
 
 import { managerClient } from "@/lib/auth";
 import { warmDrive } from "@/lib/drive/drive";
-import type { FinanceBook } from "@/lib/finance/books";
+import { bookOf } from "@/lib/finance/books";
 import { NO_PERMISSION } from "@/lib/finance/errors";
 import { todayInResort } from "@/lib/finance/period";
 import { loadCatalogs } from "@/lib/finance/queries";
@@ -39,10 +39,6 @@ function checkFile(file: unknown): string | undefined {
     return "Tệp quá lớn (tối đa 4 MB). Chụp lại hoặc nén tệp.";
   }
 }
-
-/** The form that asks is in one book, and only its sources and funds may fill it (FR-F29). */
-const bookOf = (asked: unknown): FinanceBook =>
-  asked === "fish" ? "fish" : "resort";
 
 type Catalogs = ReturnType<typeof loadCatalogs>;
 type Shared = Omit<Parameters<typeof readReceipts>[0], "files" | "signal">;

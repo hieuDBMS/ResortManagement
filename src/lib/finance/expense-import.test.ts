@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  areaOf,
   departmentCode,
   departmentName,
   describeExpense,
-  isFarm,
   itemOf,
   planExpenses,
   readDay,
@@ -359,9 +359,13 @@ describe("names", () => {
     expect(departmentName("Trang tính 2")).toBe("");
   });
 
-  it("knows the farm by its words, not by letters inside one", () => {
-    expect(["Vườn", "ao tôm", "gà", "Nuôi vịt"].every(isFarm)).toBe(true);
-    expect(["Nhà hàng", "Báo cáo", "Kế toán"].some(isFarm)).toBe(false);
+  it("knows the area of a department by its words, not by letters inside one", () => {
+    expect(
+      ["Vườn", "Ruộng lúa", "ao tôm", "Nuôi cá", "gà", "Nuôi vịt"].map(areaOf),
+    ).toEqual(["garden", "garden", "fish", "fish", "poultry", "poultry"]);
+    for (const name of ["Nhà hàng", "Báo cáo", "Kế toán", ""]) {
+      expect(areaOf(name)).toBe("resort");
+    }
   });
 
   it("gives a department a code that is free", () => {

@@ -29,25 +29,24 @@ export default function ManagerLayout({ children }: { children: ReactNode }) {
       <AppearanceSync />
       <div aria-hidden className="ground" />
       <FishOutbox />
-      {/* A pane of its own beside the content, with a rim of the ground around it. */}
-      <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 py-2.5 pl-2.5 lg:flex print:hidden">
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden panel rounded-3xl">
-          <div
-            data-festive-surface="header"
-            className="relative flex h-14 shrink-0 items-center px-4 rail:justify-center rail:px-0"
-          >
-            <span className="rail:hidden">
-              <Brand />
-            </span>
-            <span className="hidden rail:flex">
-              <BrandMark />
-            </span>
-            <FestiveTrim />
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            <SidebarNav />
-            <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70 rail:hidden" />
-          </div>
+      {/* From edge to edge: its head and the bar beside it are one band of one height, which
+          shows as soon as a holiday gives them a colour. */}
+      <aside className="sticky top-0 hidden h-svh w-(--sidebar) shrink-0 flex-col lg:flex print:hidden">
+        <div
+          data-festive-surface="header"
+          className="relative flex h-14 shrink-0 items-center side-pane px-4 rail:justify-center rail:px-0"
+        >
+          <span className="rail:hidden">
+            <Brand />
+          </span>
+          <span className="hidden rail:flex">
+            <BrandMark />
+          </span>
+          <FestiveTrim />
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain side-pane quiet-scroll">
+          <SidebarNav />
+          <BrandScene className="mt-auto h-24 w-full shrink-0 opacity-70 rail:hidden" />
         </div>
       </aside>
 

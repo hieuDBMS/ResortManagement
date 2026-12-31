@@ -1,9 +1,9 @@
 import type { Database } from "@/types/database";
 
 /**
- * The money books (FR-F29, ADR 0029): the resort's, and the one of the fish ponds, which is
- * a business of its own. Both have the same screens, and no figure ever adds up the two:
- * every read names its book, and the database refuses a record between them.
+ * The money books (FR-F29, ADR 0033): every area of the place is a business of its own, with
+ * its own incomes, expenses and result. All have the same screens, and no figure ever adds up
+ * two of them: every read names its book, and the database refuses a record between them.
  */
 export type FinanceBook = Database["public"]["Enums"]["finance_book"];
 
@@ -14,18 +14,21 @@ export type BookScreen = {
 };
 
 type BookInfo = {
+  /** What people call the area: one word or two, for a switch on a small phone. */
+  name: string;
+  /** The same where there is room to say what is in it. */
+  area: string;
   report: BookScreen;
   incomes: BookScreen;
   expenses: BookScreen;
-  /** Title of the report of a day or a week on paper: "Báo cáo ngày 23/12/2026" (FR-D12). */
+  /** Title of the report of a day or a week on paper: "Báo cáo nhà hàng ngày 23/12/2026" (FR-D12). */
   paper: string;
   /** Name of the Excel file, before its period. */
   file: string;
-  /**
-   * False where every expense is of the same department: nothing is compared between them,
-   * and neither the payroll nor an Excel file with a sheet for each (FR-E08) belongs there.
-   */
+  /** False where every expense is of the same department: nothing is compared between them. */
   departments: boolean;
+  /** Its people are on the timesheet, so their pay is one of its costs (FR-H11). */
+  staff: boolean;
   /** Money lies in funds with a balance. Only the resort has some (FR-F30). */
   funds: boolean;
   /** The goods in the stock belong to its report. */
@@ -36,70 +39,153 @@ type BookInfo = {
   examples: { sources: string; income: string; expense: string };
 };
 
+/** An area without funds: it sells and spends, and the boss pays back what it spent. */
+const FARM = {
+  funds: false,
+  stock: false,
+  payer: { label: "Ai trả", short: "Ai trả", change: "Đổi người trả" },
+};
+const APART = "Sổ riêng, không cộng chung với khu nào khác.";
+const COUNTED = "Chỉ khoản “Đã chi” mới tính vào tổng chi.";
+
 export const BOOKS: Record<FinanceBook, BookInfo> = {
   resort: {
+    name: "Nhà hàng",
+    area: "Nhà hàng, phòng nghỉ",
     report: {
       href: "/finance/reports",
-      title: "Báo cáo thu chi",
-      description:
-        "Tính từ các khoản thu và các khoản đã chi. Không gồm thu chi cá.",
+      title: "Thu chi nhà hàng",
+      description: `Nhà hàng, phòng nghỉ và chi chung của resort. ${APART}`,
     },
     incomes: {
       href: "/finance/incomes",
-      title: "Khoản thu",
+      title: "Khoản thu nhà hàng",
       description:
-        "Mọi khoản tiền vào của khu nghỉ: tiền phòng, nhà hàng và các nguồn khác. Khoản đã xóa không khôi phục được.",
+        "Tiền phòng, nhà hàng và các nguồn khác của resort. Khoản đã xóa không khôi phục được.",
     },
     expenses: {
       href: "/finance/expenses",
-      title: "Khoản chi",
+      title: "Khoản chi nhà hàng",
       description:
         "Chỉ khoản “Đã chi” mới trừ vào quỹ và tính vào tổng chi. Khoản đã xóa không khôi phục được.",
     },
-    paper: "Báo cáo",
-    file: "bao-cao-thu-chi",
+    paper: "Báo cáo nhà hàng",
+    file: "bao-cao-nha-hang",
     departments: true,
+    staff: true,
     funds: true,
     stock: true,
     payer: { label: "Chi từ quỹ", short: "Quỹ", change: "Đổi quỹ" },
     examples: {
-      sources: "Tiền phòng, nhà hàng, bán lúa, bán tôm...",
+      sources: "Tiền phòng, nhà hàng, quầy bar, tour...",
       income: "Ví dụ: Doanh thu nhà hàng ca sáng",
       expense: "Ví dụ: Hải sản cho BBQ cuối tuần",
     },
   },
   fish: {
+    ...FARM,
+    name: "Tôm, cá",
+    area: "Ao tôm, cá",
     report: {
       href: "/fish/money",
-      title: "Thu chi cá",
-      description:
-        "Sổ riêng của ao cá, không cộng vào thu chi của khu nghỉ và nhà hàng.",
+      title: "Thu chi tôm, cá",
+      description: `Khu ao nuôi tôm, cá. ${APART}`,
     },
     incomes: {
       href: "/fish/money/incomes",
-      title: "Khoản thu cá",
+      title: "Khoản thu tôm, cá",
       description:
-        "Tiền bán cá. Tiền của một đợt cân thì bấm “Ghi khoản thu” trong đợt đó để có sẵn số kg và giá.",
+        "Tiền bán tôm, cá. Tiền của một đợt cân thì bấm “Ghi khoản thu” trong đợt đó để có sẵn số kg và giá.",
     },
     expenses: {
       href: "/fish/money/expenses",
-      title: "Khoản chi cá",
-      description:
-        "Cá giống, thức ăn, thuốc, công kéo cá... Chỉ khoản “Đã chi” mới tính vào tổng chi.",
+      title: "Khoản chi tôm, cá",
+      description: `Con giống, thức ăn, thuốc, công kéo lưới... ${COUNTED}`,
     },
-    paper: "Báo cáo thu chi cá",
-    file: "bao-cao-thu-chi-ca",
+    paper: "Báo cáo tôm, cá",
+    file: "bao-cao-tom-ca",
     departments: false,
-    funds: false,
-    stock: false,
-    payer: { label: "Ai trả", short: "Ai trả", change: "Đổi người trả" },
+    staff: true,
     examples: {
-      sources: "Tiền bán cá của một đợt, hoặc bán lẻ.",
+      sources: "Tiền bán tôm, cá của một đợt, hoặc bán lẻ.",
       income: "Ví dụ: Bán cá rô phi cho thương lái",
       expense: "Ví dụ: Thức ăn cá, 20 bao",
     },
   },
+  garden: {
+    ...FARM,
+    name: "Trồng trọt",
+    area: "Vườn, ruộng",
+    report: {
+      href: "/garden",
+      title: "Thu chi trồng trọt",
+      description: `Vườn và ruộng. ${APART}`,
+    },
+    incomes: {
+      href: "/garden/incomes",
+      title: "Khoản thu trồng trọt",
+      description: "Tiền bán lúa, rau, trái cây.",
+    },
+    expenses: {
+      href: "/garden/expenses",
+      title: "Khoản chi trồng trọt",
+      description: `Cây giống, phân bón, thuốc, công làm... ${COUNTED}`,
+    },
+    paper: "Báo cáo trồng trọt",
+    file: "bao-cao-trong-trot",
+    departments: false,
+    staff: true,
+    examples: {
+      sources: "Tiền bán lúa, rau, trái cây.",
+      income: "Ví dụ: Bán 2 tấn lúa cho thương lái",
+      expense: "Ví dụ: Phân bò, 20 bao",
+    },
+  },
+  poultry: {
+    ...FARM,
+    name: "Gà vịt",
+    area: "Nuôi gà, nuôi vịt",
+    report: {
+      href: "/poultry",
+      title: "Thu chi gà vịt",
+      description: `Nuôi gà và nuôi vịt. ${APART}`,
+    },
+    incomes: {
+      href: "/poultry/incomes",
+      title: "Khoản thu gà vịt",
+      description: "Tiền bán gà, vịt, trứng.",
+    },
+    expenses: {
+      href: "/poultry/expenses",
+      title: "Khoản chi gà vịt",
+      description: `Con giống, thức ăn, thuốc, chuồng trại... ${COUNTED}`,
+    },
+    paper: "Báo cáo gà vịt",
+    file: "bao-cao-ga-vit",
+    departments: true,
+    staff: false,
+    examples: {
+      sources: "Tiền bán gà, vịt, trứng.",
+      income: "Ví dụ: Bán 50 con vịt",
+      expense: "Ví dụ: Cám gà, 5 bao",
+    },
+  },
 };
+
+/** In the order of every list and switch. */
+export const BOOK_ORDER: FinanceBook[] = [
+  "resort",
+  "fish",
+  "garden",
+  "poultry",
+];
+
+/** One record for every book, such as the days of each on the overview. */
+export type ByBook<T> = Record<FinanceBook, T>;
+
+/** What a browser sent as the name of a book: the resort's when it says nothing else. */
+export const bookOf = (asked: unknown): FinanceBook =>
+  BOOK_ORDER.find((book) => book === asked) ?? "resort";
 
 /** The expenses of a month, of one department where the book has several. */
 export const expensesPath = (

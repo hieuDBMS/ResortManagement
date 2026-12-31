@@ -78,14 +78,14 @@ export function boardPeriods(
 }
 
 /**
- * What is shown until somebody chooses: now, or yesterday while nothing is written down
- * today, as every morning.
+ * The place of what is shown until somebody chooses: now, or yesterday while no area has
+ * written anything down today, as every morning. All areas have the same periods.
  */
-export function firstShown(periods: BoardPeriod[]): BoardPeriod {
-  const now = periods[periods.length - 1];
-  const before = periods[periods.length - 2];
-  return now.range.kind === "day" && now.count === 0 && before.count > 0
-    ? before
+export function firstShown(areas: BoardPeriod[][]): number {
+  const now = areas[0].length - 1;
+  const filled = (at: number) => areas.some((periods) => periods[at].count > 0);
+  return areas[0][now].range.kind === "day" && !filled(now) && filled(now - 1)
+    ? now - 1
     : now;
 }
 

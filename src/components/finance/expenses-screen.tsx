@@ -25,6 +25,9 @@ type Props = { book: FinanceBook; searchParams: MonthSearchParams };
 /** The expenses of one book, a month at a time (FR-E02). */
 export function ExpensesScreen({ book, searchParams }: Props) {
   const { href, title, description } = BOOKS[book].expenses;
+  // One row for the kinds, one for the departments. A farm mostly writes "Chi hằng ngày" only.
+  const filters =
+    (BOOKS[book].funds ? 1 : 0) + (BOOKS[book].departments ? 1 : 0);
   return (
     <>
       <PageHeader title={title} description={description} />
@@ -32,7 +35,7 @@ export function ExpensesScreen({ book, searchParams }: Props) {
         <Suspense fallback={<PeriodNavSkeleton />}>
           <PeriodNav basePath={href} />
         </Suspense>
-        <Suspense fallback={<ListSkeleton tabs />}>
+        <Suspense fallback={<ListSkeleton tabs filters={filters} />}>
           <ExpensesContent book={book} searchParams={searchParams} />
         </Suspense>
       </div>

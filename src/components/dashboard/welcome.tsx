@@ -52,9 +52,9 @@ const LOOK: Record<ShortcutId, { icon: LucideIcon; tint?: string }> = {
 };
 
 const BOX =
-  "mb-3 flex flex-col gap-3 sm:mb-5 md:flex-row md:items-end md:justify-between short:mb-3";
+  "mb-3 flex flex-col gap-3 sm:mb-5 md:flex-row md:flex-wrap md:items-end md:justify-between short:mb-3";
 const SHORTCUT_ROW =
-  "grid shrink-0 grid-cols-4 gap-2 sm:flex md:gap-1.5 lg:gap-2 tiny:gap-1.5";
+  "grid shrink-0 grid-cols-4 gap-2 sm:flex md:gap-1.5 xl:gap-2 tiny:gap-1.5";
 
 /** Who is here, which day it is, and what this person does most (FR-D11). */
 export async function Welcome() {
@@ -81,7 +81,7 @@ export async function Welcome() {
             <NavLink
               key={id}
               href={SHORTCUTS[id].href}
-              className="flex min-w-0 pressable flex-col items-center gap-1.5 panel px-1 pt-2.5 pb-2 text-xs font-medium outline-none hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:flex-row sm:gap-2 sm:rounded-full sm:py-0 sm:pr-3 sm:pl-1.5 sm:text-sm lg:pr-4 pointer-coarse:sm:h-11 tiny:text-[0.6875rem]"
+              className="flex min-w-0 pressable flex-col items-center gap-1.5 panel px-1 pt-2.5 pb-2 text-xs font-medium outline-none hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:flex-row sm:gap-2 sm:rounded-full sm:py-0 sm:pr-3 sm:pl-1.5 sm:text-sm xl:pr-4 pointer-coarse:sm:h-11 tiny:text-[0.6875rem]"
             >
               <span
                 aria-hidden

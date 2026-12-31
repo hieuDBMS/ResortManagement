@@ -189,7 +189,7 @@ export function ExpensesView({
   // "?new=excel" opens the file import, anything else a new expense.
   useNewParam((what) => {
     if (!canEdit) return;
-    if (what === "excel" && hasDepartments) setImporting(true);
+    if (what === "excel") setImporting(true);
     else setEditing(newExpense());
   }, loadNew);
 
@@ -275,7 +275,7 @@ export function ExpensesView({
         </span>
         {canEdit && shown.length > 0 ? selection.toggle : null}
         {foldAll}
-        {canEdit && hasDepartments ? (
+        {canEdit ? (
           <Button
             variant="outline"
             aria-label="Nhập từ Excel"

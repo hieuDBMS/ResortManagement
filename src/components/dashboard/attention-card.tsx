@@ -9,6 +9,7 @@ import {
   HandCoins,
   ReceiptText,
   ShoppingCart,
+  Waves,
   type LucideIcon,
 } from "lucide-react";
 import { prefetch } from "next/cache";
@@ -26,23 +27,23 @@ import {
   attendanceAttention,
   ordersAttention,
   owedAttention,
+  pondsAttention,
   requestsAttention,
   stockAttention,
   unpaidAttention,
   type Attention,
 } from "@/lib/dashboard";
 import { owedByMonth, SETTLED } from "@/lib/finance/boss";
-import {
-  getExpenses,
-  getOwed,
-  getToday,
-  getUnpaidExpenses,
-} from "@/lib/finance/data";
+import { BOOK_ORDER } from "@/lib/finance/books";
+import { getHour, getOwed, getToday, getUnpaid } from "@/lib/finance/data";
+import { loadFinanceOverview } from "@/lib/finance/overview";
 import type { Loaded } from "@/lib/finance/queries";
 import { getStock } from "@/lib/inventory/data";
 import { stockRows } from "@/lib/inventory/stock";
 import { getOrderCounts } from "@/lib/menu/data";
 import { can } from "@/lib/permissions";
+import { getFarm, getLotSales } from "@/lib/ponds/data";
+import { farmViews } from "@/lib/ponds/view";
 import { getPendingRequests } from "@/lib/purchasing/data";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +65,7 @@ export function AttentionCard({ className }: { className?: string }) {
             OwedLine,
             UnpaidLine,
             StockLine,
+            PondsLine,
             OrdersLine,
             AttendanceLine,
           ].map((Line) => (
@@ -88,20 +90,27 @@ async function RequestsLine() {
   );
 }
 
-/** What the departments without a fund spent, for the boss to pay back (FR-F30). */
+/** What the areas without a fund spent, for the boss to pay back (FR-F30). */
 async function OwedLine() {
   await prefetch();
   const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
   if (!can(user.role, "readFinance")) return null;
   const month = today.slice(0, 7);
-  const [owed, expenses] = await Promise.all([
+  // The entries are those of the board above: nothing more is asked.
+  const [owed, overview] = await Promise.all([
     getOwed(),
-    getExpenses("resort", month),
+    loadFinanceOverview(today),
   ]);
   const months = owedByMonth(owed.data ?? []);
-  const settled = (expenses.data ?? [])
-    .filter(({ account }) => account === SETTLED)
-    .reduce((sum, { amount }) => sum + amount, 0);
+  const settled = BOOK_ORDER.map((book) => ({
+    book,
+    total: (overview.data?.entries[book] ?? [])
+      .filter(
+        ({ account, entry_date }) =>
+          account === SETTLED && entry_date.startsWith(month),
+      )
+      .reduce((sum, { amount }) => sum + amount, 0),
+  }));
   return (
     <AttentionLine
       icon={HandCoins}
@@ -121,10 +130,7 @@ async function OwedLine() {
 
 async function UnpaidLine() {
   await prefetch();
-  const [user, unpaid] = await Promise.all([
-    getCurrentUser(),
-    getUnpaidExpenses("resort"),
-  ]);
+  const [user, unpaid] = await Promise.all([getCurrentUser(), getUnpaid()]);
   if (!can(user.role, "readFinance")) return null;
   return (
     <AttentionLine
@@ -143,6 +149,36 @@ async function StockLine() {
       icon={Boxes}
       name="Kho"
       {...say(stock, (data) => stockAttention(stockRows(data, today)))}
+    />
+  );
+}
+
+async function PondsLine() {
+  await prefetch();
+  const [user, today, hour] = await Promise.all([
+    getCurrentUser(),
+    getToday(),
+    getHour(),
+  ]);
+  if (!can(user.role, "readFinance")) return null;
+  const farm = await getFarm();
+  // The weighing book only says how many fish are gone: not asked where nothing was sold.
+  const lots = farm.data?.crops.some(({ harvests }) =>
+    harvests.some(({ lot_id }) => lot_id),
+  )
+    ? await getLotSales()
+    : [];
+  return (
+    <AttentionLine
+      icon={Waves}
+      name="Nuôi cá"
+      {...say(farm, (data) =>
+        pondsAttention(
+          farmViews(data, { today, hour, lots }).ponds.flatMap(
+            ({ crop }) => crop ?? [],
+          ),
+        ),
+      )}
     />
   );
 }

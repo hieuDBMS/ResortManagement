@@ -1,5 +1,5 @@
 import type { SentItem } from "@/lib/finance/amount-draft";
-import type { FinanceBook } from "@/lib/finance/books";
+import { BOOK_ORDER, type FinanceBook } from "@/lib/finance/books";
 import type { ScanKind } from "@/lib/finance/scan";
 import { parseVND } from "@/lib/format";
 
@@ -11,8 +11,8 @@ import { parseVND } from "@/lib/format";
  */
 export type Draft = { savedAt: number; fields: Record<string, string> };
 
-/** Each form of each book keeps its own: an income of the fish is offered nowhere else. */
-export type DraftKey = ScanKind | `fish:${ScanKind}`;
+/** Each form of each book keeps its own: an income of the ponds is offered nowhere else. */
+export type DraftKey = ScanKind | `${FinanceBook}:${ScanKind}`;
 export const draftKey = (book: FinanceBook, kind: ScanKind): DraftKey =>
   book === "resort" ? kind : `${book}:${kind}`;
 
@@ -60,8 +60,7 @@ export function clearDraft(key: DraftKey) {
 /** For the sign-in page: the next person must not see the last one's draft. */
 export function clearAllDrafts() {
   for (const kind of ["income", "expense"] as const) {
-    clearDraft(draftKey("resort", kind));
-    clearDraft(draftKey("fish", kind));
+    for (const book of BOOK_ORDER) clearDraft(draftKey(book, kind));
   }
 }
 

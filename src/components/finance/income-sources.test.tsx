@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InBook } from "@/components/finance/book";
 import { IncomeSources } from "@/components/finance/income-sources";
 
 const saveIncomeSource = vi.fn();
@@ -17,14 +18,16 @@ vi.mock("@/app/(manager)/finance/actions", () => ({
 const onClose = vi.fn();
 const show = () =>
   render(
-    <IncomeSources
-      incomeCategories={[
-        { id: "room", name: "Tiền phòng" },
-        { id: "rice", name: "Bán lúa" },
-      ]}
-      hiddenIncomeCategories={[{ id: "spa", name: "Spa" }]}
-      onClose={onClose}
-    />,
+    <InBook book="fish">
+      <IncomeSources
+        incomeCategories={[
+          { id: "room", name: "Tiền phòng" },
+          { id: "rice", name: "Bán lúa" },
+        ]}
+        hiddenIncomeCategories={[{ id: "spa", name: "Spa" }]}
+        onClose={onClose}
+      />
+    </InBook>,
   );
 const row = (name: string) => screen.getByText(name).closest("li")!;
 
@@ -39,12 +42,13 @@ describe("IncomeSources (FR-F24)", () => {
     show();
     const offers = within(screen.getByRole("group", { name: "Gợi ý" }));
     expect(offers.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Bán cá",
       "Bán tôm",
     ]);
     fireEvent.click(offers.getByRole("button", { name: "Bán tôm" }));
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenCalledWith({
-        book: "resort",
+        book: "fish",
         name: "Bán tôm",
         is_active: true,
       }),
@@ -62,7 +66,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.submit(name.closest("form")!);
     await waitFor(() => expect(name).not.toBeInTheDocument());
     expect(saveIncomeSource).toHaveBeenCalledWith({
-      book: "resort",
+      book: "fish",
       id: "rice",
       name: "Bán lúa ST25",
       is_active: true,
@@ -89,7 +93,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ẩn Tiền phòng" }));
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenLastCalledWith({
-        book: "resort",
+        book: "fish",
         id: "room",
         name: "Tiền phòng",
         is_active: false,
@@ -100,7 +104,7 @@ describe("IncomeSources (FR-F24)", () => {
     fireEvent.click(back);
     await waitFor(() =>
       expect(saveIncomeSource).toHaveBeenLastCalledWith({
-        book: "resort",
+        book: "fish",
         id: "spa",
         name: "Spa",
         is_active: true,

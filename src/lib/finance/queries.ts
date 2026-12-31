@@ -8,6 +8,8 @@ import {
   type FundTotals,
 } from "@/lib/finance/cash-first";
 import type { FinanceBook } from "@/lib/finance/books";
+import type { ImportPlaces } from "@/lib/finance/expense-import";
+import type { LineItem } from "@/lib/finance/items";
 import { FINANCE_SETUP_MESSAGE } from "@/lib/finance/errors";
 import type { Period } from "@/lib/finance/period";
 import type {
@@ -178,6 +180,62 @@ function methodsWithout(
     .map((method) => ({ ...method, default_account_id: own }));
 }
 
+/**
+ * The departments of every area. Where people work, what a request is for and who gets goods
+ * from the stock has nothing to do with whose money it is.
+ */
+export async function loadDepartments(
+  supabase: Client,
+): Promise<Loaded<ImportPlaces["departments"]>> {
+  const { data, error } = await supabase
+    .from("departments")
+    .select("id, name, book")
+    .eq("is_active", true)
+    .order("name");
+  return error ? failed(error) : { data: data ?? [], error: null };
+}
+
+/** What a file with the costs of several areas chooses from (FR-E08). */
+export async function loadImportPlaces(
+  supabase: Client,
+): Promise<Loaded<ImportPlaces>> {
+  const [departments, categories, accounts, methods] = await Promise.all([
+    loadDepartments(supabase),
+    supabase
+      .from("expense_categories")
+      .select("id, name, book")
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("name"),
+    supabase
+      .from("money_accounts")
+      .select("id, name, kind")
+      .eq("book", "resort")
+      .eq("is_active", true)
+      .order("sort_order")
+      .order("name"),
+    supabase
+      .from("payment_methods")
+      .select("default_account_id")
+      .eq("kind", "cash")
+      .eq("is_active", true)
+      .order("sort_order")
+      .limit(1),
+  ]);
+  if (departments.error !== null) return departments;
+  const error = categories.error ?? accounts.error ?? methods.error;
+  if (error) return failed(error);
+  return {
+    data: {
+      departments: departments.data,
+      categories: categories.data ?? [],
+      funds: accounts.data ?? [],
+      cash: methods.data?.[0]?.default_account_id ?? null,
+    },
+    error: null,
+  };
+}
+
 // ---------------------------------------------------------------- Incomes
 
 const INCOME_COLUMNS = `id, number, income_date, amount, description, items, category_id,
@@ -341,6 +399,72 @@ export async function listExpenses(
   };
 }
 
+/** An expense that is written down but not paid, of whichever area. */
+export type UnpaidExpense = Pick<
+  ExpenseRow,
+  "id" | "expense_date" | "amount" | "description" | "supplier_name"
+> & { department: string; book: FinanceBook };
+
+/** What is not paid yet in any area, for one look at the overview (FR-D04). */
+export async function listUnpaid(
+  supabase: Client,
+): Promise<Loaded<UnpaidExpense[]>> {
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("expenses")
+      .select(
+        `id, expense_date, amount, description, supplier_name,
+        expense_categories!inner (book), departments (name)`,
+        { count: "exact" },
+      )
+      .eq("status", "draft")
+      .order("expense_date")
+      .order("id")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  type Raw = Omit<UnpaidExpense, "department" | "book"> & {
+    expense_categories: { book: FinanceBook };
+    departments: Named;
+  };
+  return {
+    data: (data as unknown as Raw[]).map(
+      ({ expense_categories, departments, ...rest }) => ({
+        ...rest,
+        amount: Number(rest.amount),
+        department: nameOf(departments) ?? "—",
+        book: expense_categories.book,
+      }),
+    ),
+    error: null,
+  };
+}
+
+/** The items that each paid expense lists, of every area, by its id (FR-E06). */
+export async function listBought(
+  supabase: Client,
+  from: string,
+  to: string,
+): Promise<Loaded<Record<string, LineItem[]>>> {
+  const { data, error } = await readAll((first, last) =>
+    supabase
+      .from("expenses")
+      .select("id, items", { count: "exact" })
+      .gte("expense_date", from)
+      .lte("expense_date", to)
+      .eq("status", "paid")
+      .neq("items", "[]")
+      .order("id")
+      .range(first, last),
+  );
+  if (error) return failed(error);
+  const rows = data as Pick<ExpenseRow, "id" | "items">[];
+  return {
+    data: Object.fromEntries(rows.map(({ id, items }) => [id, items])),
+    error: null,
+  };
+}
+
 // ---------------------------------------------------------------- Reports
 
 /** Non-cancelled incomes and paid expenses dated from `from` to `to`. */
@@ -375,8 +499,8 @@ export async function loadEntries(
 }
 
 /**
- * What the boss has not paid back yet, of every month (FR-F30). It is one debt, whichever
- * book it was spent in: the only read that does not ask for one.
+ * What the boss has not paid back yet, of every month and area (FR-F30): each row says whose
+ * it is, and nobody adds up two areas (FR-F29).
  */
 export async function listOwed(supabase: Client): Promise<
   Loaded<

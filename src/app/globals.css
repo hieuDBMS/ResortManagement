@@ -155,7 +155,7 @@
   --muted-foreground: oklch(0.49 0.02 160);
   --accent: oklch(0.945 0.022 155);
   --accent-foreground: oklch(0.3 0.06 162);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.525 0.215 27.325);
   --border: oklch(0.905 0.012 95);
   --input: oklch(0.885 0.014 95);
   --ring: oklch(0.62 0.09 162);
@@ -364,6 +364,20 @@
   border-color: var(--panel-line);
   background-color: var(--panel-tint);
   box-shadow: var(--panel-rim), var(--elevation-card);
+}
+
+/* The menu beside the content: a card without corners, whose only edge is the one between them. */
+@utility side-pane {
+  border-right: 1px solid var(--glass-line);
+  background-color: var(--panel-tint);
+}
+
+/* A list that is always there: its scroll bar shows while the pointer is in it. */
+@utility quiet-scroll {
+  /* The rules for every scroll bar stand outside the layers, which wins. */
+  &:not(:hover, :focus-within)::-webkit-scrollbar-thumb {
+    background-color: transparent !important;
+  }
 }
 
 /* A bar over the content, such as the save button of a table: a floating card above

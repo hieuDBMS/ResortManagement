@@ -1,11 +1,18 @@
 import type { TodaySummary } from "@/lib/attendance/types";
 import type { Labelled, UserRole } from "@/lib/domain";
+import {
+  BOOK_ORDER,
+  BOOKS,
+  expensesPath,
+  type FinanceBook,
+} from "@/lib/finance/books";
 import type { OwedMonth } from "@/lib/finance/boss";
 import { monthPeriod } from "@/lib/finance/period";
-import type { ExpenseRow } from "@/lib/finance/types";
+import type { UnpaidExpense } from "@/lib/finance/queries";
 import { formatCompactVND, formatDate, formatVND } from "@/lib/format";
 import { formatStock, stockStatus, type StockRow } from "@/lib/inventory/stock";
 import { ORDER_STATUS, type OrderStatus } from "@/lib/menu/types";
+import type { CropView } from "@/lib/ponds/view";
 import { withoutPrice, type PurchaseRequest } from "@/lib/purchasing/types";
 
 /**
@@ -150,50 +157,61 @@ export function requestsAttention(rows: PurchaseRequest[]): Attention {
   };
 }
 
-/** What the boss has to pay back to the departments without a fund (FR-F30). */
+type OfArea = { book: FinanceBook; total: number };
+
+/** "Tôm, cá 10,6 tr; Gà vịt 5,4 tr": each area by itself, never one sum (FR-F29). */
+const byArea = (parts: OfArea[]): string =>
+  BOOK_ORDER.map((book) => ({
+    name: BOOKS[book].name,
+    total: parts
+      .filter((part) => part.book === book)
+      .reduce((sum, { total }) => sum + total, 0),
+  }))
+    .filter(({ total }) => total > 0)
+    .map(({ name, total }) => `${name} ${formatCompactVND(total)}`)
+    .join("; ");
+
+/** What the boss has to pay back to each area without a fund (FR-F30). */
 export function owedAttention(
   months: OwedMonth[],
   /** This month, "2026-12", and what of it is paid back already. */
-  paid: { month: string; settled: number },
+  paid: { month: string; settled: OfArea[] },
 ): Attention {
   const nameOf = (month: string) => monthPeriod(month).label.toLowerCase();
-  const base = { href: "/finance/expenses", screen: "Khoản chi", items: [] };
+  const book = months[0]?.book ?? "fish";
+  const { title: screen, href } = BOOKS[book].expenses;
+  const base = { href, screen, items: [] };
   if (months.length === 0) {
+    const settled = byArea(paid.settled);
     return {
       ...base,
       waits: false,
-      title: paid.settled > 0 ? "Sếp đã trả đủ" : "Sếp trả cuối tháng",
-      detail:
-        paid.settled > 0
-          ? `${formatVND(paid.settled)} của ${nameOf(paid.month)}.`
-          : "Không có khoản nào chờ trả.",
+      title: settled
+        ? `Sếp đã trả ${nameOf(paid.month)}`
+        : "Sếp trả cuối tháng",
+      detail: settled ? `${settled}.` : "Không có khoản nào chờ trả.",
     };
   }
-  const total = months.reduce((sum, month) => sum + month.total, 0);
-  const departments = [
-    ...new Set(months.flatMap((month) => month.departments.map((d) => d.name))),
-  ];
+  const waiting = new Set(months.map(({ month }) => month));
   return {
     ...base,
     waits: true,
     title: `Chờ sếp trả ${
-      months.length === 1 ? nameOf(months[0].month) : `${months.length} tháng`
+      waiting.size === 1 ? nameOf(months[0].month) : `${waiting.size} tháng`
     }`,
-    detail: departments.join(", "),
-    value: formatCompactVND(total),
+    detail: `${byArea(months)}.`,
   };
 }
 
 /** Expenses written down but not paid yet, of every month (FR-D04). */
-export function unpaidAttention(rows: ExpenseRow[]): Attention {
-  const screen = "Khoản chi";
+export function unpaidAttention(rows: UnpaidExpense[]): Attention {
   if (rows.length === 0) {
     return {
       waits: false,
       title: "Khoản chưa chi",
       detail: "Không còn khoản nào chưa chi.",
-      href: "/finance/expenses",
-      screen,
+      href: BOOKS.resort.expenses.href,
+      screen: BOOKS.resort.expenses.title,
       items: [],
     };
   }
@@ -201,15 +219,22 @@ export function unpaidAttention(rows: ExpenseRow[]): Attention {
     a.expense_date.localeCompare(b.expense_date),
   );
   // The list of expenses shows one month: open the one of the bill.
-  const monthOf = (row: ExpenseRow) =>
-    `/finance/expenses?month=${row.expense_date.slice(0, 7)}`;
+  const monthOf = ({ book, expense_date }: UnpaidExpense) =>
+    expensesPath(book, expense_date.slice(0, 7));
+  const areas = BOOK_ORDER.filter((book) =>
+    rows.some((row) => row.book === book),
+  ).map((book) => BOOKS[book].name);
   return {
     waits: true,
     title: `${rows.length} khoản chưa chi`,
-    detail: `Cũ nhất ngày ${formatDate(oldestFirst[0].expense_date)}`,
-    value: formatCompactVND(rows.reduce((sum, row) => sum + row.amount, 0)),
+    detail: `${areas.join("; ")} · cũ nhất ${formatDate(oldestFirst[0].expense_date)}`,
+    // Of one area only: two are never added up (FR-F29).
+    value:
+      areas.length === 1
+        ? formatCompactVND(rows.reduce((sum, row) => sum + row.amount, 0))
+        : undefined,
     href: monthOf(oldestFirst[0]),
-    screen,
+    screen: BOOKS[oldestFirst[0].book].expenses.title,
     items: oldestFirst.slice(0, SHOWN).map((row) => ({
       id: row.id,
       label: row.description,
@@ -281,6 +306,52 @@ export function stockAttention(rows: StockRow[]): Attention {
     })),
   };
 }
+
+/** What the fish ponds ask for today (FR-N08): one line for each pond that has a crop. */
+export function pondsAttention(crops: CropView[]): Attention {
+  const base = { href: "/fish/ponds", screen: "Nuôi cá" };
+  if (crops.length === 0) {
+    return {
+      ...base,
+      waits: false,
+      title: "Nuôi cá",
+      detail: "Chưa có ao nào đang nuôi.",
+      items: [],
+    };
+  }
+  const waiting = crops
+    .filter(({ tasks }) => tasks.length > 0)
+    .sort((a, b) => urgent(b) - urgent(a));
+  const count = waiting.reduce((sum, { tasks }) => sum + tasks.length, 0);
+  if (count === 0) {
+    return {
+      ...base,
+      waits: false,
+      title: "Ao cá xong việc hôm nay",
+      detail: `${crops.length} ao, nước và cá đều ổn.`,
+      items: [],
+    };
+  }
+  const [{ pond, tasks }] = waiting;
+  return {
+    ...base,
+    waits: true,
+    title: `Ao cá: ${count} việc hôm nay`,
+    detail: `${pond.name}: ${tasks[0].title}`,
+    items: waiting.slice(0, SHOWN).map((crop) => ({
+      id: crop.board.crop.id,
+      label: crop.pond.name,
+      note: crop.tasks.map(({ title }) => title).join(" · "),
+      status: urgent(crop)
+        ? { label: "Cần làm ngay", tone: "critical" }
+        : undefined,
+      href: `/fish/ponds/${crop.board.crop.id}`,
+    })),
+  };
+}
+
+const urgent = ({ tasks }: CropView) =>
+  tasks.filter((task) => task.urgent).length;
 
 const sentence = (parts: string[]) =>
   parts.map((part) => part.toLocaleLowerCase("vi")).join(", ");

@@ -14,7 +14,7 @@ import {
 import { RequestDetail } from "@/components/purchasing/request-detail";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
-import { getCatalogs } from "@/lib/finance/data";
+import { getDepartments } from "@/lib/finance/data";
 import { parseIds } from "@/lib/finance/forms";
 import { can } from "@/lib/permissions";
 import { getPendingRequests, getRequest } from "@/lib/purchasing/data";
@@ -51,17 +51,17 @@ async function RequestContent({ params }: Props) {
   await prefetch();
   const [id] = parseIds([(await params).id]) ?? [];
   if (!id) return <Missing />;
-  const [request, catalogs, user, next] = await Promise.all([
+  const [request, departments, user, next] = await Promise.all([
     getRequest(id),
-    getCatalogs("resort"),
+    getDepartments(),
     getCurrentUser(),
     nextAfter(id),
   ]);
-  if (request.error !== null || catalogs.error !== null) {
+  if (request.error !== null || departments.error !== null) {
     return (
       <LoadError
         title="Chưa đọc được đề xuất mua hàng"
-        message={(request.error ?? catalogs.error)!}
+        message={(request.error ?? departments.error)!}
       />
     );
   }
@@ -69,7 +69,7 @@ async function RequestContent({ params }: Props) {
   return (
     <RequestDetail
       request={request.data}
-      catalogs={{ departments: catalogs.data.departments }}
+      catalogs={{ departments: departments.data }}
       user={{ id: user.id, role: user.role }}
       next={next}
     />

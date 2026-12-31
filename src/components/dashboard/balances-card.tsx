@@ -24,7 +24,7 @@ export async function BalancesCard({ className }: { className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Số dư các quỹ</CardTitle>
+        <CardTitle>Quỹ nhà hàng</CardTitle>
         <CardDescription>Vào và ra từ khi bắt đầu ghi sổ.</CardDescription>
         <CardAction>
           <CardLink href="/finance/accounts">Tài khoản quỹ</CardLink>

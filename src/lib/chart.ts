@@ -31,6 +31,27 @@ export function niceScale(
   return { max: niceMax, step, ticks };
 }
 
+/**
+ * An axis from about `min` to about `max` for readings such as pH, where zero means nothing:
+ * the steps are round, and the ticks may have decimals.
+ */
+export function rangeScale(
+  min: number,
+  max: number,
+  targetTicks = 4,
+): { min: number; max: number; ticks: number[] } {
+  const span = max - min || Math.abs(max) * 0.1 || 1;
+  const { step } = niceScale(span, targetTicks);
+  const first = Math.floor(min / step + 1e-9);
+  const last = Math.max(first + 1, Math.ceil(max / step - 1e-9));
+  const tick = (i: number) => Number((i * step).toPrecision(12));
+  return {
+    min: tick(first),
+    max: tick(last),
+    ticks: Array.from({ length: last - first + 1 }, (_, i) => tick(first + i)),
+  };
+}
+
 /** Like niceScale, for values that can be negative; 0 is always on the axis. */
 export function signedScale(
   min: number,

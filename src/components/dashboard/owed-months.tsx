@@ -2,14 +2,14 @@ import { ChevronRight } from "lucide-react";
 
 import { SettleButton } from "@/components/dashboard/settle-button";
 import { NavLink } from "@/components/manager/nav-link";
-import { expensesPath } from "@/lib/finance/books";
+import { BOOKS, expensesPath } from "@/lib/finance/books";
 import type { OwedMonth } from "@/lib/finance/boss";
 import { monthPeriod } from "@/lib/finance/period";
 import { formatVND } from "@/lib/format";
 
 /**
- * What the boss has to pay back (FR-F30): one box a month, with every department in it. A
- * department opens its expenses, those of the ponds in the book of the fish (FR-F29).
+ * What the boss has to pay back (FR-F30): one box for each area and month, as each is paid
+ * by itself (FR-F29). It opens the expenses, of one department where the area has several.
  */
 export function OwedMonths({
   months,
@@ -23,22 +23,31 @@ export function OwedMonths({
 }) {
   return (
     <div className="mx-2 mb-2 space-y-2">
-      {months.map(({ month, total, count, departments }) => {
-        const label = monthPeriod(month).label.toLowerCase();
+      {months.map(({ book, month, total, count, departments }) => {
+        const { label } = monthPeriod(month);
+        const { name } = BOOKS[book];
+        const parts = BOOKS[book].departments
+          ? departments
+          : [{ name: `Xem ${count} khoản chi`, total: null }];
         return (
           <section
-            key={month}
-            aria-label={`Chờ sếp trả ${label}`}
+            key={`${month} ${book}`}
+            aria-label={`Chờ sếp trả ${name}, ${label.toLowerCase()}`}
             className="rounded-xl border bg-muted/40 p-3 text-sm"
           >
-            <h3 className="text-xs text-muted-foreground">
-              {monthPeriod(month).label} · {count} khoản
-            </h3>
-            <p className="text-lg font-semibold whitespace-nowrap tabular-nums">
-              {formatVND(total)}
-            </p>
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="min-w-0">
+                <span className="block font-medium">{name}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {label} · {count} khoản
+                </span>
+              </h3>
+              <p className="text-base font-semibold whitespace-nowrap tabular-nums">
+                {formatVND(total)}
+              </p>
+            </div>
             <ul className="mt-2 border-t pt-1">
-              {departments.map(({ name, total, book = "resort" }) => (
+              {parts.map(({ name, total }) => (
                 <li key={name}>
                   <NavLink
                     href={expensesPath(book, month, name)}
@@ -47,9 +56,11 @@ export function OwedMonths({
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
                       {name}
                     </span>
-                    <span className="font-medium whitespace-nowrap tabular-nums">
-                      {formatVND(total)}
-                    </span>
+                    {total === null ? null : (
+                      <span className="font-medium whitespace-nowrap tabular-nums">
+                        {formatVND(total)}
+                      </span>
+                    )}
                     <ChevronRight
                       aria-hidden
                       className="size-4 shrink-0 text-muted-foreground"
@@ -59,8 +70,9 @@ export function OwedMonths({
               ))}
             </ul>
             {canSettle ? (
-              <div className="mt-3">
+              <div className="mt-2">
                 <SettleButton
+                  book={book}
                   month={month}
                   total={total}
                   count={count}

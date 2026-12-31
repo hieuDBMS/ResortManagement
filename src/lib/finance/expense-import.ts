@@ -6,27 +6,48 @@ import {
   priceFromAmount,
   type LineItem,
 } from "@/lib/finance/items";
+import type { FinanceBook } from "@/lib/finance/books";
 import { cleanName, sameName } from "@/lib/finance/sources";
-import type { ExpenseRow, Option } from "@/lib/finance/types";
+import type { AccountOption, ExpenseRow, Option } from "@/lib/finance/types";
 import { searchText } from "@/lib/search";
 
 /**
  * Expenses from an Excel file kept by hand (FR-E08), such as the book of the garden, the
  * shrimp ponds, the chickens and the ducks: a sheet for each department with a day, what
  * was bought and the amount on every row. Every day of a sheet becomes one expense that
- * lists its items (FR-E06). Nothing is guessed in silence: rows that cannot be read, days
- * with a question mark and lines that are in the books already are all shown first.
+ * lists its items (FR-E06), in the money book of its area (FR-F29). Nothing is guessed in
+ * silence: rows that cannot be read, days with a question mark and lines that are in the
+ * books already are all shown first.
  */
 
 export const MAX_IMPORT_LINES = 1000;
 /** Expenses saved together: their ids travel in one address (`insertOnce`). */
 export const MAX_IMPORT_EXPENSES = 100;
 
-/** Offered for the costs of fields, ponds and animals until it is on the list. */
-export const FARM_CATEGORY = "Trồng trọt & chăn nuôi";
-const FARM_WORDS = /(^| )(vườn|ruộng|lúa|ao|tôm|cá|gà|vịt|heo|bò|dê)( |$)/;
-export const isFarm = (name: string) =>
-  FARM_WORDS.test(cleanName(name).toLocaleLowerCase("vi"));
+/** The kind of a day in the book of a pond, a garden or animals: it lists a bit of everything. */
+export const DAILY_CATEGORY = "Chi hằng ngày";
+
+const AREA_WORDS: Array<[FinanceBook, RegExp]> = [
+  ["poultry", /(^| )(gà|vịt|heo|bò|dê|chăn nuôi)( |$)/],
+  ["fish", /(^| )(ao|tôm|cá)( |$)/],
+  ["garden", /(^| )(vườn|ruộng|lúa|rau|trồng trọt)( |$)/],
+];
+/** The area that a department which is not on the list yet belongs to, by its name. */
+export const areaOf = (department: string): FinanceBook => {
+  const name = cleanName(department).toLocaleLowerCase("vi");
+  return AREA_WORDS.find(([, words]) => words.test(name))?.[0] ?? "resort";
+};
+
+type InBook = Option & { book: FinanceBook };
+/** What the parts of a file choose from: one file can hold the costs of several areas. */
+export type ImportPlaces = {
+  departments: InBook[];
+  categories: InBook[];
+  /** The funds of the resort: no other area has any (FR-F30). */
+  funds: AccountOption[];
+  /** The fund that cash usually comes from. */
+  cash: string | null;
+};
 
 export type BookLine = {
   /** Row number in Excel. */

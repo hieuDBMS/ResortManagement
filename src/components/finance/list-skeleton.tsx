@@ -7,8 +7,15 @@ import {
 } from "@/components/manager/skeletons";
 import { cn } from "@/lib/utils";
 
+type Props = {
+  /** The list has "Đã chi / Chưa chi" beside its search box. */
+  tabs?: boolean;
+  /** Rows of FilterChips that it is likely to have. */
+  filters?: number;
+};
+
 /** Same boxes as ListSummary, FilterChips, the tools and the days of a list. */
-export function ListSkeleton({ tabs = false }: { tabs?: boolean }) {
+export function ListSkeleton({ tabs = false, filters = 2 }: Props) {
   return (
     <Loading className="space-y-4">
       <div className="flex h-44 flex-col gap-1 panel p-4 sm:p-5 lg:h-29">
@@ -18,7 +25,7 @@ export function ListSkeleton({ tabs = false }: { tabs?: boolean }) {
       </div>
       <div className="space-y-3">
         <div className="-mt-1 mb-2">
-          {[0, 1].map((i) => (
+          {Array.from({ length: filters }, (_, i) => (
             <div key={i} className="py-1">
               <ControlSkeleton className="pointer-coarse:h-9" />
             </div>

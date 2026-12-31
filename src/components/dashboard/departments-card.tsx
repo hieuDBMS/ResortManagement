@@ -7,11 +7,9 @@ import {
   ChevronRight,
   ConciergeBell,
   Egg,
-  Fish,
   Flower2,
   Megaphone,
   Shapes,
-  Sprout,
   UtensilsCrossed,
   Wine,
   Wrench,
@@ -32,7 +30,7 @@ import {
 } from "@/components/ui/card";
 import { dayMonth, WEEKDAY_NAMES, weekdayOf } from "@/lib/calendar";
 import type { BoardPeriod } from "@/lib/finance/board";
-import { BOOKS, expensesPath } from "@/lib/finance/books";
+import { BOOKS, expensesPath, type FinanceBook } from "@/lib/finance/books";
 import type {
   DepartmentDay,
   DepartmentResult,
@@ -48,8 +46,6 @@ const ICONS: Record<string, LucideIcon> = {
   "Nhà hàng": UtensilsCrossed,
   "Quầy bar": Wine,
   Spa: Flower2,
-  Vườn: Sprout,
-  "Ao tôm": Fish,
   "Nuôi gà": Egg,
   "Nuôi vịt": Bird,
   "Kỹ thuật": Wrench,
@@ -66,17 +62,19 @@ const LINE =
 const LAST = "@xl:pl-3 @2xl:pl-5";
 
 /**
- * Every department with its income, its expenses and what is left (FR-D14, FR-D15), for the
- * period chosen beside it (FR-D16). A department opens to its days and what was bought, and
- * leads to its records in the lists.
+ * What is behind the figures of the chosen area (FR-D14 – FR-D16): every department with its
+ * income, its expenses and what is left, which opens to its days and what was bought and leads
+ * to its records in the lists. An area that is not divided shows its days at once.
  */
 export function DepartmentsCard({
+  book,
   period,
   departments,
   quiet,
   children,
   className,
 }: {
+  book: FinanceBook;
   period: BoardPeriod;
   departments: DepartmentResult[];
   /** Names of those without anything in the period. */
@@ -86,13 +84,19 @@ export function DepartmentsCard({
   className?: string;
 }) {
   const { name, income, expense } = period;
+  const divided = BOOKS[book].departments;
+  const month = period.range.to.slice(0, 7);
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>Từng bộ phận</CardTitle>
+        <CardTitle>Chi tiết {BOOKS[book].name.toLowerCase()}</CardTitle>
         <CardDescription>
           {name}
-          {departments.length > 0 ? " · bấm để xem từng ngày" : null}
+          {departments.length === 0
+            ? null
+            : divided
+              ? " · bấm để xem từng ngày"
+              : ` · ${departments[0].days.length} ngày có thu, chi`}
         </CardDescription>
       </CardHeader>
       <CardContent className="@container space-y-3">
@@ -100,6 +104,13 @@ export function DepartmentsCard({
           <p className="py-6 text-center text-sm text-muted-foreground">
             {name} chưa có khoản thu chi nào.
           </p>
+        ) : !divided ? (
+          <DepartmentDays
+            book={book}
+            department={departments[0]}
+            month={month}
+            first={ALONE_DAYS}
+          />
         ) : (
           <div className="-mt-1">
             <div
@@ -121,8 +132,9 @@ export function DepartmentsCard({
               {departments.map((department) => (
                 <DepartmentRow
                   key={department.name}
+                  book={book}
                   department={department}
-                  month={period.range.to.slice(0, 7)}
+                  month={month}
                 />
               ))}
             </ul>
@@ -132,7 +144,7 @@ export function DepartmentsCard({
                 LINE,
               )}
             >
-              <span className="text-left">Cả khu nghỉ</span>
+              <span className="text-left">Tổng cộng</span>
               <span>{formatVND(income)}</span>
               <span>{formatVND(expense)}</span>
               <Net net={income - expense} />
@@ -159,17 +171,20 @@ const Net = (props: { net: number; shared?: boolean }) => (
 
 /** Days that an opened department starts with: a restaurant has some on every day. */
 const FIRST_DAYS = 8;
+/** The same where they are all there is to show. */
+const ALONE_DAYS = 12;
 
 function DepartmentRow({
-  department: { name, income, expense, net, shared, sources, days },
+  book,
+  department,
   month,
 }: {
+  book: FinanceBook;
   department: DepartmentResult;
-  /** "2026-12": the lists show one month. */
   month: string;
 }) {
+  const { name, income, expense, net, shared } = department;
   const Icon = ICONS[name] ?? Building2;
-  const [all, setAll] = useState(false);
   return (
     <li className="py-0.5">
       {/* Opens without any script, so it works while the page is still loading. */}
@@ -219,45 +234,72 @@ function DepartmentRow({
           />
         </summary>
         <div className="mx-2 mt-1 mb-3">
-          <p className="mb-2 flex flex-wrap gap-2">
-            {sources.map((source) => (
-              <RecordsLink
-                key={source}
-                href={`${BOOKS.resort.incomes.href}?month=${month}&source=${encodeURIComponent(source)}`}
-              >
-                Khoản thu {source}
-              </RecordsLink>
-            ))}
-            {expense > 0 ? (
-              <RecordsLink
-                href={expensesPath(
-                  "resort",
-                  month,
-                  name === NO_DEPARTMENT ? undefined : name,
-                )}
-              >
-                Khoản chi {name}
-              </RecordsLink>
-            ) : null}
-          </p>
-          <ul className="grid grid-cols-1 gap-x-8 @xl:grid-cols-2">
-            {(all ? days : days.slice(0, FIRST_DAYS)).map((day) => (
-              <DayItem key={day.date} day={day} shared={shared} />
-            ))}
-          </ul>
-          {!all && days.length > FIRST_DAYS ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-1"
-              onClick={() => setAll(true)}
-            >
-              Xem cả {days.length} ngày
-            </Button>
-          ) : null}
+          <DepartmentDays
+            book={book}
+            department={department}
+            month={month}
+            first={FIRST_DAYS}
+          />
         </div>
       </details>
     </li>
+  );
+}
+
+/** Links to the records of a department, and its days with what was bought. */
+function DepartmentDays({
+  book,
+  department: { name, expense, shared, sources, days },
+  month,
+  first,
+}: {
+  book: FinanceBook;
+  department: DepartmentResult;
+  /** "2026-12": the lists show one month. */
+  month: string;
+  /** Days that it starts with. */
+  first: number;
+}) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <p className="mb-2 flex flex-wrap gap-2">
+        {sources.map((source) => (
+          <RecordsLink
+            key={source}
+            href={`${BOOKS[book].incomes.href}?month=${month}&source=${encodeURIComponent(source)}`}
+          >
+            Khoản thu {source}
+          </RecordsLink>
+        ))}
+        {expense > 0 ? (
+          <RecordsLink
+            href={expensesPath(
+              book,
+              month,
+              name === NO_DEPARTMENT ? undefined : name,
+            )}
+          >
+            Khoản chi{BOOKS[book].departments ? ` ${name}` : null}
+          </RecordsLink>
+        ) : null}
+      </p>
+      <ul className="grid grid-cols-1 gap-x-8 @xl:grid-cols-2">
+        {(all ? days : days.slice(0, first)).map((day) => (
+          <DayItem key={day.date} book={book} day={day} shared={shared} />
+        ))}
+      </ul>
+      {!all && days.length > first ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-1"
+          onClick={() => setAll(true)}
+        >
+          Xem cả {days.length} ngày
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -280,13 +322,21 @@ const RecordsLink = ({
 );
 
 /** One day of a department, with what was bought; it opens that day in the report. */
-function DayItem({ day, shared }: { day: DepartmentDay; shared: boolean }) {
+function DayItem({
+  book,
+  day,
+  shared,
+}: {
+  book: FinanceBook;
+  day: DepartmentDay;
+  shared: boolean;
+}) {
   const { date, income, expense, what, more } = day;
   const both = income > 0 && expense > 0;
   return (
     <li className="border-t border-dashed">
       <Link
-        href={dayHref("resort", date)}
+        href={dayHref(book, date)}
         // As many as there are days: loading each one when a finger passes would use up
         // the free plan's time (ADR 0013).
         prefetch={false}

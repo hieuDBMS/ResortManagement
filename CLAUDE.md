@@ -81,7 +81,8 @@ src/
     (manager)/         # manager console: layout with sidebar + one folder per screen
     login/             # sign-in page and auth Server Actions (signIn, signOut)
     m/[token]/         # the guest's QR menu (FR-Q01–Q18): outside the console and the proxy
-    (manager)/fish/money/  # money book of the fish (FR-F29): the finance screens with book="fish"
+    (manager)/fish/money/, garden/, poultry/  # money books of the farm (FR-F29): the finance screens with their book
+    (manager)/fish/ponds/  # "Nuôi cá" (FR-N01–N11): ponds, a crop, its log on paper
     fish/weigh/        # weighing fish (FR-W02): outside the console's layout, opens without a network
   components/
     ui/                # shadcn/ui components (owned code, edit freely); ReadySheet is built before it is opened
@@ -94,8 +95,8 @@ src/
                        # useWakeLock (a screen that stays lit), useGlide and useSettle (movements, FR-M10),
                        # useChosen (a tapped link is marked at once), useWhenIdle (what is not on screen yet, ADR 0032),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
-    dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period for ResultCard and
-                       # DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
+    dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period and area for AreaTiles,
+                       # ResultCard and DepartmentsCard, FR-D16), "Cần xử lý" (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
@@ -107,6 +108,8 @@ src/
                        # bill-view, PictureOutbox (header: what still waits on this phone)
     fish/              # "Sổ cân cá": the list, a lot and its cards, weigh-screen (keypad),
                        # FishOutbox (sends what a phone still holds, from any screen)
+    ponds/             # "Nuôi cá": PondsView (all ponds), CropScreen with one card per file, EntrySheet (every form
+                       # of the log), pond-forms (pond, start, stocking, end), LogbookPaper (print)
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view)
     finance/           # finance forms, tables, dialogs (client), period picker, lists by day (useDayGroups)
       report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx),
@@ -160,6 +163,9 @@ src/
     fish/              # fish weighing (ADR 0025): the lot on this phone (store.ts, keep.ts, send.ts), numbers of
                        # boxes and the next basket (boxes.ts), merging and splitting (rearrange.ts), money.ts,
                        # the trader's figures (compare.ts), the page kept for later (shell.ts)
+    ponds/             # fish farming (ADR 0034), pure functions with tests: water.ts (ranges, advice, doses),
+                       # steps.ts (preparation, what is offered), growth.ts, feeding.ts, crop.ts (state, forecast),
+                       # tasks.ts (today's jobs), view.ts (all of it for a screen), log.ts, lines.ts (charts), forms.ts
     drive/             # drive.ts: the only file that talks to Google Drive (server only)
     receipts/          # photos of bills: outbox.ts on the phone, store.ts on the server, cached reads (data)
     photo.ts           # makes a photo smaller before it is sent
@@ -309,7 +315,7 @@ text label (`StatusBadge`), never colour alone.
   `getEntries`, `getExpenses` and `getBalances`, and name a fund with `fundOf()`.
 - Profit or loss (FR-D15) is incomes less all expenses, said as "Lãi" or "Lỗ" with `result.ts`, never as a minus or
   "Chênh lệch". Pay is not in it unless it was written down: say so, and show its amount only to `readPeople`.
-- The top of the overview has one period for the resort and all departments (FR-D16), added up in the browser from
+- The top of the overview has one period for all areas and their departments (FR-D16), added up in the browser from
   `departmentDays()`: a figure there follows that choice, or says which period it is of.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
@@ -369,18 +375,24 @@ text label (`StatusBadge`), never colour alone.
   showing it (`keep.ts`) and resends by itself: only here, never for money. `/fish/weigh` must open without a
   network: no server reads and no figures in it. A lot is no income until "Ghi khoản thu", saved under the lot's id.
   Kilos are settled whole unless `pricing.exact`; the source is `fishSource()`, never a fixed name.
+- Fish farming (FR-N01–N11, ADR 0034): managers write, whoever reads finance reads. `fish_entries` is a log; fish
+  alive, size, feed, FCR, cost, forecast and jobs are worked out by `cropView()` and never stored. A range or a dose
+  changes only with its test and its source in [docs/fish-farming.md](docs/fish-farming.md); advice never comes from a
+  model. The log writes no income or expense: say so beside its costs. A sale is a lot of the weighing book
+  (`lot_id`); no sale is offered before `withdrawal.until`. A write calls `updateTag(PONDS_TAG)`.
 - Open an address that a user gave only through `src/lib/purchasing/fetch-page.ts` (SSRF checks).
 - What is owed to a supplier is the sum of its unpaid expenses; there is no second ledger.
 - Every finance total, chart and balance comes from `finance_entries`
   through `src/lib/finance/report.ts` (ADR 0003). A day is worked out, never stored (ADR 0023).
 - Staff without `readFinance` get no rows, not an error: leave finance parts out for them, never show zero;
   a whole screen shows `FinanceReadersOnly`.
-- Two money books (FR-F29, ADR 0029): `resort` and `fish`. A record is of the book of its source or kind, and its
-  account and department must be too (triggers). Every read of `data.ts` takes the book first; never add up the
-  two. What differs is in `src/lib/finance/books.ts`: screens are shared, forms and lists ask `useBook()`,
-  never write `/finance/...` in them. Overview, purchasing, stock and payroll are `"resort"`; the overview has one
-  line beside it for the fish. They have no funds: never show a balance of "Tiền bán cá". What the boss pays back
-  (`getOwed()`) is of both books.
+- Four money books (FR-F29, ADR 0029, 0033): `resort` (restaurant and rooms), `fish` (ponds: shrimp and fish),
+  `garden`, `poultry`. A record is of the book of its source or kind, and its account and department must be too
+  (triggers). Every read of `data.ts` takes the book first; never add up two books, on no screen and in no text.
+  What differs is in `src/lib/finance/books.ts`: screens are shared, forms and lists ask `useBook()`, never write
+  `/finance/...` in them, and `BookBar` leads from one book to another. Only the resort has funds: never show a balance
+  of "Tiền bán ...". What the boss pays back (`getOwed()`) is a line for each book. Stock and purchasing serve
+  all areas: they take their departments from `getDepartments()`.
 - A list query must read every page (`readAll` in `queries.ts`): Supabase cuts
   an answer at 1000 rows without an error.
 - Compare a running period with the same number of days, and leave entries

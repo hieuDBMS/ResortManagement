@@ -83,7 +83,7 @@ describe("only managers write finance records", () => {
     ).toEqual({ message: NO_PERMISSION });
     for (const state of [
       await moveExpenses([ID], ID2),
-      await settleMonth("2026-12", 1),
+      await settleMonth("garden", "2026-12", 1),
     ]) {
       expect(state).toEqual({ message: NO_PERMISSION });
     }

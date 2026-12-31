@@ -207,7 +207,7 @@ describe("reportSheets", () => {
     const text = (from: ReportSheet[]) => JSON.stringify(from.map(values));
     expect(text(sheets)).toContain("Bộ phận");
     const fish = await sheetsOf({ quarter: "2026-Q4" }, ALL, "fish");
-    expect(values(fish[0])[0][0]).toBe("Thu chi cá Quý 4/2026");
+    expect(values(fish[0])[0][0]).toBe("Thu chi tôm, cá Quý 4/2026");
     expect(text(fish)).not.toContain("Bộ phận");
     // The columns that are left still add up.
     const spent = fish.find((s) => s.sheet === "Khoản chi")!;

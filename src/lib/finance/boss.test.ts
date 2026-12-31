@@ -46,25 +46,35 @@ describe("what the boss pays back (FR-F30)", () => {
     expect(ids("settled")).toEqual(["cash", "bank", "owed", "settled"]);
   });
 
-  it("adds up every month and department", () => {
+  it("adds up every month, area and department", () => {
     expect(
       owedByMonth([
-        spent("2026-11-30", "Vườn", 5),
-        spent("2026-12-01", "Vườn", 10),
-        spent("2026-12-02", "Ao tôm", 40),
-        spent("2026-12-31", "Vườn", 20),
+        { ...spent("2026-11-30", "Vườn", 5), book: "garden" },
+        { ...spent("2026-12-01", "Nuôi gà", 10), book: "poultry" },
+        { ...spent("2026-12-02", "Ao tôm", 40), book: "fish" },
+        { ...spent("2026-12-31", "Nuôi vịt", 20), book: "poultry" },
+        { ...spent("2026-12-31", "Nuôi gà", 5), book: "poultry" },
       ]),
     ).toEqual([
       {
+        book: "fish",
         month: "2026-12",
-        total: 70,
+        total: 40,
+        count: 1,
+        departments: [{ name: "Ao tôm", total: 40 }],
+      },
+      {
+        book: "poultry",
+        month: "2026-12",
+        total: 35,
         count: 3,
         departments: [
-          { name: "Ao tôm", total: 40 },
-          { name: "Vườn", total: 30 },
+          { name: "Nuôi vịt", total: 20 },
+          { name: "Nuôi gà", total: 15 },
         ],
       },
       {
+        book: "garden",
         month: "2026-11",
         total: 5,
         count: 1,

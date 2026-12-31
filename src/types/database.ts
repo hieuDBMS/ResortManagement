@@ -674,6 +674,179 @@ export type Database = {
           },
         ];
       };
+      fish_crops: {
+        Row: {
+          created_at: string;
+          ended_on: string | null;
+          id: string;
+          lessons: string | null;
+          pond_id: string;
+          sale_price: number | null;
+          seed_cost: number | null;
+          seed_source: string | null;
+          species: string;
+          started_on: string;
+          stocked_count: number | null;
+          stocked_grams: number | null;
+          stocked_on: string | null;
+          survival_pct: number;
+          target_grams: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          ended_on?: string | null;
+          id?: string;
+          lessons?: string | null;
+          pond_id: string;
+          sale_price?: number | null;
+          seed_cost?: number | null;
+          seed_source?: string | null;
+          species?: string;
+          started_on: string;
+          stocked_count?: number | null;
+          stocked_grams?: number | null;
+          stocked_on?: string | null;
+          survival_pct?: number;
+          target_grams?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          ended_on?: string | null;
+          id?: string;
+          lessons?: string | null;
+          pond_id?: string;
+          sale_price?: number | null;
+          seed_cost?: number | null;
+          seed_source?: string | null;
+          species?: string;
+          started_on?: string;
+          stocked_count?: number | null;
+          stocked_grams?: number | null;
+          stocked_on?: string | null;
+          survival_pct?: number;
+          target_grams?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fish_crops_pond_id_fkey";
+            columns: ["pond_id"];
+            isOneToOne: false;
+            referencedRelation: "fish_ponds";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      fish_entries: {
+        Row: {
+          alkalinity: number | null;
+          ammonia: number | null;
+          amount: number | null;
+          at: string | null;
+          clarity: number | null;
+          created_at: string;
+          created_by: string | null;
+          crop_id: string;
+          day: string;
+          fish_count: number | null;
+          id: string;
+          iron: number | null;
+          item: string | null;
+          kind: Database["public"]["Enums"]["fish_entry_kind"];
+          lot_id: string | null;
+          nitrite: number | null;
+          note: string | null;
+          oxygen: number | null;
+          ph: number | null;
+          step: string | null;
+          temperature: number | null;
+          unit: string | null;
+          unit_price: number | null;
+          updated_at: string;
+          withdrawal_days: number | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          alkalinity?: number | null;
+          ammonia?: number | null;
+          amount?: number | null;
+          at?: string | null;
+          clarity?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+          crop_id: string;
+          day: string;
+          fish_count?: number | null;
+          id?: string;
+          iron?: number | null;
+          item?: string | null;
+          kind: Database["public"]["Enums"]["fish_entry_kind"];
+          lot_id?: string | null;
+          nitrite?: number | null;
+          note?: string | null;
+          oxygen?: number | null;
+          ph?: number | null;
+          step?: string | null;
+          temperature?: number | null;
+          unit?: string | null;
+          unit_price?: number | null;
+          updated_at?: string;
+          withdrawal_days?: number | null;
+        };
+        Update: {
+          alkalinity?: number | null;
+          ammonia?: number | null;
+          amount?: number | null;
+          at?: string | null;
+          clarity?: number | null;
+          created_at?: string;
+          created_by?: string | null;
+          crop_id?: string;
+          day?: string;
+          fish_count?: number | null;
+          id?: string;
+          iron?: number | null;
+          item?: string | null;
+          kind?: Database["public"]["Enums"]["fish_entry_kind"];
+          lot_id?: string | null;
+          nitrite?: number | null;
+          note?: string | null;
+          oxygen?: number | null;
+          ph?: number | null;
+          step?: string | null;
+          temperature?: number | null;
+          unit?: string | null;
+          unit_price?: number | null;
+          updated_at?: string;
+          withdrawal_days?: number | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "fish_entries_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fish_entries_crop_id_fkey";
+            columns: ["crop_id"];
+            isOneToOne: false;
+            referencedRelation: "fish_crops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "fish_entries_lot_id_fkey";
+            columns: ["lot_id"];
+            isOneToOne: true;
+            referencedRelation: "fish_lots";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       fish_lots: {
         Row: {
           advance: number;
@@ -758,6 +931,43 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      fish_ponds: {
+        Row: {
+          acid: Database["public"]["Enums"]["pond_acid"];
+          area_m2: number;
+          created_at: string;
+          depth_m: number;
+          id: string;
+          is_active: boolean;
+          name: string;
+          note: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          acid?: Database["public"]["Enums"]["pond_acid"];
+          area_m2: number;
+          created_at?: string;
+          depth_m?: number;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          note?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          acid?: Database["public"]["Enums"]["pond_acid"];
+          area_m2?: number;
+          created_at?: string;
+          depth_m?: number;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          note?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       holidays: {
         Row: {
@@ -2117,6 +2327,7 @@ export type Database = {
         Returns: boolean;
       };
       fish_book: { Args: Record<PropertyKey, never>; Returns: Json };
+      fish_crop_board: { Args: { p_crop?: string }; Returns: Json };
       fish_lot_json: {
         Args: {
           p_lot: Omit<
@@ -2381,12 +2592,25 @@ export type Database = {
         | "paid"
         | "rejected"
         | "void";
-      finance_book: "resort" | "fish";
+      finance_book: "resort" | "fish" | "garden" | "poultry";
       fish_box_rule: "kg" | "baskets" | "manual";
+      fish_entry_kind:
+        | "prepare"
+        | "feed"
+        | "medicine"
+        | "treatment"
+        | "water"
+        | "loss"
+        | "sample"
+        | "rain"
+        | "harvest"
+        | "cost"
+        | "note";
       menu_order_status: "new" | "printed" | "done" | "cancelled";
       menu_place_kind: "table" | "room";
       overtime_kind: "normal" | "rest_day" | "holiday";
       payment_kind: "cash" | "bank" | "card" | "ewallet" | "ota" | "credit";
+      pond_acid: "heavy" | "light";
       purchase_request_status: "pending" | "approved" | "rejected";
       stock_document_type: "receipt" | "issue" | "transfer" | "count";
       user_role:
@@ -2539,12 +2763,26 @@ export const Constants = {
         "rejected",
         "void",
       ],
-      finance_book: ["resort", "fish"],
+      finance_book: ["resort", "fish", "garden", "poultry"],
       fish_box_rule: ["kg", "baskets", "manual"],
+      fish_entry_kind: [
+        "prepare",
+        "feed",
+        "medicine",
+        "treatment",
+        "water",
+        "loss",
+        "sample",
+        "rain",
+        "harvest",
+        "cost",
+        "note",
+      ],
       menu_order_status: ["new", "printed", "done", "cancelled"],
       menu_place_kind: ["table", "room"],
       overtime_kind: ["normal", "rest_day", "holiday"],
       payment_kind: ["cash", "bank", "card", "ewallet", "ota", "credit"],
+      pond_acid: ["heavy", "light"],
       purchase_request_status: ["pending", "approved", "rejected"],
       stock_document_type: ["receipt", "issue", "transfer", "count"],
       user_role: [

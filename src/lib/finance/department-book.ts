@@ -1,4 +1,5 @@
-import { formatQuantity, itemAmount } from "@/lib/finance/items";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
+import { formatQuantity, itemAmount, type LineItem } from "@/lib/finance/items";
 import {
   bestFirst,
   departmentOfEntry,
@@ -9,10 +10,10 @@ import type { ExpenseRow, FinanceEntry } from "@/lib/finance/types";
 import { formatVND } from "@/lib/format";
 
 /**
- * What every department brought in and spent, day by day (FR-D14, FR-D15): the garden, the
- * ponds and the animals beside the restaurant. The amounts come from the same entries as the
- * report; the lists of expenses only say what was bought. A day is the smallest part: any
- * period is some of these days added up, in the browser and without asking the server again.
+ * What every department of an area brought in and spent, day by day (FR-D14, FR-D15). The
+ * amounts come from the same entries as the report; the lists of expenses only say what was
+ * bought. A day is the smallest part: any period is some of these days added up, in the
+ * browser and without asking the server again.
  */
 
 export type DepartmentDay = {
@@ -67,18 +68,22 @@ function named(bought: Bought[]) {
   };
 }
 
-/** Every day on which a department brought in or spent something, the latest first. */
+/**
+ * Every day on which a department brought in or spent something, the latest first. An area
+ * that is not divided has one department, called as itself.
+ */
 export function departmentDays(
+  book: FinanceBook,
   entries: FinanceEntry[],
-  /** For the items of the expenses. */
-  expenses: Pick<ExpenseRow, "id" | "items">[],
+  /** The items of the expenses that have some, by their ids. */
+  items: Record<string, LineItem[]>,
   /** Days before this one have their amounts only. */
   namedFrom: string,
 ): DepartmentDay[] {
-  const items = new Map(expenses.map((row) => [row.id, row.items]));
+  const { departments, area } = BOOKS[book];
   const days = new Map<string, { day: DepartmentDay; bought: Bought[] }>();
   for (const entry of entries) {
-    const name = departmentOfEntry(entry);
+    const name = departments ? departmentOfEntry(entry) : area;
     const key = `${entry.entry_date} ${name}`;
     const found = days.get(key) ?? {
       day: {
@@ -101,9 +106,7 @@ export function departmentDays(
       if (!day.sources.includes(entry.category))
         day.sources.push(entry.category);
     } else if (entry.entry_date >= namedFrom) {
-      bought.push(
-        ...boughtWith({ ...entry, items: items.get(entry.id) ?? [] }),
-      );
+      bought.push(...boughtWith({ ...entry, items: items[entry.id] ?? [] }));
     }
   }
   return [...days.values()]

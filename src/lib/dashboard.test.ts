@@ -12,12 +12,16 @@ import {
   SHORTCUTS,
   stockAttention,
   unpaidAttention,
+  pondsAttention,
 } from "@/lib/dashboard";
 import type { UserRole } from "@/lib/domain";
 import { owedByMonth } from "@/lib/finance/boss";
-import type { ExpenseRow } from "@/lib/finance/types";
+import type { FinanceBook } from "@/lib/finance/books";
+import type { UnpaidExpense } from "@/lib/finance/queries";
 import { stockRows, type StockRow } from "@/lib/inventory/stock";
+import { cropView } from "@/lib/ponds/view";
 import type { PurchaseRequest } from "@/lib/purchasing/types";
+import { cropBoard, POND, reading } from "@/test/pond-fixtures";
 
 describe("greeting", () => {
   it("follows the hour at the resort", () => {
@@ -110,53 +114,66 @@ describe("requestsAttention", () => {
   });
 });
 
-const bill = (id: string, expense_date: string, amount: number): ExpenseRow =>
-  ({
-    id,
-    expense_date,
-    amount,
-    description: `Khoản ${id}`,
-    supplier_name: null,
-    department: "Bếp",
-  }) as ExpenseRow;
+const bill = (
+  id: string,
+  expense_date: string,
+  amount: number,
+  book: FinanceBook = "resort",
+): UnpaidExpense => ({
+  id,
+  expense_date,
+  amount,
+  description: `Khoản ${id}`,
+  supplier_name: null,
+  department: "Bếp",
+  book,
+});
 
 describe("owedAttention (FR-F30)", () => {
-  const spent = (entry_date: string, department: string, amount: number) => ({
+  const spent = (entry_date: string, book: FinanceBook, amount: number) => ({
     entry_date,
-    department,
+    department: "Vườn",
     amount,
+    book,
   });
-  const NOTHING = { month: "2026-12", settled: 0 };
+  const NOTHING = { month: "2026-12", settled: [] };
+  const plain = (text: string) => text.replace(/\s/g, " ");
 
-  it("says which departments spent and how much waits", () => {
+  it("says how much waits for each area, and never their sum (FR-F29)", () => {
     const december = [
-      spent("2026-12-08", "Nuôi gà", 1_500_000),
-      spent("2026-12-09", "Vườn", 11_000_000),
+      spent("2026-12-08", "poultry", 1_500_000),
+      spent("2026-12-09", "garden", 11_000_000),
     ];
-    expect(owedAttention(owedByMonth(december), NOTHING)).toMatchObject({
+    const said = owedAttention(owedByMonth(december), NOTHING);
+    expect(said).toMatchObject({
       waits: true,
       title: "Chờ sếp trả tháng 12/2026",
-      detail: "Vườn, Nuôi gà",
-      value: "12,5 tr",
+      href: "/garden/expenses",
     });
-    expect(
-      owedAttention(
-        owedByMonth([...december, spent("2026-11-08", "Vườn", 500_000)]),
-        NOTHING,
-      ),
-    ).toMatchObject({
-      title: "Chờ sếp trả 2 tháng",
-      detail: "Vườn, Nuôi gà",
-      value: "13 tr",
-    });
+    expect(plain(said.detail)).toBe("Trồng trọt 11 tr; Gà vịt 1,5 tr.");
+    expect(said.value).toBeUndefined();
+
+    const two = owedAttention(
+      owedByMonth([...december, spent("2026-11-08", "garden", 500_000)]),
+      NOTHING,
+    );
+    expect(two.title).toBe("Chờ sếp trả 2 tháng");
+    expect(plain(two.detail)).toBe("Trồng trọt 11,5 tr; Gà vịt 1,5 tr.");
   });
 
   it("says what is paid back, and when there was nothing", () => {
-    const paid = owedAttention([], { month: "2026-12", settled: 700_000 });
-    expect(paid).toMatchObject({ waits: false, title: "Sếp đã trả đủ" });
-    expect(paid.detail.replace(/\s/g, " ")).toBe(
-      "700.000 ₫ của tháng 12/2026.",
-    );
+    const paid = owedAttention([], {
+      month: "2026-12",
+      settled: [
+        { book: "resort", total: 0 },
+        { book: "fish", total: 700_000 },
+      ],
+    });
+    expect(paid).toMatchObject({
+      waits: false,
+      title: "Sếp đã trả tháng 12/2026",
+    });
+    expect(plain(paid.detail)).toBe("Tôm, cá 700 k.");
     expect(owedAttention([], NOTHING)).toMatchObject({
       waits: false,
       title: "Sếp trả cuối tháng",
@@ -174,7 +191,7 @@ describe("unpaidAttention", () => {
     expect(said).toMatchObject({
       waits: true,
       title: "2 khoản chưa chi",
-      detail: "Cũ nhất ngày 28/11/2026",
+      detail: "Nhà hàng · cũ nhất 28/11/2026",
       value: "7,7 tr",
       href: "/finance/expenses?month=2026-11",
     });
@@ -182,6 +199,16 @@ describe("unpaidAttention", () => {
       ["a", "/finance/expenses?month=2026-11"],
       ["b", "/finance/expenses?month=2026-12"],
     ]);
+  });
+
+  it("opens a bill in the book of its area, and adds up no two of them", () => {
+    const said = unpaidAttention([
+      bill("a", "2026-12-18", 5_000_000),
+      bill("b", "2026-12-20", 1_000_000, "garden"),
+    ]);
+    expect(said.detail).toBe("Nhà hàng; Trồng trọt · cũ nhất 18/12/2026");
+    expect(said.value).toBeUndefined();
+    expect(said.items[1].href).toBe("/garden/expenses?month=2026-12");
   });
 
   it("is in order when everything is paid", () => {
@@ -284,5 +311,42 @@ describe("ordersAttention", () => {
       waits: false,
       title: "Đã phục vụ hết đơn gọi món",
     });
+  });
+});
+
+describe("pondsAttention (FR-N08)", () => {
+  const on = { today: "2027-03-11", hour: 9, isFirst: false, lots: [] };
+  const calm = cropView(
+    cropBoard({ crop: { stocked_on: null, started_on: "2027-03-11" } }),
+    POND,
+    on,
+  );
+  const sour = cropView(
+    cropBoard({
+      crop: { id: "sour" },
+      water: [reading("2027-03-11", "08:00:00", { ph: 5.5 })],
+      latest: { ph: { value: 5.5, day: "2027-03-11", at: "08:00:00" } },
+    }),
+    { ...POND, id: "b", name: "Ao 2" },
+    on,
+  );
+
+  it("waits for nothing while there is no crop or no job left", () => {
+    expect(pondsAttention([])).toMatchObject({
+      waits: false,
+      detail: "Chưa có ao nào đang nuôi.",
+      href: "/fish/ponds",
+    });
+    expect(pondsAttention([{ ...calm, tasks: [] }])).toMatchObject({
+      waits: false,
+      title: "Ao cá xong việc hôm nay",
+    });
+  });
+
+  it("puts the pond that cannot wait first, and counts every job", () => {
+    const line = pondsAttention([calm, sour]);
+    expect(line.waits).toBe(true);
+    expect(line.title).toContain(String(calm.tasks.length + sour.tasks.length));
+    expect(JSON.stringify([line.detail, line.items])).toMatch(/^\["?.*Ao 2/);
   });
 });

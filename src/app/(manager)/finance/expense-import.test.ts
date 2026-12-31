@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  importContext,
   importExpenses,
-  recordedExpenses,
   type ExpenseImport,
 } from "@/app/(manager)/finance/actions";
 import { CATALOG_TAG, FINANCE_TAG } from "@/lib/cache";
@@ -13,6 +13,7 @@ import {
   fakeClient,
   fakeQuery,
   type FakeClient,
+  type FakeQuery,
 } from "@/test/fake-supabase";
 
 let server: FakeClient;
@@ -28,33 +29,64 @@ vi.mock("next/cache", () => ({
   updateTag: (...a: unknown[]) => updateTag(...a),
 }));
 
-const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
-const [REQUEST, FARM, GARDEN, HENS, FUND, CASH] = [1, 2, 3, 4, 5, 6].map(id);
+const id = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [REQUEST, DAILY, GARDEN, HENS, FUND, CASH, FEED, OWED, FOOD] = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9,
+].map(id);
 const items = [
   { name: "Cám viên", quantity: 2, unit: "bao", unit_price: 350_000 },
   { name: "Xăng", quantity: 1, unit: "", unit_price: 50_000 },
 ];
 const input = (more: Partial<ExpenseImport> = {}): ExpenseImport => ({
   request_id: REQUEST,
-  category: { id: FARM },
   account_id: FUND,
   payment_method_id: CASH,
   expenses: [
     {
       expense_date: "2026-12-08",
       department: { id: HENS },
+      category: { id: FEED },
       description: "Chi phí gà",
       items,
     },
     {
       expense_date: "2026-12-09",
       department: { id: GARDEN },
+      category: { id: DAILY },
       description: "Chi phí vườn",
       items: [items[1]],
     },
   ],
   ...more,
 });
+type Entry = {
+  id: string;
+  name: string;
+  book: string;
+  is_active?: boolean;
+  code?: string;
+  sort_order?: number;
+};
+const known = (...entries: Entry[]) =>
+  fakeQuery({ data: entries.map((one) => ({ is_active: true, ...one })) });
+/** What is on the lists: the hens and the garden, each with a kind of its own. */
+const departments = () =>
+  known(
+    { id: HENS, name: "Nuôi gà", book: "poultry", code: "NG" },
+    { id: GARDEN, name: "Vườn", book: "garden", code: "GA" },
+    { id: id(20), name: "Nhà hàng", book: "resort", code: "NH" },
+  );
+const kinds = () =>
+  known(
+    { id: FEED, name: "Chi hằng ngày", book: "poultry", sort_order: 4 },
+    { id: DAILY, name: "Chi hằng ngày", book: "garden", sort_order: 0 },
+    { id: FOOD, name: "Thực phẩm", book: "resort", sort_order: 1 },
+  );
+const boss = () => fakeQuery({ data: { id: OWED } });
+const use = (...queries: FakeQuery[]) => {
+  server = fakeClient({ isManager: true, queries });
+};
 const plain = (text?: string) => text?.replace(/\s/g, " ");
 
 beforeEach(() => {
@@ -66,23 +98,22 @@ describe("importExpenses (FR-E08)", () => {
   it("is for managers only", async () => {
     server = fakeClient({ isManager: false });
     expect(await importExpenses(input())).toEqual({ message: NO_PERMISSION });
-    expect(await recordedExpenses("2026-12-01", "2026-12-31")).toEqual({
+    expect(await importContext("2026-12-01", "2026-12-31")).toEqual({
       data: null,
       error: NO_PERMISSION,
     });
     expect(server.from).not.toHaveBeenCalled();
   });
 
-  it("records all days in one statement, already paid", async () => {
+  it("records all days in one statement, each in the book of its area (FR-F29)", async () => {
     const insert = fakeQuery({ data: [{ id: REQUEST }, { id: id(9) }] });
-    server = fakeClient({ isManager: true, queries: [insert] });
+    use(departments(), kinds(), boss(), insert);
     const state = await importExpenses(input());
 
     expect(state.ok).toBe(true);
     expect(plain(state.message)).toBe(
-      "Đã ghi 2 khoản chi từ file Excel, tổng 800.000 ₫.",
+      "Đã ghi 2 khoản chi từ file Excel: Trồng trọt 50.000 ₫; Gà vịt 750.000 ₫.",
     );
-    expect(server.from).toHaveBeenCalledTimes(1);
     const rows = argOf(insert, "insert") as Array<{ id: string }>;
     expect(rows).toMatchObject([
       {
@@ -90,147 +121,144 @@ describe("importExpenses (FR-E08)", () => {
         expense_date: "2026-12-08",
         amount: 750_000,
         department_id: HENS,
-        category_id: FARM,
-        account_id: FUND,
+        category_id: FEED,
+        // Only the resort has funds: the boss pays the others back (FR-F30).
+        account_id: OWED,
         payment_method_id: CASH,
         status: "paid",
         supplier_name: null,
         items,
       },
-      { amount: 50_000, department_id: GARDEN },
+      { amount: 50_000, department_id: GARDEN, category_id: DAILY },
     ]);
     expect(new Set(rows.map((row) => row.id)).size).toBe(2);
     expect(updateTag).toHaveBeenCalledWith(FINANCE_TAG);
     expect(updateTag).not.toHaveBeenCalledWith(CATALOG_TAG);
   });
 
-  it("writes down what the boss pays back, not as money of a fund (FR-F30)", async () => {
-    const accounts = fakeQuery({ data: { id: id(8) } });
-    const insert = fakeQuery({ data: [{ id: REQUEST }, { id: id(9) }] });
-    server = fakeClient({ isManager: true, queries: [accounts, insert] });
-    expect((await importExpenses(input({ account_id: "boss" }))).ok).toBe(true);
-    expect(argOf(insert, "insert")).toMatchObject([
-      { account_id: id(8) },
-      { account_id: id(8) },
+  it("takes what the restaurant bought from the fund, or leaves it to the boss", async () => {
+    const [first] = input().expenses;
+    const ours = {
+      ...first,
+      department: { id: id(20) },
+      category: { id: FOOD },
+    };
+    const paid = fakeQuery({ data: [{ id: REQUEST }] });
+    use(departments(), kinds(), paid);
+    await importExpenses(input({ expenses: [ours] }));
+    expect(argOf(paid, "insert")).toMatchObject([{ account_id: FUND }]);
+
+    const both = fakeQuery({ data: [{ id: REQUEST }, { id: id(9) }] });
+    use(departments(), kinds(), boss(), both);
+    await importExpenses(input({ expenses: [ours, first] }));
+    expect(argOf(both, "insert")).toMatchObject([
+      { account_id: FUND },
+      { account_id: OWED },
     ]);
 
-    const silent = fakeQuery({ data: null, error: { message: "đứt" } });
-    server = fakeClient({ isManager: true, queries: [silent] });
-    const state = await importExpenses(input({ account_id: "boss" }));
-    expect(state).toEqual({ message: expect.any(String) });
-    expect(server.from).toHaveBeenCalledTimes(1);
+    const owed = fakeQuery({ data: [{ id: REQUEST }] });
+    use(departments(), kinds(), boss(), owed);
+    await importExpenses(input({ account_id: "boss", expenses: [ours] }));
+    expect(argOf(owed, "insert")).toMatchObject([{ account_id: OWED }]);
   });
 
-  it("adds a department and a category that are missing, once each", async () => {
-    const categories = fakeQuery({
-      data: [
-        { id: id(7), name: "Đồ uống", sort_order: 3 },
-        { id: id(8), name: "Khác", sort_order: 11 },
-      ].map((one) => ({ ...one, is_active: true, book: "resort" })),
+  it("records nothing when the boss's account cannot be read", async () => {
+    use(
+      departments(),
+      kinds(),
+      fakeQuery({ data: null, error: { message: "đứt" } }),
+    );
+    expect(await importExpenses(input())).toEqual({
+      message: expect.any(String),
     });
-    const newCategory = fakeQuery({ data: [{ id: FARM }] });
-    const departments = fakeQuery({
-      data: [
-        {
-          id: GARDEN,
-          name: "Vườn",
-          is_active: true,
-          code: "GA",
-          book: "resort",
-        },
-      ],
-    });
-    const newDepartment = fakeQuery({ data: [{ id: HENS }] });
+    expect(server.from).not.toHaveBeenCalledWith("expenses");
+  });
+
+  it("adds a department and a kind that are missing, once each, in their area", async () => {
+    const newDepartment = fakeQuery({ data: [{ id: id(21) }] });
+    const newKind = fakeQuery({ data: [{ id: id(22) }] });
     const insert = fakeQuery({ data: [] });
-    server = fakeClient({
-      isManager: true,
-      queries: [categories, newCategory, departments, newDepartment, insert],
-    });
+    use(departments(), kinds(), newDepartment, newKind, boss(), insert);
     const [first, second] = input().expenses;
+    const goats = { ...first, department: { name: "Nuôi dê" } };
     const state = await importExpenses(
       input({
-        category: { name: "Trồng trọt" },
         expenses: [
-          { ...first, department: { name: "Gà" } },
-          { ...second, department: { name: " vườn " } },
-          { ...second, department: { name: "gà" } },
+          { ...goats, category: { name: "Thuốc thú y" } },
+          {
+            ...second,
+            department: { name: " vườn " },
+            category: { name: "chi hằng ngày" },
+          },
+          { ...goats, category: { name: "thuốc thú y" } },
         ],
       }),
     );
 
     expect(state.ok).toBe(true);
-    expect(argOf(newCategory, "insert")).toMatchObject({ name: "Trồng trọt" });
-    expect(argOf(newDepartment, "insert")).toEqual({ name: "Gà", code: "GA2" });
+    expect(argOf(newDepartment, "insert")).toEqual({
+      name: "Nuôi dê",
+      code: "NUOIDE",
+      book: "poultry",
+    });
+    expect(argOf(newKind, "insert")).toEqual({
+      name: "Thuốc thú y",
+      book: "poultry",
+      sort_order: 4,
+    });
     expect(argOf(insert, "insert")).toMatchObject([
-      { category_id: FARM, department_id: HENS },
-      { category_id: FARM, department_id: GARDEN },
-      { category_id: FARM, department_id: HENS },
+      { category_id: id(22), department_id: id(21) },
+      { category_id: DAILY, department_id: GARDEN },
+      { category_id: id(22), department_id: id(21) },
     ]);
     expect(updateTag).toHaveBeenCalledWith(CATALOG_TAG);
   });
 
   it("brings back a hidden department rather than adding a second one", async () => {
-    const departments = fakeQuery({
-      data: [
-        {
-          id: HENS,
-          name: "Gà",
-          is_active: false,
-          code: "GA",
-          book: "resort",
-        },
-      ],
-    });
     const show = fakeQuery({ data: [{ id: HENS }] });
     const insert = fakeQuery({ data: [] });
-    server = fakeClient({
-      isManager: true,
-      queries: [departments, show, insert],
-    });
+    use(
+      known({
+        id: HENS,
+        name: "Nuôi gà",
+        book: "poultry",
+        code: "NG",
+        is_active: false,
+      }),
+      kinds(),
+      show,
+      boss(),
+      insert,
+    );
     const [first] = input().expenses;
     await importExpenses(
-      input({ expenses: [{ ...first, department: { name: "Gà" } }] }),
+      input({ expenses: [{ ...first, department: { name: "nuôi gà" } }] }),
     );
     expect(argOf(show, "update")).toEqual({ is_active: true });
     expect(argOf(insert, "insert")).toMatchObject([{ department_id: HENS }]);
   });
 
-  it("sends what the ponds spent to the book of the fish (FR-F29)", async () => {
-    const departments = fakeQuery({
-      data: [
-        {
-          id: GARDEN,
-          name: "Ao cá",
-          is_active: true,
-          code: "FISH",
-          book: "fish",
-        },
-      ],
-    });
-    server = fakeClient({ isManager: true, queries: [departments] });
+  it("refuses a kind of another area, and what is gone from the lists", async () => {
     const [first] = input().expenses;
-    const state = await importExpenses(
-      input({ expenses: [{ ...first, department: { name: "ao cá" } }] }),
-    );
-    expect(state.ok).toBeUndefined();
-    expect(state.message).toContain('"ao cá" có sổ riêng');
-    expect(state.message).toContain('"Thu chi cá"');
-    // Nothing was added or recorded.
-    expect(server.from).toHaveBeenCalledTimes(1);
+    for (const wrong of [
+      { ...first, category: { id: DAILY } },
+      { ...first, department: { id: id(29) } },
+    ]) {
+      use(departments(), kinds());
+      const state = await importExpenses(input({ expenses: [wrong] }));
+      expect(state.message).toContain("vừa được đổi");
+      expect(server.from).toHaveBeenCalledTimes(2);
+    }
   });
 
   it("records nothing when a department cannot be added", async () => {
-    server = fakeClient({
-      isManager: true,
-      queries: [fakeQuery({ data: [] }), fakeQuery({ data: [] })],
-    });
+    use(departments(), kinds(), fakeQuery({ data: [] }));
     const [first] = input().expenses;
     expect(
       await importExpenses(
-        input({ expenses: [{ ...first, department: { name: "Gà" } }] }),
+        input({ expenses: [{ ...first, department: { name: "Nuôi dê" } }] }),
       ),
     ).toEqual({ message: NO_PERMISSION });
-    expect(server.from).toHaveBeenCalledTimes(2);
     expect(server.from).not.toHaveBeenCalledWith("expenses");
   });
 
@@ -240,16 +268,13 @@ describe("importExpenses (FR-E08)", () => {
       { ...second, expense_date: "2026-13-01" },
       { ...second, description: "" },
       { ...second, items: [{ ...items[0], unit_price: -1 }] },
-      { ...second, department: { id: "garden" } },
     ]) {
+      use(departments(), kinds(), boss());
       const state = await importExpenses(input({ expenses: [first, wrong] }));
       expect(state.ok).toBeUndefined();
       expect(state.message).toMatch(/^Khoản 2: ./);
+      expect(server.from).not.toHaveBeenCalledWith("expenses");
     }
-    expect(await importExpenses(input({ account_id: "" }))).toMatchObject({
-      message: expect.stringMatching(/^Khoản 1: ./),
-    });
-    expect(server.from).not.toHaveBeenCalled();
   });
 
   it("wants between one and a hundred", async () => {
@@ -267,54 +292,77 @@ describe("importExpenses (FR-E08)", () => {
 
   it("says that it is saved when the first answer was lost", async () => {
     const first = fakeQuery({ data: [] });
-    server = fakeClient({ isManager: true, queries: [first] });
+    use(departments(), kinds(), boss(), first);
     await importExpenses(input());
     const saved = argOf(first, "insert");
-
-    server = fakeClient({
-      isManager: true,
-      queries: [
-        fakeQuery({ error: { code: "23505", message: "duplicate key" } }),
-        fakeQuery({ data: saved }),
-      ],
-    });
+    use(
+      departments(),
+      kinds(),
+      boss(),
+      fakeQuery({ error: { code: "23505", message: "duplicate key" } }),
+      fakeQuery({ data: saved }),
+    );
     expect(await importExpenses(input())).toMatchObject({ ok: true });
   });
 });
 
-describe("recordedExpenses (FR-E08)", () => {
-  it("gives what is in the books on those days, without cancelled ones", async () => {
+describe("importContext (FR-E08)", () => {
+  it("gives the places of all areas and what they have on those days", async () => {
     const row = {
       expense_date: "2026-12-08",
       department_id: HENS,
       description: "Chi phí gà",
       amount: 750_000,
       items,
-      departments: { name: "Gà" },
+      departments: { name: "Nuôi gà" },
       expense_categories: { name: "Khác" },
       accounts: { name: "Quỹ" },
     };
-    const list = fakeQuery({
+    const none = () => fakeQuery({ data: [] });
+    const hens = fakeQuery({
       data: [
         { ...row, id: id(7), status: "paid" },
         { ...row, id: id(8), status: "void" },
       ],
     });
-    server = fakeClient({ isManager: true, queries: [list] });
-    const { data } = await recordedExpenses("2026-12-08", "2026-12-09");
-    expect(data).toHaveLength(1);
-    expect(data![0]).toMatchObject({
+    use(
+      departments(),
+      kinds(),
+      fakeQuery({ data: [{ id: FUND, name: "Quỹ tiền mặt", kind: "cash" }] }),
+      fakeQuery({ data: [{ default_account_id: FUND }] }),
+      none(),
+      none(),
+      none(),
+      hens,
+    );
+    const { data } = await importContext("2026-12-08", "2026-12-09");
+    expect(data!.places).toMatchObject({
+      departments: [
+        { book: "poultry" },
+        { book: "garden" },
+        { book: "resort" },
+      ],
+      funds: [{ id: FUND }],
+      cash: FUND,
+    });
+    expect(data!.recorded).toHaveLength(1);
+    expect(data!.recorded[0]).toMatchObject({
       expense_date: "2026-12-08",
       department_id: HENS,
       amount: 750_000,
       items,
     });
-    expect(list.calls).toContainEqual(["gte", "expense_date", "2026-12-08"]);
-    expect(list.calls).toContainEqual(["lte", "expense_date", "2026-12-09"]);
+    expect(hens.calls).toContainEqual([
+      "eq",
+      "expense_categories.book",
+      "poultry",
+    ]);
+    expect(hens.calls).toContainEqual(["gte", "expense_date", "2026-12-08"]);
+    expect(hens.calls).toContainEqual(["lte", "expense_date", "2026-12-09"]);
   });
 
   it("asks nothing for days that are none", async () => {
-    expect(await recordedExpenses("", "x")).toEqual({ data: [], error: null });
+    expect((await importContext("", "x")).error).toContain("không hợp lệ");
     expect(server.from).not.toHaveBeenCalled();
   });
 });

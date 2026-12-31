@@ -3,49 +3,48 @@ import { useRef, type CSSProperties, type ReactNode } from "react";
 
 import { Delta } from "@/components/finance/report/delta";
 import { NavLink } from "@/components/manager/nav-link";
-import { useGlide } from "@/components/manager/use-glide";
 import { useSettle } from "@/components/manager/use-settle";
-import {
-  BOARD_KINDS,
-  type BoardComparison,
-  type BoardKind,
-  type BoardPeriod,
+import type {
+  BoardComparison,
+  BoardKind,
+  BoardPeriod,
 } from "@/lib/finance/board";
-import { BOOKS } from "@/lib/finance/books";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatMillions, formatVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+/** The line under the figures: where the money of the area lies, or who owes it some. */
+export type Foot = { label: string; amount: number; href: string };
+
 /**
- * The card that opens the overview (FR-D16): a day, a week or a month of the resort in three
- * figures. Its columns are the periods before it, and a tap on one shows that period. Its
+ * The area that is chosen (FR-D16): its day, week or month in three figures. Its columns are the periods before it, and a tap on one shows that period. Its
  * parts follow its own width: it fills a phone, and a third of a wide screen.
  */
 export function ResultCard({
+  book,
   kind,
-  onKindChange,
   periods,
   shown,
   onPick,
   comparison,
   average,
-  funds,
+  foot,
   className,
 }: {
+  book: FinanceBook;
   kind: BoardKind;
-  onKindChange: (kind: BoardKind) => void;
   periods: BoardPeriod[];
   shown: BoardPeriod;
   onPick: (period: BoardPeriod) => void;
   comparison: BoardComparison | null;
   average: { income: number; expense: number };
-  funds: number | null;
+  foot: Foot | null;
   className?: string;
 }) {
-  const kinds = useRef<HTMLDivElement>(null);
-  useGlide(kinds);
   const figures = useRef<HTMLDivElement>(null);
-  useSettle(figures, shown.range.query);
+  useSettle(figures, `${book} ${shown.range.query}`);
+  const { report } = BOOKS[book];
   const { income, expense, count, range } = shown;
   const net = income - expense;
   const change = (side: "income" | "expense" | "net") => {
@@ -72,36 +71,17 @@ export function ResultCard({
   return (
     <section
       data-surface="feature"
-      aria-label={`Thu chi ${shown.name}`}
+      aria-label={`${report.title}, ${shown.name}`}
       className={cn(
         "@container/result flex min-w-0 flex-col justify-between gap-3 panel p-4 sm:gap-4 sm:p-5",
         className,
       )}
     >
-      <div
-        ref={kinds}
-        role="group"
-        aria-label="Xem theo"
-        className="grid grid-cols-3 switch-box"
-      >
-        {BOARD_KINDS.map((option) => (
-          <button
-            key={option.kind}
-            type="button"
-            aria-pressed={option.kind === kind}
-            onClick={() => onKindChange(option.kind)}
-            className="switch-option h-8 text-sm [--mark-foreground:var(--feature)] pointer-coarse:h-10"
-          >
-            {option.name}
-          </button>
-        ))}
-      </div>
-
       <div ref={figures}>
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-semibold">{shown.name}</h2>
+          <h2 className="min-w-0 truncate font-semibold">{report.title}</h2>
           <NavLink
-            href={`${BOOKS.resort.report.href}?${range.query}`}
+            href={`${report.href}?${range.query}`}
             className="-my-2 -mr-2 flex shrink-0 items-center gap-0.5 rounded-lg px-2 py-2 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:py-3"
           >
             Báo cáo
@@ -130,16 +110,22 @@ export function ResultCard({
         </dl>
       </div>
 
-      <Columns kind={kind} periods={periods} shown={shown} onPick={onPick} />
+      <Columns
+        book={book}
+        kind={kind}
+        periods={periods}
+        shown={shown}
+        onPick={onPick}
+      />
 
-      {funds !== null ? (
+      {foot ? (
         <NavLink
-          href="/finance/accounts"
+          href={foot.href}
           className="-mx-2 -mb-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
         >
-          <span className="text-muted-foreground">Số dư các quỹ</span>
+          <span className="text-muted-foreground">{foot.label}</span>
           <span className="flex items-center gap-1 font-semibold whitespace-nowrap tabular-nums">
-            {formatVND(funds)}
+            {formatVND(foot.amount)}
             <ChevronRight
               aria-hidden
               className="size-4 text-muted-foreground"
@@ -225,11 +211,13 @@ const shortResult = (net: number) =>
 
 /** Income and expenses of each period side by side; a tap shows that one. */
 function Columns({
+  book,
   kind,
   periods,
   shown,
   onPick,
 }: {
+  book: FinanceBook;
   kind: BoardKind;
   periods: BoardPeriod[];
   shown: BoardPeriod;
@@ -240,7 +228,7 @@ function Columns({
     ...periods.flatMap(({ income, expense }) => [income, expense]),
   );
   const box = useRef<HTMLDivElement>(null);
-  useSettle(box, kind);
+  useSettle(box, `${book} ${kind}`);
   return (
     <div
       ref={box}

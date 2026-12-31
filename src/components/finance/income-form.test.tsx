@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { InBook } from "@/components/finance/book";
 import { IncomeForm } from "@/components/finance/income-form";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 
@@ -47,8 +49,11 @@ beforeEach(() => {
 });
 
 describe("a source that is missing (FR-F24)", () => {
+  /** The ponds: the restaurant has nothing of the farm to add (FR-F29). */
+  const inPonds = (form: ReactNode) =>
+    render(<InBook book="fish">{form}</InBook>);
   const show = () =>
-    render(
+    inPonds(
       <IncomeForm
         catalogs={catalogs}
         defaults={{ ...shared, category_id: "room", amount: 5_000_000 }}
@@ -68,7 +73,7 @@ describe("a source that is missing (FR-F24)", () => {
       expect(screen.getByLabelText("Nguồn thu")).toHaveValue("shrimp"),
     );
     expect(saveIncomeSource).toHaveBeenCalledExactlyOnceWith({
-      book: "resort",
+      book: "fish",
       name: "Bán tôm",
       is_active: true,
     });
@@ -97,7 +102,7 @@ describe("a source that is missing (FR-F24)", () => {
     saveIncomeSource.mockRejectedValue(new Error("offline"));
     show();
     addNew();
-    fireEvent.click(screen.getByRole("button", { name: "Bán lúa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bán cá" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Không kết nối được máy chủ",
     );
@@ -113,7 +118,7 @@ describe("a source that is missing (FR-F24)", () => {
   });
 
   it("can be added in one row of a split receipt", async () => {
-    render(
+    inPonds(
       <IncomeForm catalogs={catalogs} defaults={scanned} onDone={vi.fn()} />,
     );
     addNew("Nguồn thu khoản 2");

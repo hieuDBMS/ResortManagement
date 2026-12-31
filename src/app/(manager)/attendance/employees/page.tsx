@@ -13,7 +13,7 @@ import {
 } from "@/components/manager/skeletons";
 import { getEmployees } from "@/lib/attendance/data";
 import { getCurrentUser } from "@/lib/auth";
-import { getCatalogs, getToday } from "@/lib/finance/data";
+import { getDepartments, getToday } from "@/lib/finance/data";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = {
@@ -43,21 +43,21 @@ export default function EmployeesPage() {
 
 async function EmployeesContent() {
   await prefetch();
-  const [user, employees, catalogs, today] = await Promise.all([
+  const [user, employees, departments, today] = await Promise.all([
     getCurrentUser(),
     getEmployees(),
-    getCatalogs("resort"),
+    getDepartments(),
     getToday(),
   ]);
   if (!can(user.role, "readPeople")) return <ManagersOnly />;
-  const error = employees.error ?? catalogs.error;
+  const error = employees.error ?? departments.error;
   if (error !== null) {
     return <LoadError title="Chưa đọc được hồ sơ nhân viên" message={error} />;
   }
   return (
     <EmployeesView
       rows={employees.data!}
-      departments={catalogs.data!.departments}
+      departments={departments.data!}
       today={today}
       canEdit={user.isManager}
     />

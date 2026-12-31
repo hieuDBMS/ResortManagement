@@ -2,89 +2,109 @@
 
 import { useState } from "react";
 
+import { AreaTiles } from "@/components/dashboard/area-tiles";
 import { DepartmentsCard } from "@/components/dashboard/departments-card";
 import { MonthResult, type Pay } from "@/components/dashboard/month-result";
-import { ResultCard } from "@/components/dashboard/result-card";
+import { ResultCard, type Foot } from "@/components/dashboard/result-card";
 import {
   boardPeriods,
   comparedWith,
   firstShown,
   type BoardKind,
+  type BoardPeriod,
 } from "@/lib/finance/board";
-import { FishLine } from "@/components/dashboard/fish-line";
-import type { DayTotal } from "@/lib/finance/day-book";
 import {
-  daysIn,
+  BOOK_ORDER,
+  BOOKS,
+  type ByBook,
+  type FinanceBook,
+} from "@/lib/finance/books";
+import {
   departmentsIn,
   quietDepartments,
-  sumOfDays,
   type DepartmentDay,
 } from "@/lib/finance/department-book";
 
-/**
- * The resort and its departments for one period (FR-D16). The period is chosen in the first
- * card and both cards follow it at once: everything is added up here from the same days.
- */
-export function Board({
-  today,
-  since,
-  days,
-  fish,
-  average,
-  pay,
-  funds,
-}: {
-  today: string;
-  /** The first day that `days` can have. */
-  since: string;
+/** What the overview knows of an area. */
+export type Area = {
   days: DepartmentDay[];
-  /** Days of the fish, in no figure of the resort (FR-F29); null when they were not read. */
-  fish: DayTotal[] | null;
   /** An ordinary day. */
   average: { income: number; expense: number };
   /** By month, "2026-12": what is known of its pay. */
   pay: Record<string, Pay>;
-  /** All funds together; null when they could not be read. */
-  funds: number | null;
+  /** Its funds, or what the boss still has to pay back; null when it could not be read. */
+  foot: Foot | null;
+};
+
+/**
+ * Every area for one period (FR-D16): the period and the area are chosen at the top, and the
+ * cards under it follow at once. Everything is added up here from the days that came with
+ * the page, one area at a time (FR-F29).
+ */
+export function Board({
+  today,
+  since,
+  areas,
+}: {
+  today: string;
+  /** The first day that the days can have. */
+  since: string;
+  areas: ByBook<Area>;
 }) {
+  const [book, setBook] = useState<FinanceBook>("resort");
   const [kind, setKind] = useState<BoardKind>("month");
   const [picked, setPicked] = useState<string | null>(null);
-  const periods = boardPeriods(kind, days, today);
-  const shown =
-    periods.find(({ range }) => range.query === picked) ?? firstShown(periods);
-  const departments = departmentsIn(days, shown.range);
-  const ofFish = fish && sumOfDays(daysIn(fish, shown.range));
+  const lists = BOOK_ORDER.map((one) =>
+    boardPeriods(kind, areas[one].days, today),
+  );
+  const at = lists[0].findIndex(({ range }) => range.query === picked);
+  const place = at < 0 ? firstShown(lists) : at;
+  const periods = lists[BOOK_ORDER.indexOf(book)];
+  const shown = periods[place];
+  const { days, average, pay, foot } = areas[book];
 
   return (
     <>
+      <AreaTiles
+        className="xl:col-span-3"
+        kind={kind}
+        onKindChange={(next) => {
+          setKind(next);
+          setPicked(null);
+        }}
+        periods={
+          Object.fromEntries(
+            BOOK_ORDER.map((one, i) => [one, lists[i][place]]),
+          ) as ByBook<BoardPeriod>
+        }
+        chosen={book}
+        onChoose={setBook}
+      />
       {/* As tall as the departments beside it, but not as tall as an opened one; it stays in
           sight, so that another period can be chosen from the middle of the days. */}
       <div>
         <ResultCard
           className="xl:sticky xl:top-18 xl:h-[min(100%,46rem)]"
+          book={book}
           kind={kind}
-          onKindChange={(next) => {
-            setKind(next);
-            setPicked(null);
-          }}
           periods={periods}
           shown={shown}
           onPick={({ range }) => setPicked(range.query)}
           comparison={comparedWith(shown, days, today, since)}
           average={average}
-          funds={funds}
+          foot={foot}
         />
       </div>
       <DepartmentsCard
+        // An opened department or a list that was let out belongs to its area.
+        key={book}
         className="xl:col-span-2"
+        book={book}
         period={shown}
-        departments={departments}
+        departments={departmentsIn(days, shown.range)}
         quiet={quietDepartments(days, shown.range)}
       >
-        {ofFish === null || ofFish.count > 0 ? (
-          <FishLine sums={ofFish} query={shown.range.query} />
-        ) : null}
-        {departments.length > 0 ? (
+        {shown.count > 0 && BOOKS[book].staff ? (
           <MonthResult
             name={shown.name.toLowerCase()}
             net={shown.income - shown.expense}

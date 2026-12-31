@@ -296,7 +296,7 @@ describe("the file of one day", () => {
     const [resort, title, note] = rows("Báo cáo quỹ");
     expect([resort[0], title[0]]).toEqual([
       "Retreat Tây Ninh",
-      "Báo cáo ngày 23/12/2026",
+      "Báo cáo nhà hàng ngày 23/12/2026",
     ]);
     expect(note[0]).toContain("Thứ Tư. Xuất ngày 24/12/2026");
     expect(row("Báo cáo quỹ", "Quỹ")).toEqual([
@@ -539,7 +539,7 @@ describe("the file of the fish, which have no funds (FR-F29)", () => {
       const { sheets } = await fileOf(params, NO_STOCK, FISH, "fish");
       expect(sheets[0].sheet).toBe("Báo cáo thu chi");
       const text = rowsOf(sheets[0]).flat().join("|").replace(/\s/g, " ");
-      expect(text).toContain("Báo cáo thu chi cá");
+      expect(text).toContain("Báo cáo tôm, cá");
       expect(text).toContain("|Tổng thu|89000000|2|");
       expect(text).toContain("|Tổng chi|6000000|2|");
       expect(text).toContain("|Trong đó sếp trả cuối tháng|5000000|");

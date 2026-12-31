@@ -11,9 +11,11 @@ export const PROTECTED_PREFIXES = [
   "/dashboard",
   "/finance",
   "/fish",
+  "/garden",
   "/inventory",
   "/menu",
   "/orders",
+  "/poultry",
   "/purchasing",
   "/staff",
 ];

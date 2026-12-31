@@ -28,11 +28,16 @@ describe("findCommands", () => {
   });
 
   it("offers only what the role may do", () => {
-    expect(titles("moi", "manager")).toEqual(
-      expect.arrayContaining(["Ghi khoản thu mới", "Tạo khoản chi mới"]),
+    expect(titles("khoan chi", "manager")).toEqual(
+      expect.arrayContaining([
+        "Ghi khoản chi nhà hàng",
+        "Ghi khoản chi tôm, cá",
+        "Ghi khoản chi trồng trọt",
+        "Ghi khoản chi gà vịt",
+      ]),
     );
     expect(titles("nguon thu", "manager")).toContain("Thêm, sửa nguồn thu");
-    expect(titles("", "director")).not.toContain("Ghi khoản thu mới");
+    expect(titles("", "director")).not.toContain("Ghi khoản thu gà vịt");
     expect(titles("", "director")).not.toContain("Thêm, sửa nguồn thu");
     expect(titles("", "director")).not.toContain("Tạo đề xuất mua hàng");
     expect(titles("", "housekeeping")).toContain("Tạo đề xuất mua hàng");

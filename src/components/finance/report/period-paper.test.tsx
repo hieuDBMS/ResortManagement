@@ -172,7 +172,7 @@ describe("PeriodPaper (FR-D12)", () => {
     );
     const page = screen.getByRole("article");
     const text = page.textContent!.replace(/\s/g, " ");
-    expect(text).toContain("Báo cáo thu chi cá ngày 23/12/2026");
+    expect(text).toContain("Báo cáo tôm, cá ngày 23/12/2026");
     expect(text).toContain("Lãi trong ngày173.800.000");
     expect(text).toContain("Trong phần chi có 6.000.000 ₫ sếp trả cuối tháng.");
     expect(text).not.toMatch(/quỹ|Số dư|Ao cá/i);

@@ -168,7 +168,9 @@ describe("the forms of the fish (FR-F29)", () => {
         <ExpenseEditor {...props} catalogs={FISH} defaults={{}} />
       </InBook>,
     );
-    expect(screen.getByRole("dialog")).toHaveAccessibleName("Tạo khoản chi cá");
+    expect(screen.getByRole("dialog")).toHaveAccessibleName(
+      "Tạo khoản chi tôm, cá",
+    );
     expect(screen.queryByLabelText("Bộ phận")).toBeNull();
     expect(
       document.querySelector<HTMLInputElement>("[name=department_id]"),

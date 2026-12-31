@@ -181,9 +181,10 @@ function NavList({ onNavigate, current }: LinksProps) {
 /** Groups of one tile would each take a whole row: they join a neighbour. */
 const TILE_GROUPS: NavGroup[] = [
   {
-    title: "Thu chi & nông trại",
-    items: groupItems("Tổng quan", "Thu chi & quỹ", "Nông trại"),
+    title: "Thu chi nhà hàng",
+    items: groupItems("Tổng quan", "Thu chi nhà hàng"),
   },
+  { title: "Nông trại", items: groupItems("Nông trại") },
   { title: "Kho & mua hàng", items: groupItems("Kho", "Mua hàng") },
   ...MANAGER_NAV.filter((group) =>
     ["Nhà hàng", "Nhân viên"].includes(group.title),

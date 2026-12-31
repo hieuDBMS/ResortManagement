@@ -53,9 +53,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
 - The number of a box of fish is its place among the boxes that have baskets, worked out and never
   stored. A closed lot takes no more weights or prices until it is opened again (ADR 0025).
 - A lot of fish is not an income: its money counts once a manager records it as one.
-- There are two money books, the resort's and the fish's (FR-F29, ADR 0029). A record belongs to the book of
-  its source or kind, its fund must be of the same one, and no figure adds up the two. The fish have no funds.
-  Only what the boss pays back is of both: it is one debt.
+- A pond has one crop at a time. A crop has a log of events; fish alive, size, feed, cost and reminders are worked
+  out from it and never stored, and it writes no income or expense (FR-N01–N11, ADR 0034).
+- Every area has a money book (FR-F29, ADR 0033): the restaurant with the rooms, the ponds, the crops, the
+  poultry. A record belongs to the book of its source or kind, its fund and department must be of the same one,
+  and no figure adds up two of them. Only the restaurant has funds.
 - Expenses need no approval; they are unpaid (`draft`) or `paid`.
 - A purchase request is approved or rejected only by a manager, and does not change once approved (ADR 0015).
 - An employee is not an account. A day without a symbol is "not marked yet", never absent.
@@ -87,10 +89,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (`useChosen`), the phone's menu is ready before it is opened (`ReadySheet`), and what is not on screen follows
   when the device is idle (`useWhenIdle`, ADR 0032).
 - **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
-  reads the `finance_entries` of the last six months once, for all cards. `ResultBoard` turns them into one row per
-  department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
+  reads the `finance_entries` of the last six months once for each money book. `ResultBoard` turns them into one row
+  per department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
   browser: `boardPeriods()` (`board.ts`) and `departmentsIn()` add up any day, week or month of them, so that a
-  choice needs no request, and the resort is always the sum of its departments. Things bought are named for this month
+  choice needs no request, and an area is always the sum of its departments. `AreaTiles` has the four areas with the
+  one switch of the period; the cards below show the area that was tapped. Things bought are named for this month
   and the last one only, to keep the page small.
   `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
   line has its own `<Suspense>` of a fixed height. Who may not read finance (`readFinance`) gets
@@ -113,13 +116,14 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (add, rename, hide, bring back; an existing name gives that source). `SourceSelect` adds one from
   within the income form, `IncomeSources` shows the whole list. `sources.ts` has the three names
   that code looks up, which cannot be renamed, and the farm's sources that are offered.
-- **Money books** (FR-F29, ADR 0029): `books.ts` says what differs between the resort's screens under
-  `/finance` and those of the fish under `/fish/money`; both are the same components
+- **Money books** (FR-F29, ADR 0029, 0033): `books.ts` says what differs between the resort's screens under
+  `/finance` and those of the farm under `/fish/money`, `/garden` and `/poultry`; all are the same components
   (`incomes-screen.tsx`, `expenses-screen.tsx`, `report/report-screen.tsx`,
   `report/sheet-screen.tsx`, `export-report.ts`). Every read takes the book as its first argument; client
-  components ask `useBook()`, which is the fish inside `fish/layout.tsx`. The fish have no funds and no
-  departments to compare: `books.ts` has a flag for each, and the report, the paper and the Excel file leave
-  those parts out. `FishLine` on the overview adds up their days for the chosen period.
+  components ask `useBook()`, which the layout of each area sets (`InBook`) together with `BookBar`, the switch
+  between the areas. Farm areas have no funds and mostly no departments to compare: `books.ts` has a flag for
+  each, and the report, the paper and the Excel file leave those parts out. An Excel file of costs may hold
+  several areas: `importContext` gives the departments and kinds of all of them.
 - **Finance report** (FR-D05 to FR-D10, ADR 0023): `range.ts` reads the period, the
   comparison and the part from the URL (`?date=`, `?week=`, `?month=`, `?quarter=`, `?year=`, `?from=&to=`,
   `&compare=`, `&view=`); `report-data.ts` works out every figure from one read of
@@ -336,6 +340,13 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   figures. The weighing page (`/fish/weigh`) is outside the console's layout and holds no figures, so
   that the service worker can open the copy kept by `shell.ts` without a network. The income of a lot
   is saved under the id of the lot, and a trigger ties the two.
+- **Fish farming** (FR-N01 to FR-N11, ADR 0034): `src/lib/ponds`. Three tables: `fish_ponds`, `fish_crops` and
+  `fish_entries`, the log. `fish_crop_board()` adds up a crop in the database, for one or for all of them. From that
+  `crop.ts` works out where the crop stands and where it leads (`growth.ts` has the size on a day, `feeding.ts` the
+  feed), `water.ts` judges readings and gives doses, `steps.ts` has the preparation, `tasks.ts` what is to be done
+  today, and `view.ts` puts it all together on the server, so screens only show. The ranges and doses have their
+  sources in [fish-farming.md](fish-farming.md). Entries are saved with Server Actions, unlike baskets: a sale is
+  tied to its lot of the weighing book by `lot_id`, which gives its kilos and money.
 - **Proxy** (`src/proxy.ts`): refreshes the Supabase auth session on each
   request and redirects signed-out users away from protected routes.
 - **Supabase**: PostgreSQL holds all data, with row level security on every

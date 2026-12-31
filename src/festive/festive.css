@@ -36,6 +36,15 @@ html[data-festive] [data-festive-surface] {
   pointer-events: none;
 }
 
+/* The bar at the top goes on where the head of the menu beside it ends: one band, one string. */
+html[data-festive] [data-festive-surface="header"] {
+  border-color: transparent;
+}
+
+header > [data-festive-part="trim"] > * {
+  background-position-x: calc(var(--sidebar) * -1);
+}
+
 [data-festive-part="brand"] {
   position: absolute;
   inset: 0;

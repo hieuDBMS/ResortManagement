@@ -4,16 +4,18 @@ import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 import { RESORT_NAME } from "@/components/manager/brand";
-import { BOOKS } from "@/lib/finance/books";
+import { BOOK_ORDER, BOOKS } from "@/lib/finance/books";
 import { MANAGER_NAV, activeHref } from "@/lib/navigation";
 
 const SCREENS = [
+  // Every book under its own name (FR-F29): "Khoản chi nhà hàng", not only "Khoản chi".
+  ...BOOK_ORDER.flatMap((book) => {
+    const { report, incomes, expenses } = BOOKS[book];
+    return [report, incomes, expenses];
+  }),
   ...MANAGER_NAV.flatMap((group) => group.items),
   // Opened from a report or a file, not from the menu.
   { href: "/finance/bill", title: "Ảnh hóa đơn" },
-  // Tabs behind one item of the menu.
-  BOOKS.fish.incomes,
-  BOOKS.fish.expenses,
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { BookTabs } from "@/components/finance/book-tabs";
+import { BookBar } from "@/components/finance/book-bar";
 
 /** The money of the fish ponds: three screens behind one item of the menu (FR-F29). */
 export default function FishMoneyLayout({
@@ -6,7 +6,7 @@ export default function FishMoneyLayout({
 }: LayoutProps<"/fish/money">) {
   return (
     <>
-      <BookTabs />
+      <BookBar />
       {children}
     </>
   );

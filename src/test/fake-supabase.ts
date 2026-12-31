@@ -38,6 +38,7 @@ export function fakeQuery(result: Result = { data: null, error: null }) {
     "gte",
     "lte",
     "order",
+    "limit",
     "range",
   ]) {
     query[method] = (...args: unknown[]) => {

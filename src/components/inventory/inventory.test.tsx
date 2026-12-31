@@ -69,6 +69,7 @@ const SUPPLIER: Supplier = {
 const CATALOGS: DocumentCatalogs = {
   stock: STOCK,
   suppliers: [SUPPLIER],
+  departments: [],
   today: TODAY,
   warehouses: [
     { id: MAIN, name: "Kho tổng", is_active: true },

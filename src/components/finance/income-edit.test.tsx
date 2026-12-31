@@ -83,7 +83,7 @@ describe("editing an income (FR-F06)", () => {
     press("Sửa PT-2612-0001: Phòng 101");
     expect(await screen.findByLabelText("Số tiền")).toHaveValue("1.000.000");
     expect(screen.getByRole("dialog")).toHaveAccessibleName(
-      "Sửa khoản thu PT-2612-0001",
+      "Sửa khoản thu nhà hàng PT-2612-0001",
     );
     expect(screen.getByLabelText("Ngày thu")).toHaveValue("2026-12-17");
     expect(screen.getByLabelText("Nguồn thu")).toHaveValue("room");

@@ -8,13 +8,14 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ExpenseImport } from "@/components/finance/expense-import";
+import type { ImportPlaces } from "@/lib/finance/expense-import";
 import type { FinanceCatalogs } from "@/lib/finance/types";
 
 const importExpenses = vi.fn();
-const recordedExpenses = vi.fn();
+const importContext = vi.fn();
 vi.mock("@/app/(manager)/finance/actions", () => ({
   importExpenses: (...a: unknown[]) => importExpenses(...a),
-  recordedExpenses: (...a: unknown[]) => recordedExpenses(...a),
+  importContext: (...a: unknown[]) => importContext(...a),
 }));
 const readWorkbook = vi.fn();
 vi.mock("read-excel-file/browser", () => ({
@@ -24,16 +25,32 @@ vi.mock("read-excel-file/browser", () => ({
 const catalogs: FinanceCatalogs = {
   hiddenIncomeCategories: [],
   incomeCategories: [],
-  expenseCategories: [{ id: "food", name: "Thực phẩm" }],
-  departments: [
-    { id: "garden", name: "Vườn" },
-    { id: "kitchen", name: "Nhà hàng" },
-  ],
+  expenseCategories: [],
+  departments: [],
   paymentMethods: [
     { id: "cash", name: "Tiền mặt", kind: "cash", default_account_id: "fund" },
   ],
   accounts: [{ id: "fund", name: "Quỹ tiền mặt", kind: "cash" }],
 };
+
+/** All areas, whichever book the file is opened from (FR-F29). */
+const places: ImportPlaces = {
+  departments: [
+    { id: "garden", name: "Vườn", book: "garden" },
+    { id: "kitchen", name: "Nhà hàng", book: "resort" },
+    { id: "pond", name: "Ao tôm", book: "fish" },
+  ],
+  categories: [
+    { id: "food", name: "Thực phẩm", book: "resort" },
+    { id: "garden-days", name: "Chi hằng ngày", book: "garden" },
+    { id: "hen-days", name: "Chi hằng ngày", book: "poultry" },
+    { id: "pond-days", name: "Chi hằng ngày", book: "fish" },
+  ],
+  funds: [{ id: "fund", name: "Quỹ tiền mặt", kind: "cash" }],
+  cash: "fund",
+};
+const inBooks = (...recorded: object[]) =>
+  importContext.mockResolvedValue({ data: { places, recorded }, error: null });
 
 const HEAD = ["Ngày", "Nội dung", "Số tiền"];
 const FILE = [
@@ -78,7 +95,8 @@ const pick = (name: string) =>
 beforeEach(() => {
   onDone.mockReset();
   importExpenses.mockReset().mockResolvedValue({ ok: true, message: "Đã ghi" });
-  recordedExpenses.mockReset().mockResolvedValue({ data: [], error: null });
+  importContext.mockReset();
+  inBooks();
   readWorkbook.mockReset().mockResolvedValue(FILE);
 });
 
@@ -97,23 +115,41 @@ describe("ExpenseImport (FR-E08)", () => {
       within(hens).getByLabelText("Bộ phận của phần gà"),
     ).toHaveDisplayValue("Nuôi gà (thêm mới)");
     expect(hens).toHaveTextContent("Thiếu số tiền.");
-    expect(screen.getByLabelText("Hạng mục")).toHaveDisplayValue(
-      "Trồng trọt & chăn nuôi (thêm mới)",
-    );
-    expect(recordedExpenses).toHaveBeenCalledWith("2026-12-02", "2026-12-11");
+    expect(
+      within(hens).getByLabelText("Hạng mục của phần gà"),
+    ).toHaveDisplayValue("Chi hằng ngày");
+    expect(importContext).toHaveBeenCalledWith("2026-12-02", "2026-12-11");
     expect(importExpenses).not.toHaveBeenCalled();
     expect(save().textContent!.replace(/\s/g, " ")).toBe(
       "Ghi 3 khoản chi · 937.000 ₫",
     );
   });
 
-  it("lets the boss pay for all but the restaurant (FR-F30)", async () => {
+  it("sends every sheet to the book of its area (FR-F29)", async () => {
     await open();
-    const payer = screen.getByLabelText("Chi từ quỹ");
-    expect(payer).toHaveDisplayValue("Sếp trả cuối tháng");
+    const garden = screen.getByRole("region", { name: "Phần Vườn" });
+    const hens = screen.getByRole("region", { name: "Phần gà" });
+    expect(garden).toHaveTextContent("Vào sổ Trồng trọt, sếp trả cuối tháng");
+    expect(hens).toHaveTextContent("Vào sổ Gà vịt, sếp trả cuối tháng");
+    fireEvent.change(within(hens).getByLabelText(/^Bộ phận/), {
+      target: { value: "pond" },
+    });
+    expect(hens).toHaveTextContent("Vào sổ Tôm, cá");
+    fireEvent.click(save());
+    await waitFor(() => expect(importExpenses).toHaveBeenCalled());
+    expect(importExpenses.mock.calls[0][0].expenses.at(-1)).toMatchObject({
+      department: { id: "pond" },
+      category: { id: "pond-days" },
+    });
+  });
+
+  it("asks for a fund only when the restaurant spent something (FR-F30)", async () => {
+    await open();
+    expect(screen.queryByLabelText("Nhà hàng chi từ")).toBeNull();
     fireEvent.change(screen.getByLabelText("Bộ phận của phần gà"), {
       target: { value: "kitchen" },
     });
+    const payer = screen.getByLabelText("Nhà hàng chi từ");
     expect(payer).toHaveDisplayValue("Quỹ tiền mặt");
     // What the manager chooses stays.
     fireEvent.change(payer, { target: { value: "boss" } });
@@ -123,6 +159,16 @@ describe("ExpenseImport (FR-E08)", () => {
     expect(payer).toHaveDisplayValue("Sếp trả cuối tháng");
   });
 
+  it("adds no second department to an area that is not divided", async () => {
+    readWorkbook.mockResolvedValue([
+      { sheet: "Ruộng lúa", data: [HEAD, ["02/12/2026", "Giống lúa", 900]] },
+    ]);
+    await open();
+    const field = screen.getByLabelText("Bộ phận của phần Ruộng lúa");
+    expect(field).toHaveDisplayValue("Vườn");
+    expect(field).not.toHaveTextContent("thêm mới");
+  });
+
   it("saves the days that are chosen", async () => {
     await open();
     const [, second] = screen.getAllByRole("checkbox", { name: /^Ghi / });
@@ -130,45 +176,39 @@ describe("ExpenseImport (FR-E08)", () => {
     fireEvent.click(save());
     await waitFor(() => expect(onDone).toHaveBeenCalledWith("Đã ghi"));
     expect(importExpenses.mock.calls[0][0]).toMatchObject({
-      category: { name: "Trồng trọt & chăn nuôi" },
       account_id: "boss",
       payment_method_id: "cash",
       expenses: [
         {
           expense_date: "2026-12-02",
           department: { id: "garden" },
+          category: { id: "garden-days" },
           description: "Chi phí vườn",
           items: [
             { name: "Xăng máy cắt cỏ", unit_price: 100_000 },
             { name: "Thuốc", quantity: 10, unit: "gói", unit_price: 8_000 },
           ],
         },
-        { expense_date: "2026-12-08", department: { name: "Nuôi gà" } },
+        {
+          expense_date: "2026-12-08",
+          department: { name: "Nuôi gà" },
+          category: { id: "hen-days" },
+        },
       ],
     });
   });
 
   it("leaves out what is in the books, and says so", async () => {
-    recordedExpenses.mockResolvedValue({
-      data: [
-        {
-          expense_date: "2026-12-02",
-          department_id: "garden",
-          department: "Vườn",
-          description: "Chi phí vườn",
-          amount: 180_000,
-          items: [
-            {
-              name: "Xăng máy cắt cỏ",
-              quantity: 1,
-              unit: "",
-              unit_price: 100_000,
-            },
-            { name: "Thuốc", quantity: 10, unit: "gói", unit_price: 8_000 },
-          ],
-        },
+    inBooks({
+      expense_date: "2026-12-02",
+      department_id: "garden",
+      department: "Vườn",
+      description: "Chi phí vườn",
+      amount: 180_000,
+      items: [
+        { name: "Xăng máy cắt cỏ", quantity: 1, unit: "", unit_price: 100_000 },
+        { name: "Thuốc", quantity: 10, unit: "gói", unit_price: 8_000 },
       ],
-      error: null,
     });
     await open();
     expect(text()).toContain("2 dòng đã có trong sổ nên bỏ qua");
@@ -182,20 +222,13 @@ describe("ExpenseImport (FR-E08)", () => {
   });
 
   it("points at a line that may be recorded twice, and lets it be taken out", async () => {
-    recordedExpenses.mockResolvedValue({
-      data: [
-        {
-          expense_date: "2026-12-02",
-          department_id: "kitchen",
-          department: "Nhà hàng",
-          description: "Đi chợ",
-          amount: 100_000,
-          items: [
-            { name: "Đổ xăng", quantity: 1, unit: "", unit_price: 100_000 },
-          ],
-        },
-      ],
-      error: null,
+    inBooks({
+      expense_date: "2026-12-02",
+      department_id: "kitchen",
+      department: "Nhà hàng",
+      description: "Đi chợ",
+      amount: 100_000,
+      items: [{ name: "Đổ xăng", quantity: 1, unit: "", unit_price: 100_000 }],
     });
     await open();
     expect(text()).toContain(
@@ -228,15 +261,15 @@ describe("ExpenseImport (FR-E08)", () => {
       target: { value: "kitchen" },
     });
     fireEvent.click(save());
-    expect(text()).toContain("Chọn hạng mục chi.");
-    fireEvent.change(screen.getByLabelText("Hạng mục"), {
+    expect(text()).toContain("Chọn hạng mục cho từng phần của file.");
+    fireEvent.change(screen.getByLabelText("Hạng mục của phần Sheet1"), {
       target: { value: "food" },
     });
     fireEvent.click(save());
     await waitFor(() => expect(importExpenses).toHaveBeenCalled());
     expect(importExpenses.mock.calls[0][0]).toMatchObject({
-      category: { id: "food" },
-      expenses: [{ department: { id: "kitchen" } }],
+      account_id: "fund",
+      expenses: [{ department: { id: "kitchen" }, category: { id: "food" } }],
     });
   });
 
@@ -253,7 +286,7 @@ describe("ExpenseImport (FR-E08)", () => {
   });
 
   it("shows nothing to save when the books could not be compared", async () => {
-    recordedExpenses.mockRejectedValue(new Error("offline"));
+    importContext.mockRejectedValue(new Error("offline"));
     await open();
     expect(text()).toContain("Chưa so được với sổ");
     expect(
@@ -267,6 +300,6 @@ describe("ExpenseImport (FR-E08)", () => {
     readWorkbook.mockRejectedValue(new Error("not a zip"));
     pick("so.xlsx");
     await waitFor(() => expect(text()).toContain("Không đọc được file này."));
-    expect(recordedExpenses).not.toHaveBeenCalled();
+    expect(importContext).not.toHaveBeenCalled();
   });
 });
