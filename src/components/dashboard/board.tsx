@@ -3,14 +3,15 @@
 import { useState } from "react";
 
 import { AreaTiles } from "@/components/dashboard/area-tiles";
+import { BoardPeriodBar } from "@/components/dashboard/board-period";
 import { DepartmentsCard } from "@/components/dashboard/departments-card";
 import { MonthResult, type Pay } from "@/components/dashboard/month-result";
 import { ResultCard, type Foot } from "@/components/dashboard/result-card";
+import { useBoardPeriod } from "@/components/dashboard/use-board-period";
 import {
   boardPeriods,
   comparedWith,
-  firstShown,
-  type BoardKind,
+  openingAt,
   type BoardPeriod,
 } from "@/lib/finance/board";
 import {
@@ -24,6 +25,8 @@ import {
   quietDepartments,
   type DepartmentDay,
 } from "@/lib/finance/department-book";
+import { isRunning, monthsOf, type ReportRange } from "@/lib/finance/range";
+import { cn } from "@/lib/utils";
 
 /** What the overview knows of an area. */
 export type Area = {
@@ -38,41 +41,47 @@ export type Area = {
 
 /**
  * Every area for one period (FR-D16): the period and the area are chosen at the top, and the
- * cards under it follow at once. Everything is added up here from the days that came with
- * the page, one area at a time (FR-F29).
+ * cards under it follow. Everything is added up here from the days that came with the page,
+ * one area at a time (FR-F29).
  */
 export function Board({
   today,
-  since,
+  range: given,
+  loaded,
   areas,
 }: {
   today: string;
-  /** The first day that the days can have. */
-  since: string;
+  /** What the address asked for when the days were read. */
+  range: ReportRange;
+  /** The days that can be shown without asking the server. */
+  loaded: { from: string; to: string };
   areas: ByBook<Area>;
 }) {
   const [book, setBook] = useState<FinanceBook>("resort");
-  const [kind, setKind] = useState<BoardKind>("month");
-  const [picked, setPicked] = useState<string | null>(null);
+  const { range, ranges, pending, coming, go } = useBoardPeriod({
+    given,
+    loaded,
+    today,
+  });
   const lists = BOOK_ORDER.map((one) =>
-    boardPeriods(kind, areas[one].days, today),
+    boardPeriods(ranges, areas[one].days, today),
   );
-  const at = lists[0].findIndex(({ range }) => range.query === picked);
-  const place = at < 0 ? firstShown(lists) : at;
+  const place = ranges.findIndex(({ query }) => query === range.query);
   const periods = lists[BOOK_ORDER.indexOf(book)];
   const shown = periods[place];
   const { days, average, pay, foot } = areas[book];
-  const wages = (kind === "month" && pay[shown.range.from.slice(0, 7)]) || null;
+  const wages = wagesIn(range, pay);
+  /** Figures of another period than the one named above them. */
+  const waiting = cn(
+    "transition-opacity duration-200 motion-reduce:transition-none",
+    coming && "opacity-50",
+  );
 
   return (
     <>
       <AreaTiles
         className="xl:col-span-3"
-        kind={kind}
-        onKindChange={(next) => {
-          setKind(next);
-          setPicked(null);
-        }}
+        tilesClassName={waiting}
         periods={
           Object.fromEntries(
             BOOK_ORDER.map((one, i) => [one, lists[i][place]]),
@@ -80,26 +89,43 @@ export function Board({
         }
         chosen={book}
         onChoose={setBook}
-      />
+      >
+        <BoardPeriodBar
+          range={coming ?? range}
+          today={today}
+          pending={pending}
+          onPick={go}
+          onKind={(kind) =>
+            go(
+              openingAt(
+                kind,
+                coming ?? range,
+                today,
+                BOOK_ORDER.map((one) => areas[one].days),
+              ),
+            )
+          }
+        />
+      </AreaTiles>
       {/* As tall as the departments beside it, but not as tall as an opened one; it stays in
           sight, so that another period can be chosen from the middle of the days. */}
-      <div>
+      <div className={waiting}>
         <ResultCard
           className="xl:sticky xl:top-18 xl:h-[min(100%,46rem)]"
           book={book}
-          kind={kind}
           periods={periods}
           shown={shown}
-          onPick={({ range }) => setPicked(range.query)}
-          comparison={comparedWith(shown, days, today, since)}
+          onPick={({ range }) => go(range)}
+          comparison={comparedWith(shown, days, today, loaded.from)}
           average={average}
           foot={foot}
+          past={!isRunning(range, today)}
         />
       </div>
       <DepartmentsCard
         // An opened department or a list that was let out belongs to its area.
         key={book}
-        className="xl:col-span-2"
+        className={cn("xl:col-span-2", waiting)}
         book={book}
         period={shown}
         departments={departmentsIn(days, shown.range)}
@@ -115,4 +141,13 @@ export function Board({
       </DepartmentsCard>
     </>
   );
+}
+
+/** What is known of the pay in a period: of a month all of it, of a longer one whether it is written down. */
+function wagesIn(range: ReportRange, pay: Area["pay"]): Pay | null {
+  if (range.kind === "month") return pay[range.from.slice(0, 7)] ?? null;
+  if (range.kind === "day" || range.kind === "week") return null;
+  return monthsOf(range).some(({ key }) => pay[key] === "recorded")
+    ? "recorded"
+    : null;
 }

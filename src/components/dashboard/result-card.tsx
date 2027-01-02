@@ -4,11 +4,7 @@ import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Delta } from "@/components/finance/report/delta";
 import { NavLink } from "@/components/manager/nav-link";
 import { useSettle } from "@/components/manager/use-settle";
-import type {
-  BoardComparison,
-  BoardKind,
-  BoardPeriod,
-} from "@/lib/finance/board";
+import type { BoardComparison, BoardPeriod } from "@/lib/finance/board";
 import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import { resultName, resultText } from "@/lib/finance/result";
 import { formatCompactVND, formatMillions, formatVND } from "@/lib/format";
@@ -18,28 +14,30 @@ import { cn } from "@/lib/utils";
 export type Foot = { label: string; amount: number; href: string };
 
 /**
- * The area that is chosen (FR-D16): its day, week or month in three figures. Its columns are the periods before it, and a tap on one shows that period. Its
- * parts follow its own width: it fills a phone, and a third of a wide screen.
+ * The area that is chosen (FR-D16): its period in three figures. Its columns are the periods
+ * beside that one, and a tap on one shows it. Its parts follow its own width: it fills a phone,
+ * and a third of a wide screen.
  */
 export function ResultCard({
   book,
-  kind,
   periods,
   shown,
   onPick,
   comparison,
   average,
   foot,
+  past,
   className,
 }: {
   book: FinanceBook;
-  kind: BoardKind;
   periods: BoardPeriod[];
   shown: BoardPeriod;
   onPick: (period: BoardPeriod) => void;
   comparison: BoardComparison | null;
   average: { income: number; expense: number };
   foot: Foot | null;
+  /** The period is over: what lies in the funds now is not of then. */
+  past: boolean;
   className?: string;
 }) {
   const figures = useRef<HTMLDivElement>(null);
@@ -65,7 +63,7 @@ export function ResultCard({
     );
   };
   const beside = (side: "income" | "expense") =>
-    kind === "day"
+    range.kind === "day"
       ? `Thường ngày ${formatCompactVND(Math.round(average[side]))}`
       : change(side);
   return (
@@ -110,20 +108,20 @@ export function ResultCard({
         </dl>
       </div>
 
-      <Columns
-        book={book}
-        kind={kind}
-        periods={periods}
-        shown={shown}
-        onPick={onPick}
-      />
+      {/* Dates of one's own have no others beside them. */}
+      {periods.length > 1 ? (
+        <Columns book={book} periods={periods} shown={shown} onPick={onPick} />
+      ) : null}
 
       {foot ? (
         <NavLink
           href={foot.href}
           className="-mx-2 -mb-2 flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
         >
-          <span className="text-muted-foreground">{foot.label}</span>
+          <span className="text-muted-foreground">
+            {foot.label}
+            {past ? " hiện nay" : null}
+          </span>
           <span className="flex items-center gap-1 font-semibold whitespace-nowrap tabular-nums">
             {formatVND(foot.amount)}
             <ChevronRight
@@ -199,26 +197,30 @@ function Amount({
   );
 }
 
-/** "Lãi 5,5" in millions, short enough for a seventh of a small phone. */
-const shortResult = (net: number) =>
-  net === 0
-    ? "–"
-    : `${resultName(net)} ${formatMillions(
-        Math.abs(net) < 10_000_000
-          ? Math.abs(net)
-          : Math.round(Math.abs(net) / 1e6) * 1e6,
-      )}`;
+/**
+ * "Lãi 5,5" in millions, short enough for a seventh of a small phone. Years and quarters have
+ * room for the unit, and need it: "Lãi 1,4 tỷ".
+ */
+const shortResult = (net: number, roomy: boolean) => {
+  if (net === 0) return "–";
+  const amount = Math.abs(net);
+  return `${resultName(net)} ${
+    roomy || amount >= 1e9
+      ? formatCompactVND(amount)
+      : formatMillions(
+          amount < 10_000_000 ? amount : Math.round(amount / 1e6) * 1e6,
+        )
+  }`;
+};
 
 /** Income and expenses of each period side by side; a tap shows that one. */
 function Columns({
   book,
-  kind,
   periods,
   shown,
   onPick,
 }: {
   book: FinanceBook;
-  kind: BoardKind;
   periods: BoardPeriod[];
   shown: BoardPeriod;
   onPick: (period: BoardPeriod) => void;
@@ -228,7 +230,7 @@ function Columns({
     ...periods.flatMap(({ income, expense }) => [income, expense]),
   );
   const box = useRef<HTMLDivElement>(null);
-  useSettle(box, `${book} ${kind}`);
+  useSettle(box, `${book} ${periods[0].range.query}`);
   return (
     <div
       ref={box}
@@ -268,7 +270,7 @@ function Columns({
               {short}
             </span>
             <span className="text-[0.6875rem] whitespace-nowrap text-muted-foreground tabular-nums tiny:text-[0.625rem]">
-              {shortResult(net)}
+              {shortResult(net, periods.length <= 4)}
             </span>
           </button>
         );

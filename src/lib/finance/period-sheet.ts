@@ -14,6 +14,7 @@ import { formatQuantity, goodsOf, type LineItem } from "@/lib/finance/items";
 import type { ReportRange } from "@/lib/finance/range";
 import { resultsByDepartment, type Result } from "@/lib/finance/result";
 import type { FinanceReport } from "@/lib/finance/report-data";
+import type { RevenueTarget } from "@/lib/finance/target";
 import type { ExpenseRow, FinanceEntry, SoldItems } from "@/lib/finance/types";
 import { formatDate } from "@/lib/format";
 import type { PeriodStock } from "@/lib/inventory/report";
@@ -73,6 +74,8 @@ export type PeriodSheet = {
   beside: DepartmentTotal[];
   /** Where the bank paid for the cash fund, or more was spent than there was (FR-F31). */
   notes: string[];
+  /** What came in against the pay of the month (FR-D17); null where it is not known or not shown. */
+  target: RevenueTarget | null;
   /** Profit or loss of every department (FR-D15), whoever pays its expenses. */
   results: Result[];
   income: SheetSide;
@@ -163,6 +166,7 @@ export function periodSheet({
   funds: { funds, total, short },
   photos,
   stock,
+  target,
 }: {
   range: ReportRange;
   report: Pick<FinanceReport, "book" | "entries" | "days">;
@@ -172,6 +176,7 @@ export function periodSheet({
   /** Pictures of the bill by the id of the income or expense. */
   photos: Record<string, readonly unknown[]>;
   stock: PeriodStock;
+  target: RevenueTarget | null;
 }): PeriodSheet {
   const { departments, funds: hasFunds, paper } = BOOKS[report.book];
   const bought = new Map(expenses.map((row) => [row.id, row]));
@@ -236,6 +241,7 @@ export function periodSheet({
     notes: [insteadNote(report.entries), ...shortNotes(short, unit)].filter(
       (note) => note !== null,
     ),
+    target,
     results: resultsByDepartment(report),
     income: of("income"),
     expense: of("expense"),

@@ -1,14 +1,9 @@
-import { useRef, type CSSProperties } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 
 import { AREA_GRID } from "@/components/dashboard/area-grid";
 import { ResultText } from "@/components/finance/result";
-import { useGlide } from "@/components/manager/use-glide";
 import { useSettle } from "@/components/manager/use-settle";
-import {
-  BOARD_KINDS,
-  type BoardKind,
-  type BoardPeriod,
-} from "@/lib/finance/board";
+import type { BoardPeriod } from "@/lib/finance/board";
 import {
   BOOK_ORDER,
   BOOKS,
@@ -23,26 +18,25 @@ import { cn } from "@/lib/utils";
 /**
  * Every area of the place side by side, each with its own income, expenses and profit or loss
  * (FR-D16). They are businesses apart (FR-F29): there is no total under them. A tap on one
- * shows it below; the period is chosen here for all.
+ * shows it below; the period above them is that of all.
  */
 export function AreaTiles({
-  kind,
-  onKindChange,
   periods,
   chosen,
   onChoose,
+  children,
   className,
+  tilesClassName,
 }: {
-  kind: BoardKind;
-  onKindChange: (kind: BoardKind) => void;
   /** The period on screen, as each area had it. */
   periods: ByBook<BoardPeriod>;
   chosen: FinanceBook;
   onChoose: (book: FinanceBook) => void;
+  /** Above the tiles: the choice of the period. */
+  children: ReactNode;
   className?: string;
+  tilesClassName?: string;
 }) {
-  const kinds = useRef<HTMLDivElement>(null);
-  useGlide(kinds);
   const tiles = useRef<HTMLDivElement>(null);
   const { name, range } = periods[chosen];
   useSettle(tiles, range.query);
@@ -51,35 +45,13 @@ export function AreaTiles({
       aria-label={`Thu chi từng khu vực, ${name}`}
       className={cn("min-w-0 space-y-2.5 sm:space-y-3", className)}
     >
-      <div className="flex items-center justify-between gap-2 sm:gap-3 tiny:flex-col tiny:items-stretch">
-        {/* Two lines are no higher than the choice beside it: nothing moves with a longer name. */}
-        <h2 className="line-clamp-2 min-w-0 pl-1 leading-5 font-semibold text-balance sm:text-lg sm:leading-6">
-          {name}
-        </h2>
-        <div
-          ref={kinds}
-          role="group"
-          aria-label="Xem theo"
-          className="grid w-46 shrink-0 grid-cols-3 switch-box sm:w-50 tiny:w-full"
-        >
-          {BOARD_KINDS.map((option) => (
-            <button
-              key={option.kind}
-              type="button"
-              aria-pressed={option.kind === kind}
-              onClick={() => onKindChange(option.kind)}
-              className="switch-option h-8 text-sm pointer-coarse:h-10"
-            >
-              {option.name}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h2 className="sr-only">Thu chi từng khu vực, {name}</h2>
+      {children}
       <div
         ref={tiles}
         role="group"
         aria-label="Chọn khu vực"
-        className={AREA_GRID}
+        className={cn(AREA_GRID, tilesClassName)}
       >
         {BOOK_ORDER.map((book) => (
           <Tile

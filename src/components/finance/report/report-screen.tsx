@@ -45,7 +45,7 @@ export function ReportScreen({
       <Suspense fallback={<ReportBarSkeleton />}>
         <ReportBar />
       </Suspense>
-      <Suspense fallback={<ReportSkeleton />}>
+      <Suspense fallback={<ReportSkeleton book={book} />}>
         <ReportView book={book} searchParams={searchParams} />
       </Suspense>
     </div>

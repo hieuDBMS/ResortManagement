@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   deleteExpenses,
@@ -57,12 +57,17 @@ const income = {
   description: "Tiền phòng 101 · Lan",
 };
 
+/** The month that the records below are of: one of another month says where it is (FR-F27). */
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T05:00:00Z") });
   server = fakeClient({ isManager: true });
   updateTag.mockClear();
   takeSoldGoods.mockReset().mockResolvedValue(NOTHING_TAKEN);
   picturesOf.mockReset().mockResolvedValue([]);
   dropUnused.mockReset();
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("only managers write finance records", () => {

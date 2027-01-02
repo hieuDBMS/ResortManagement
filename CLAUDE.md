@@ -98,8 +98,8 @@ src/
                        # useChosen (a tapped link is marked at once), useWhenIdle (what is not on screen yet, ADR 0032),
                        # Brand / BrandMark (logo, FR-M08; src/app/icon.svg is its copy), BrandScene (landscape)
     dashboard/         # the overview (FR-D11): Welcome, ResultBoard (reads) and Board (one period and area for AreaTiles,
-                       # ResultCard and DepartmentsCard, FR-D16; MoneyLists is the resort's), "Cần xử lý"
-                       # (AttentionCard), one file per card
+                       # ResultCard and DepartmentsCard, FR-D16; useBoardPeriod keeps the period in the address;
+                       # MoneyLists is the resort's), "Cần xử lý" (AttentionCard), one file per card
     inventory/         # stock, documents, items, suppliers; useDocumentEditor opens the document form
     purchasing/        # purchase requests: list, detail, editor, quick fill, decision,
                        # RequestAlerts (header bell and card: director FR-P07, managers FR-P08)
@@ -114,7 +114,8 @@ src/
     ponds/             # "Nuôi cá": PondsView (all ponds), CropScreen with one card per file, EntrySheet (every form
                        # of the log), pond-forms (pond, start, stocking, end), LogbookPaper (print)
     charts/            # ColumnChart, CumulativeChart, BarList (client; hover tooltip + table view)
-    finance/           # finance forms, tables, dialogs (client), period picker, lists by day (useDayGroups)
+    finance/           # finance forms, tables, dialogs (client), period picker (PeriodControl and PeriodForm, for the report
+                       # and the overview), lists by day (useDayGroups)
       report/          # the finance report: ReportBar, one file per part (*-part.tsx), the day book (day-*.tsx),
                        # a day or a week on paper (period-paper.tsx, FR-D12)
       exchange/        # currency converter, rates refreshed while open
@@ -147,6 +148,7 @@ src/
                        # items with prices (items.ts; amount-draft.ts while typing, sales.ts suggests dishes),
                        # expenses from Excel (expense-import.ts), what the boss pays back (boss.ts),
                        # who really paid (cash-first.ts), profit or loss (result.ts, department-book.ts),
+                       # the revenue target against the pay (target.ts, target-data.ts, workbook-target.ts),
                        # the periods of the overview (board.ts),
                        # report figures (report-data.ts), days (day-book.ts, day-groups.ts), deeper analysis
                        # (analysis.ts), what stands out (insights.ts), a day or week with its funds and stock
@@ -160,7 +162,8 @@ src/
                        # fetch-page.ts opens, product-page.ts reads), form checks, Excel (workbook.ts),
                        # what the bell tells (alerts.ts, seen.ts)
     attendance/        # symbols, totals and "X+2" (days.ts), unsaved changes (draft.ts), form checks, Excel (workbook.ts),
-                       # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts; pay-glance.ts for the overview)
+                       # pay (payroll.ts, payroll-forms.ts, payroll-workbook.ts; pay-glance.ts for the overview,
+                       # pay-due.ts for the revenue target)
     menu/              # QR menu: languages and guest copy (languages.ts, i18n.ts), cart, a dish's options
                        # (options.ts), prices (money.ts),
                        # pictures (images.ts, image-upload.ts), queries and cached reads (data), form checks,
@@ -323,8 +326,12 @@ text label (`StatusBadge`), never colour alone.
   `getEntries`, `getExpenses` and `getBalances`, and name a fund with `fundOf()`.
 - Profit or loss (FR-D15) is incomes less all expenses, said as "Lãi" or "Lỗ" with `result.ts`, never as a minus or
   "Chênh lệch". Pay is not in it unless it was written down: say so, and show its amount only to `readPeople`.
-- The top of the overview has one period for all areas and what they are divided into (FR-D16), added up in the browser
-  from `departmentDays()`: a figure there follows that choice, or says which period it is of.
+- The revenue target of the resort (FR-D17, `target.ts`): income less expenses, set against the pay of its people from
+  `payDue()`; never income alone, a figure typed in or a percentage nobody gave. Wages written down as an expense
+  count once, in the pay. Load it only with `can(role, "readPeople")`; to others it is left out.
+- The overview has one period, in the address, for all areas and what they are divided into (FR-D16), added up in the browser
+  from `departmentDays()`: a figure there follows that choice, or says that it is of now ("hiện nay"). Which days are
+  read is decided by `boardWindow()` only.
 - An Excel file of costs (FR-E08) becomes ordinary expenses, one per sheet and day, only after the manager has seen
   them. Never guess a day or an amount, and never drop a row without saying so (`problems`). "gà" there means
   the cost of keeping chickens ("Nuôi gà"): never link farm costs to the menu or to dishes.

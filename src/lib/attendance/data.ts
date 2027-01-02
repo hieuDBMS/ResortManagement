@@ -2,7 +2,12 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 
-import { listEmployees, loadSheet, loadToday } from "@/lib/attendance/queries";
+import {
+  listEmployees,
+  loadSheet,
+  loadSheets,
+  loadToday,
+} from "@/lib/attendance/queries";
 import { ATTENDANCE_TAG, NOT_KEPT, SCREEN_LIFE } from "@/lib/cache";
 import type { Loaded } from "@/lib/finance/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +29,15 @@ export async function getSheet(month: string, today: string) {
   "use cache: private";
   cacheTag(ATTENDANCE_TAG);
   const result = await loadSheet(await createClient(), month, today);
+  cacheLife(lifeOf(result));
+  return result;
+}
+
+/** Several months at once, for what their pay comes to (FR-D17). */
+export async function getSheets(months: string[], today: string) {
+  "use cache: private";
+  cacheTag(ATTENDANCE_TAG);
+  const result = await loadSheets(await createClient(), months, today);
   cacheLife(lifeOf(result));
   return result;
 }

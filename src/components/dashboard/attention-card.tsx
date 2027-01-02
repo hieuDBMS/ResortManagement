@@ -38,6 +38,7 @@ import { BOOK_ORDER } from "@/lib/finance/books";
 import { getHour, getOwed, getToday, getUnpaid } from "@/lib/finance/data";
 import { loadFinanceOverview } from "@/lib/finance/overview";
 import type { Loaded } from "@/lib/finance/queries";
+import { rangeAt } from "@/lib/finance/range";
 import { getStock } from "@/lib/inventory/data";
 import { stockRows } from "@/lib/inventory/stock";
 import { getOrderCounts } from "@/lib/menu/data";
@@ -96,10 +97,10 @@ async function OwedLine() {
   const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
   if (!can(user.role, "readFinance")) return null;
   const month = today.slice(0, 7);
-  // The entries are those of the board above: nothing more is asked.
+  // The entries are those of the board above while it shows a period of these months.
   const [owed, overview] = await Promise.all([
     getOwed(),
-    loadFinanceOverview(today),
+    loadFinanceOverview(rangeAt("month", today), today),
   ]);
   const months = owedByMonth(owed.data ?? []);
   const settled = BOOK_ORDER.map((book) => ({

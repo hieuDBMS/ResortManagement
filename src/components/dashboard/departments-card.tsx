@@ -63,7 +63,6 @@ export function DepartmentsCard({
 }) {
   const { name, income, expense } = period;
   const { divided } = BOOKS[book];
-  const month = period.range.to.slice(0, 7);
   return (
     <Card className={className}>
       <CardHeader>
@@ -83,17 +82,11 @@ export function DepartmentsCard({
             {name} chưa có khoản thu chi nào.
           </p>
         ) : divided === null ? (
-          <AreaDays
-            book={book}
-            part={departments[0]}
-            month={month}
-            first={ALONE_DAYS}
-          />
+          <AreaDays book={book} part={departments[0]} first={ALONE_DAYS} />
         ) : divided === "items" ? (
           <MoneyLists
             book={book}
             parts={departments}
-            month={month}
             income={income}
             expense={expense}
           />
@@ -120,7 +113,6 @@ export function DepartmentsCard({
                   key={department.name}
                   book={book}
                   department={department}
-                  month={month}
                 />
               ))}
             </ul>
@@ -163,11 +155,9 @@ const ALONE_DAYS = 12;
 function DepartmentRow({
   book,
   department,
-  month,
 }: {
   book: FinanceBook;
   department: DepartmentResult;
-  month: string;
 }) {
   const { name, income, expense, net } = department;
   const Icon = ICONS[name] ?? Building2;
@@ -220,12 +210,7 @@ function DepartmentRow({
           />
         </summary>
         <div className="mx-2 mt-1 mb-3">
-          <AreaDays
-            book={book}
-            part={department}
-            month={month}
-            first={FIRST_DAYS}
-          />
+          <AreaDays book={book} part={department} first={FIRST_DAYS} />
         </div>
       </details>
     </li>

@@ -51,6 +51,8 @@ import { dayDetails, toBookEntry } from "@/lib/finance/day-book";
 import { opensDays } from "@/lib/finance/range";
 import { readRange, type MonthSearchParams } from "@/lib/finance/read-period";
 import { loadFinanceReport } from "@/lib/finance/report-data";
+import { targetMonths } from "@/lib/finance/target";
+import { loadTarget } from "@/lib/finance/target-data";
 import { can } from "@/lib/permissions";
 import { getPhotos } from "@/lib/receipts/data";
 
@@ -99,6 +101,11 @@ export async function ReportView({
 
   const report = loaded.data;
   const empty = report.entries.length === 0;
+  const target =
+    can(user.role, "readPeople") &&
+    targetMonths(range, today, report).length > 0
+      ? loadTarget(report, range, today)
+      : null;
   const days: DayBook = {
     today,
     days: report.days,
@@ -124,6 +131,7 @@ export async function ReportView({
             balances={balances}
             sold={sold}
             unpaid={unpaid}
+            target={target}
           />
         </ReportSection>
         {!empty ? (
@@ -174,14 +182,14 @@ function EmptyPeriod({ book, label }: { book: FinanceBook; label: string }) {
   );
 }
 
-export function ReportSkeleton() {
+export function ReportSkeleton({ book }: { book: FinanceBook }) {
   return (
     <Loading className="space-y-3 pt-4 sm:space-y-4">
       {/* The address is not known yet in the part that is built ahead. */}
-      <Suspense fallback={<OverviewSkeleton />}>
+      <Suspense fallback={<OverviewSkeleton book={book} />}>
         <PartSkeleton
           parts={{
-            "tong-quan": <OverviewSkeleton />,
+            "tong-quan": <OverviewSkeleton book={book} />,
             ngay: <DaysSkeleton />,
             "phan-tich": <AnalysisSkeleton />,
             thang: <MonthsSkeleton />,

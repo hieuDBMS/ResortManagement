@@ -9,6 +9,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A revenue target in the report of the resort (FR-D17): what is left of the income after all that was spent, against
+  what its people have to be paid, for a day, a week, a month or longer, on screen, on paper and in Excel. It says how
+  much is over or short, how much has to come in altogether and, while the month runs, by how much every day to come
+  has to bring in more than it costs. The Excel file has a sheet with everybody's pay and how each day came closer.
+  Managers and the director see it.
 - Questions in the look of the app (FR-M11): deleting, cancelling and closing without saving are asked about in a dialog
   that says what happens, with the safe answer chosen first. The browser's box, which some apps leave out, is gone.
   Cancelling a guest's order offers the usual reasons with one tap (FR-Q09).
@@ -363,6 +368,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The overview shows any period (FR-D16, FR-D02, FR-D03, FR-D13): a day, week, month, quarter, year or dates of your own, from a
+  calendar at its top, with arrows to the one before and after and a button back to now. It showed the last 7 days, 6 weeks
+  or 6 months only. All areas, their details, the chart of the months, the payment methods and the pay follow it; the
+  period stays after a reload and on the way back from another screen. "Cần xử lý" and the funds are always those of now.
 - The restaurant and the rooms are one item, "Resort" (FR-F29, FR-M12, FR-H21): one profit or loss, divided into
   "Thu từ đâu" and "Chi vào việc gì", on the overview, in the report, on paper and in Excel. Attendance and payroll have
   their people as one group. The menu has a section for each side of the business (Resort, Nông trại, Kho & mua hàng, Nhân

@@ -9,8 +9,6 @@ type Props = {
   book: FinanceBook;
   /** The largest first. */
   parts: DepartmentResult[];
-  /** "2026-12": the lists of records show one month. */
-  month: string;
 };
 
 /**
@@ -50,7 +48,6 @@ function MoneyList({
   total,
   book,
   parts,
-  month,
 }: Props & { title: string; tone: Tone; total: number }) {
   return (
     <section aria-label={title} className="@container min-w-0">
@@ -82,12 +79,7 @@ function MoneyList({
                 amount={amount}
                 share={amount / total}
               >
-                <AreaDays
-                  book={book}
-                  part={part}
-                  month={month}
-                  first={FIRST_DAYS}
-                />
+                <AreaDays book={book} part={part} first={FIRST_DAYS} />
               </ShareRow>
             );
           })}

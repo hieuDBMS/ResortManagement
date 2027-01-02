@@ -3,8 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import writeXlsxFile from "write-excel-file/node";
 
 import type { FinanceBook } from "@/lib/finance/books";
-import { addDays, comparisonOf, parseRange } from "@/lib/finance/range";
+import {
+  addDays,
+  comparisonOf,
+  parseRange,
+  type ReportRange,
+} from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
+import type { FinanceReport } from "@/lib/finance/report-data";
+import { revenueTarget, type RevenueTarget } from "@/lib/finance/target";
 import type {
   ExpenseRow,
   FinanceEntry,
@@ -115,6 +122,10 @@ async function sheetsOf(
   params: Record<string, string>,
   entries = ALL,
   book: FinanceBook = "resort",
+  targetOf?: (
+    range: ReportRange,
+    report: FinanceReport,
+  ) => RevenueTarget | null,
 ): Promise<ReportSheet[]> {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
   getEntries.mockImplementation(
@@ -162,6 +173,7 @@ async function sheetsOf(
     photos: { "4": [{}] },
     billUrl: (id) => `https://retreat.example/finance/bill/${id}`,
     sheet: null,
+    target: targetOf?.(range, report.data!) ?? null,
   });
 }
 
@@ -321,6 +333,55 @@ describe("reportSheets", () => {
     const incomes = values(named("Khoản thu"));
     expect(incomes[3].at(-2)).toBe("Số món");
     expect(incomes.slice(4).map((row) => row.at(-2))).toEqual([0, 0, 2]);
+  });
+
+  it("sets what is left against the pay, on a sheet of its own too (FR-D17)", async () => {
+    sheets = await sheetsOf(
+      { month: "2026-12" },
+      ALL,
+      "resort",
+      (range, report) =>
+        revenueTarget({
+          range,
+          today: TODAY,
+          report,
+          pay: [
+            {
+              month: "2026-12",
+              amount: 2_000_000,
+              state: "expected",
+              people: [
+                { id: "1", name: "Lan", amount: 2_000_000, detail: ["a", "b"] },
+                { id: "2", name: "Minh", amount: null, detail: ["Chưa có"] },
+              ],
+              unmarked: 0,
+            },
+          ],
+        }),
+    );
+    expect(sheets.slice(0, 3).map(({ sheet }) => sheet)).toEqual([
+      "Tổng quan",
+      "Mục tiêu doanh thu",
+      "Theo tháng",
+    ]);
+    for (const sheet of sheets.slice(0, 2)) {
+      // 3.000.000 came in and 1.250.000 was spent.
+      expect(rowOf(sheet, "Còn lại (thu − chi)")?.[1]).toBe(1_750_000);
+      expect(rowOf(sheet, "Lương phải trả")?.[1]).toBe(2_000_000);
+      expect(rowOf(sheet, "Vượt / thiếu")?.[1]).toBe(-250_000);
+      expect(rowOf(sheet, "Đạt")?.[1]).toBe(0.875);
+    }
+    const own = sheets[1];
+    expect(rowOf(own, "Lan")?.slice(0, 3)).toEqual(["Lan", 2_000_000, "a · b"]);
+    expect(rowOf(own, "Minh")?.[1]).toBe("Chưa tính");
+    expect(rowOf(own, "Cộng 2 người")?.[1]).toBe(2_000_000);
+    expect(rowOf(own, "Chủ Nhật, 06/12/2026")?.slice(1)).toEqual([
+      3_000_000, 0, 1_750_000, 2_000_000, -250_000, 0.875,
+    ]);
+    const file = await writeXlsxFile(sheets, {
+      features: [chartFeature, linksFeature, sheetXmlFeature],
+    }).toBuffer();
+    expect(file.subarray(0, 2).toString()).toBe("PK");
   });
 
   it("links an income to the pictures of its bill (FR-F26)", () => {

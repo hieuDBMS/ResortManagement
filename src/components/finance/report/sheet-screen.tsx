@@ -39,7 +39,13 @@ async function SheetContent({ book, searchParams }: Props) {
   ]);
   if (!can(user.role, "readFinance")) return <FinanceReadersOnly />;
   const query = reportQuery(range.query, parseCompare(params));
-  const { data, error } = await loadReportParts(book, range, comparison, today);
+  const { data, error } = await loadReportParts(
+    book,
+    range,
+    comparison,
+    today,
+    can(user.role, "readPeople"),
+  );
   if (error !== null) return <LoadError message={error} />;
   const back = `${BOOKS[book].report.href}?${query}`;
   // A month or longer is read on the screen of the report.

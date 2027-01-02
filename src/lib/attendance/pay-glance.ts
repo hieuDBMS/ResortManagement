@@ -59,16 +59,17 @@ const PATH = "/attendance/payroll";
 
 /**
  * The month to tell about: this one, or the one before until a day of this month is
- * marked. Null when neither has any attendance.
+ * marked. Null when neither has any attendance. A month that is over stands for itself, and
+ * one without attendance is nothing to compare with.
  */
 export function monthsToShow(
   now: AttendanceSheet,
   before: AttendanceSheet | null,
+  running = true,
 ): { shown: AttendanceSheet; earlier: AttendanceSheet | null } | null {
-  if (lastMarked(now) > 0) return { shown: now, earlier: before };
-  return before && lastMarked(before) > 0
-    ? { shown: before, earlier: null }
-    : null;
+  const marked = before && lastMarked(before) > 0 ? before : null;
+  if (lastMarked(now) > 0) return { shown: now, earlier: marked };
+  return running && marked ? { shown: marked, earlier: null } : null;
 }
 
 /** The last day of the month that somebody was marked on; 0 for none. */
@@ -202,7 +203,7 @@ function factsOf({ sum, terms }: Payroll, rows: PayRow[]): PayGlance["facts"] {
 const given = (part: string | null): part is string => part !== null;
 
 /** "9.000.000 ₫/tháng", "26 công", "nghỉ 2 ngày có lương" */
-function personDetail(row: PayRow, gap: number): string[] {
+export function personDetail(row: PayRow, gap: number): string[] {
   const { salary, wage, share, totals } = row;
   /** Days off that are not paid and not over: rules that pay no day off. */
   const free = row.byDay ? 0 : row.off - row.paidOff - row.over;

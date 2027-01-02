@@ -2,57 +2,70 @@ import { prefetch } from "next/cache";
 
 import { AREA_GRID } from "@/components/dashboard/area-grid";
 import { Board, type Area } from "@/components/dashboard/board";
+import { BoardPeriodSkeleton } from "@/components/dashboard/board-period";
 import type { Pay } from "@/components/dashboard/month-result";
 import type { Foot } from "@/components/dashboard/result-card";
 import { LoadError } from "@/components/finance/load-error";
-import {
-  Loading,
-  PanelSkeleton,
-  Skeleton,
-} from "@/components/manager/skeletons";
+import { Loading, PanelSkeleton } from "@/components/manager/skeletons";
 import { getSheet } from "@/lib/attendance/data";
 import { monthsToShow, payGlance } from "@/lib/attendance/pay-glance";
 import { getCurrentUser } from "@/lib/auth";
+import { boardWindow, namedFrom } from "@/lib/finance/board";
 import {
   BOOK_ORDER,
   BOOKS,
   type ByBook,
   type FinanceBook,
 } from "@/lib/finance/books";
-import { getBalances, getBought, getOwed, getToday } from "@/lib/finance/data";
+import { getBalances, getBought, getOwed } from "@/lib/finance/data";
 import { bookFacts, dayTotals } from "@/lib/finance/day-book";
 import { departmentDays } from "@/lib/finance/department-book";
 import { loadFinanceOverview } from "@/lib/finance/overview";
 import { monthPeriod } from "@/lib/finance/period";
-import { addDays } from "@/lib/finance/range";
+import { addDays, monthsOf, type ReportRange } from "@/lib/finance/range";
+import { readRange, type MonthSearchParams } from "@/lib/finance/read-period";
 import { hasWages } from "@/lib/finance/result";
 import { can } from "@/lib/permissions";
 
 const GRID = "grid gap-3 sm:gap-4 xl:grid-cols-3";
 
-/** What an ordinary day is: the thirty days before today. */
+/** What an ordinary day is: the thirty days before today, or before an older day. */
 const AVERAGE_DAYS = 30;
 
 /**
  * What the overview opens with (FR-D16): income, expenses and profit or loss of every area,
- * each by itself (FR-F29), for one day, week or month chosen in one place. All days of the
- * last six months go along, added up per department, so that a choice needs no other request.
+ * each by itself (FR-F29), for the period in the address. All days of the last six months go
+ * along, added up per department, so that most choices show at once.
  */
-export async function ResultBoard() {
+export async function ResultBoard({
+  searchParams,
+}: {
+  searchParams: MonthSearchParams;
+}) {
   await prefetch(); // Query only when the user heads here, not for every link.
-  const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
+  const [user, { range, today }] = await Promise.all([
+    getCurrentUser(),
+    readRange(searchParams),
+  ]);
   if (!can(user.role, "readFinance")) return null;
-  const month = monthPeriod(today.slice(0, 7));
-  const before = monthPeriod(month.prev);
+  const loaded = boardWindow(range, today);
+  const named = namedFrom(range, today);
   const [overview, bought, balances, owed, pay] = await Promise.all([
-    loadFinanceOverview(today),
-    getBought(before.from, month.to),
+    loadFinanceOverview(range, today),
+    getBought(named, loaded.to),
     getBalances(),
     getOwed(),
-    can(user.role, "readPeople") ? readPay([before.key, month.key], today) : [],
+    can(user.role, "readPeople")
+      ? readPay(paidMonths(range, loaded, today), today)
+      : [],
   ]);
   if (overview.error !== null) return <LoadError message={overview.error} />;
-  const { entries, since, months } = overview.data;
+  const { entries } = overview.data;
+  /** What an ordinary day is worked out from ends here. */
+  const until =
+    addDays(today, -AVERAGE_DAYS) < loaded.from || loaded.to < today
+      ? range.from
+      : today;
 
   /** The money of the resort lies in funds; the other areas have the boss (FR-F30). */
   function footOf(book: FinanceBook): Foot | null {
@@ -86,11 +99,11 @@ export async function ResultBoard() {
         all,
         // Without them a day names its expenses instead of the things bought.
         bought.data ?? {},
-        before.from,
+        named,
       ),
       // Of the days before today, so that a morning is not set against itself.
       average: bookFacts(
-        dayTotals(all, addDays(today, -AVERAGE_DAYS), addDays(today, -1)),
+        dayTotals(all, addDays(until, -AVERAGE_DAYS), addDays(until, -1)),
       ).average,
       pay: {
         ...Object.fromEntries(
@@ -99,7 +112,7 @@ export async function ResultBoard() {
             .map(({ month, pay }) => [month, pay]),
         ),
         ...Object.fromEntries(
-          months
+          monthsOf(loaded)
             .filter(({ key }) =>
               hasWages(all.filter((row) => row.entry_date.startsWith(key))),
             )
@@ -114,7 +127,8 @@ export async function ResultBoard() {
     <div className={GRID}>
       <Board
         today={today}
-        since={since}
+        range={range}
+        loaded={{ from: loaded.from, to: loaded.to }}
         areas={
           Object.fromEntries(
             BOOK_ORDER.map((book) => [book, areaOf(book)]),
@@ -123,6 +137,23 @@ export async function ResultBoard() {
       />
     </div>
   );
+}
+
+/** This month and the one before, and an older month that is shown; none that is not on the page. */
+function paidMonths(
+  range: ReportRange,
+  loaded: { from: string; to: string },
+  today: string,
+): string[] {
+  const now = monthPeriod(today.slice(0, 7));
+  const keys = new Set([now.prev, now.key]);
+  if (range.kind === "month" && range.from <= today) {
+    keys.add(range.from.slice(0, 7));
+  }
+  return [...keys].sort().filter((key) => {
+    const { from, to } = monthPeriod(key);
+    return from >= loaded.from && to <= loaded.to;
+  });
 }
 
 /**
@@ -159,10 +190,7 @@ export function ResultBoardSkeleton() {
   return (
     <Loading className={GRID}>
       <div className="space-y-2.5 sm:space-y-3 xl:col-span-3">
-        <div className="flex items-center justify-between gap-2 sm:gap-3 tiny:flex-col tiny:items-stretch">
-          <Skeleton className="ml-1 h-5 w-32" />
-          <Skeleton className="h-10 w-46 rounded-full sm:w-50 pointer-coarse:h-12 tiny:w-full" />
-        </div>
+        <BoardPeriodSkeleton />
         <div className={AREA_GRID}>
           {BOOK_ORDER.map((book) => (
             <PanelSkeleton

@@ -32,6 +32,7 @@ import {
   type MatrixRow,
 } from "@/lib/finance/report";
 import type { FinanceReport } from "@/lib/finance/report-data";
+import type { RevenueTarget } from "@/lib/finance/target";
 import { hasWages, RESULT, resultsByDepartment } from "@/lib/finance/result";
 import type {
   AccountBalance,
@@ -80,6 +81,7 @@ import {
   resultRows,
   stockSheet,
 } from "@/lib/finance/workbook-day";
+import { targetRows, targetSheet } from "@/lib/finance/workbook-target";
 import { formatDate, formatVND } from "@/lib/format";
 import { RESORT_NAME } from "@/lib/resort";
 
@@ -129,6 +131,8 @@ export type WorkbookInput = {
   billUrl: (id: string) => string;
   /** Of one day or one week (FR-D12): it has sheets of its own. */
   sheet: PeriodSheet | null;
+  /** What came in against the pay (FR-D17). */
+  target: RevenueTarget | null;
 };
 
 const DEPARTMENT: [name: string, width: number] = ["Bộ phận", 18];
@@ -145,7 +149,7 @@ const payerOf = ({ report }: Pick<WorkbookInput, "report">) =>
 
 /** Every sheet of the file, most important first. */
 export function reportSheets(input: WorkbookInput): ReportSheet[] {
-  const { range, report, expenses, sold, sheet: period } = input;
+  const { range, report, expenses, sold, sheet: period, target } = input;
   const bought = new Map(expenses.map((row) => [row.id, row]));
   const incomes = report.entries.filter((e) => e.kind === "income");
   const paid = report.entries.filter((e) => e.kind === "expense");
@@ -202,6 +206,7 @@ export function reportSheets(input: WorkbookInput): ReportSheet[] {
 
   const sheets = [
     overviewSheet(input),
+    ...(target ? [targetSheet(target, range)] : []),
     matrixSheet(input),
     daySheet(input),
     analysisSheet(input, "income"),
@@ -237,6 +242,7 @@ function overviewSheet({
   today,
   report: r,
   balances,
+  target,
 }: WorkbookInput): ReportSheet {
   const { current, compared } = r;
   const hasPrevious =
@@ -328,7 +334,7 @@ function overviewSheet({
   if (departments && current.expense > 0 && !hasWages(r.entries)) {
     note(NO_WAGES);
   }
-  data.push(...resultRows(resultsByDepartment(r)));
+  data.push(...targetRows(target), ...resultRows(resultsByDepartment(r)));
 
   data.push([], across(text("Điểm cần chú ý", HEAD), 5));
   for (const insight of r.insights) {

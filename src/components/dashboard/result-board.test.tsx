@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { startTransition } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ResultBoard } from "@/components/dashboard/result-board";
@@ -13,14 +14,39 @@ const getSheet = vi.fn();
 const payGlance = vi.fn();
 const user = vi.hoisted(() => ({ role: "manager", isManager: true }));
 vi.mock("next/cache", () => ({ prefetch: async () => {} }));
-vi.mock("next/navigation", async (original) => ({
-  ...(await original<typeof import("next/navigation")>()),
-  useRouter: () => ({ refresh: () => {} }),
-}));
+/** The address, as the browser has it: the board reads its period there. */
+const address = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  return {
+    search: "",
+    go: vi.fn(),
+    set(search: string) {
+      address.search = search;
+      listeners.forEach((changed) => changed());
+    },
+    subscribe(changed: () => void) {
+      listeners.add(changed);
+      return () => void listeners.delete(changed);
+    },
+  };
+});
+vi.mock("next/navigation", async (original) => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    ...(await original<typeof import("next/navigation")>()),
+    useSearchParams: () =>
+      new URLSearchParams(
+        useSyncExternalStore(address.subscribe, () => address.search),
+      ),
+    useRouter: () => ({ refresh: () => {}, replace: address.go }),
+  };
+});
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => user }));
 vi.mock("@/lib/finance/overview", () => ({
   loadFinanceOverview: (...args: unknown[]) => loadFinanceOverview(...args),
 }));
+/** The day book of the server is not needed here. */
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/attendance/data", () => ({
   getSheet: (...args: unknown[]) => getSheet(...args),
 }));
@@ -103,7 +129,6 @@ const withEntries = (entries: Entries) =>
         poultry: [],
         ...entries,
       },
-      since: months[0].from,
       months,
     },
     error: null,
@@ -111,7 +136,16 @@ const withEntries = (entries: Entries) =>
 const plain = (element: Element | null) =>
   element!.textContent!.replace(/\s/g, " ");
 const text = () => plain(document.body);
-const show = async () => render(await ResultBoard());
+const show = async (query = "") => {
+  address.set(query);
+  return render(
+    await ResultBoard({
+      searchParams: Promise.resolve(
+        Object.fromEntries(new URLSearchParams(query)),
+      ),
+    }),
+  );
+};
 const tile = (name: string) =>
   within(screen.getByRole("group", { name: "Chọn khu vực" })).getByRole(
     "button",
@@ -119,7 +153,7 @@ const tile = (name: string) =>
   );
 const said = (name: string) =>
   tile(name).getAttribute("aria-label")!.replace(/\s/g, " ");
-const card = (name: string) => screen.getByRole("region", { name });
+const card = (name: string | RegExp) => screen.getByRole("region", { name });
 const list = () =>
   screen.getByRole("list", { name: "Thu, chi, lãi lỗ từng bộ phận" });
 /** The name of every department, as a wide screen says them. */
@@ -132,6 +166,9 @@ const press = (name: string | RegExp) =>
 
 beforeEach(() => {
   Object.assign(user, { role: "manager", isManager: true });
+  address.go.mockReset().mockImplementation((href: string) => {
+    address.set(href.split("?")[1] ?? "");
+  });
   getSheet.mockReset().mockResolvedValue({ data: null, error: "Chưa có." });
   payGlance.mockReset();
   getBalances
@@ -283,7 +320,10 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
     );
     expect(said("Resort")).toBe("Resort: chưa ghi khoản nào");
 
+    // The same time as the month on screen, and back to now in one tap.
     press("Tuần");
+    expect(card(/^Thu chi tôm, cá, Tuần 30\/11/)).toBeInTheDocument();
+    press("Về tuần này");
     expect(said("Tôm, cá")).toBe("Tôm, cá: chưa ghi khoản nào");
     expect(said("Gà vịt")).toContain("chi 100.000 ₫");
 
@@ -296,6 +336,114 @@ describe("every area by itself (FR-D16, FR-F29)", () => {
     press(/^Hôm nay, 29\/12/);
     expect(text()).toContain("Hôm nay, 29/12 chưa có khoản thu chi nào.");
     expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("keeps the period in the address, and the way back to the screen before", async () => {
+    await show();
+    press(/^Tháng 11\/2026: thu 0/);
+    expect(address.go).toHaveBeenLastCalledWith("/dashboard?month=2026-11", {
+      scroll: false,
+    });
+    press("Kỳ sau");
+    expect(address.go).toHaveBeenLastCalledWith("/dashboard", {
+      scroll: false,
+    });
+    expect(screen.getByRole("button", { name: "Kỳ sau" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Về / })).toBeNull();
+  });
+
+  it("opens with the period in the address, and reads the days that it needs", async () => {
+    withEntries({
+      resort: [entry({ ...DINNER, entry_date: "2025-03-09" }), DINNER],
+    });
+    await show("month=2025-03");
+    expect(loadFinanceOverview.mock.calls[0][0]).toMatchObject({
+      query: "month=2025-03",
+    });
+    expect(getBought).toHaveBeenCalledWith("2025-03-01", "2025-08-31");
+    expect(said("Resort")).toContain("thu 5.000.000 ₫");
+    const march = card("Thu chi resort, Tháng 3/2025");
+    // What lies in the funds is of today, whatever is on screen.
+    expect(plain(march)).toContain("Số dư các quỹ hiện nay10.000 ₫");
+    expect(
+      within(march).getByRole("link", { name: "Báo cáo" }),
+    ).toHaveAttribute("href", "/finance/reports?month=2025-03");
+    press("Về tháng này");
+    expect(address.go).toHaveBeenLastCalledWith("/dashboard", {
+      scroll: false,
+    });
+  });
+
+  it("finds any day, month or year in the calendar", async () => {
+    await show();
+    press(/^Tháng 12\/2026$/);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Năm" }), {
+      button: 0,
+    });
+    press("2025");
+    expect(address.go).toHaveBeenLastCalledWith("/dashboard?year=2025", {
+      scroll: false,
+    });
+  });
+
+  it("names the period that is on its way, and keeps the figures until it comes", async () => {
+    await show();
+    let arrive = () => {};
+    address.go.mockImplementation((href: string) =>
+      // React waits for a promise in a transition, as Next.js does for the server.
+      startTransition(async () => {
+        await new Promise<void>((done) => (arrive = done));
+        address.set(href.split("?")[1]);
+      }),
+    );
+    press("Năm");
+    expect(
+      screen.getByRole("button", { name: /^Năm 2026$/ }),
+    ).toBeInTheDocument();
+    expect(plain(card("Thu chi resort, Tháng 12/2026"))).toContain(
+      "Lãi4.000.000 ₫",
+    );
+    await act(async () => arrive());
+  });
+
+  it("shows a year by its areas, beside the year before", async () => {
+    withEntries({
+      resort: [
+        DINNER,
+        entry({ ...DINNER, id: "may", entry_date: "2026-05-02" }),
+        entry({ ...DINNER, id: "old", entry_date: "2025-05-02" }),
+      ],
+    });
+    await show("year=2026");
+    const year = card("Thu chi resort, Năm 2026");
+    expect(plain(year)).toContain("So với cùng kỳ năm 2025");
+    expect(plain(year)).toMatch(/Thu10\.000\.000 ₫/);
+    expect(
+      within(year).getByRole("button", { name: /^Năm 2025: thu 5/ }),
+    ).toBeInTheDocument();
+    // So few columns have room for the unit.
+    expect(plain(year)).toContain("2026Lãi 10 tr");
+    // The lists of records have one month: the link says which.
+    expect(
+      within(card("Thu từ đâu")).getAllByRole("link", { hidden: true })[0],
+    ).toHaveTextContent("Khoản thu Nhà hàng, tháng 12");
+  });
+
+  it("shows dates of one's own without others beside them", async () => {
+    await show("from=2026-12-20&to=2026-12-29");
+    const dates = card("Thu chi resort, 20/12\u00a0–\u00a029/12");
+    expect(plain(dates)).toContain("Thu5.000.000 ₫");
+    expect(within(dates).queryByRole("group")).toBeNull();
+  });
+
+  it("does without the server while there is no network", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await show();
+    press(/^Tháng 11\/2026: thu 0/);
+    expect(address.go).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?month=2026-11");
+    online.mockRestore();
+    window.history.replaceState(null, "", "/");
   });
 
   it("is not there for a role without finance", async () => {

@@ -17,6 +17,7 @@ import {
   type ReportRange,
 } from "@/lib/finance/range";
 import { loadFinanceReport } from "@/lib/finance/report-data";
+import { loadTarget } from "@/lib/finance/target-data";
 import { getStock, getStockMoves, getStockReport } from "@/lib/inventory/data";
 import { periodStock, type PeriodStock } from "@/lib/inventory/report";
 import { getPhotos } from "@/lib/receipts/data";
@@ -36,12 +37,16 @@ export async function loadReportParts(
   range: ReportRange,
   comparison: Comparison,
   today: string,
+  /** The reader may see what people are paid: `can(role, "readPeople")`. */
+  withPay: boolean,
 ) {
   const { from, to } = range;
   const ofDays = isSheetPeriod(range);
   const withStock = ofDays && BOOKS[book].stock;
+  const reading = loadFinanceReport(book, range, comparison, today);
   const [
     report,
+    target,
     expenses,
     sold,
     balances,
@@ -53,7 +58,10 @@ export async function loadReportParts(
     moves,
     stock,
   ] = await Promise.all([
-    loadFinanceReport(book, range, comparison, today),
+    reading,
+    withPay
+      ? reading.then(({ data }) => data && loadTarget(data, range, today))
+      : null,
     getExpensesBetween(book, from, to),
     getSoldItems(book, from, to),
     BOOKS[book].funds ? getBalances() : NO_FUNDS,
@@ -67,6 +75,7 @@ export async function loadReportParts(
   ]);
   const error =
     report.error ??
+    target?.error ??
     expenses.error ??
     sold.error ??
     balances.error ??
@@ -86,6 +95,7 @@ export async function loadReportParts(
     sold: sold.data!,
     balances: balances.data!,
     photos,
+    target: target?.data ?? null,
   };
   return {
     data: {

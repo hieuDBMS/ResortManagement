@@ -27,6 +27,12 @@ import {
   type ReportRange,
 } from "@/lib/finance/range";
 
+/** Pay is for managers and the director (FR-H10): whoever else downloads the file is told. */
+const targetLine = (book: FinanceBook) =>
+  BOOKS[book].target
+    ? ["Mục tiêu doanh thu theo lương phải trả (chỉ quản lý và sếp)"]
+    : [];
+
 /** What the file of a day or a week holds, in the order of the paper report (FR-D12). */
 const sheetContents = (book: FinanceBook, unit: "ngày" | "tuần") => [
   ...(BOOKS[book].funds
@@ -38,6 +44,7 @@ const sheetContents = (book: FinanceBook, unit: "ngày" | "tuần") => [
         `Tổng thu, tổng chi, lãi lỗ trong ${unit}`,
         "Chi tiết thu và chi, ai trả, có đường dẫn xem hóa đơn",
       ]),
+  ...targetLine(book),
   ...(!BOOKS[book].stock
     ? []
     : unit === "ngày"
@@ -50,6 +57,7 @@ const sheetContents = (book: FinanceBook, unit: "ngày" | "tuần") => [
 
 const contents = (book: FinanceBook) => [
   "Tổng quan, biểu đồ và so sánh với kỳ trước",
+  ...targetLine(book),
   "Thu chi theo tháng và theo từng ngày",
   BOOKS[book].departments
     ? "Nguồn thu, hạng mục, bộ phận, phương thức, quỹ"

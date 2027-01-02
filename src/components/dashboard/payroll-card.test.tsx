@@ -16,6 +16,7 @@ vi.mock("next/navigation", async (original) => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => user }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/finance/data", () => ({ getToday: async () => "2026-12-21" }));
 vi.mock("@/lib/attendance/data", () => ({
   getSheet: (...args: unknown[]) => getSheet(...args),
@@ -127,7 +128,8 @@ describe("PayrollCard", () => {
       error: null,
     }));
   });
-  const show = async () => render(await PayrollCard({}));
+  const show = async (address: Record<string, string> = {}) =>
+    render(await PayrollCard({ searchParams: Promise.resolve(address) }));
 
   it("reads this month and the one before", async () => {
     await show();
@@ -136,6 +138,27 @@ describe("PayrollCard", () => {
       ["2026-11", "2026-12-21"],
     ]);
     expect(text()).toContain("Lương tháng 12/2026");
+  });
+
+  it("follows the period of the overview: the last month of one that is over", async () => {
+    await show({ year: "2025" });
+    expect(getSheet.mock.calls.map(([month]) => month)).toEqual([
+      "2025-12",
+      "2025-11",
+    ]);
+    // Nobody was marked then: no other month stands in for it.
+    expect(text()).toContain("Lương tháng 12/2025");
+    expect(text()).toContain("Chưa chấm công ngày nào");
+  });
+
+  it("does not show the month before for one that is over without any attendance", async () => {
+    getSheet.mockImplementation(async (month: string) => ({
+      data: month === "2026-10" ? sheet : sheetOf({ month }),
+      error: null,
+    }));
+    await show({ month: "2026-11" });
+    expect(text()).toContain("Lương tháng 11/2026");
+    expect(text()).toContain("Chưa chấm công ngày nào");
   });
 
   it.each(["receptionist", "housekeeping"])(

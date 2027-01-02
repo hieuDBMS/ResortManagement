@@ -26,20 +26,30 @@ import {
   type PayGlance,
 } from "@/lib/attendance/pay-glance";
 import { getCurrentUser } from "@/lib/auth";
-import { getToday } from "@/lib/finance/data";
 import { monthPeriod } from "@/lib/finance/period";
+import { readRange, type MonthSearchParams } from "@/lib/finance/read-period";
 import { formatVND } from "@/lib/format";
 import { can } from "@/lib/permissions";
 
 /**
  * The pay of the month (FR-D13): the total, the attendance behind it and every department,
- * which opens to its people. For managers and the director (FR-H10).
+ * which opens to its people. Of a period that is over it is the last month. For managers and
+ * the director (FR-H10).
  */
-export async function PayrollCard({ className }: { className?: string }) {
+export async function PayrollCard({
+  searchParams,
+  className,
+}: {
+  searchParams: MonthSearchParams;
+  className?: string;
+}) {
   await prefetch();
-  const [user, today] = await Promise.all([getCurrentUser(), getToday()]);
+  const [user, { range, today }] = await Promise.all([
+    getCurrentUser(),
+    readRange(searchParams),
+  ]);
   if (!can(user.role, "readPeople")) return null;
-  const month = monthPeriod(today.slice(0, 7));
+  const month = monthPeriod((range.to < today ? range.to : today).slice(0, 7));
   const [now, before] = await Promise.all([
     getSheet(month.key, today),
     getSheet(month.prev, today),
@@ -57,7 +67,7 @@ export async function PayrollCard({ className }: { className?: string }) {
       </Card>
     );
   }
-  const months = monthsToShow(now.data, before.data);
+  const months = monthsToShow(now.data, before.data, today <= month.to);
   return (
     <PayrollSummary
       className={className}

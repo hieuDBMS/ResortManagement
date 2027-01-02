@@ -91,13 +91,16 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   Questions go through `ask()` to one `AskHost` in the layout, and `Field` / `Checked` turn what the browser finds missing
   into a message under the field (FR-M11). Next keeps screens that were left in the page, hidden, with a dialog that was open
   on them: whether one is in sight is asked with `dialogOpen()`, never with a selector.
-- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. `loadFinanceOverview()`
-  reads the `finance_entries` of the last six months once for each money book. `ResultBoard` turns them into one row
+- **Overview** (FR-D01 to FR-D04, FR-D11, FR-D13 to FR-D16): `src/components/dashboard`. The period
+  is in the address (`readRange()`, as in the report). `loadFinanceOverview()` reads the `finance_entries` of the days that
+  `boardWindow()` names once for each money book: the last six months, or those around an older period. `ResultBoard` turns them into one row
   per department and day (`departmentDays()` in `department-book.ts`) and sends those along. `Board` runs in the
-  browser: `boardPeriods()` (`board.ts`) and `departmentsIn()` add up any day, week or month of them, so that a
-  choice needs no request, and an area is always the sum of its departments. `AreaTiles` has the five areas with the
-  one switch of the period; the cards below show the area that was tapped. Things bought are named for this month
-  and the last one only, to keep the page small.
+  browser: `boardPeriods()` (`board.ts`) and `departmentsIn()` add up any period of them, and an area is always the sum
+  of its departments. `useBoardPeriod()` shows a choice at once when its days came along and lets the server follow,
+  which the other cards wait for; an older one is announced in `BoardPeriodBar` with the old figures greyed. Without a
+  network only the address changes. `PeriodControl` and `PeriodForm` are shared with the report. `AreaTiles` has the five
+  areas; the cards below show the area that was tapped. Things bought are named for this month and the last one, or from
+  the month of an older period on (`namedFrom()`), to keep the page small. "Cần xử lý" and the funds are of now.
   `src/lib/dashboard.ts` words the lines of "Cần xử lý" and picks the shortcuts of a role. Each
   line has its own `<Suspense>` of a fixed height. Who may not read finance (`readFinance`) gets
   no finance parts: the database would answer with no rows, which reads as zero. Whole screens show
@@ -140,6 +143,11 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   `analysis.ts` has the flow of money, costs against income, what each source sold
   (`soldBySource`), the prices of items bought and which sources only pay now and then
   (`occasionalSources`); `insights.ts` words what stands out.
+- **Revenue target** (FR-D17, the resort only: `target` in `BOOKS`): `payDue()` in `src/lib/attendance/pay-due.ts`
+  says what the people of an area have to be paid for a month, from `payrollOf()`, or what is expected before the
+  month is over. `target.ts` sets what is left of the income after the expenses against it for the card, the paper
+  and the Excel file (`workbook-target.ts`). `loadTarget()` reads the months at once (`getSheets()`) and is called
+  only for who may read the pay; nothing is stored.
 - **A day or a week on paper** (FR-D12): `period-sheet.ts` puts together the funds (`funds.ts`: the balance now
   minus what was written down after the period), the entries under their funds and the stock. `periodStock()`
   works out what was left on every evening from `stock_report()` and the movements of the period (without

@@ -140,6 +140,12 @@ export async function loadFinanceReport(
           : null,
       },
       trend: monthlySeries(all, trendMonths),
+      /** All of the month that `lastDay` is in, up to the end of the period (FR-D17). */
+      monthEntries: inRange(
+        all,
+        trendMonths.at(-1)!.from,
+        min(trendMonths.at(-1)!.to, range.to),
+      ),
       trendMonths: trendMonths.map(({ short, from, to }) => ({
         label: short,
         from,

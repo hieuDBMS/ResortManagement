@@ -39,6 +39,7 @@ import {
   type ReportSheet,
   type Style,
 } from "@/lib/finance/workbook-cells";
+import { targetRows } from "@/lib/finance/workbook-target";
 import { formatDate } from "@/lib/format";
 import {
   isUnpriced,
@@ -218,7 +219,7 @@ export function fundsSheet({
     );
   }
 
-  data.push(...resultRows(sheet.results));
+  data.push(...targetRows(sheet.target), ...resultRows(sheet.results));
 
   if (compared) {
     const before = compared.previous;

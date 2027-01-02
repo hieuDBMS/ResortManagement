@@ -13,6 +13,10 @@ import { InsightsCard } from "@/components/finance/report/insights-card";
 import { ResultList } from "@/components/finance/result";
 import { HeroCard, KpiCard } from "@/components/finance/report/kpi-card";
 import {
+  TargetPart,
+  TargetSkeleton,
+} from "@/components/finance/report/target-card";
+import {
   CardSkeleton,
   PanelSkeleton,
   StatTilesSkeleton,
@@ -27,7 +31,7 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { driverOf, hasBase } from "@/lib/finance/analysis";
-import { BOOKS } from "@/lib/finance/books";
+import { BOOKS, type FinanceBook } from "@/lib/finance/books";
 import type {
   getBalances,
   getSoldTotals,
@@ -41,6 +45,7 @@ import {
   resultsByDepartment,
   resultText,
 } from "@/lib/finance/result";
+import type { loadTarget } from "@/lib/finance/target-data";
 import { formatVND } from "@/lib/format";
 
 const KPI_GRID =
@@ -55,6 +60,7 @@ export function OverviewPart({
   balances,
   sold,
   unpaid,
+  target,
 }: {
   report: FinanceReport;
   range: ReportRange;
@@ -64,6 +70,8 @@ export function OverviewPart({
   /** What was sold, for a book without funds. */
   sold: ReturnType<typeof getSoldTotals> | null;
   unpaid: ReturnType<typeof getUnpaidExpenses>;
+  /** Null where there is none, or not for this reader to know. */
+  target: ReturnType<typeof loadTarget> | null;
 }) {
   const { current, compared } = r;
   const comparable = hasBase(compared);
@@ -138,6 +146,12 @@ export function OverviewPart({
           <UnpaidTile href={BOOKS[r.book].expenses.href} unpaid={unpaid} />
         </Suspense>
       </div>
+
+      {target ? (
+        <Suspense fallback={<TargetSkeleton />}>
+          <TargetPart target={target} />
+        </Suspense>
+      ) : null}
 
       {r.entries.length > 0 ? (
         <>
@@ -225,7 +239,7 @@ export function OverviewPart({
   );
 }
 
-export function OverviewSkeleton() {
+export function OverviewSkeleton({ book }: { book: FinanceBook }) {
   return (
     <>
       <div className={KPI_GRID}>
@@ -237,11 +251,14 @@ export function OverviewSkeleton() {
         <StatTilesSkeleton count={1} hint="h-8 xl:h-4" />
         <FundTilesSkeleton />
       </div>
+      {BOOKS[book].target ? <TargetSkeleton /> : null}
       <div className="grid gap-3 sm:gap-4 xl:grid-cols-3">
         <CardSkeleton className="xl:col-span-2" bodyClassName="h-96 sm:h-86" />
         <CardSkeleton className="max-xl:order-first" bodyClassName="h-52" />
       </div>
-      <CardSkeleton bodyClassName="h-125 md:h-61" description />
+      {BOOKS[book].divided === "departments" ? (
+        <CardSkeleton bodyClassName="h-35 md:h-15.5" description />
+      ) : null}
       <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
         <CardSkeleton bodyClassName="h-72" />
         <CardSkeleton bodyClassName="h-72" />

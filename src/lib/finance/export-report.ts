@@ -30,7 +30,13 @@ export async function exportReport(book: FinanceBook, request: NextRequest) {
     Promise.resolve(Object.fromEntries(request.nextUrl.searchParams)),
   );
   const [parts, earlier, soldNow, soldBefore] = await Promise.all([
-    loadReportParts(book, range, comparison, today),
+    loadReportParts(
+      book,
+      range,
+      comparison,
+      today,
+      can(user.role, "readPeople"),
+    ),
     comparison
       ? getExpensesBetween(book, comparison.from, comparison.to)
       : null,

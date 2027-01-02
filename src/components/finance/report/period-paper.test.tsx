@@ -13,6 +13,7 @@ import type { FinanceBook } from "@/lib/finance/books";
 import { fundsOf } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import { parseRange } from "@/lib/finance/range";
+import type { RevenueTarget } from "@/lib/finance/target";
 import type {
   AccountBalance,
   ExpenseRow,
@@ -85,7 +86,13 @@ const paper = (
     stock = NO_STOCK,
     sold = {},
     book = "resort",
-  }: { stock?: PeriodStock; sold?: SoldItems; book?: FinanceBook } = {},
+    target = null,
+  }: {
+    stock?: PeriodStock;
+    sold?: SoldItems;
+    book?: FinanceBook;
+    target?: RevenueTarget | null;
+  } = {},
 ) => {
   const sheet = periodSheet({
     range: parseRange(params, TODAY),
@@ -104,6 +111,7 @@ const paper = (
     funds: fundsOf(book === "resort" ? [CASH] : [], entries, []),
     photos: { "2": ["photo"] },
     stock,
+    target,
   });
   render(<PeriodPaper sheet={sheet} today={TODAY} />);
 };
@@ -354,6 +362,62 @@ describe("PeriodPaper (FR-D12)", () => {
   it("is still a whole page for a day without anything", () => {
     paper({ date: "2026-12-23" }, []);
     expect(screen.getByRole("article")).toHaveTextContent("6.300.000");
+  });
+});
+
+describe("the revenue target (FR-D17)", () => {
+  const TARGET: RevenueTarget = {
+    rows: [
+      {
+        name: "Ngày 23/12/2026",
+        income: 1_500_000,
+        spent: 2_000_000,
+        pay: 2_000_000,
+      },
+      {
+        name: "Tháng 12/2026, đến 23/12",
+        income: 90_600_000,
+        spent: 10_000_000,
+        pay: 62_000_000,
+      },
+    ],
+    months: [],
+    days: [],
+    pay: [],
+    notes: ["Lương tháng 12/2026 của 8 nhân viên là 62.000.000 ₫."],
+  };
+
+  it("stands after the funds, in words and never with a minus", () => {
+    paper({ date: "2026-12-23" }, ENTRIES, { target: TARGET });
+    expect(
+      screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+    ).toEqual([
+      "1. Báo cáo quỹ",
+      "2. Mục tiêu doanh thu theo lương",
+      "3. Chi tiết thu tiền",
+      "4. Chi tiết chi tiền",
+    ]);
+    const table = screen.getByText("Lương phải trả").closest("table")!;
+    expect(
+      [...table.rows].map((row) => [...row.cells].map((c) => c.textContent)),
+    ).toEqual([
+      ["Khoản", "Ngày 23/12/2026", "Tháng 12/2026, đến 23/12"],
+      ["Đã thu", "1.500.000", "90.600.000"],
+      ["Đã chi", "2.000.000", "10.000.000"],
+      ["Còn lại (thu\u00a0−\u00a0chi)", "Lỗ 500.000", "80.600.000"],
+      ["Lương phải trả", "2.000.000", "62.000.000"],
+      ["Vượt / thiếu", "Thiếu 2.500.000", "Vượt 18.600.000"],
+      ["Đạt", "0%", "130%"],
+    ]);
+    expect(screen.getByText(/của 8 nhân viên/)).toBeInTheDocument();
+  });
+
+  it("is left out for who may not read the pay, without a gap in the numbers", () => {
+    paper({ date: "2026-12-23" });
+    expect(screen.queryByText(/Mục tiêu/)).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "2. Chi tiết thu tiền" }),
+    ).toBeInTheDocument();
   });
 });
 

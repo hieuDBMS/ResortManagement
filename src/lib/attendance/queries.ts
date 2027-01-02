@@ -159,32 +159,42 @@ export async function loadSheet(
   month: string,
   today: string,
 ): Promise<Loaded<AttendanceSheet>> {
-  const [saved, employees, codes, holidays, terms] = await Promise.all([
-    loadMonth(supabase, month),
+  const { data, error } = await loadSheets(supabase, [month], today);
+  return error === null ? { data: data[0], error } : { data: null, error };
+}
+
+/** Several months: what they share, such as the people, is asked for once. */
+export async function loadSheets(
+  supabase: Client,
+  months: string[],
+  today: string,
+): Promise<Loaded<AttendanceSheet[]>> {
+  const years = [...new Set(months.map((month) => month.slice(0, 4)))];
+  const [employees, codes, holidays, saved, terms] = await Promise.all([
     listEmployees(supabase),
     listCodes(supabase),
-    listHolidays(supabase, month.slice(0, 4)),
-    loadTerms(supabase, month),
+    Promise.all(years.map((year) => listHolidays(supabase, year))),
+    Promise.all(months.map((month) => loadMonth(supabase, month))),
+    Promise.all(months.map((month) => loadTerms(supabase, month))),
   ]);
-  const error =
-    saved.error ??
-    employees.error ??
-    codes.error ??
-    holidays.error ??
-    terms.error;
-  if (error !== null) return { data: null, error };
-  const { people, ...rest } = saved.data!;
+  const error = [employees, codes, ...holidays, ...saved, ...terms].find(
+    (read) => read.error !== null,
+  )?.error;
+  if (error) return { data: null, error };
   return {
-    data: {
-      ...rest,
-      month: monthPeriod(month).key,
-      today,
-      people:
-        people ?? employees.data!.filter((person) => worksIn(person, month)),
-      codes: codes.data!,
-      holidays: holidays.data!,
-      payroll: terms.data!,
-    },
+    data: months.map((month, i) => {
+      const { people, ...rest } = saved[i].data!;
+      return {
+        ...rest,
+        month: monthPeriod(month).key,
+        today,
+        people:
+          people ?? employees.data!.filter((person) => worksIn(person, month)),
+        codes: codes.data!,
+        holidays: holidays[years.indexOf(month.slice(0, 4))].data!,
+        payroll: terms[i].data!,
+      };
+    }),
     error: null,
   };
 }

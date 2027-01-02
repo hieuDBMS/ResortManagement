@@ -239,12 +239,18 @@ describe("monthsToShow", () => {
   const marked = sheetOf(DECEMBER);
 
   it("shows this month beside the one before", () => {
-    const before = sheetOf({ month: "2026-11" });
+    const before = sheetOf({ ...DECEMBER, month: "2026-11" });
     expect(monthsToShow(marked, before)).toEqual({
       shown: marked,
       earlier: before,
     });
     expect(monthsToShow(marked, null)?.earlier).toBeNull();
+  });
+
+  it("compares with no month that nobody was marked in: its pay is not 0", () => {
+    const unmarked = sheetOf({ month: "2026-11" });
+    expect(monthsToShow(marked, unmarked)?.earlier).toBeNull();
+    expect(monthsToShow(marked, unmarked, false)?.earlier).toBeNull();
   });
 
   it("stays with the month before until a day of the new one is marked", () => {

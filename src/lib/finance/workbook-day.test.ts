@@ -7,6 +7,7 @@ import { closingByDay, fundsOf, shortNotes } from "@/lib/finance/funds";
 import { periodSheet } from "@/lib/finance/period-sheet";
 import { comparisonOf, parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
+import type { RevenueTarget } from "@/lib/finance/target";
 import type {
   AccountBalance,
   ExpenseRow,
@@ -211,6 +212,7 @@ async function fileOf(
   stock: PeriodStock = STOCK,
   entries = ALL,
   book: FinanceBook = "resort",
+  target: RevenueTarget | null = null,
 ) {
   const { loadFinanceReport } = await import("@/lib/finance/report-data");
   getEntries.mockImplementation(
@@ -245,6 +247,7 @@ async function fileOf(
     ),
     photos,
     stock,
+    target,
   });
   const sheets = reportSheets({
     range,
@@ -259,6 +262,7 @@ async function fileOf(
     photos,
     billUrl: (id) => `https://retreat.example/finance/bill/${id}`,
     sheet,
+    target,
   });
   return { sheet, sheets };
 }
@@ -616,6 +620,49 @@ describe("the file of the fish, which have no funds (FR-F29)", () => {
   });
 });
 
+it("sets what came in against the pay, in the first sheet (FR-D17)", async () => {
+  const { sheets } = await fileOf(
+    { date: "2026-12-23" },
+    NO_STOCK,
+    ALL,
+    "resort",
+    {
+      rows: [
+        {
+          name: "Ngày 23/12/2026",
+          income: 2_300_000,
+          spent: 300_000,
+          pay: 4_000_000,
+        },
+        {
+          name: "Tháng 12/2026",
+          income: 90_000_000,
+          spent: 10_000_000,
+          pay: 64_000_000,
+        },
+      ],
+      months: [],
+      days: [],
+      pay: [],
+      notes: ["Lương tháng 12/2026 của 8 nhân viên."],
+    },
+  );
+  const rows = rowsOf(sheets[0]);
+  const at = rows.findIndex(
+    ([name]) => name === "Mục tiêu doanh thu theo lương",
+  );
+  expect(rows.slice(at, at + 8).map((row) => row.slice(0, 3))).toEqual([
+    ["Mục tiêu doanh thu theo lương", "Ngày 23/12/2026", "Tháng 12/2026"],
+    ["Đã thu", 2_300_000, 90_000_000],
+    ["Đã chi", 300_000, 10_000_000],
+    ["Còn lại (thu − chi)", 2_000_000, 80_000_000],
+    ["Lương phải trả", 4_000_000, 64_000_000],
+    ["Vượt / thiếu", -2_000_000, 16_000_000],
+    ["Đạt", 0.5, 1.25],
+    ["Lương tháng 12/2026 của 8 nhân viên.", undefined, undefined],
+  ]);
+});
+
 it("groups the columns by kind of fund when there are many", () => {
   const many = Array.from({ length: 5 }, (_, i) => ({
     ...balance(i === 0 ? "cash" : `bank${i}`, `Quỹ ${i}`, 100),
@@ -632,6 +679,7 @@ it("groups the columns by kind of fund when there are many", () => {
     funds: fundsOf(many, entries, []),
     photos: {},
     stock: NO_STOCK,
+    target: null,
   });
   expect(sheet.income.columns.map(({ name }) => name)).toEqual([
     "Tiền mặt",

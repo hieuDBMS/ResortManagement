@@ -34,6 +34,8 @@ type BookInfo = {
   divided: "departments" | "items" | null;
   /** Its people are on the timesheet, so their pay is one of its costs (FR-H11). */
   staff: boolean;
+  /** Its report sets what came in against that pay (FR-D17). */
+  target: boolean;
   /** Money lies in funds with a balance. Only the resort has some (FR-F30). */
   funds: boolean;
   /** The goods in the stock belong to its report. */
@@ -52,6 +54,7 @@ type BookInfo = {
 
 /** An area without funds: it sells and spends, and the boss pays back what it spent. */
 const FARM = {
+  target: false,
   funds: false,
   stock: false,
   payer: { label: "Ai trả", short: "Ai trả", change: "Đổi người trả" },
@@ -85,6 +88,7 @@ export const BOOKS: Record<FinanceBook, BookInfo> = {
     departments: true,
     divided: "items",
     staff: true,
+    target: true,
     funds: true,
     stock: true,
     payer: { label: "Chi từ quỹ", short: "Quỹ", change: "Đổi quỹ" },

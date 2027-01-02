@@ -19,17 +19,20 @@ import { formatVND } from "@/lib/format";
 export function AreaDays({
   book,
   part: { name, side, expense, sources, days },
-  month,
   first,
 }: {
   book: FinanceBook;
+  /** With a day at least, the latest first. */
   part: DepartmentResult;
-  /** "2026-12": the lists show one month. */
-  month: string;
   /** Days that it starts with. */
   first: number;
 }) {
   const [all, setAll] = useState(false);
+  // The lists show one month: of a longer period the last one, and say so.
+  const month = days[0].date.slice(0, 7);
+  const which = days.at(-1)!.date.startsWith(month)
+    ? null
+    : `, tháng ${Number(month.slice(5))}`;
   return (
     <>
       <p className="mb-2 flex flex-wrap gap-2">
@@ -39,6 +42,7 @@ export function AreaDays({
             href={`${BOOKS[book].incomes.href}?month=${month}&source=${encodeURIComponent(source)}`}
           >
             Khoản thu {source}
+            {which}
           </RecordsLink>
         ))}
         {expense > 0 ? (
@@ -52,6 +56,7 @@ export function AreaDays({
             )}
           >
             Khoản chi{BOOKS[book].divided ? ` ${name}` : null}
+            {which}
           </RecordsLink>
         ) : null}
       </p>
