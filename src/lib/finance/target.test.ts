@@ -7,10 +7,11 @@ import { parseRange } from "@/lib/finance/range";
 import { inRange } from "@/lib/finance/report";
 import {
   gapText,
-  leftText,
+  leftOf,
   reachedOf,
   revenueTarget,
   targetMonths,
+  verdictOf,
 } from "@/lib/finance/target";
 import type { FinanceEntry } from "@/lib/finance/types";
 
@@ -92,19 +93,23 @@ const plain = (notes?: string[]) => notes?.join(" ").replace(/\u00a0/g, " ");
 describe("revenueTarget (FR-D17)", () => {
   it("sets what is left of a month after its expenses against the pay", async () => {
     const { target } = await read({ month: "2026-12" }, "2027-01-02");
-    const row = target!.rows[0];
-    expect(target?.rows).toEqual([
-      {
+    const row = target!.whole;
+    expect(target).toMatchObject({
+      whole: {
         name: "Tháng 12/2026",
         income: 75_000_000,
         spent: 30_000_000,
         pay: 62_000_000,
+        payOf: "Lương cả tháng của 1 người",
       },
-    ]);
+      // It is over: nothing is to come.
+      passed: null,
+      ahead: null,
+      part: null,
+    });
     // 45.000.000 is left: 17.000.000 too little, although more came in than the pay.
-    expect(plain([leftText(row), gapText(row)])).toBe(
-      "45.000.000 ₫ Thiếu 17.000.000 ₫",
-    );
+    expect(leftOf(row)).toBe(45_000_000);
+    expect(plain([gapText(row)])).toBe("Thiếu 17.000.000 ₫");
     expect(reachedOf(row)).toBeCloseTo(45 / 62, 6);
     expect(target?.days).toHaveLength(31);
     expect(target?.days[21]).toEqual({
@@ -114,9 +119,13 @@ describe("revenueTarget (FR-D17)", () => {
       left: 45_000_000,
     });
     // Enough on the 20th, and not any more on the 22nd: it is not said.
-    expect(plain(target?.notes)).toBe(
-      "Doanh thu cần đạt là 92.000.000 ₫, gồm chi phí đã ghi và lương. Lương tháng 12/2026 của 1 nhân viên là 62.000.000 ₫, tính từ chấm công, chưa chốt.",
+    expect(target?.since).toBeNull();
+    expect(plain([verdictOf(target!)])).toBe(
+      "Tháng 12/2026 thiếu 17.000.000 ₫ để trả lương.",
     );
+    expect(target?.notes).toEqual([
+      "Lương tháng 12/2026 tính từ chấm công, chưa chốt.",
+    ]);
   });
 
   it("names the day from which it stays enough", async () => {
@@ -124,20 +133,19 @@ describe("revenueTarget (FR-D17)", () => {
       ...ALL,
       entry("2026-12-28", 20_000_000),
     ]);
-    expect(plain([gapText(target!.rows[0])])).toBe("Vượt 3.000.000 ₫");
-    expect(plain(target?.notes)).toContain(
-      "Từ ngày 28/12, tiền còn lại đã đủ trả lương.",
+    expect(target?.since).toBe("2026-12-28");
+    expect(plain([gapText(target!.whole), verdictOf(target!)])).toBe(
+      "Dư 3.000.000 ₫ Tháng 12/2026 đã đủ trả lương, dư 3.000.000 ₫.",
     );
   });
 
   it("calls more spent than taken in a loss: nothing reached, never a minus", async () => {
     const { target } = await read({ date: "2026-12-22" }, "2027-01-02");
-    const row = target!.rows[0];
+    const row = target!.part!;
     expect(row).toMatchObject({ income: 10_000_000, spent: 30_000_000 });
     expect(reachedOf(row)).toBe(0);
-    expect(plain([leftText(row), gapText(row)])).toBe(
-      "Lỗ 20.000.000 ₫ Thiếu 22.000.000 ₫",
-    );
+    expect(leftOf(row)).toBe(-20_000_000);
+    expect(plain([gapText(row)])).toBe("Thiếu 22.000.000 ₫");
   });
 
   it("does not count pay twice that is written down as an expense", async () => {
@@ -145,14 +153,17 @@ describe("revenueTarget (FR-D17)", () => {
       ...ALL,
       entry("2026-12-31", -60_000_000, "Lương & bảo hiểm"),
     ]);
-    expect(target?.rows[0].spent).toBe(30_000_000);
+    expect(target?.whole.spent).toBe(30_000_000);
     expect(target?.days.at(-1)).toMatchObject({ spent: 0, left: 45_000_000 });
-    expect(plain(target?.notes)).toContain("Khoản chi ghi là lương không trừ");
+    expect(plain(target?.notes)).toContain("để không trừ lương hai lần");
     const day = await read({ date: "2026-12-31" }, "2027-01-02", [
       ...ALL,
       entry("2026-12-31", -60_000_000, "Lương & bảo hiểm"),
     ]);
-    expect(day.target?.rows.map(({ spent }) => spent)).toEqual([0, 30_000_000]);
+    expect(day.target).toMatchObject({
+      part: { spent: 0 },
+      whole: { spent: 30_000_000 },
+    });
   });
 
   it("says what every day to come has to leave, while the month runs", async () => {
@@ -160,43 +171,60 @@ describe("revenueTarget (FR-D17)", () => {
       ...ALL,
       entry("2027-01-02", -5_000_000, "Thực phẩm"),
     ]);
-    expect(target?.rows[0]).toMatchObject({
+    expect(target?.whole).toMatchObject({
       income: 7_000_000,
       spent: 5_000_000,
       pay: 31_000_000,
     });
+    expect(target?.passed).toBe("đã qua 2 trên 31 ngày");
     // 29.000.000 over the 29 days left.
-    expect(plain(target?.notes)).toContain(
-      "Còn 29 ngày, mỗi ngày thu phải hơn chi 1.000.000 ₫ mới đủ trả lương tháng 1/2027.",
+    expect(target?.ahead).toEqual({ days: 29, each: 1_000_000 });
+    expect(plain([verdictOf(target!)])).toBe(
+      "Tháng 1/2027 còn thiếu 29.000.000 ₫ nữa mới đủ trả lương.",
     );
-    expect(plain(target?.notes)).toContain("dự kiến theo chấm công");
+    expect(plain(target?.notes)).toContain("là dự kiến, theo chấm công");
     const last = await read({ month: "2027-01" }, "2027-01-31");
-    expect(plain(last.target?.notes)).not.toContain("Còn");
+    expect(last.target).toMatchObject({ passed: null, ahead: null });
+  });
+
+  it("says the same of yesterday, which is read in the morning, but not of a month gone by", async () => {
+    const yesterday = await read({ date: "2027-01-01" }, "2027-01-02");
+    // 24.000.000 over the 30 days after it.
+    expect(yesterday.target).toMatchObject({
+      passed: "đã qua 1 trên 31 ngày",
+      ahead: { days: 30, each: 800_000 },
+      part: { name: "Ngày 01/01", pay: 1_000_000, payOf: "Lương một ngày" },
+    });
+    const long = await read({ date: "2026-12-10" }, "2027-01-02");
+    expect(long.target).toMatchObject({
+      passed: "đã qua 10 trên 31 ngày",
+      ahead: null,
+    });
   });
 
   it("gives a day its part of the month, and the month up to that day", async () => {
     const { target } = await read({ date: "2026-12-20" }, "2027-01-02");
-    expect(target?.rows).toEqual([
-      {
-        name: "Ngày 20/12/2026",
+    expect(target).toMatchObject({
+      part: {
+        name: "Ngày 20/12",
         income: 45_000_000,
         spent: 0,
         pay: 2_000_000,
       },
-      {
-        name: "Tháng 12/2026, đến 20/12",
+      whole: {
+        name: "Tháng 12/2026",
         income: 65_000_000,
         spent: 0,
         pay: 62_000_000,
       },
-    ]);
-    expect(target).toMatchObject({ months: [], days: [] });
+      passed: "đã qua 20 trên 31 ngày",
+      months: [],
+      days: [],
+    });
     const end = await read({ date: "2026-12-31" }, "2027-01-02");
-    expect(end.target?.rows[1]).toEqual({
-      name: "Tháng 12/2026",
-      income: 75_000_000,
-      spent: 30_000_000,
-      pay: 62_000_000,
+    expect(end.target).toMatchObject({
+      whole: { income: 75_000_000, spent: 30_000_000, pay: 62_000_000 },
+      passed: null,
     });
   });
 
@@ -204,25 +232,22 @@ describe("revenueTarget (FR-D17)", () => {
     const week = await read({ week: "2026-12-28" }, "2027-01-02");
     expect(week.months).toEqual(["2026-12", "2027-01"]);
     // Four days of 2.000.000 and three of 1.000.000.
-    expect(week.target?.rows).toEqual([
-      {
-        name: "Tuần 28/12/2026 – 03/01/2027",
+    expect(week.target).toMatchObject({
+      part: {
+        name: "Tuần 28/12\u00a0–\u00a003/01",
         income: 7_000_000,
         spent: 0,
         pay: 11_000_000,
+        payOf: "Lương 7 ngày",
       },
-      {
-        name: "Tháng 1/2027, đến 02/01",
-        income: 7_000_000,
-        spent: 0,
-        pay: 31_000_000,
-      },
-    ]);
+      whole: { name: "Tháng 1/2027", income: 7_000_000, pay: 31_000_000 },
+      passed: "đã qua 2 trên 31 ngày",
+    });
     expect(week.of([PAY[1]])).toBeNull();
     // Seen in December, an entry dated ahead in January is none of December's.
     const early = await read({ week: "2026-12-28" }, "2026-12-30");
-    expect(early.target?.rows[1]).toMatchObject({
-      name: "Tháng 12/2026, đến 30/12",
+    expect(early.target?.whole).toMatchObject({
+      name: "Tháng 12/2026",
       income: 75_000_000,
     });
   });
@@ -237,41 +262,50 @@ describe("revenueTarget (FR-D17)", () => {
       { from: "2026-12-17", to: "2027-01-31" },
       "2027-01-02",
     );
-    expect(both.target?.months).toEqual([
+    expect(both.target?.months).toMatchObject([
       {
         name: "17/12 – 31/12/2026",
         income: 55_000_000,
         spent: 30_000_000,
         pay: 30_000_000,
+        payOf: "Lương 15 ngày",
       },
       { name: "Tháng 1/2027", income: 7_000_000, spent: 0, pay: 31_000_000 },
     ]);
-    expect(both.target?.rows).toEqual([
-      {
+    expect(both.target).toMatchObject({
+      whole: {
         name: "17/12/2026 – 31/01/2027",
         income: 62_000_000,
         spent: 30_000_000,
         pay: 61_000_000,
+        payOf: "Lương 46 ngày",
       },
-    ]);
+      passed: "tính đến 02/01",
+      ahead: null,
+    });
+    const whole = await read(
+      { from: "2026-12-01", to: "2027-01-31" },
+      "2027-02-02",
+    );
+    expect(whole.target?.whole.payOf).toBe("Lương 2 tháng");
     expect(plain(both.target?.notes)).toContain("phần lương của những ngày đó");
   });
 
   it("warns of days not marked and of people without a salary", async () => {
     const { of } = await read({ month: "2026-12" }, "2027-01-02");
-    const notes = plain(
-      of([
-        due("2026-12", 62_000_000, "counted", {
-          unmarked: 3,
-          people: [
-            { id: "1", name: "Lan", amount: 62_000_000, detail: [] },
-            { id: "2", name: "Minh", amount: null, detail: [] },
-          ],
-        }),
-      ])?.notes,
-    );
+    const target = of([
+      due("2026-12", 62_000_000, "counted", {
+        unmarked: 3,
+        people: [
+          { id: "1", name: "Lan", amount: 62_000_000, detail: [] },
+          { id: "2", name: "Minh", amount: null, detail: [] },
+        ],
+      }),
+    ]);
+    const notes = plain(target?.notes);
     expect(notes).toContain("Còn 3 ngày chưa chấm công");
     expect(notes).toContain("Chưa gồm 1 người chưa có mức lương.");
+    expect(target?.whole.payOf).toBe("Lương cả tháng của 1 người");
   });
 
   it("has no target without pay, before the books were kept, and for the other areas", async () => {

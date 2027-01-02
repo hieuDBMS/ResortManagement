@@ -1,6 +1,9 @@
 import { LoadError } from "@/components/finance/load-error";
+import {
+  TARGET_IDEA,
+  TargetFigures,
+} from "@/components/finance/report/target-figures";
 import { Skeleton } from "@/components/manager/skeletons";
-import { StatusBadge } from "@/components/manager/status-badge";
 import {
   Card,
   CardContent,
@@ -8,21 +11,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  gapText,
-  leftText,
-  reachedOf,
-  type RevenueTarget,
-  type TargetRow,
-} from "@/lib/finance/target";
+import type { RevenueTarget } from "@/lib/finance/target";
 import type { loadTarget } from "@/lib/finance/target-data";
-import { formatPercent, formatVND } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
-const DESCRIPTION =
-  "Thu trừ chi, phần còn lại phải đủ trả lương nhân viên resort.";
-/** What the notes of a running month need: never lower than the placeholder (NFR-13). */
-const NOTES_HEIGHT = "min-h-26 tiny:min-h-30 md:min-h-14";
+/**
+ * What the figures need, so that nothing below them moves when they come (NFR-13): a month that
+ * runs says what the days to come have to bring.
+ */
+const HEIGHT = {
+  running: "min-h-80 tiny:min-h-82 md:min-h-64",
+  over: "min-h-64 md:min-h-52",
+};
 
 /** What is left after the expenses, against the pay (FR-D17). Not awaited by the report. */
 export async function TargetPart({
@@ -43,23 +42,13 @@ export function TargetCard({ target }: { target: RevenueTarget | null }) {
     <Card>
       <CardHeader>
         <CardTitle>Mục tiêu doanh thu</CardTitle>
-        <CardDescription>{DESCRIPTION}</CardDescription>
+        <CardDescription>{TARGET_IDEA}</CardDescription>
       </CardHeader>
       <CardContent>
         {target ? (
-          <>
-            <Progress row={target.rows[0]} />
-            <ul
-              className={cn(
-                "mt-4 space-y-1 text-xs text-pretty text-muted-foreground",
-                NOTES_HEIGHT,
-              )}
-            >
-              {target.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          </>
+          <div className={HEIGHT[target.passed ? "running" : "over"]}>
+            <TargetFigures target={target} />
+          </div>
         ) : (
           <p className="text-sm text-muted-foreground">
             Chưa có chấm công hoặc mức lương của kỳ này nên chưa đặt được mục
@@ -71,59 +60,15 @@ export function TargetCard({ target }: { target: RevenueTarget | null }) {
   );
 }
 
-function Progress({ row }: { row: TargetRow }) {
-  const reached = reachedOf(row);
-  return (
-    <div className="text-sm tabular-nums">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <StatusBadge
-            {...(reached >= 1
-              ? { label: "Đã đủ trả lương", tone: "good" }
-              : { label: "Chưa đủ trả lương", tone: "warning" })}
-          />
-          <p className="mt-1.5 text-base font-semibold">{gapText(row)}</p>
-        </div>
-        <p className="shrink-0 text-2xl leading-7 font-semibold tracking-tight">
-          {formatPercent(reached)}
-        </p>
-      </div>
-      <div
-        aria-hidden
-        className="mt-3 h-2 overflow-hidden rounded-full bg-chart-1/20"
-      >
-        <div
-          className="h-full rounded-full bg-chart-1"
-          style={{ width: `${Math.min(1, reached) * 100}%` }}
-        />
-      </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs md:grid-cols-4 print:grid-cols-4">
-        <Figure name="Đã thu" value={formatVND(row.income)} />
-        <Figure name="Đã chi" value={formatVND(row.spent)} />
-        <Figure name="Còn lại" value={leftText(row)} />
-        <Figure name="Lương phải trả" value={formatVND(row.pay)} />
-      </dl>
-    </div>
-  );
-}
-
-const Figure = ({ name, value }: { name: string; value: string }) => (
-  <div className="min-w-0">
-    <dt className="text-muted-foreground">{name}</dt>
-    <dd className="text-sm font-semibold whitespace-nowrap">{value}</dd>
-  </div>
-);
-
-export function TargetSkeleton() {
+export function TargetSkeleton({ running = true }: { running?: boolean }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Mục tiêu doanh thu</CardTitle>
-        <CardDescription>{DESCRIPTION}</CardDescription>
+        <CardDescription>{TARGET_IDEA}</CardDescription>
       </CardHeader>
       <CardContent aria-hidden>
-        <Skeleton className="h-41 md:h-30" />
-        <Skeleton className={cn("mt-4", NOTES_HEIGHT)} />
+        <Skeleton className={HEIGHT[running ? "running" : "over"]} />
       </CardContent>
     </Card>
   );

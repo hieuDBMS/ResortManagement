@@ -366,10 +366,9 @@ describe("reportSheets", () => {
     ]);
     for (const sheet of sheets.slice(0, 2)) {
       // 3.000.000 came in and 1.250.000 was spent.
-      expect(rowOf(sheet, "Còn lại (thu − chi)")?.[1]).toBe(1_750_000);
-      expect(rowOf(sheet, "Lương phải trả")?.[1]).toBe(2_000_000);
-      expect(rowOf(sheet, "Vượt / thiếu")?.[1]).toBe(-250_000);
-      expect(rowOf(sheet, "Đạt")?.[1]).toBe(0.875);
+      expect(rowOf(sheet, "Đã có (thu − chi)")?.[1]).toBe(1_750_000);
+      expect(rowOf(sheet, "Cần có để trả lương")?.[1]).toBe(2_000_000);
+      expect(rowOf(sheet, "Dư / thiếu")?.[1]).toBe(-250_000);
     }
     const own = sheets[1];
     expect(rowOf(own, "Lan")?.slice(0, 3)).toEqual(["Lan", 2_000_000, "a · b"]);

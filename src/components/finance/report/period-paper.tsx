@@ -1,5 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 
+import {
+  TARGET_IDEA,
+  TargetFigures,
+} from "@/components/finance/report/target-figures";
 import { BrandMark, RESORT_NAME } from "@/components/manager/brand";
 import { NavLink } from "@/components/manager/nav-link";
 import { dayMonth, WEEKDAYS, weekdayOf } from "@/lib/calendar";
@@ -14,19 +18,7 @@ import {
   type SheetSide,
 } from "@/lib/finance/period-sheet";
 import { RESULT, resultName } from "@/lib/finance/result";
-import {
-  gapText,
-  leftText,
-  reachedOf,
-  type RevenueTarget,
-  type TargetRow,
-} from "@/lib/finance/target";
-import {
-  formatDate,
-  formatPercent,
-  formatUnitPrice,
-  formatVND,
-} from "@/lib/format";
+import { formatDate, formatUnitPrice, formatVND } from "@/lib/format";
 import {
   isUnpriced,
   reportTotals,
@@ -107,7 +99,7 @@ export function PeriodPaper({
   /** The parts that this report has are numbered without a gap. */
   const parts = [
     ...(hasFunds ? ["Báo cáo quỹ"] : []),
-    ...(sheet.target ? ["Mục tiêu doanh thu theo lương"] : []),
+    ...(sheet.target ? ["Mục tiêu doanh thu"] : []),
     ...(results.length > 1 || unit === "tuần" ? ["Lãi lỗ"] : []),
     "Chi tiết thu tiền",
     "Chi tiết chi tiền",
@@ -230,8 +222,11 @@ export function PeriodPaper({
       ) : null}
 
       {sheet.target ? (
-        <Part title={numbered("Mục tiêu doanh thu theo lương")}>
-          <Target target={sheet.target} />
+        <Part title={numbered("Mục tiêu doanh thu")}>
+          <p className="-mt-1.5 mb-3 text-xs text-muted-foreground">
+            {TARGET_IDEA}
+          </p>
+          <TargetFigures target={sheet.target} />
         </Part>
       ) : null}
 
@@ -309,72 +304,6 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 /** "Lãi 1.250.000": a whole word, as paper has no colours. */
 const resultCell = (net: number) =>
   net === 0 ? "–" : `${resultName(net)} ${plain(Math.abs(net))}`;
-
-/** From what came in down to what is missing (FR-D17): of these days, and of the month so far. */
-const TARGET_LINES: Array<
-  [name: string, value: (row: TargetRow) => string, strong?: true]
-> = [
-  ["Đã thu", (row) => amount(row.income)],
-  ["Đã chi", (row) => amount(row.spent)],
-  ["Còn lại (thu\u00a0−\u00a0chi)", (row) => noUnit(leftText(row)), true],
-  ["Lương phải trả", (row) => amount(row.pay)],
-  ["Vượt / thiếu", (row) => noUnit(gapText(row)), true],
-  ["Đạt", (row) => formatPercent(reachedOf(row))],
-];
-
-function Target({ target: { rows, notes } }: { target: RevenueTarget }) {
-  return (
-    <>
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th scope="col" className={HEAD}>
-              Khoản
-            </th>
-            {rows.map(({ name }) => (
-              <th
-                key={name}
-                scope="col"
-                className={cn(HEAD, "w-[35%] text-right")}
-              >
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {TARGET_LINES.map(([name, value, strong]) => (
-            <tr
-              key={name}
-              className={cn("break-inside-avoid", strong && "font-semibold")}
-            >
-              <td className={CELL}>{name}</td>
-              {rows.map((row) => (
-                // On a phone "Thiếu" goes above its amount.
-                <td
-                  key={row.name}
-                  className={cn(CELL, NUM, "@max-2xl:whitespace-normal")}
-                >
-                  {value(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {notes.map((note) => (
-        <p key={note} className="mt-2 text-xs text-muted-foreground">
-          {note}
-        </p>
-      ))}
-    </>
-  );
-}
-
-/** Nothing yet is a figure here: 0. */
-const amount = (value: number) => (value === 0 ? "0" : plain(value));
-/** The unit is said once, above. */
-const noUnit = (value: string) => value.replace(/\s*₫$/, "");
 
 /** What every department brought in and spent (FR-D15). */
 function Results({ results }: Pick<PeriodSheet, "results">) {

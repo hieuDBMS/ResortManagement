@@ -37,7 +37,7 @@ import type {
   getSoldTotals,
   getUnpaidExpenses,
 } from "@/lib/finance/data";
-import { daysBetween, type ReportRange } from "@/lib/finance/range";
+import { daysBetween, isRunning, type ReportRange } from "@/lib/finance/range";
 import type { FinanceReport } from "@/lib/finance/report-data";
 import {
   hasWages,
@@ -148,7 +148,9 @@ export function OverviewPart({
       </div>
 
       {target ? (
-        <Suspense fallback={<TargetSkeleton />}>
+        <Suspense
+          fallback={<TargetSkeleton running={isRunning(range, today)} />}
+        >
           <TargetPart target={target} />
         </Suspense>
       ) : null}

@@ -627,39 +627,55 @@ it("sets what came in against the pay, in the first sheet (FR-D17)", async () =>
     ALL,
     "resort",
     {
-      rows: [
-        {
-          name: "Ngày 23/12/2026",
-          income: 2_300_000,
-          spent: 300_000,
-          pay: 4_000_000,
-        },
-        {
-          name: "Tháng 12/2026",
-          income: 90_000_000,
-          spent: 10_000_000,
-          pay: 64_000_000,
-        },
-      ],
+      whole: {
+        name: "Tháng 12/2026",
+        income: 90_000_000,
+        spent: 42_000_000,
+        pay: 64_000_000,
+        payOf: "Lương cả tháng của 8 người",
+      },
+      passed: "đã qua 23 trên 31 ngày",
+      since: null,
+      ahead: { days: 8, each: 2_000_000 },
+      part: {
+        name: "Ngày 23/12",
+        income: 7_300_000,
+        spent: 300_000,
+        pay: 4_000_000,
+        payOf: "Lương một ngày",
+      },
       months: [],
       days: [],
       pay: [],
-      notes: ["Lương tháng 12/2026 của 8 nhân viên."],
+      notes: ["Lương tháng 12/2026 chưa chốt."],
     },
   );
   const rows = rowsOf(sheets[0]);
-  const at = rows.findIndex(
-    ([name]) => name === "Mục tiêu doanh thu theo lương",
-  );
-  expect(rows.slice(at, at + 8).map((row) => row.slice(0, 3))).toEqual([
-    ["Mục tiêu doanh thu theo lương", "Ngày 23/12/2026", "Tháng 12/2026"],
-    ["Đã thu", 2_300_000, 90_000_000],
-    ["Đã chi", 300_000, 10_000_000],
-    ["Còn lại (thu − chi)", 2_000_000, 80_000_000],
-    ["Lương phải trả", 4_000_000, 64_000_000],
-    ["Vượt / thiếu", -2_000_000, 16_000_000],
-    ["Đạt", 0.5, 1.25],
-    ["Lương tháng 12/2026 của 8 nhân viên.", undefined, undefined],
+  const at = rows.findIndex(([name]) => name === "Mục tiêu doanh thu");
+  expect(rows.slice(at, at + 9).map((row) => row.slice(0, 3))).toEqual([
+    ["Mục tiêu doanh thu", "Tháng 12/2026", "Ngày 23/12"],
+    ["Đã thu", 90_000_000, 7_300_000],
+    ["Đã chi", 42_000_000, 300_000],
+    ["Đã có (thu − chi)", 48_000_000, 7_000_000],
+    ["Cần có để trả lương", 64_000_000, 4_000_000],
+    ["Dư / thiếu", -16_000_000, 3_000_000],
+    [
+      expect.stringMatching(/^Tháng 12\/2026 còn thiếu 16\.000\.000.₫ nữa mới/),
+      undefined,
+      undefined,
+    ],
+    [
+      expect.stringMatching(
+        /^8 ngày còn lại, mỗi ngày thu phải hơn chi 2\.000\.000/,
+      ),
+      undefined,
+      undefined,
+    ],
+    [
+      "Tháng 12/2026 đã qua 23 trên 31 ngày. Cần có: lương cả tháng của 8 người, và lương một ngày. Lương tháng 12/2026 chưa chốt.",
+      undefined,
+      undefined,
+    ],
   ]);
 });
 

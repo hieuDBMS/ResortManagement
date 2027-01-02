@@ -1,5 +1,6 @@
 import type { Cell, Row } from "write-excel-file/node";
 
+import { dayMonth } from "@/lib/calendar";
 import { dayTitle } from "@/lib/finance/period-sheet";
 import { monthPeriod } from "@/lib/finance/period";
 import type { ReportRange } from "@/lib/finance/range";
@@ -7,6 +8,7 @@ import {
   gapOf,
   leftOf,
   reachedOf,
+  verdictOf,
   type RevenueTarget,
   type TargetRow,
 } from "@/lib/finance/target";
@@ -31,6 +33,7 @@ import {
   type ReportSheet,
   type Style,
 } from "@/lib/finance/workbook-cells";
+import { formatVND } from "@/lib/format";
 
 /** The revenue target in the Excel file (FR-D17): what is left after the expenses, against the pay. */
 
@@ -40,7 +43,7 @@ const OWN = { columns: 7, room: 138 };
 /** Beside a text of several lines. */
 const MIDDLE: Style = { ...LINE, alignVertical: "center" };
 /** Over or short in words, as profit and loss are. The cell still holds a number. */
-const GAP = '"Vượt "#,##0;"Thiếu "#,##0;"Vừa đủ"';
+const GAP = '"Dư "#,##0;"Thiếu "#,##0;"Vừa đủ"';
 const LEFT = '#,##0;"Lỗ "#,##0;0';
 const PLAIN = "#,##0";
 
@@ -66,36 +69,54 @@ const note =
   (value: string): Row =>
     wrapped(value, columns, room, { textColor: GRAY });
 
-/** From what came in down to what is missing, read like a sum; a column for every period. */
-function statement(rows: TargetRow[]): Row[] {
+/**
+ * The answer in a sentence, then the sum that it comes from: the month, and the day or the week
+ * by itself beside it.
+ */
+function statement(target: RevenueTarget, size: typeof FIRST): Row[] {
+  const { whole, part, passed, ahead, since, notes } = target;
+  const rows = part ? [whole, part] : [whole];
   const line = (name: string, cell: (row: TargetRow) => Cell, style = LINE) => [
     text(name, style),
     ...rows.map(cell),
   ];
   const strong: Style = { ...LINE, fontWeight: "bold" };
   return [
-    headRow([
-      "Mục tiêu doanh thu theo lương",
-      ...rows.map(({ name }) => `!${name}`),
-    ]),
+    headRow(["Mục tiêu doanh thu", ...rows.map(({ name }) => `!${name}`)]),
     line("Đã thu", (r) =>
       number(r.income, PLAIN, { ...LINE, textColor: INCOME }),
     ),
     line("Đã chi", (r) =>
       number(r.spent, PLAIN, { ...LINE, textColor: EXPENSE }),
     ),
-    line("Còn lại (thu − chi)", (r) => number(leftOf(r), LEFT, strong), strong),
-    line("Lương phải trả", (r) => number(r.pay, PLAIN, LINE)),
-    line("Vượt / thiếu", (r) => number(gapOf(r), GAP, TOTAL), TOTAL),
-    line("Đạt", (r) => ratio(reachedOf(r), PERCENT, TOTAL), TOTAL),
+    line("Đã có (thu − chi)", (r) => number(leftOf(r), LEFT, strong), strong),
+    line("Cần có để trả lương", (r) => number(r.pay, PLAIN, LINE)),
+    line("Dư / thiếu", (r) => number(gapOf(r), GAP, TOTAL), TOTAL),
+    wrapped(verdictOf(target), size.columns, size.room, { fontWeight: "bold" }),
+    ...(ahead
+      ? [
+          wrapped(
+            `${ahead.days} ngày còn lại, mỗi ngày thu phải hơn chi ${formatVND(ahead.each)}.`,
+            size.columns,
+            size.room,
+            { fontWeight: "bold" },
+          ),
+        ]
+      : []),
+    note(size)(
+      [
+        ...(passed ? [`${whole.name} ${passed}.`] : []),
+        ...(since ? [`Đủ từ ngày ${dayMonth(since)}.`] : []),
+        `Cần có: ${rows.map(({ payOf }) => payOf.toLowerCase()).join(", và ")}.`,
+        ...notes,
+      ].join(" "),
+    ),
   ];
 }
 
 /** In the first sheet; nothing where no target is known. */
 export const targetRows = (target: RevenueTarget | null): Row[] =>
-  target === null
-    ? []
-    : [[], ...statement(target.rows), ...target.notes.map(note(FIRST))];
+  target === null ? [] : [[], ...statement(target, FIRST)];
 
 /** A month or a day in the sheet of its own. `left` can be of more than that day. */
 const wideRow = (
@@ -104,7 +125,7 @@ const wideRow = (
   left: number,
   pay: number,
 ): Row => {
-  const row: TargetRow = { name, income: left, spent: 0, pay };
+  const row: TargetRow = { name, income: left, spent: 0, pay, payOf: "" };
   return [
     text(name, LINE),
     money(income, { ...LINE, textColor: INCOME }),
@@ -121,8 +142,8 @@ const wideHead = (name: string, left: string) =>
     "!Thu",
     "!Chi",
     `!${left}`,
-    "!Lương phải trả",
-    "!Vượt / thiếu",
+    "!Cần để trả lương",
+    "!Dư / thiếu",
     "!Đạt",
   ]);
 
@@ -131,20 +152,19 @@ export function targetSheet(
   target: RevenueTarget,
   range: ReportRange,
 ): ReportSheet {
-  const { rows, months, days, pay, notes } = target;
+  const { whole, months, days, pay } = target;
   const data: Row[] = [
     ...heading(
-      "Mục tiêu doanh thu theo lương",
-      `${range.label}. Thu trừ chi, phần còn lại phải đủ trả lương nhân viên resort. Đơn vị: đồng.`,
+      "Mục tiêu doanh thu",
+      `${range.label}. Thu trừ chi phải đủ trả lương nhân viên resort cả tháng. Đơn vị: đồng.`,
     ),
     [],
-    ...statement(rows),
-    ...notes.map(note(OWN)),
+    ...statement(target, OWN),
   ];
   const formatting: Bars = [];
 
   if (months.length > 0) {
-    data.push([], wideHead("Từng tháng", "Còn lại (thu − chi)"));
+    data.push([], wideHead("Từng tháng", "Đã có (thu − chi)"));
     data.push(
       ...months.map((row) => wideRow(row.name, row, leftOf(row), row.pay)),
     );
@@ -176,11 +196,11 @@ export function targetSheet(
   }
 
   if (days.length > 0) {
-    data.push([], wideHead("Từng ngày", "Còn lại từ đầu tháng"));
+    data.push([], wideHead("Từng ngày", "Đã có từ đầu tháng"));
     const first = data.length + 1;
     data.push(
       ...days.map((day) =>
-        wideRow(dayTitle(day.date), day, day.left, rows[0].pay),
+        wideRow(dayTitle(day.date), day, day.left, whole.pay),
       ),
     );
     formatting.push(...bars(7, first, data.length, "#9DC3F0"));

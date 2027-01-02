@@ -145,8 +145,8 @@ The plan for Inventory, Expenses, Finance and Reports is in [plan.md](plan.md).
   (`occasionalSources`); `insights.ts` words what stands out.
 - **Revenue target** (FR-D17, the resort only: `target` in `BOOKS`): `payDue()` in `src/lib/attendance/pay-due.ts`
   says what the people of an area have to be paid for a month, from `payrollOf()`, or what is expected before the
-  month is over. `target.ts` sets what is left of the income after the expenses against it for the card, the paper
-  and the Excel file (`workbook-target.ts`). `loadTarget()` reads the months at once (`getSheets()`) and is called
+  month is over. `target.ts` sets what is left of the income after the expenses against it for the card and the paper
+  (both show `TargetFigures`) and the Excel file (`workbook-target.ts`). `loadTarget()` reads the months at once (`getSheets()`) and is called
   only for who may read the pay; nothing is stored.
 - **A day or a week on paper** (FR-D12): `period-sheet.ts` puts together the funds (`funds.ts`: the balance now
   minus what was written down after the period), the entries under their funds and the stock. `periodStock()`

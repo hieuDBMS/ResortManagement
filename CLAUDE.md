@@ -329,6 +329,7 @@ text label (`StatusBadge`), never colour alone.
 - The revenue target of the resort (FR-D17, `target.ts`): income less expenses, set against the pay of its people from
   `payDue()`; never income alone, a figure typed in or a percentage nobody gave. Wages written down as an expense
   count once, in the pay. Load it only with `can(role, "readPeople")`; to others it is left out.
+  The answer comes first and every figure says what it is (`TargetFigures`): the boss reads it in seconds, on a phone.
 - The overview has one period, in the address, for all areas and what they are divided into (FR-D16), added up in the browser
   from `departmentDays()`: a figure there follows that choice, or says that it is of now ("hiện nay"). Which days are
   read is decided by `boardWindow()` only.

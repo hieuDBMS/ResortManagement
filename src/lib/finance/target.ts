@@ -27,16 +27,31 @@ export type TargetRow = {
   /** Without pay that is written down as an expense: that is in `pay` already. */
   spent: number;
   pay: number;
+  /** Whose pay that is: "Lương cả tháng của 8 người", "Lương một ngày". */
+  payOf: string;
 };
 
+/**
+ * In the order of the questions that it answers: is it enough, what is missing, and what every
+ * day to come has to bring. Nobody should have to compare two columns for that.
+ */
 export type RevenueTarget = {
-  /** The period; a day or a week also has the month up to then. */
-  rows: TargetRow[];
+  /** The month, up to the last day of a day or a week; or the longer period. */
+  whole: TargetRow;
+  /** "đã qua 1 trên 31 ngày"; null once it is over. */
+  passed: string | null;
+  /** The first day since when it has been enough; null where it is not, or not known. */
+  since: string | null;
+  /** What each day that is left of the month has to leave; null where nothing is missing. */
+  ahead: { days: number; each: number } | null;
+  /** The day or the week by itself, against its part of the pay. */
+  part: TargetRow | null;
   /** Month by month, where the period has several. */
   months: TargetRow[];
   /** One month day by day: what came in and went out, and what is left of it all up to then. */
   days: Array<{ date: string; income: number; spent: number; left: number }>;
   pay: PayDue[];
+  /** Small print: where the pay is from. */
   notes: string[];
 };
 
@@ -49,17 +64,21 @@ export const gapOf = (row: TargetRow) => leftOf(row) - row.pay;
 /** 1 is enough; 1.39 is 39% more than that. Nothing left is 0, never less. */
 export const reachedOf = (row: TargetRow) => Math.max(0, leftOf(row)) / row.pay;
 
-/** "Vượt 22.108.000 ₫", "Thiếu 50.072.000 ₫", "Vừa đủ". */
-export function gapText(row: TargetRow): string {
+/** "Dư 22.108.000 ₫", "Thiếu 50.072.000 ₫", "Còn thiếu ..." while there are days to come. */
+export function gapText(row: TargetRow, running = false): string {
   const gap = gapOf(row);
-  return gap === 0
-    ? "Vừa đủ"
-    : `${gap > 0 ? "Vượt" : "Thiếu"} ${formatVND(Math.abs(gap))}`;
+  if (gap === 0) return "Vừa đủ";
+  const name = gap > 0 ? "Dư" : running ? "Còn thiếu" : "Thiếu";
+  return `${name} ${formatVND(Math.abs(gap))}`;
 }
 
-/** What is left, in words when it is a loss: never a minus (FR-D15). */
-export const leftText = (row: TargetRow): string =>
-  `${leftOf(row) < 0 ? "Lỗ " : ""}${formatVND(Math.abs(leftOf(row)))}`;
+/** The answer in one sentence. */
+export function verdictOf({ whole, passed }: RevenueTarget): string {
+  const gap = gapText(whole, passed !== null);
+  return gapOf(whole) < 0
+    ? `${whole.name} ${gap.charAt(0).toLowerCase()}${gap.slice(1)} ${passed ? "nữa mới đủ" : "để"} trả lương.`
+    : `${whole.name} đã đủ trả lương${gapOf(whole) > 0 ? `, dư ${formatVND(gapOf(whole))}` : ""}.`;
+}
 
 type Report = Pick<FinanceReport, "entries" | "monthEntries" | "lastDay">;
 
@@ -116,59 +135,77 @@ export function revenueTarget({
     const month = monthPeriod(lastDay.slice(0, 7));
     const due = pay.find((one) => one.month === month.key);
     if (!due || pay.length < monthsOf(range).length) return null;
-    const soFar = rowOf(
-      lastDay === month.to
-        ? month.label
-        : `${month.label}, đến ${dayMonth(lastDay)}`,
-      monthEntries,
-      due.amount,
-    );
+    const soFar: TargetRow = {
+      ...rowOf(month.label, monthEntries, due.amount),
+      payOf: wholeMonth(due),
+    };
+    const length = daysBetween(range.from, range.to);
     return {
-      rows: [rowOf(range.label, entries, total), soFar],
+      whole: soFar,
+      passed: passedOf(month, lastDay),
+      since: null,
+      ahead: aheadOf(soFar, month, lastDay, today),
+      part: {
+        ...rowOf(nameOf(range), entries, total),
+        payOf: length === 1 ? "Lương một ngày" : `Lương ${length} ngày`,
+      },
       months: [],
       days: [],
       pay,
       notes: [
-        ...leftNote(soFar, month, lastDay, today),
         ...payNotes(pay),
-        "Lương một ngày là lương cả tháng chia cho số ngày trong tháng.",
+        "Lương một ngày là lương tháng chia đều cho các ngày trong tháng.",
         ...wageNote([...entries, ...monthEntries]),
       ],
     };
   }
 
-  const months = parts.map(({ month, from, to, pay }) =>
-    rowOf(
-      from === month.from && to === month.to ? month.label : label(from, to),
-      inRange(entries, from, to),
-      Math.round(pay),
-    ),
-  );
+  const months = parts.map(({ due, month, from, to, pay }) => {
+    const all = from === month.from && to === month.to;
+    return {
+      ...rowOf(
+        all ? month.label : label(from, to),
+        inRange(entries, from, to),
+        Math.round(pay),
+      ),
+      payOf: all ? wholeMonth(due) : `Lương ${daysBetween(from, to)} ngày`,
+    };
+  });
   const sum = (key: "income" | "spent") =>
     months.reduce((all, row) => all + row[key], 0);
+  const begun = monthsOf(range).filter(({ from }) => from <= today).length;
+  const cut = parts.some(
+    ({ month, from, to }) => from > month.from || to < month.to,
+  );
   const whole: TargetRow = {
     name: range.label,
     income: sum("income"),
     spent: sum("spent"),
     pay: total,
+    payOf:
+      months.length === 1
+        ? months[0].payOf
+        : cut
+          ? `Lương ${parts.reduce((all, { from, to }) => all + daysBetween(from, to), 0)} ngày`
+          : `Lương ${months.length} tháng`,
   };
-  const days = range.kind === "month" ? daysOf(report, range) : [];
-  const begun = monthsOf(range).filter(({ from }) => from <= today).length;
-  const cut = parts.some(
-    ({ month, from, to }) => from > month.from || to < month.to,
-  );
+  const single = range.kind === "month" ? parts[0].month : null;
+  const days = single ? daysOf(report, range) : [];
   return {
-    rows: [whole],
+    whole,
+    passed: single
+      ? passedOf(single, lastDay)
+      : lastDay < range.to
+        ? `tính đến ${dayMonth(lastDay)}`
+        : null,
+    since:
+      days[days.findLastIndex(({ left }) => left < total) + 1]?.date ?? null,
+    ahead: single ? aheadOf(whole, single, lastDay, today) : null,
+    part: null,
     months: months.length > 1 ? months : [],
     days,
     pay,
-    // What to do comes first, then where the figures are from.
     notes: [
-      `Doanh thu cần đạt là ${formatVND(whole.spent + total)}, gồm chi phí đã ghi và lương.`,
-      ...metNote(whole, days),
-      ...(range.kind === "month"
-        ? leftNote(whole, parts[0].month, lastDay, today)
-        : []),
       ...payNotes(pay),
       ...wageNote(parts.flatMap(({ from, to }) => inRange(entries, from, to))),
       ...(cut
@@ -181,6 +218,20 @@ export function revenueTarget({
   };
 }
 
+/** "Ngày 01/01", "Tuần 28/12 – 03/01": the year stands beside it, with the month. */
+const nameOf = ({ from, to }: ReportRange) =>
+  from === to
+    ? `Ngày ${dayMonth(from)}`
+    : `Tuần ${dayMonth(from)}\u00a0–\u00a0${dayMonth(to)}`;
+
+const wholeMonth = ({ people }: PayDue) =>
+  `Lương cả tháng của ${people.filter(({ amount }) => amount !== null).length} người`;
+
+const passedOf = (month: Period, lastDay: string) =>
+  lastDay < month.to
+    ? `đã qua ${daysBetween(month.from, lastDay)} trên ${month.days} ngày`
+    : null;
+
 const label = (from: string, to: string) =>
   `${dayMonth(from)} – ${dayMonth(to)}/${to.slice(0, 4)}`;
 
@@ -189,7 +240,11 @@ const wagesIn = (entries: FinanceEntry[]) =>
     ({ kind, category }) => kind === "expense" && category === WAGE_CATEGORY,
   );
 
-function rowOf(name: string, entries: FinanceEntry[], pay: number): TargetRow {
+function rowOf(
+  name: string,
+  entries: FinanceEntry[],
+  pay: number,
+): Omit<TargetRow, "payOf"> {
   const { income, expense } = totals(entries);
   return {
     name,
@@ -200,15 +255,16 @@ function rowOf(name: string, entries: FinanceEntry[], pay: number): TargetRow {
 }
 
 /** The days of a period that lie in one month, and their part of its pay. */
-function partOf({ month: key, amount }: PayDue, range: ReportRange) {
-  const month = monthPeriod(key);
+function partOf(due: PayDue, range: ReportRange) {
+  const month = monthPeriod(due.month);
   const from = range.from > month.from ? range.from : month.from;
   const to = range.to < month.to ? range.to : month.to;
   return {
+    due,
     month,
     from,
     to,
-    pay: (amount * daysBetween(from, to)) / month.days,
+    pay: (due.amount * daysBetween(from, to)) / month.days,
   };
 }
 
@@ -230,7 +286,7 @@ const STATE: Record<PayDue["state"], string> = {
   closed: "đã chốt công",
   counted: "tính từ chấm công, chưa chốt",
   // The sheet of the Excel file says it for every person.
-  expected: "dự kiến theo chấm công và tháng trước",
+  expected: "là dự kiến, theo chấm công và tháng trước",
 };
 
 function payNotes(pay: PayDue[]): string[] {
@@ -241,14 +297,10 @@ function payNotes(pay: PayDue[]): string[] {
       people.filter(({ amount }) => amount === null).map(({ id }) => id),
     ),
   ).size;
-  const expected = pay.filter(({ state }) => state === "expected");
   return [
-    ...(pay.length <= 2
-      ? pay.map(
-          (due) =>
-            `Lương ${name(due)} của ${due.people.length} nhân viên là ${formatVND(due.amount)}, ${STATE[due.state]}.`,
-        )
-      : expected.map((due) => `Lương ${name(due)} là ${STATE.expected}.`)),
+    ...pay
+      .filter(({ state }) => pay.length <= 2 || state === "expected")
+      .map((due) => `Lương ${name(due)} ${STATE[due.state]}.`),
     ...(unmarked > 0
       ? [`Còn ${unmarked} ngày chưa chấm công, tạm tính là có đi làm.`]
       : []),
@@ -260,30 +312,20 @@ function payNotes(pay: PayDue[]): string[] {
 function wageNote(entries: FinanceEntry[]): string[] {
   return wagesIn(entries).length > 0
     ? [
-        "Khoản chi ghi là lương không trừ thêm lần nữa, vì đã có trong lương phải trả.",
+        "Khoản chi ghi là lương không tính vào chi ở đây, để không trừ lương hai lần.",
       ]
     : [];
 }
 
-/** Since when it has been enough: a large expense later can take that away again. */
-const metNote = ({ pay }: TargetRow, days: RevenueTarget["days"]): string[] => {
-  const met = days[days.findLastIndex(({ left }) => left < pay) + 1];
-  return met
-    ? [`Từ ngày ${dayMonth(met.date)}, tiền còn lại đã đủ trả lương.`]
-    : [];
-};
-
-/** What every day to come has to leave; only said of now, not of a day gone by. */
-function leftNote(
-  row: TargetRow,
+/** While the month still runs, also seen from a day of it that is over. */
+function aheadOf(
+  row: Omit<TargetRow, "payOf">,
   month: Period,
   lastDay: string,
   today: string,
-): string[] {
-  if (lastDay !== today || today >= month.to || gapOf(row) >= 0) return [];
-  const days = daysBetween(addDays(today, 1), month.to);
-  const each = Math.ceil(-gapOf(row) / days / 1000) * 1000;
-  return [
-    `Còn ${days} ngày, mỗi ngày thu phải hơn chi ${formatVND(each)} mới đủ trả lương ${month.label.toLowerCase()}.`,
-  ];
+): RevenueTarget["ahead"] {
+  const missing = row.pay - leftOf(row);
+  if (today > month.to || lastDay >= month.to || missing <= 0) return null;
+  const days = daysBetween(addDays(lastDay, 1), month.to);
+  return { days, each: Math.ceil(missing / days / 1000) * 1000 };
 }

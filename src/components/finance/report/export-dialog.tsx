@@ -30,7 +30,7 @@ import {
 /** Pay is for managers and the director (FR-H10): whoever else downloads the file is told. */
 const targetLine = (book: FinanceBook) =>
   BOOKS[book].target
-    ? ["Mục tiêu doanh thu theo lương phải trả (chỉ quản lý và sếp)"]
+    ? ["Mục tiêu doanh thu: đủ trả lương chưa (chỉ quản lý và sếp)"]
     : [];
 
 /** What the file of a day or a week holds, in the order of the paper report (FR-D12). */

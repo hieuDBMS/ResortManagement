@@ -11,8 +11,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 - A revenue target in the report of the resort (FR-D17): what is left of the income after all that was spent, against
   what its people have to be paid, for a day, a week, a month or longer, on screen, on paper and in Excel. It says how
-  much is over or short, how much has to come in altogether and, while the month runs, by how much every day to come
-  has to bring in more than it costs. The Excel file has a sheet with everybody's pay and how each day came closer.
+  much is over or short and, while the month runs, by how much every day to come has to bring in more than it costs. The Excel file has a sheet with everybody's pay and how each day came closer.
   Managers and the director see it.
 - Questions in the look of the app (FR-M11): deleting, cancelling and closing without saving are asked about in a dialog
   that says what happens, with the safe answer chosen first. The browser's box, which some apps leave out, is gone.
@@ -368,6 +367,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The revenue target of the resort is much easier to read (FR-D17): one large figure says how much is still missing for
+  the pay or how much is over, a bar shows how much there is of what is needed, and one line says what each day that is
+  left has to bring. The report of a day or a week has that day or week by itself below. Before, it was a table of two
+  columns, each set against another pay. The screen, the paper and the Excel file use the same words.
 - The overview shows any period (FR-D16, FR-D02, FR-D03, FR-D13): a day, week, month, quarter, year or dates of your own, from a
   calendar at its top, with arrows to the one before and after and a button back to now. It showed the last 7 days, 6 weeks
   or 6 months only. All areas, their details, the chart of the months, the payment methods and the pay follow it; the

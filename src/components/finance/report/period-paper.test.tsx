@@ -367,49 +367,55 @@ describe("PeriodPaper (FR-D12)", () => {
 
 describe("the revenue target (FR-D17)", () => {
   const TARGET: RevenueTarget = {
-    rows: [
-      {
-        name: "Ngày 23/12/2026",
-        income: 1_500_000,
-        spent: 2_000_000,
-        pay: 2_000_000,
-      },
-      {
-        name: "Tháng 12/2026, đến 23/12",
-        income: 90_600_000,
-        spent: 10_000_000,
-        pay: 62_000_000,
-      },
-    ],
+    whole: {
+      name: "Tháng 12/2026",
+      income: 90_600_000,
+      spent: 40_600_000,
+      pay: 62_000_000,
+      payOf: "Lương cả tháng của 8 người",
+    },
+    passed: "đã qua 23 trên 31 ngày",
+    since: null,
+    ahead: { days: 8, each: 1_500_000 },
+    part: {
+      name: "Ngày 23/12",
+      income: 1_500_000,
+      spent: 2_000_000,
+      pay: 2_000_000,
+      payOf: "Lương một ngày",
+    },
     months: [],
     days: [],
     pay: [],
-    notes: ["Lương tháng 12/2026 của 8 nhân viên là 62.000.000 ₫."],
+    notes: ["Lương tháng 12/2026 đã chốt công.", "Ghi chú thứ hai."],
   };
 
-  it("stands after the funds, in words and never with a minus", () => {
+  it("stands after the funds: what is missing, the day by itself, and what to do", () => {
     paper({ date: "2026-12-23" }, ENTRIES, { target: TARGET });
     expect(
       screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
     ).toEqual([
       "1. Báo cáo quỹ",
-      "2. Mục tiêu doanh thu theo lương",
+      "2. Mục tiêu doanh thu",
       "3. Chi tiết thu tiền",
       "4. Chi tiết chi tiền",
     ]);
-    const table = screen.getByText("Lương phải trả").closest("table")!;
-    expect(
-      [...table.rows].map((row) => [...row.cells].map((c) => c.textContent)),
-    ).toEqual([
-      ["Khoản", "Ngày 23/12/2026", "Tháng 12/2026, đến 23/12"],
-      ["Đã thu", "1.500.000", "90.600.000"],
-      ["Đã chi", "2.000.000", "10.000.000"],
-      ["Còn lại (thu\u00a0−\u00a0chi)", "Lỗ 500.000", "80.600.000"],
-      ["Lương phải trả", "2.000.000", "62.000.000"],
-      ["Vượt / thiếu", "Thiếu 2.500.000", "Vượt 18.600.000"],
-      ["Đạt", "0%", "130%"],
-    ]);
-    expect(screen.getByText(/của 8 nhân viên/)).toBeInTheDocument();
+    const part = screen
+      .getByRole("heading", { name: "2. Mục tiêu doanh thu" })
+      .closest("section")!;
+    for (const words of [
+      "Tháng 12/2026, đã qua 23 trên 31 ngày",
+      "Còn thiếu 12.000.000 ₫",
+      "Đã có 80,6%50.000.000 ₫Thu 90.600.000 trừ chi 40.600.000",
+      "Cần có62.000.000 ₫Lương cả tháng của 8 người",
+      // A loss in words, never with a minus.
+      "Riêng ngày 23/12Thiếu 2.500.000 ₫Chi hơn thu 500.000, lương một ngày là 2.000.000.",
+      "8 ngày còn lại, mỗi ngày cần1.500.000 ₫Là số tiền thu phải hơn chi.",
+      "Lương tháng 12/2026 đã chốt công. Ghi chú thứ hai.",
+    ]) {
+      expect(part).toHaveTextContent(words);
+    }
+    expect(part).not.toHaveTextContent("-");
   });
 
   it("is left out for who may not read the pay, without a gap in the numbers", () => {
